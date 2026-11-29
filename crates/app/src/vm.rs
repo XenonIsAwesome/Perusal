@@ -28,6 +28,8 @@ pub struct ReviewVm {
     history: Vec<usize>,
     /// Batches the user built by hand (ctrl/shift-click). They override automatic grouping for their members.
     pub manual: Vec<Vec<usize>>,
+    /// (repo, base, head) to read changed text from, so filters and sorts that use `content` can load it on first use.
+    pub content_src: Option<(std::path::PathBuf, String, String)>,
 }
 
 #[derive(Debug, PartialEq)]
@@ -38,11 +40,12 @@ impl ReviewVm {
         let viewed = store.viewed(review).unwrap_or_default();
         for f in &mut files { f.viewed = viewed.contains(&f.path); }
         let mut vm = ReviewVm { review, files, filter: String::new(), sort: String::new(), grouping: false, rules: perusal_diff::rules::builtin_rules(), dir_order: false, exclude_noisy_from_progress: false, remote_counts: Default::default(), hide_whitespace: false,
-            commit_scope: None, visible: vec![], batches: vec![], cursor: 0, mark_on_next: false, history: vec![], manual: vec![] };
+            commit_scope: None, visible: vec![], batches: vec![], cursor: 0, mark_on_next: false, history: vec![], manual: vec![], content_src: None };
         let _ = vm.refresh(); vm
     }
     /// Recomputes visible files and batches after any filter/sort/scope change.
     pub fn refresh(&mut self) -> Result<(), String> {
+        self.ensure_content()?;
         let mut idx = perusal_filter::filter(&self.files, &self.filter)?;
         if let Some(scope) = &self.commit_scope { idx.retain(|&i| scope.contains(&self.files[i].path)); }
         if self.hide_whitespace { idx.retain(|&i| !self.files[i].ws_only()); }
@@ -62,6 +65,12 @@ impl ReviewVm {
             self.batches.retain(|b| !b.is_empty());
         }
         self.visible = idx; self.cursor = self.cursor.min(self.batches.len().saturating_sub(1)); Ok(())
+    }
+    /// Loads the changed text of every file once, when the filter or sort reads `content`.
+    fn ensure_content(&mut self) -> Result<(), String> {
+        let Some((repo, base, head)) = self.content_src.clone() else { return Ok(()) };
+        if self.files.iter().all(|f| f.content.is_some()) || !(perusal_filter::uses_content(&self.filter) || perusal_filter::uses_content(&self.sort)) { return Ok(()); }
+        perusal_diff::load_content(&repo, &base, &head, &mut self.files).map_err(|e| format!("could not read file contents: {e}"))
     }
     /// Sets the sort expression, keeping the old one if the new one is invalid.
     pub fn set_sort(&mut self, f: &str) -> Result<(), String> {
@@ -225,5 +234,18 @@ mod tests {
         let (s, mut vm) = setup(); vm.next(&s);
         let again = ReviewVm::new(&s, vm.review, vm.files.iter().map(|f| FileStat::new(&f.path, f.status, f.additions, f.deletions)).collect());
         assert_eq!(again.progress().0, 1);
+    }
+    #[test] fn content_is_loaded_only_when_the_filter_reads_it() {
+        let dir = std::env::temp_dir().join(format!("perusal-vm-content-{}", std::process::id())); let _ = std::fs::remove_dir_all(&dir); std::fs::create_dir_all(&dir).unwrap();
+        let git = |a: &[&str]| assert!(std::process::Command::new("git").args(["-c", "user.name=t", "-c", "user.email=t@t"]).args(a).current_dir(&dir).output().unwrap().status.success());
+        git(&["init", "-q", "-b", "main"]); std::fs::write(dir.join("a.txt"), "one\n").unwrap(); std::fs::write(dir.join("b.txt"), "one\n").unwrap(); git(&["add", "."]); git(&["commit", "-qm", "base"]);
+        git(&["checkout", "-qb", "f"]); std::fs::write(dir.join("a.txt"), "one\nTODO later\n").unwrap(); std::fs::write(dir.join("b.txt"), "one\ntwo\n").unwrap(); git(&["commit", "-qam", "change"]);
+        let files = perusal_diff::index_range(&dir, "main", "f").unwrap();
+        let store = Store::open(":memory:").unwrap(); let review = store.open_review("k", "t", "f", 2).unwrap();
+        let mut vm = ReviewVm::new(&store, review, files); vm.content_src = Some((dir.clone(), "main".into(), "f".into()));
+        vm.set_filter("additions > 0").unwrap(); assert!(vm.files.iter().all(|f| f.content.is_none()));
+        vm.set_filter("content ~ \"TODO\"").unwrap();
+        assert_eq!(vm.visible.iter().map(|&i| vm.files[i].path.as_str()).collect::<Vec<_>>(), vec!["a.txt"]);
+        let _ = std::fs::remove_dir_all(&dir);
     }
 }

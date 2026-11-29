@@ -1036,7 +1036,7 @@ impl Render for View {
         self.flush(cx);
         self.load_diff();
         if self.tree { self.trows = tree::build_rows(&self.m.vm.files, &self.m.vm.visible, &self.collapsed); }
-        let p = self.pal; let z = self.zoom; let fs = self.fullscreen;
+        let p = self.pal; let z = self.zoom; let sz = self.side_zoom(); let fs = self.fullscreen;
         let (viewed, total) = self.m.vm.progress();
         let frac = if total == 0 { 0.0 } else { viewed as f32 / total as f32 };
         let drafts = self.m.store.drafts(self.m.vm.review).unwrap_or_default();
@@ -1052,7 +1052,8 @@ impl Render for View {
         let left = if self.left_open { self.files_panel(cx).into_any_element() } else { self.rail(Side::Left, cx).into_any_element() };
         let center = self.center(cx);
         let right = if self.right_open { self.right_panel(cx, &drafts).into_any_element() } else { self.rail(Side::Right, cx).into_any_element() };
-        let (lw, rw) = (self.left_w * z, self.right_w * z);
+        let (lw, rw) = (self.left_w * sz, self.right_w * sz);
+        let center = div().flex().flex_1().min_w_0().min_h_0().text_size(px(14.0 * z)).child(center);
 
         let footer = div().flex().items_center().gap_4().px_4().py(px(5.0)).bg(p.surface).border_t_1().border_color(p.border).text_xs().text_color(p.muted)
             .children([("n / p", "file"), ("v", "viewed"), ("Enter", "next"), ("/", "filter"), ("c", "comment"), ("a", "ask AI")].into_iter().filter(|(k, _)| *k != "a" || self.settings.ai_on()).chain([ ("f", "finish"), ("u", "split"), ("m", "markdown"), ("t", "tree"), ("g", "group"), ("o", "overview"), ("s", "settings"), ("Esc", "home")])
@@ -1069,7 +1070,7 @@ impl Render for View {
         let (lcol, lhandle) = side(lw, self.left_open, Side::Left, cx, left);
         let (rcol, rhandle) = side(rw, self.right_open, Side::Right, cx, right);
 
-        div().relative().size_full().flex().flex_col().bg(p.bg).text_color(p.fg).text_size(px(14.0 * z))
+        div().relative().size_full().flex().flex_col().bg(p.bg).text_color(p.fg).text_size(px(14.0 * sz))
             .on_mouse_down(MouseButton::Left, cx.listener(|this, _, _, cx| { this.blur(cx); cx.notify(); }))
             .on_mouse_up(MouseButton::Left, cx.listener(|this, _, _, cx| {
                 this.dragging = false; for i in [&mut this.filter, &mut this.sort, &mut this.comment, &mut this.ask, &mut this.summary, &mut this.preset_name, &mut this.rename, &mut this.gen, &mut this.pal_in, &mut this.rev_in] { i.dragging = false; }
@@ -1081,7 +1082,7 @@ impl Render for View {
             }))
             .on_mouse_move(cx.listener(|this, ev: &MouseMoveEvent, w, cx| {
                 if ev.pressed_button != Some(MouseButton::Left) { return; }
-                let zoom = this.zoom; let vw: f32 = w.viewport_size().width.into(); let x: f32 = ev.position.x.into(); let y: f32 = ev.position.y.into();
+                let zoom = this.side_zoom(); let vw: f32 = w.viewport_size().width.into(); let x: f32 = ev.position.x.into(); let y: f32 = ev.position.y.into();
                 if let Some((y0, h0)) = this.resizing_cd { this.commits_h = Some((h0 + (y - y0)).clamp(60.0, 700.0)); cx.notify(); }
                 match this.resizing { Some(Side::Left) => { this.left_w = (x / zoom).clamp(200.0, 700.0); cx.notify(); } Some(Side::Right) => { this.right_w = ((vw - x) / zoom).clamp(220.0, 700.0); cx.notify(); } None => {} }
                 if let Some((k, grab)) = this.hb_drag { if let Some((ox, tw, max)) = this.hbar_geom(k) {
@@ -1093,7 +1094,7 @@ impl Render for View {
                     let thumb = (vh * vh / (vh + max)).max(28.0); let travel = (vh - thumb).max(1.0);
                     let frac = ((y - oy - grab) / travel).clamp(0.0, 1.0); pn.list.set_offset_from_scrollbar(point(px(0.0), px(-frac * max))); cx.notify();
                 } }
-                if let Some(d) = this.pane_drag.clone() { this.drag_panes(d, x, y, zoom); cx.notify(); }
+                if let Some(d) = this.pane_drag.clone() { this.drag_panes(d, x, y, this.zoom); cx.notify(); }
             }))
             .when(!fs, |d| d.child(top).children(self.head_banner(cx)).child(progress).child(filter))
             .child(if fs { div().flex().flex_1().min_h_0().child(center) } else { div().flex().flex_1().min_h_0().child(lcol).children(lhandle).child(center).children(rhandle).child(rcol) })
@@ -1282,7 +1283,7 @@ impl View {
         let n_files = self.m.vm.visible.len();
         let list_len = if self.tree { self.trows.len() } else { n_files };
         let list = uniform_list("files", list_len, cx.processor(move |this, range: Range<usize>, _w, cx| {
-            let p = this.pal; let rh = px(30.0 * this.zoom);
+            let p = this.pal; let rh = px(30.0 * this.side_zoom());
             range.map(|row| {
                 if this.tree {
                     if let TreeRow::Dir { path, name, depth, collapsed, total, viewed, additions, deletions } = this.trows[row].clone() {
@@ -1570,6 +1571,8 @@ impl View {
     }
 
     /// Moves the dragged divider or corner to the mouse (window coordinates), snapping to halves, thirds, quarters and aligned dividers.
+    /// Zoom applied to the chrome (side panels, bars): 1 when only the code zooms.
+    fn side_zoom(&self) -> f32 { if self.settings.zoom_code_only { 1.0 } else { self.zoom } }
     fn drag_panes(&mut self, d: PaneDrag, x: f32, y: f32, zoom: f32) {
         let b = self.b_panes.get(); let (ox, oy): (f32, f32) = (b.origin.x.into(), b.origin.y.into()); let (w, h): (f32, f32) = (b.size.width.into(), b.size.height.into());
         if w < 1.0 || h < 1.0 { return; }
