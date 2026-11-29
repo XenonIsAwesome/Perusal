@@ -47,6 +47,8 @@ pub struct Root {
     settings: Settings, decor: WindowDecorations, fs_applied: bool, fs_confirmed: bool, pal: Pal, fonts: Fonts, focus: FocusHandle,
     tabs: Vec<TabItem>, active: Option<usize>, settings_view: Option<Entity<SettingsView>>, _ssub: Option<Subscription>, toasts: Toasts,
     htab: HTab, otab: OTab, hf: Option<Hf>,
+    /// Keyboard selection in the Recent list (Up/Down, Enter opens) and the handle that keeps it in view.
+    r_sel: usize, r_scroll: gpui::ScrollHandle,
     url: Input, repo: Input, branch: Input, base: Input, browse: Input, token: Input, rename: Input, renaming: Option<i64>, r_search: Input, m_search: Input,
     recent: Vec<RecentRow>, r_remote: Remote, r_state: St,
     mine: Vec<RemoteMr>, mine_errs: Vec<(String, String)>, mine_loading: bool, mine_role: Role, mine_state: StateFilter, mine_remote: Remote, mine_loaded: bool, mine_gen: u64, recent_busy: bool, recent_checked: Option<std::time::Instant>, close_req: Option<CloseReq>, mine_saved: perusal_app::mine::Saved, mine_sel: Sel, mine_me: std::collections::HashMap<String, String>, mine_dd: Option<Dim>, dd_search: Input,
@@ -60,7 +62,7 @@ impl Root {
         let settings = model::load_settings();
         let theme = theme::load(&settings.theme, Some(&model::themes_dir()));
         let mut r = Root { fs_applied: false, fs_confirmed: false, decor: if settings.custom_titlebar { WindowDecorations::Client } else { WindowDecorations::Server }, pal: Pal::new(&theme), fonts, focus: cx.focus_handle(), tabs: vec![], active: None, settings_view: None, _ssub: None, toasts: Toasts::default(),
-            htab: HTab::Recent, otab: OTab::Url, hf: Some(Hf::Url), url: Input::new(""), repo: Input::new(""), branch: Input::new(""), base: Input::new(""), browse: Input::new(""), token: Input::new(""), rename: Input::new(""), renaming: None, r_search: Input::new(""), m_search: Input::new(""),
+            r_sel: 0, r_scroll: gpui::ScrollHandle::new(), htab: HTab::Recent, otab: OTab::Url, hf: Some(Hf::Url), url: Input::new(""), repo: Input::new(""), branch: Input::new(""), base: Input::new(""), browse: Input::new(""), token: Input::new(""), rename: Input::new(""), renaming: None, r_search: Input::new(""), m_search: Input::new(""),
             recent: vec![], r_remote: Remote::All, r_state: St::All, mine: vec![], mine_errs: vec![], mine_loading: false, mine_role: Role::Reviewable, mine_state: StateFilter::Open, mine_remote: Remote::All, mine_loaded: false, mine_gen: 0, recent_busy: false, recent_checked: None, close_req: None, mine_saved: perusal_app::mine::Saved::default(), mine_sel: Sel::default(), mine_me: Default::default(), mine_dd: None, dd_search: Input::new(""),
             mrs: vec![], busy: false, token_host: None, retry_url: None, msg: None, settings };
         r.restore_mine();
@@ -365,9 +367,35 @@ impl Root {
         if let Some(id) = self.renaming.take() { let t = self.rename.f.text.trim().to_string(); if !t.is_empty() { if let Ok(s) = Store::open(&model::db_path()) { let _ = s.rename_review(id, &t); } } self.refresh_recent(); }
         self.hf = None; cx.notify();
     }
+    /// Home shortcuts while no text field has focus: 1/2 switch lists, / searches, u/l/b open by URL, local branch or browse,
+    /// Up/Down (or j/k) move through Recent reviews and Enter opens the selected one, r reloads My reviews, s opens settings.
+    fn home_shortcut(&mut self, ks: &gpui::Keystroke, cx: &mut Context<Self>) {
+        let m = &ks.modifiers; if m.control || m.alt || m.platform || self.mine_dd.is_some() { return; }
+        let recent = self.htab == HTab::Recent;
+        match ks.key.as_str() {
+            "1" => { self.htab = HTab::Recent; self.refresh_recent_states(cx); }
+            "2" => { self.htab = HTab::Mine; if !self.mine_loaded { self.load_mine(cx); } }
+            "/" => self.hf = Some(if recent { Hf::RSearch } else { Hf::MSearch }),
+            "u" => { self.otab = OTab::Url; self.hf = Some(Hf::Url); }
+            "l" => { self.otab = OTab::Local; self.hf = Some(Hf::Repo); }
+            "b" => { self.otab = OTab::Browse; self.hf = Some(Hf::Browse); }
+            "s" => { self.open_settings(false, cx); return; }
+            "r" if !recent => self.load_mine(cx),
+            "down" | "j" | "up" | "k" if recent => {
+                let n = self.recent_filtered().len(); if n == 0 { return; }
+                let down = matches!(ks.key.as_str(), "down" | "j");
+                self.r_sel = if down { (self.r_sel + 1).min(n - 1) } else { self.r_sel.saturating_sub(1) };
+                self.r_scroll.scroll_to_item(self.r_sel);
+            }
+            "enter" if recent => { let rows = self.recent_filtered(); if let Some(r) = rows.get(self.r_sel) { let k = r.key.clone(); self.open_key(k, cx); return; } }
+            _ => return,
+        }
+        cx.notify();
+    }
     fn home_key(&mut self, ev: &KeyDownEvent, cx: &mut Context<Self>) {
         if self.busy { return; }
-        let ks = &ev.keystroke; let Some(f) = self.hf else { return };
+        let ks = &ev.keystroke;
+        let Some(f) = self.hf else { self.home_shortcut(ks, cx); return };
         match ks.key.as_str() {
             "tab" if f != Hf::Rename => { let v = self.field_ids(); let i = v.iter().position(|x| *x == f).unwrap_or(0); self.hf = Some(v[if ks.modifiers.shift { (i + v.len() - 1) % v.len() } else { (i + 1) % v.len() }]); }
             "enter" => { self.enter(cx); return; }
@@ -472,7 +500,7 @@ impl Root {
                     .when(!r.mr_state.is_empty() && remote.is_some(), |d| d.child(badge(match r.mr_state.as_str() { "merged" => "Merged", "closed" => "Closed", _ => "Open" }, dot, dot.opacity(0.15)))).into_any_element()
             };
             let title_text = r.title.clone();
-            div().id(("recent", i)).flex().items_center().gap_3().px_4().py_3().border_b_1().border_color(p.border).cursor_pointer().hover(move |s| s.bg(p.hover))
+            div().id(("recent", i)).flex().items_center().gap_3().px_4().py_3().border_b_1().border_color(p.border).cursor_pointer().hover(move |s| s.bg(p.hover)).when(self.r_sel == i, |d| d.bg(p.hover).border_l_2().border_color(p.accent))
                 .on_click(cx.listener(move |this, _, _, cx| { if this.renaming.is_none() { this.open_key(key.clone(), cx); } }))
                 .child(div().size(px(10.0)).rounded_full().bg(dot).flex_none())
                 .child(div().flex().flex_col().flex_1().min_w_0().gap(px(2.0)).child(title).child(div().text_xs().text_color(p.muted).truncate().child(src)))
@@ -492,7 +520,7 @@ impl Root {
             .child(div().w(px(10.0))).child(div().text_xs().text_color(p.muted).child("State"))
             .children([(St::All, "All"), (St::Open, "Open"), (St::Merged, "Merged"), (St::Closed, "Closed")].map(|(s, l)| this.chip(("rs", s as usize), l.into(), this.r_state == s).on_click(cx.listener(move |t, _, _, cx| { t.r_state = s; cx.notify(); }))));
         div().flex().flex_col().flex_1().min_h_0().child(sbox).child(chips(self))
-            .child(div().id("recent-list").flex_1().min_h_0().overflow_y_scroll().bg(p.bg)
+            .child(div().id("recent-list").flex_1().min_h_0().overflow_y_scroll().track_scroll(&self.r_scroll).bg(p.bg)
                 .when(empty, |d| d.child(div().flex().flex_col().items_center().justify_center().gap_2().py(px(70.0)).text_color(p.muted)
                     .child(div().text_xl().child(if any { "No reviews match" } else { "Nothing here yet" })).child(div().text_sm().child(if any { "Clear a filter to see more." } else { "Reviews you open appear here, with progress and drafts saved." }))))
                 .children(rows)).into_any_element()
@@ -636,7 +664,7 @@ impl Root {
             .child(div().flex().items_center().gap_3().px_6().h(px(52.0)).border_b_1().border_color(p.border).bg(p.surface)
                 .child(kit::logo(32.0))
                 .child(div().text_lg().font_weight(FontWeight::SEMIBOLD).child("Perusal")).child(div().flex_1().text_sm().text_color(p.muted).child("Review pull requests and merge requests, one batch at a time"))
-                .child(icon_btn("home-settings", ic::SETTINGS, "Settings", Btn::Secondary, &p).on_click(cx.listener(|this, _, _, cx| { this.open_settings(false, cx); }))))
+                .child(icon_btn("home-settings", ic::SETTINGS, "Settings (s)", Btn::Secondary, &p).on_click(cx.listener(|this, _, _, cx| { this.open_settings(false, cx); }))))
             .child(div().flex().flex_1().min_h_0().justify_center().p_6().child(div().flex().flex_1().min_h_0().max_w(px(1240.0)).gap_6()
                 .child(div().flex().flex_col().flex_1().min_w_0().min_h_0().rounded_lg().border_1().border_color(p.border).bg(p.surface).overflow_hidden().child(left_tabs).child(list))
                 .child(open)))

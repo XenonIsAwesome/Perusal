@@ -185,6 +185,12 @@ impl SettingsView {
         match model::save_keymap(&self.keys, self.settings.vim_keys) { Ok(()) => { self.key_msg = None; cx.emit(SettingsEvent::Changed); } Err(e) => self.key_msg = Some(e) }
         cx.notify();
     }
+    /// Switches the settings tab (reloading what the Presets and Keyboard tabs show).
+    fn select_tab(&mut self, i: u8) {
+        self.stab = i; self.dd = None; self.msg = None;
+        if i == 4 { self.presets = model::load_presets(); }
+        if i == 6 { self.keys = model::load_keymap(self.settings.vim_keys).0; self.rebind = None; self.key_msg = None; }
+    }
     pub fn key(&mut self, ev: &gpui::KeyDownEvent, cx: &mut Context<Self>) {
         let key = ev.keystroke.key.as_str();
         if let Some(action) = self.rebind { self.capture_key(action, ev, cx); return; }
@@ -194,7 +200,19 @@ impl SettingsView {
             match key { "backspace" => { self.dd_query.pop(); } _ => { if !ev.keystroke.modifiers.control && !ev.keystroke.modifiers.platform { if let Some(c) = ev.keystroke.key_char.as_deref().filter(|c| c.chars().all(|ch| !ch.is_control())) { self.dd_query.push_str(c); } } } }
             cx.notify(); return;
         }
-        let Some(f) = self.focus else { return };
+        let Some(f) = self.focus else {
+            // nothing being edited: 1-7 pick a tab, [ ] or Left/Right step through them, Enter is Done
+            let m = &ev.keystroke.modifiers; if m.control || m.alt || m.platform || self.onboarding.is_some() { return; }
+            const TABS: u8 = 7;
+            match key {
+                "1" | "2" | "3" | "4" | "5" | "6" | "7" => self.select_tab(key.parse::<u8>().unwrap_or(1) - 1),
+                "]" | "right" => self.select_tab((self.stab + 1) % TABS),
+                "[" | "left" => self.select_tab((self.stab + TABS - 1) % TABS),
+                "enter" => { cx.emit(SettingsEvent::Close); }
+                _ => return,
+            }
+            cx.notify(); return;
+        };
         if key == "enter" {
             match f {
                 F::Pat | F::Label => self.add_rule(cx), F::Token => self.save_token(cx), F::Host => self.add_host(cx),
@@ -560,8 +578,8 @@ impl gpui::Render for SettingsView {
             let tab_bar = div().flex().items_center().gap_1().px_5().border_b_1().border_color(p.border).children(tabs.iter().enumerate().map(|(i, t)| {
                 let on = self.stab as usize == i;
                 div().id(("stab", i)).px_3().py(px(8.0)).cursor_pointer().text_sm().font_weight(FontWeight::MEDIUM).text_color(if on { p.fg } else { p.muted }).border_b_2().border_color(if on { p.accent } else { gpui::transparent_black() }).hover(move |x| x.text_color(p.fg)).child(*t)
-                    .on_click(cx.listener(move |this, _, _, cx| { this.stab = i as u8; this.dd = None; this.msg = None; if i == 4 { this.presets = model::load_presets(); }
-                        if i == 6 { this.keys = model::load_keymap(this.settings.vim_keys).0; this.rebind = None; this.key_msg = None; } cx.notify(); }))
+                    .child(div().ml_1().text_xs().text_color(p.muted).child(format!("{}", i + 1)))
+                    .on_click(cx.listener(move |this, _, _, cx| { this.select_tab(i as u8); cx.notify(); }))
             }).collect::<Vec<_>>());
             let content: gpui::Div = match self.stab {
                 0 => div().flex().flex_col()
@@ -581,6 +599,7 @@ impl gpui::Render for SettingsView {
                     .child(row("UI font", "Used for labels, comments and panels. Takes effect immediately", ui_font_dd))
                     .child(row("Code font", "Used for diffs, filters and code blocks", code_font_dd))
                     .child(row("Code line height", "Row height in the diff, as a multiple of the default", line_dd))
+                    .child(row("Zoom only the code", "Ctrl + / Ctrl - / Ctrl + wheel resize the diff area only; side panels, bars and the filter row keep their size", sw("sw-zco", s.zoom_code_only, cx, |st| st.zoom_code_only = !st.zoom_code_only)))
                     .child(row("Font ligatures in code", "Draw combinations such as => and != as single glyphs when the font has them", sw("sw-lig", s.ligatures, cx, |st| st.ligatures = !st.ligatures)))
                     .child(section("Motion"))
                     .child(row("Reduce motion", "Show CI and agent activity as static icons instead of pulsing ones (also PERUSAL_REDUCED_MOTION=1)", sw("sw-rm", s.reduced_motion, cx, |st| st.reduced_motion = !st.reduced_motion)))

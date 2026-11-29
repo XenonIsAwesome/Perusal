@@ -32,12 +32,14 @@ pub struct FileStat {
     pub ai_flagged: bool,
     /// Changed lines when whitespace is ignored (`git diff -w`); equals `changed()` until computed.
     pub meaningful: u32,
+    /// Text of the changed lines (added and removed, without the +/- marks), joined by newlines. `None` until `load_content` ran.
+    pub content: Option<std::sync::Arc<str>>,
 }
 
 impl FileStat {
     pub fn new(path: &str, status: Status, additions: u32, deletions: u32) -> Self {
         FileStat { path: path.into(), old_path: None, status, additions, deletions, hunks: 1, size: 0, binary: false, symlink: false,
-            generated: is_noisy_path(path), viewed: false, comments: 0, unresolved: 0, ai_flagged: false, meaningful: additions + deletions }
+            generated: is_noisy_path(path), viewed: false, comments: 0, unresolved: 0, ai_flagged: false, meaningful: additions + deletions, content: None }
     }
     /// True when one side of a side-by-side view would be empty or a mere copy of the other: added and deleted files, and files
     /// that only gain lines or only lose lines. Those are shown in a single column.
@@ -117,6 +119,35 @@ pub fn index_range(repo: &Path, base: &str, head: &str) -> std::io::Result<Vec<F
     Ok(files)
 }
 
+/// Fills `FileStat::content` for every text file from one `git diff -U0` of `base...head`, so filters can search inside the changes.
+pub fn load_content(repo: &Path, base: &str, head: &str, files: &mut [FileStat]) -> std::io::Result<()> {
+    let o = Command::new("git").args(["-c", "core.quotepath=off", "diff", "--no-color", "-U0", "-M", &format!("{base}...{head}")]).current_dir(repo).output()?;
+    if !o.status.success() { return Err(std::io::Error::other(String::from_utf8_lossy(&o.stderr).to_string())); }
+    let mut map = parse_changed_text(&String::from_utf8_lossy(&o.stdout));
+    for f in files.iter_mut() { f.content = Some(map.remove(&f.path).unwrap_or_default().into()); }
+    Ok(())
+}
+
+/// Splits a unified patch into the changed lines of each file (new path; the old one for deleted files).
+pub fn parse_changed_text(patch: &str) -> std::collections::HashMap<String, String> {
+    let mut out: std::collections::HashMap<String, String> = Default::default();
+    let (mut path, mut in_hunk): (Option<String>, bool) = (None, false);
+    for line in patch.lines() {
+        if line.starts_with("diff --git ") { path = None; in_hunk = false; continue; }
+        if !in_hunk {
+            if let Some(p) = line.strip_prefix("+++ b/") { path = Some(p.into()); }
+            else if let Some(p) = line.strip_prefix("--- a/") { if path.is_none() { path = Some(p.into()); } }
+            else if line.starts_with("@@") { in_hunk = true; }
+            continue;
+        }
+        if line.starts_with("@@") { continue; }
+        if let (Some(p), Some(t)) = (&path, line.strip_prefix('+').or_else(|| line.strip_prefix('-'))) {
+            let e = out.entry(p.clone()).or_default(); e.push_str(t); e.push('\n');
+        }
+    }
+    out
+}
+
 /// Number of decimal digits in `n` (0 has one); sizes the line-number column.
 pub fn digits(n: u32) -> usize { n.max(1).ilog10() as usize + 1 }
 
@@ -132,6 +163,11 @@ mod tests {
         assert!(FileStat::new("a", Status::Modified, 0, 2).one_sided()); // only deletions
         assert!(!FileStat::new("a", Status::Modified, 3, 2).one_sided());
         assert!(!FileStat::new("a", Status::Renamed, 0, 0).one_sided());
+    }
+    #[test] fn changed_text_per_file() {
+        let patch = "diff --git a/x.rs b/x.rs\n--- a/x.rs\n+++ b/x.rs\n@@ -1 +1 @@\n-old line\n+new line\n@@ -9,0 +10 @@\n+--dashes\ndiff --git a/g.rs b/g.rs\ndeleted file mode 100644\n--- a/g.rs\n+++ /dev/null\n@@ -1 +0,0 @@\n-gone\n";
+        let m = parse_changed_text(patch);
+        assert_eq!(m["x.rs"], "old line\nnew line\n--dashes\n"); assert_eq!(m["g.rs"], "gone\n");
     }
     #[test] fn digit_counts() { assert_eq!((digits(0), digits(9), digits(10), digits(99_999), digits(100_000)), (1, 1, 2, 5, 6)); }
     use super::*;

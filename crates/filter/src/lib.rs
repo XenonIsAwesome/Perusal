@@ -57,8 +57,8 @@ enum Expr {
     Agg(usize, String, Vec<Expr>),
 }
 
-pub const FIELDS: [&str; 24] = ["name", "path", "extension", "ext", "language", "status", "binary", "generated", "additions", "deletions",
-    "net", "ratio", "hunks", "size", "viewed", "comments", "unresolved", "ai", "noisy", "added", "removed", "changed", "whitespace", "meaningful"];
+pub const FIELDS: [&str; 25] = ["name", "path", "extension", "ext", "language", "status", "binary", "generated", "additions", "deletions",
+    "net", "ratio", "hunks", "size", "viewed", "comments", "unresolved", "ai", "noisy", "added", "removed", "changed", "whitespace", "meaningful", "content"];
 pub const FUNCS: [&str; 7] = ["avg", "sum", "max", "min", "count", "top", "bottom"];
 
 struct Parser { t: Vec<Tok>, p: usize, aggs: usize, depth: usize }
@@ -148,6 +148,7 @@ fn field(name: &str, f: &FileStat) -> Val {
         "unresolved" => Val::Num(f.unresolved as f64), "ai" => Val::Bool(f.ai_flagged), "noisy" => Val::Bool(f.noisy()),
         "changed" => Val::Num(f.changed() as f64),
         "whitespace" => Val::Bool(f.ws_only()), "meaningful" => Val::Num(f.meaningful as f64),
+        "content" => Val::Str(f.content.as_deref().unwrap_or("").into()),
         _ => Val::Bool(false),
     }
 }
@@ -177,8 +178,9 @@ fn eval(e: &Expr, f: &FileStat, aggs: &[AggVal]) -> Val {
             if *op == "&&" { return Val::Bool(eval(a, f, aggs).truthy() && eval(b, f, aggs).truthy()); }
             if *op == "||" { return Val::Bool(eval(a, f, aggs).truthy() || eval(b, f, aggs).truthy()); }
             if *op == "~" {
-                let l = eval(a, f, aggs).text();
-                return Val::Bool(match &**b { Expr::Re(r) => r.is_match(&l), o => l.contains(&eval(o, f, aggs).text()) });
+                // `content` can be megabytes: search it in place instead of copying it into a value
+                let owned; let l: &str = if matches!(&**a, Expr::Field("content")) { f.content.as_deref().unwrap_or("") } else { owned = eval(a, f, aggs).text(); &owned };
+                return Val::Bool(match &**b { Expr::Re(r) => r.is_match(l), o => l.contains(&eval(o, f, aggs).text()) });
             }
             let (l, r) = (eval(a, f, aggs), eval(b, f, aggs));
             let both_num = matches!((&l, &r), (Val::Num(_), Val::Num(_)) | (Val::Bool(_), Val::Num(_)) | (Val::Num(_), Val::Bool(_)));
@@ -235,6 +237,9 @@ impl Compiled {
         vals
     }
 }
+
+/// True when the expression reads file text (the `content` field), so the caller loads it before filtering or sorting.
+pub fn uses_content(src: &str) -> bool { lex(src).map(|t| t.iter().any(|t| matches!(t, Tok::Id(i) if i == "content"))).unwrap_or(false) }
 
 /// Returns indexes of files matching the filter, in original order.
 pub fn filter(files: &[FileStat], src: &str) -> Result<Vec<usize>, String> {
@@ -306,6 +311,7 @@ fn field_doc(f: &str) -> &'static str {
         "ratio" => "balance of adds and removes, 0 to 0.5", "hunks" => "number of hunks", "size" => "file size in bytes",
         "viewed" => "marked as viewed", "comments" => "number of comments", "unresolved" => "unresolved threads", "ai" => "flagged by AI",
         "whitespace" => "only whitespace changed", "meaningful" => "lines changed ignoring whitespace",
+        "content" => "text of the added and removed lines: content ~ \"todo\" or content ~ /(?i)unwrap\\(/",
         _ => "",
     }
 }
@@ -400,6 +406,12 @@ mod tests {
     }
     #[test] fn whitespace_fields() { let mut f = files(); f[0].meaningful = 0; assert_eq!(filter(&f, "whitespace").unwrap(), vec![0]); assert_eq!(filter(&f, "meaningful == 0").unwrap(), vec![0]); }
     #[test] fn reference_lists_everything() { let r = reference(); assert!(FIELDS.iter().all(|f| r.contains(f)) && FUNCS.iter().all(|f| r.contains(f)) && r.contains("whitespace")); }
+    #[test] fn content_search() {
+        let mut f = files(); f[1].content = Some("let x = unwrap();\nTODO fix\n".into()); f[2].content = Some("nothing".into());
+        assert_eq!(filter(&f, "content ~ \"TODO\"").unwrap(), vec![1]); assert_eq!(filter(&f, "content ~ /(?i)todo|NOTH/").unwrap(), vec![1, 2]);
+        assert_eq!(filter(&f, "content ~ \"x\" && additions > 0 && !(content ~ \"zzz\")").unwrap(), vec![1]);
+        assert!(uses_content("a && content ~ \"x\"")); assert!(!uses_content("name ~ \"content\""));
+    }
     #[test] fn sorting() {
         let f = files(); let mut i: Vec<usize> = (0..4).collect();
         sort(&f, &mut i, "additions + deletions desc, name asc").unwrap(); assert_eq!(i, vec![3, 0, 1, 2]);
@@ -465,7 +477,7 @@ pub fn reference() -> String {
     for f in FIELDS { s.push_str(&format!("- {f}: {}\n", field_doc(f))); }
     s.push_str("Functions (aggregates over all files):\n");
     for f in FUNCS { s.push_str(&format!("- {f}: {}\n", func_doc(f))); }
-    s.push_str("Operators: && || ! == != < > <= >= + - * / % and `x ~ /regex/` (or `x ~ \"substring\"`). Booleans such as viewed or noisy can be used directly. Examples: `additions > 50 && !viewed`, `name ~ /test/`, `changed > avg(changed)`, `top(5, changed)`.\n");
+    s.push_str("Operators: && || ! == != < > <= >= + - * / % and `x ~ /regex/` (or `x ~ \"substring\"`). Booleans such as viewed or noisy can be used directly. `content` holds the text of the added and removed lines, so `content ~ \"TODO\"` or `content ~ /(?i)unwrap\\(/` finds files by what changed inside them. Examples: `additions > 50 && !viewed`, `name ~ /test/`, `changed > avg(changed)`, `top(5, changed)`.\n");
     s.push_str("Sorting: comma separated tiers, each an expression followed by asc or desc (default asc), e.g. `changed desc, path asc`.\n");
     s
 }
