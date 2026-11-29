@@ -14,6 +14,8 @@ pub struct ReviewVm {
     /// Order files as the directory tree shows them (folders first), so n/p follow the Files panel.
     pub dir_order: bool,
     pub exclude_noisy_from_progress: bool,
+    /// Per file path: (comments, unresolved threads) already on the host, counted next to local drafts.
+    pub remote_counts: std::collections::HashMap<String, (u32, u32)>,
     /// Hide files whose changes are whitespace only.
     pub hide_whitespace: bool,
     /// When set, only these paths (a commit or commit range) are listed.
@@ -35,7 +37,7 @@ impl ReviewVm {
     pub fn new(store: &Store, review: i64, mut files: Vec<FileStat>) -> Self {
         let viewed = store.viewed(review).unwrap_or_default();
         for f in &mut files { f.viewed = viewed.contains(&f.path); }
-        let mut vm = ReviewVm { review, files, filter: String::new(), sort: String::new(), grouping: false, rules: perusal_diff::rules::builtin_rules(), dir_order: false, exclude_noisy_from_progress: false, hide_whitespace: false,
+        let mut vm = ReviewVm { review, files, filter: String::new(), sort: String::new(), grouping: false, rules: perusal_diff::rules::builtin_rules(), dir_order: false, exclude_noisy_from_progress: false, remote_counts: Default::default(), hide_whitespace: false,
             commit_scope: None, visible: vec![], batches: vec![], cursor: 0, mark_on_next: false, history: vec![], manual: vec![] };
         let _ = vm.refresh(); vm
     }
@@ -70,12 +72,18 @@ impl ReviewVm {
         let old = std::mem::replace(&mut self.filter, f.into());
         self.refresh().inspect_err(|_| { self.filter = old; })
     }
+    /// Records the host's threads as `(file path, comments in the thread, resolved)`; the next `sync_review_state` counts them.
+    pub fn set_remote_threads(&mut self, threads: &[(String, usize, bool)]) {
+        self.remote_counts.clear();
+        for (path, n, resolved) in threads { let e = self.remote_counts.entry(path.clone()).or_default(); e.0 += *n as u32; if !resolved { e.1 += 1; } }
+    }
     /// Refreshes per-file comment counts and the AI flag from saved drafts, so filters like `ai` and `comments > 0` work.
     pub fn sync_review_state(&mut self, store: &Store) {
         let drafts = store.drafts(self.review).unwrap_or_default();
         for f in &mut self.files {
             let mine: Vec<_> = drafts.iter().filter(|d| d.file.as_deref() == Some(f.path.as_str())).collect();
-            f.comments = mine.len() as u32; f.ai_flagged = mine.iter().any(|d| d.ai);
+            let (rc, ru) = self.remote_counts.get(&f.path).copied().unwrap_or((0, 0));
+            f.comments = mine.len() as u32 + rc; f.unresolved = ru; f.ai_flagged = mine.iter().any(|d| d.ai);
         }
     }
     /// Makes `members` one batch (needs at least two). Files already in another manual group leave it.
@@ -200,6 +208,12 @@ mod tests {
     #[test] fn noisy_exclusion_and_commit_scope() {
         let (_s, mut vm) = setup(); vm.exclude_noisy_from_progress = true; assert_eq!(vm.progress().1, 4);
         vm.commit_scope = Some(["c/bar.rs".to_string()].into()); vm.refresh().unwrap(); assert_eq!(vm.batch_count(), 1);
+    }
+    #[test] fn host_threads_count_as_comments() {
+        let (s, mut vm) = setup();
+        vm.set_remote_threads(&[("c/bar.rs".into(), 3, false), ("c/bar.rs".into(), 1, true)]);
+        vm.sync_review_state(&s);
+        let f = vm.files.iter().find(|f| f.path == "c/bar.rs").unwrap(); assert_eq!((f.comments, f.unresolved), (4, 1));
     }
     #[test] fn quit_prompt_and_discard() {
         let (s, vm) = setup(); assert!(!vm.needs_quit_prompt(&s));

@@ -311,6 +311,11 @@ fn code_lines(text: &str, lang: &str, p: &Pal) -> Vec<Div> {
     }).collect()
 }
 
+thread_local! { static MD_ZOOM: std::cell::Cell<f32> = const { std::cell::Cell::new(1.0) }; }
+/// Zoom factor applied to absolute sizes (headings, code, line height) in the Markdown renderer; set around a draw, reset to 1.0 after.
+pub fn set_md_zoom(z: f32) { MD_ZOOM.with(|c| c.set(z)); }
+fn z(v: f32) -> f32 { v * MD_ZOOM.with(|c| c.get()) }
+
 /// Renders Markdown blocks. `original` is the code a ```suggestion block would replace (shown as a diff, like GitLab).
 pub fn markdown_view_ctx(blocks: &[perusal_app::markdown::Block], p: &Pal, mono: &SharedString, original: Option<&str>) -> Div {
     use perusal_app::markdown::Block;
@@ -318,12 +323,12 @@ pub fn markdown_view_ctx(blocks: &[perusal_app::markdown::Block], p: &Pal, mono:
     for b in blocks {
         col = col.child(match b {
             Block::Heading(l, spans) => {
-                let size = match l { 1 => 28.0, 2 => 22.0, 3 => 18.0, 4 => 16.0, _ => 14.0 };
+                let size = z(match l { 1 => 28.0, 2 => 22.0, 3 => 18.0, 4 => 16.0, _ => 14.0 });
                 div().pt_2().pb_1().when(*l <= 2, |d| d.border_b_1().border_color(p.border)).text_size(px(size)).font_weight(FontWeight::BOLD).child(inline(spans, p, mono))
             }
-            Block::Para(spans) => div().text_color(p.fg).line_height(px(22.0)).child(inline(spans, p, mono)),
+            Block::Para(spans) => div().text_color(p.fg).line_height(px(z(22.0))).child(inline(spans, p, mono)),
             Block::Code { lang, text } if lang.trim().starts_with("suggestion") => {
-                let mut body = div().flex().flex_col().py_1().font_family(mono.clone()).text_size(px(13.0));
+                let mut body = div().flex().flex_col().py_1().font_family(mono.clone()).text_size(px(z(13.0)));
                 match original {
                     Some(o) => {
                         let (o, n) = (format!("{}\n", o.trim_end_matches('\n')), format!("{}\n", text));
@@ -340,7 +345,7 @@ pub fn markdown_view_ctx(blocks: &[perusal_app::markdown::Block], p: &Pal, mono:
                     .child(div().flex().items_center().gap_2().px_3().py(px(4.0)).bg(p.surface).border_b_1().border_color(p.border).text_xs().font_weight(FontWeight::SEMIBOLD).text_color(p.muted).child(icon(crate::icons::LIGHTBULB, 15.0, p.warn)).child("Suggested change"))
                     .child(body)
             }
-            Block::Code { lang, text } => div().flex().flex_col().p_3().rounded_md().border_1().border_color(p.border).bg(p.surface).font_family(mono.clone()).text_size(px(13.0)).overflow_hidden()
+            Block::Code { lang, text } => div().flex().flex_col().p_3().rounded_md().border_1().border_color(p.border).bg(p.surface).font_family(mono.clone()).text_size(px(z(13.0))).overflow_hidden()
                 .children(code_lines(text, fence_language(lang), p)),
             Block::List { ordered, start, items } => div().flex().flex_col().gap_1().pl_4().children(items.iter().enumerate().map(|(i, it)| {
                 div().flex().gap_2().child(div().w(px(22.0)).flex_none().text_color(p.muted).text_right().child(if *ordered { format!("{}.", start + i as u64) } else { "•".to_string() }))
@@ -359,7 +364,7 @@ pub fn markdown_view_ctx(blocks: &[perusal_app::markdown::Block], p: &Pal, mono:
                 let mut hl: Vec<(std::ops::Range<usize>, gpui::HighlightStyle)> = runs.iter().map(|(r, c)| (r.clone(), gpui::HighlightStyle { color: Some(p.syntax(*c)), ..Default::default() })).collect();
                 if find_active() { let extra = find_runs(text); if !extra.is_empty() { hl = gpui::combine_highlights(hl, extra).collect(); } }
                 if *change == Change::Removed { hl = gpui::combine_highlights(hl, [(0..text.len(), gpui::HighlightStyle { strikethrough: Some(gpui::StrikethroughStyle { thickness: px(1.0), color: None }), ..Default::default() })]).collect(); }
-                div().px_3().bg(match change { Change::Added => p.added, Change::Removed => p.removed, _ => p.surface }).border_l_1().border_r_1().border_color(p.border).font_family(mono.clone()).text_size(px(13.0)).whitespace_nowrap().overflow_hidden()
+                div().px_3().bg(match change { Change::Added => p.added, Change::Removed => p.removed, _ => p.surface }).border_l_1().border_r_1().border_color(p.border).font_family(mono.clone()).text_size(px(z(13.0))).whitespace_nowrap().overflow_hidden()
                     .when(*first, |d| d.border_t_1().rounded_t_md().pt_2()).when(*last, |d| d.border_b_1().rounded_b_md().pb_2())
                     .child(gpui::StyledText::new(if text.is_empty() { " ".to_string() } else { text.clone() }).with_highlights(hl))
             }
@@ -412,7 +417,7 @@ fn inline(spans: &[perusal_app::markdown::Span], p: &Pal, mono: &SharedString) -
         if s.code {
             n += 1;
             let url = s.link.clone();
-            let el = div().id(("md-code", n)).px(px(5.0)).mx(px(1.0)).rounded(px(4.0)).bg(change_bg(s.change, p).unwrap_or(p.hover)).font_family(mono.clone()).text_size(px(13.0)).text_color(if url.is_some() { p.accent } else { p.fg }).whitespace_nowrap().child(match clip_runs(&hl, span_start, s.text.len()) { r if r.is_empty() => div().child(s.text.clone()), r => div().child(gpui::StyledText::new(s.text.clone()).with_highlights(r)) });
+            let el = div().id(("md-code", n)).px(px(5.0)).mx(px(1.0)).rounded(px(4.0)).bg(change_bg(s.change, p).unwrap_or(p.hover)).font_family(mono.clone()).text_size(px(z(13.0))).text_color(if url.is_some() { p.accent } else { p.fg }).whitespace_nowrap().child(match clip_runs(&hl, span_start, s.text.len()) { r if r.is_empty() => div().child(s.text.clone()), r => div().child(gpui::StyledText::new(s.text.clone()).with_highlights(r)) });
             row = row.child(match url { Some(u) => el.cursor_pointer().on_click(move |_, _, cx| cx.open_url(&u)).into_any_element(), None => el.into_any_element() });
             continue;
         }
