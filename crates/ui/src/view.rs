@@ -734,7 +734,11 @@ impl View {
         if ci != self.ci { self.ci = ci.clone(); cx.emit(ViewEvent::Ci(ci)); }
         self.snap = now; self.info = Some(s.info.clone());
         if s.me.is_some() { self.me = s.me.clone(); }
-        if s.threads != self.threads { self.threads = s.threads; self.rebuild_rows(); } else { self.threads = s.threads; }
+        if s.threads != self.threads {
+            self.threads = s.threads;
+            let counts: Vec<(String, usize, bool)> = self.threads.iter().filter_map(|t| Some((t.path.clone()?, t.comments.len(), t.resolved))).collect();
+            self.m.vm.set_remote_threads(&counts); self.resync();
+        } else { self.threads = s.threads; }
         self.refresh_likes(false, cx);
     }
     fn ci_url(&self) -> Option<String> { let w = self.m.web_url.clone()?; Some(perusal_providers::ci_page(&self.m.mr.as_ref()?.kind, &w)) }
@@ -1409,9 +1413,9 @@ impl View {
                 let (bg, bar) = match lb.change { Change::Added => (p.added, p.success), Change::Removed => (p.removed, p.danger), Change::Modified => (gpui::transparent_black(), p.warn), Change::None => (gpui::transparent_black(), gpui::transparent_black()) };
                 // table rows and code lines stack into one box, so they carry no padding or row tint of their own
                 let tight = matches!(lb.block, Block::CodeLine { .. } | Block::Table { .. });
-                div().id(ix).w_full().px_6().py(px(if tight { 0.0 } else { 3.0 })).border_l_4().border_color(bar).font_family(self.fonts.ui.clone()).text_size(px(14.0))
+                div().id(ix).w_full().px_6().py(px(if tight { 0.0 } else { 3.0 })).border_l_4().border_color(bar).font_family(self.fonts.ui.clone()).text_size(px(14.0 * self.zoom))
                     .bg(if selected { p.accent.opacity(0.14) } else if tight { gpui::transparent_black() } else { bg })
-                    .child(kit::markdown_view_find(std::slice::from_ref(&lb.block), &p, &mono, &self.find_query(), self.md_block_current(ix)))
+                    .child({ kit::set_md_zoom(self.zoom); let el = kit::markdown_view_find(std::slice::from_ref(&lb.block), &p, &mono, &self.find_query(), self.md_block_current(ix)); kit::set_md_zoom(1.0); el })
             }
             RowKind::Uni(rl) => {
                 let l = &rl.line;
@@ -1966,7 +1970,7 @@ impl View {
                 .children(ctx.map(|c| div().flex().items_center().gap_2().px_2().py(px(3.0)).rounded_md().bg(p.accent.opacity(0.1)).child(icon(ic::CODE, 15.0, p.accent)).child(div().flex_1().min_w_0().truncate().text_xs().font_family(self.fonts.mono.clone()).child(c))
                     .child(icon_btn("ctx-x", ic::CLOSE, "Remove this context", Btn::Ghost, &p).on_click(cx.listener(|this, _, _, cx| { this.ai_ctx = None; cx.stop_propagation(); cx.notify(); })))))
                 .child(div().flex().items_center().gap_2()
-                    .child(self.winp(Fid::Ask, div().id("ask-box").flex_1().min_w_0().flex().items_center().px_3().py(px(6.0)).rounded_md().border_1().border_color(if focused { p.accent } else { p.border }).bg(p.bg).min_h(px(32.0)).child(input_text(&self.ask, focused, "Ask about the selection…", &p, false, 1)), cx))
+                    .child(self.winp(Fid::Ask, div().id("ask-box").flex_1().min_w_0().flex().items_center().px_3().py(px(6.0)).rounded_md().border_1().border_color(if focused { p.accent } else { p.border }).bg(p.bg).min_h(px(32.0)).child(input_text(&self.ask, focused, if self.ai_ctx.is_some() { "Ask about the selection…" } else { "Ask about this merge request…" }, &p, false, 1)), cx))
                     .child(if busy { icon_btn("ask-send", ic::STOP, "Stop the agent", Btn::Secondary, &p).on_click(cx.listener(|this, _, _, cx| { this.stop_ai(); cx.notify(); })) }
                         else { icon_btn("ask-send", ic::SEND, "Send (Enter)", Btn::Primary, &p).on_click(cx.listener(|this, _, _, cx| { let q = this.ask.f.text.trim().to_string(); if !q.is_empty() { this.ask.f.clear(); this.start_ai(Job::Chat, q, cx); } cx.notify(); })) }))
                 .child(div().id("ask-ctx").text_xs().text_color(p.accent).cursor_pointer().child("Use the current selection as context").on_click(cx.listener(|this, _, _, cx| { this.ai_ctx = this.selection(); cx.notify(); }))))
