@@ -341,3 +341,24 @@ fn sub(v: Verdict) -> Submission { Submission { head_sha: "abc".into(), summary:
     Mock::given(method("GET")).and(path(format!("{b}/notes/6/award_emoji"))).respond_with(ResponseTemplate::new(200).set_body_json(json!([]))).mount(&g).await;
     let got = gl(&g).my_reactions(&glref(), &["5".into(), "6".into()], "thumbsup").await.unwrap(); assert_eq!(got, vec!["5".to_string()]);
 }
+#[test] fn gitlab_multiline_range_ends_carry_both_line_numbers() {
+    use perusal_providers::gitlab::gitlab_position;
+    let some = |s: &str| Some(s.to_string());
+    for old_side in [false, true] {
+        let c = InlineComment { path: "a.rs".into(), start_line: 2, end_line: 4, body: "x".into(), start_old: 2, end_old: 3, old_side };
+        let p = gitlab_position(&c, &some("B"), "H", &some("S"));
+        for end in ["start", "end"] {
+            let e = p["position"]["line_range"][end].as_object().unwrap();
+            // GitLab's JSON schema wants both keys, null for the side the line is not on
+            assert!(e.contains_key("old_line") && e.contains_key("new_line") && e.contains_key("line_code") && e.contains_key("type"));
+            assert_eq!(e[if old_side { "new_line" } else { "old_line" }], serde_json::Value::Null);
+        }
+    }
+}
+#[tokio::test] async fn github_multiline_comment_sends_start_and_end() {
+    let s = MockServer::start().await;
+    Mock::given(method("POST")).and(path("/repos/o/r/pulls/3/reviews")).and(body_partial_json(json!({"comments":[{"path":"a.rs","start_line":2,"line":4,"start_side":"RIGHT","side":"RIGHT"}]})))
+        .respond_with(ResponseTemplate::new(200).set_body_json(json!({}))).expect(1).mount(&s).await;
+    let c = InlineComment { path: "a.rs".into(), start_line: 2, end_line: 4, body: "x".into(), start_old: 2, end_old: 3, old_side: false };
+    gh(&s).submit(&ghref(), &Submission { head_sha: "abc".into(), summary: String::new(), verdict: Verdict::Comment, comments: vec![c], general: vec![] }).await.unwrap();
+}
