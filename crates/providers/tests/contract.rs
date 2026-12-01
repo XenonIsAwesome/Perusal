@@ -62,7 +62,7 @@ fn sub(v: Verdict) -> Submission { Submission { head_sha: "abc".into(), summary:
     assert_eq!((pos["base_sha"].as_str(), pos["start_sha"].as_str(), pos["head_sha"].as_str(), pos["position_type"].as_str()), (Some("BASE"), Some("START"), Some("HEAD"), Some("text")));
     assert!(pos["new_line"].as_u64().is_some() && pos["old_path"].as_str().is_some());
     // a multi-line selection (lines 2-4) is sent as a range, not just its last line
-    assert_eq!((pos["new_line"].as_u64(), pos["line_range"]["start"]["new_line"].as_u64(), pos["line_range"]["end"]["new_line"].as_u64()), (Some(4), Some(2), Some(4)));
+    assert_eq!((pos["new_line"].as_u64(), pos["line_range"]["start"]["line_code"].as_str().map(|_| 2), pos["line_range"]["end"]["line_code"].as_str().map(|_| 4)), (Some(4), Some(2), Some(4)));
     assert!(pos["line_range"]["start"]["line_code"].as_str().unwrap().ends_with("_2_2") && pos["line_range"]["end"]["line_code"].as_str().unwrap().ends_with("_3_4"));
 }
 #[tokio::test] async fn gitlab_failed_submit_leaves_nothing_half_posted() {
@@ -341,7 +341,7 @@ fn sub(v: Verdict) -> Submission { Submission { head_sha: "abc".into(), summary:
     Mock::given(method("GET")).and(path(format!("{b}/notes/6/award_emoji"))).respond_with(ResponseTemplate::new(200).set_body_json(json!([]))).mount(&g).await;
     let got = gl(&g).my_reactions(&glref(), &["5".into(), "6".into()], "thumbsup").await.unwrap(); assert_eq!(got, vec!["5".to_string()]);
 }
-#[test] fn gitlab_multiline_range_ends_carry_both_line_numbers() {
+#[test] fn gitlab_multiline_range_ends_carry_only_line_code_and_type() {
     use perusal_providers::gitlab::gitlab_position;
     let some = |s: &str| Some(s.to_string());
     for old_side in [false, true] {
@@ -349,9 +349,8 @@ fn sub(v: Verdict) -> Submission { Submission { head_sha: "abc".into(), summary:
         let p = gitlab_position(&c, &some("B"), "H", &some("S"));
         for end in ["start", "end"] {
             let e = p["position"]["line_range"][end].as_object().unwrap();
-            // GitLab's JSON schema wants both keys, null for the side the line is not on
-            assert!(e.contains_key("old_line") && e.contains_key("new_line") && e.contains_key("line_code") && e.contains_key("type"));
-            assert_eq!(e[if old_side { "new_line" } else { "old_line" }], serde_json::Value::Null);
+            // extra keys make GitLab 16.x answer "position: must be a valid json schema"
+            assert_eq!(e.keys().map(|k| k.as_str()).collect::<std::collections::BTreeSet<_>>(), ["line_code", "type"].into_iter().collect());
         }
     }
 }

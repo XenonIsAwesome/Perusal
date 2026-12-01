@@ -46,9 +46,9 @@ pub fn gitlab_position(c: &InlineComment, base_sha: &Option<String>, head: &str,
     pos[if c.old_side { "old_line" } else { "new_line" }] = json!(c.end_line);
     if c.start_line < c.end_line {
         let hash = sha1_smol::Sha1::from(c.path.as_bytes()).digest().to_string();
-        // GitLab validates `line_range` against a JSON schema and its own clients always send both numbers (null for the absent side);
-        // a missing key is rejected with `position: must be a valid json schema`.
-        let end = |l: u32, o: u32| if c.old_side { json!({"line_code": format!("{hash}_{l}_0"), "type": "old", "old_line": l, "new_line": Value::Null}) } else { json!({"line_code": format!("{hash}_{o}_{l}"), "type": "new", "old_line": Value::Null, "new_line": l}) };
+        // Only `line_code` and `type` per endpoint: GitLab derives the line numbers from the code, and some versions (seen on 16.11)
+        // reject the endpoint with `position: must be a valid json schema` when `old_line`/`new_line` are included.
+        let end = |l: u32, o: u32| if c.old_side { json!({"line_code": format!("{hash}_{l}_0"), "type": "old"}) } else { json!({"line_code": format!("{hash}_{o}_{l}"), "type": "new"}) };
         pos["line_range"] = json!({"start": end(c.start_line, c.start_old), "end": end(c.end_line, c.end_old)});
     }
     json!({"note": c.body, "position": pos})
