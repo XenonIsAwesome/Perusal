@@ -85,7 +85,7 @@ jobs:
           if [ -f extension/dist/perusal-chromium.crx ]; then cp extension/dist/perusal-chromium.crx "dist/perusal-extension-chromium-${V}.crx"; fi
           if [ -n "$WEB_EXT_API_KEY" ]; then
             # AMO rejects a version it already has (re-run, or v1.2.3 after v1.2.3-rc.1): warn instead of failing the release
-            if npx --yes web-ext sign --source-dir extension/dist/firefox --artifacts-dir extension/dist/signed --channel unlisted && cp extension/dist/signed/*.xpi "dist/perusal-extension-firefox-${V}.xpi"; then :
+            if npx --yes web-ext@8.3.0 sign --source-dir extension/dist/firefox --artifacts-dir extension/dist/signed --channel unlisted && cp extension/dist/signed/*.xpi "dist/perusal-extension-firefox-${V}.xpi"; then :
             else echo "::warning::Firefox signing failed (duplicate version?): only the unsigned zip is published"; echo "### Firefox signing failed, release has no signed .xpi" >> "$GITHUB_STEP_SUMMARY"; fi
           else
             echo "AMO_JWT_ISSUER/AMO_JWT_SECRET not set: Firefox extension is unsigned"

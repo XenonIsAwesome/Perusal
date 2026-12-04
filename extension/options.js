@@ -1,6 +1,7 @@
 const $ = (id) => document.getElementById(id);
 const originOf = (host) => "https://" + host + "/*";
-const normHost = (s) => { s = s.trim().toLowerCase().replace(/^https?:\/\//, "").replace(/\/.*$/, ""); return /^[a-z0-9.-]+(:\d+)?$/.test(s) ? s : null; };
+// Sites are keyed by host name without the port (that is what pages match on and what match patterns accept); the origin covers every port.
+const normHost = (s) => { s = s.trim().toLowerCase().replace(/^https?:\/\//, "").replace(/\/.*$/, "").replace(/:\d+$/, ""); return /^[a-z0-9.-]+$/.test(s) ? s : null; };
 const KINDS = [["auto", "Auto-detect"], ["github", "GitHub"], ["gitlab", "GitLab"]];
 
 async function save(sites) { await chrome.storage.sync.set({ sites }); await render(); }
@@ -26,8 +27,11 @@ async function render() {
       const next = normHost(prompt("Host name", host) || ""); if (!next || next === host) return;
       const asked = chrome.permissions.request({ origins: [originOf(next)] }); // first, still inside the click
       const s = {}; for (const [h, k] of Object.entries(sites)) s[h === host ? next : h] = k;
-      try { await Promise.all([asked, chrome.storage.sync.set({ sites: s })]); } catch (e) { alert("Could not enable " + next + ": " + e.message); }
-      if (!DEFAULT_SITES[host]) await chrome.permissions.remove({ origins: [originOf(host)] }).catch(() => {});
+      try {
+        await Promise.all([asked, chrome.storage.sync.set({ sites: s })]);
+        // only drop the old permission once the new name is stored
+        if (!DEFAULT_SITES[host]) await chrome.permissions.remove({ origins: [originOf(host)] }).catch(() => {});
+      } catch (e) { alert("Could not rename to " + next + ": " + e.message); }
       render();
     });
     actions.appendChild(rename);
