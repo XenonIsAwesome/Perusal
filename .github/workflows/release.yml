@@ -63,6 +63,8 @@ jobs:
           # Optional: with these set, the Firefox extension is signed by Mozilla (unlisted) so it installs in release Firefox.
           WEB_EXT_API_KEY: ${{ secrets.AMO_JWT_ISSUER }}
           WEB_EXT_API_SECRET: ${{ secrets.AMO_JWT_SECRET }}
+          # Optional: PEM private key for a signed Chromium .crx (generate once with `openssl genrsa 2048`, never change it).
+          CRX_PRIVATE_KEY: ${{ secrets.CRX_PRIVATE_KEY }}
         run: |
           V='${{ steps.v.outputs.version }}'
           mkdir -p dist
@@ -70,6 +72,7 @@ jobs:
           bash packaging/build-rpm.sh
           bash packaging/build-appimage.sh
           bash packaging/build-flatpak.sh
+          if [ -n "$CRX_PRIVATE_KEY" ]; then printf '%s\n' "$CRX_PRIVATE_KEY" > /tmp/crx-key.pem; export PERUSAL_CRX_KEY=/tmp/crx-key.pem; fi
           bash extension/build.sh
 
           cp target/perusal_*_amd64.deb dist/
@@ -78,6 +81,7 @@ jobs:
           cp target/perusal.flatpak "dist/perusal-${V}.flatpak"
           cp extension/dist/perusal-chromium.zip "dist/perusal-extension-chromium-${V}.zip"
           cp extension/dist/perusal-firefox.zip "dist/perusal-extension-firefox-unsigned-${V}.zip"
+          if [ -f extension/dist/perusal-chromium.crx ]; then cp extension/dist/perusal-chromium.crx "dist/perusal-extension-chromium-${V}.crx"; fi
           if [ -n "$WEB_EXT_API_KEY" ]; then
             npx --yes web-ext sign --source-dir extension/dist/firefox --artifacts-dir extension/dist/signed --channel unlisted
             cp extension/dist/signed/*.xpi "dist/perusal-extension-firefox-${V}.xpi"
