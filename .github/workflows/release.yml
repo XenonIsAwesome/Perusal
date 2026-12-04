@@ -71,14 +71,15 @@ jobs:
           bash packaging/build-deb.sh
           bash packaging/build-rpm.sh
           bash packaging/build-appimage.sh
-          bash packaging/build-flatpak.sh
+          # Flathub outages must not block the release: skip the Flatpak (with a warning) if it still fails after the retries.
+          bash packaging/build-flatpak.sh || echo "::warning::Flatpak build failed (Flathub unavailable?); this release has no .flatpak"
           if [ -n "$CRX_PRIVATE_KEY" ]; then printf '%s\n' "$CRX_PRIVATE_KEY" > /tmp/crx-key.pem; export PERUSAL_CRX_KEY=/tmp/crx-key.pem; fi
           bash extension/build.sh
 
           cp target/perusal_*_amd64.deb dist/
           cp target/*.rpm dist/
           cp target/Perusal-x86_64.AppImage "dist/Perusal-${V}-x86_64.AppImage"
-          cp target/perusal.flatpak "dist/perusal-${V}.flatpak"
+          if [ -f target/perusal.flatpak ]; then cp target/perusal.flatpak "dist/perusal-${V}.flatpak"; fi
           cp extension/dist/perusal-chromium.zip "dist/perusal-extension-chromium-${V}.zip"
           cp extension/dist/perusal-firefox.zip "dist/perusal-extension-firefox-unsigned-${V}.zip"
           if [ -f extension/dist/perusal-chromium.crx ]; then cp extension/dist/perusal-chromium.crx "dist/perusal-extension-chromium-${V}.crx"; fi
