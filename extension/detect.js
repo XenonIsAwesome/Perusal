@@ -22,8 +22,11 @@ function guessKind(urlStr, info) {
   const p = u.pathname.replace(/\/+$/, "");
   if (GL_PATH.test(p) || /\/-\/(issues|tree|blob|pipelines|commits|merge_requests)(\/|$)/.test(p)) return "gitlab";
   if (GH_PATH.test(p)) return "github";
-  if (/gitlab/i.test(info.ogSiteName || "") || /gitlab/i.test(info.generator || "") || /gitlab/i.test(info.description || "") || /^[a-z_]+:[a-z_:]+$/.test(info.bodyDataPage || "")) return "gitlab";
-  if (info.hasGithubMeta || /github/i.test(info.ogSiteName || "")) return "github";
+  // Strong markers first; the free-text description comes last because a GitHub repo about GitLab mentions it too.
+  if (info.hasGithubMeta) return "github";
+  if (/gitlab/i.test(info.ogSiteName || "") || /gitlab/i.test(info.generator || "") || /^[a-z_]+:[a-z_:]+$/.test(info.bodyDataPage || "")) return "gitlab";
+  if (/github/i.test(info.ogSiteName || "")) return "github";
+  if (/gitlab/i.test(info.description || "")) return "gitlab";
   if (/gitlab/i.test(u.hostname)) return "gitlab";
   if (/github|(^|[.-])ghe([.-]|$)/i.test(u.hostname)) return "github";
   return null;

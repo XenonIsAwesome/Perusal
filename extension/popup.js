@@ -25,10 +25,13 @@ const el = (tag, text, cls) => { const e = document.createElement(tag); if (text
   sel.value = guess || "auto";
   const add = el("button", "Enable here", "primary");
   add.addEventListener("click", async () => {
-    // Save first: the permission prompt can close this popup, the background script finishes the job.
-    const s = await loadSites(); s[u.hostname] = sel.value; await chrome.storage.sync.set({ sites: s });
-    await chrome.permissions.request({ origins: ["https://" + u.hostname + "/*"] }).catch(() => {});
-    window.close();
+    // permissions.request must start synchronously in the click (Firefox); the save runs next to it, and the
+    // background script finishes the job even if the permission prompt closes this popup.
+    const asked = chrome.permissions.request({ origins: ["https://" + u.hostname + "/*"] });
+    const kind = sel.value;
+    const saved = loadSites().then((s) => { s[u.hostname] = kind; return chrome.storage.sync.set({ sites: s }); });
+    try { const [granted] = await Promise.all([asked, saved]); if (granted) return window.close(); say(el("p", "Permission was not granted, so the button will not show on " + u.hostname + ". Use All sites to grant it later.")); }
+    catch (e) { say(el("p", "Could not enable " + u.hostname + ": " + e.message)); }
   });
   row.append(sel, add); box.appendChild(row); box.appendChild(el("p", "Wrong guess? Change the type before enabling, or edit it later in All sites.", "note"));
   say(box);

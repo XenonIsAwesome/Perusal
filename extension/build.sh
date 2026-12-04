@@ -17,8 +17,9 @@ if [ -n "${PERUSAL_CRX_KEY:-}" ]; then
   chrome=$(command -v google-chrome chromium chromium-browser 2>/dev/null | head -1 || true)
   if [ -n "$chrome" ]; then
     rm -rf dist/crx && cp -r dist/chromium dist/crx
-    "$chrome" --headless=new --no-sandbox --pack-extension="$PWD/dist/crx" --pack-extension-key="$PERUSAL_CRX_KEY" >/dev/null 2>&1 || true
-    [ -f dist/crx.crx ] && mv dist/crx.crx dist/perusal-chromium.crx
+    "$chrome" --headless=new --no-sandbox --pack-extension="$PWD/dist/crx" --pack-extension-key="$PERUSAL_CRX_KEY" > dist/pack.log 2>&1 || true
+    if [ -f dist/crx.crx ]; then mv dist/crx.crx dist/perusal-chromium.crx
+    else echo "::warning::packing the Chromium .crx failed, no .crx built"; cat dist/pack.log; fi
   else echo "no Chrome/Chromium found: skipping .crx"; fi
 fi
 echo "built: $(ls dist/*.zip dist/*.xpi dist/*.crx 2>/dev/null | tr '\n' ' ')"

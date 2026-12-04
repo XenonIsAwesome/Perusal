@@ -2,7 +2,7 @@
 if (typeof importScripts === "function") importScripts("detect.js");
 const SCRIPT_ID = "perusal-sites";
 
-async function syncScripts() {
+async function doSync() {
   const sites = await loadSites();
   const matches = [];
   for (const host of Object.keys(sites)) {
@@ -10,8 +10,17 @@ async function syncScripts() {
     const origin = "https://" + host + "/*";
     if (await chrome.permissions.contains({ origins: [origin] })) matches.push(origin);
   }
-  try { await chrome.scripting.unregisterContentScripts({ ids: [SCRIPT_ID] }); } catch { /* not registered yet */ }
-  if (matches.length) await chrome.scripting.registerContentScripts([{ id: SCRIPT_ID, matches, js: ["detect.js", "content.js"], runAt: "document_idle", persistAcrossSessions: true }]);
+  const existing = await chrome.scripting.getRegisteredContentScripts({ ids: [SCRIPT_ID] });
+  if (!matches.length) { if (existing.length) await chrome.scripting.unregisterContentScripts({ ids: [SCRIPT_ID] }); return; }
+  const script = { id: SCRIPT_ID, matches, js: ["detect.js", "content.js"], runAt: "document_idle", persistAcrossSessions: true };
+  if (existing.length) await chrome.scripting.updateContentScripts([script]); else await chrome.scripting.registerContentScripts([script]);
+}
+
+// Storage and permission events arrive back to back: run the syncs one after another so they cannot interleave.
+let chain = Promise.resolve();
+function syncScripts() {
+  chain = chain.then(doSync).catch((e) => console.error("perusal: syncing content scripts failed", e));
+  return chain;
 }
 
 chrome.runtime.onInstalled.addListener(syncScripts);

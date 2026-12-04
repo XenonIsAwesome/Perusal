@@ -24,9 +24,11 @@ async function render() {
     const rename = document.createElement("button"); rename.textContent = "Edit"; rename.title = "Change the host name";
     rename.addEventListener("click", async () => {
       const next = normHost(prompt("Host name", host) || ""); if (!next || next === host) return;
+      const asked = chrome.permissions.request({ origins: [originOf(next)] }); // first, still inside the click
       const s = {}; for (const [h, k] of Object.entries(sites)) s[h === host ? next : h] = k;
-      await save(s); if (!DEFAULT_SITES[host]) await chrome.permissions.remove({ origins: [originOf(host)] }).catch(() => {});
-      await chrome.permissions.request({ origins: [originOf(next)] }).catch(() => {}); render();
+      try { await Promise.all([asked, chrome.storage.sync.set({ sites: s })]); } catch (e) { alert("Could not enable " + next + ": " + e.message); }
+      if (!DEFAULT_SITES[host]) await chrome.permissions.remove({ origins: [originOf(host)] }).catch(() => {});
+      render();
     });
     actions.appendChild(rename);
     const del = document.createElement("button"); del.className = "danger"; del.textContent = "Remove";
@@ -43,11 +45,16 @@ $("f").addEventListener("submit", async (e) => {
   e.preventDefault();
   const host = normHost($("host").value); if (!host) { $("host").setCustomValidity("Enter a host name like git.example.com"); $("host").reportValidity(); return; }
   $("host").setCustomValidity("");
-  const sites = await loadSites(); sites[host] = $("kind").value;
-  await chrome.storage.sync.set({ sites });
-  await chrome.permissions.request({ origins: [originOf(host)] }).catch(() => {});
+  const asked = chrome.permissions.request({ origins: [originOf(host)] }); // first, still inside the submit (Firefox needs that)
+  const kind = $("kind").value;
+  try {
+    const saved = loadSites().then((sites) => { sites[host] = kind; return chrome.storage.sync.set({ sites }); });
+    const [granted] = await Promise.all([asked, saved]);
+    if (!granted) alert("Saved " + host + ", but the permission was not granted: the button will not show until you press Grant.");
+  } catch (err) { alert("Could not add " + host + ": " + err.message); }
   $("host").value = ""; render();
 });
+
 async function renderCorners() {
   const cur = await loadCorner(); const box = $("corners"); box.textContent = "";
   for (const c of CORNERS) {
