@@ -1,10 +1,15 @@
 <!doctype html><meta charset="utf-8"><title>Perusal settings</title><link rel="stylesheet" href="ui.css">
-<style>main{max-width:680px;margin:0 auto;padding:32px 20px}</style>
+<style>main{max-width:680px;margin:0 auto;padding:32px 20px}.corners{display:grid;grid-template-columns:repeat(2,1fr);gap:8px;padding:12px 14px;max-width:320px}
+.corners button{height:56px;position:relative}.corners button.on{border-color:var(--accent);box-shadow:0 0 0 2px var(--accent) inset}
+.corners i{position:absolute;width:14px;height:8px;border-radius:4px;background:var(--accent)}</style>
 <main>
 <header><img src="icons/icon-128.png" alt=""><div><h1>Perusal</h1><div class="note" style="margin:0">Open pull requests and merge requests in the desktop app</div></div></header>
 <h2>Sites</h2>
 <p>The button appears on these sites. <b>Auto</b> works out GitHub or GitLab from the page; pick a type to override a wrong guess.</p>
 <div class="card" id="list"></div>
+<h2>Button position</h2>
+<p>Which corner of the page the Open in Perusal button sits in.</p>
+<div class="card"><div class="corners" id="corners"></div></div>
 <h2>Add a self-hosted site</h2>
 <div class="card"><form class="add" id="f"><input id="host" placeholder="git.example.com" required autocomplete="off" spellcheck="false">
 <select id="kind"><option value="auto">Auto-detect</option><option value="github">GitHub Enterprise</option><option value="gitlab">GitLab</option></select>

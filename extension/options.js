@@ -48,4 +48,13 @@ $("f").addEventListener("submit", async (e) => {
   await chrome.permissions.request({ origins: [originOf(host)] }).catch(() => {});
   $("host").value = ""; render();
 });
-render();
+async function renderCorners() {
+  const cur = await loadCorner(); const box = $("corners"); box.textContent = "";
+  for (const c of CORNERS) {
+    const b = document.createElement("button"); b.className = cur === c ? "on" : ""; b.title = c.replace("-", " ");
+    const dot = document.createElement("i"); const [v, h] = c.split("-"); dot.style[v] = "8px"; dot.style[h] = "8px"; b.appendChild(dot);
+    b.addEventListener("click", async () => { await chrome.storage.sync.set({ corner: c }); renderCorners(); });
+    box.appendChild(b);
+  }
+}
+render(); renderCorners();

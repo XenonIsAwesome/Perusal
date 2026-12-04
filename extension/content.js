@@ -4,7 +4,9 @@
   // Shadow root: the page's own CSS cannot restyle the button. The lens echoes the app icon (assets/perusal.svg).
   const host = document.createElement("div");
   host.id = "perusal-open";
-  host.style.cssText = "position:fixed;right:20px;bottom:20px;z-index:2147483646";
+  const place = (corner) => { host.style.cssText = "position:fixed;z-index:2147483646;" + cornerCss(corner); };
+  place(await loadCorner());
+  chrome.storage.onChanged.addListener((ch, area) => { if (area === "sync" && ch.corner) place(ch.corner.newValue); });
   const root = host.attachShadow({ mode: "open" });
   root.innerHTML = `<style>
     a{position:relative;display:inline-flex;align-items:center;height:36px;padding:0 16px 0 52px;border-radius:18px;

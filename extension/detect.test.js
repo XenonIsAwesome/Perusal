@@ -20,4 +20,7 @@ assert.strictEqual(guessKind("https://gitlab.corp/"), "gitlab");
 assert.strictEqual(guessKind("https://github.corp/"), "github");
 assert.strictEqual(guessKind("https://x.corp/"), null);
 assert.strictEqual(guessKind("nope"), null);
+const { cornerCss } = require("./detect.js");
+assert.strictEqual(cornerCss("top-left"), "top:20px;left:20px;");
+assert.strictEqual(cornerCss("bogus"), "bottom:20px;right:20px;");
 console.log("extension tests ok");

@@ -47,4 +47,15 @@ async function loadSites() {
   return sites;
 }
 
-if (typeof module !== "undefined") module.exports = { detect, guessKind, collectPageInfo, DEFAULT_SITES };
+const CORNERS = ["top-left", "top-right", "bottom-left", "bottom-right"];
+// Where the button sits on the page; default bottom-right.
+async function loadCorner() {
+  const { corner } = await chrome.storage.sync.get({ corner: "bottom-right" });
+  return CORNERS.includes(corner) ? corner : "bottom-right";
+}
+function cornerCss(corner) {
+  const [v, h] = CORNERS.includes(corner) ? corner.split("-") : ["bottom", "right"];
+  return v + ":20px;" + h + ":20px;";
+}
+
+if (typeof module !== "undefined") module.exports = { detect, guessKind, collectPageInfo, DEFAULT_SITES, cornerCss, CORNERS };
