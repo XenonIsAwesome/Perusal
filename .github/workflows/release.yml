@@ -73,8 +73,10 @@ jobs:
           bash packaging/build-appimage.sh
           # Flathub outages must not block the release: skip the Flatpak (with a warning) if it still fails after the retries.
           bash packaging/build-flatpak.sh || { echo "::warning::Flatpak build FAILED: this release has no .flatpak"; echo "### Flatpak build failed, release has no .flatpak" >> "$GITHUB_STEP_SUMMARY"; }
-          if [ -n "$CRX_PRIVATE_KEY" ]; then printf '%s\n' "$CRX_PRIVATE_KEY" > /tmp/crx-key.pem; export PERUSAL_CRX_KEY=/tmp/crx-key.pem; fi
+          trap 'rm -f /tmp/crx-key.pem' EXIT
+          if [ -n "$CRX_PRIVATE_KEY" ]; then (umask 077; printf '%s\n' "$CRX_PRIVATE_KEY" > /tmp/crx-key.pem); export PERUSAL_CRX_KEY=/tmp/crx-key.pem; fi
           bash extension/build.sh
+          rm -f /tmp/crx-key.pem; unset PERUSAL_CRX_KEY CRX_PRIVATE_KEY  # the key is not needed past the build (web-ext runs later)
 
           cp target/perusal_*_amd64.deb dist/
           cp target/*.rpm dist/

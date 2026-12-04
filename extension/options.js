@@ -26,10 +26,13 @@ async function render() {
     rename.addEventListener("click", async () => {
       const next = normHost(prompt("Host name", host) || ""); if (!next || next === host) return;
       const asked = chrome.permissions.request({ origins: [originOf(next)] }); // first, still inside the click
-      const s = {}; for (const [h, k] of Object.entries(sites)) s[h === host ? next : h] = k;
       try {
-        await Promise.all([asked, chrome.storage.sync.set({ sites: s })]);
-        // only drop the old permission once the new name is stored
+        if (!(await asked)) { alert("Permission for " + next + " was not granted, so nothing was changed."); return; }
+        const current = await loadSites(); // re-read: another tab or popup may have changed the list meanwhile
+        const s = {}; for (const [h, k] of Object.entries(current)) s[h === host ? next : h] = k;
+        if (!(host in current)) s[next] = sites[host];
+        await chrome.storage.sync.set({ sites: s });
+        // only drop the old permission once the new one is granted and the new name is stored
         if (!DEFAULT_SITES[host]) await chrome.permissions.remove({ origins: [originOf(host)] }).catch(() => {});
       } catch (e) { alert("Could not rename to " + next + ": " + e.message); }
       render();

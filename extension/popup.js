@@ -9,6 +9,12 @@ const el = (tag, text, cls) => { const e = document.createElement(tag); if (text
   if (u.protocol !== "https:") return say(el("p", "Perusal works on https pages."));
   const sites = await loadSites();
   if (sites[u.hostname]) {
+    if (!(await chrome.permissions.contains({ origins: ["https://" + u.hostname + "/*"] }))) {
+      const box = el("div"); box.appendChild(el("p", u.hostname + " is set up, but the browser permission is missing, so the button will not show."));
+      const g = el("button", "Grant permission", "primary");
+      g.addEventListener("click", async () => { const ok = await chrome.permissions.request({ origins: ["https://" + u.hostname + "/*"] }); if (ok) window.close(); else g.textContent = "Not granted, try again"; });
+      box.appendChild(g); return say(box);
+    }
     const link = detect(tab.url, sites);
     const box = el("div"); box.appendChild(el("p", u.hostname + " is set up (" + sites[u.hostname] + ")."));
     if (link) { const b = el("button", "Open this in Perusal", "primary"); b.addEventListener("click", () => { chrome.tabs.update(tab.id, { url: link }); window.close(); }); box.appendChild(b); }
