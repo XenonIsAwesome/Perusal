@@ -1,6 +1,14 @@
-<!doctype html><meta charset="utf-8"><title>Perusal options</title>
-<h1>Self-hosted domains</h1>
-<p>Add a host and pick its type. The browser asks for permission for that domain only.</p>
-<form id="f"><input id="host" placeholder="git.example.com" required>
-<select id="kind"><option value="github">GitHub Enterprise</option><option value="gitlab">GitLab</option></select><button>Add</button></form>
-<ul id="list"></ul><script src="options.js"></script>
+<!doctype html><meta charset="utf-8"><title>Perusal settings</title><link rel="stylesheet" href="ui.css">
+<style>main{max-width:680px;margin:0 auto;padding:32px 20px}</style>
+<main>
+<header><img src="icons/icon-128.png" alt=""><div><h1>Perusal</h1><div class="note" style="margin:0">Open pull requests and merge requests in the desktop app</div></div></header>
+<h2>Sites</h2>
+<p>The button appears on these sites. <b>Auto</b> works out GitHub or GitLab from the page; pick a type to override a wrong guess.</p>
+<div class="card" id="list"></div>
+<h2>Add a self-hosted site</h2>
+<div class="card"><form class="add" id="f"><input id="host" placeholder="git.example.com" required autocomplete="off" spellcheck="false">
+<select id="kind"><option value="auto">Auto-detect</option><option value="github">GitHub Enterprise</option><option value="gitlab">GitLab</option></select>
+<button class="primary">Add</button></form></div>
+<div class="note">The browser asks for permission for that site only. Tip: open a merge request on the site and click the Perusal toolbar icon to add it with its type already detected.</div>
+</main>
+<script src="detect.js"></script><script src="options.js"></script>

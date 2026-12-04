@@ -59,6 +59,10 @@ jobs:
         run: cargo build --release -p perusal-ui -p perusal-cli
 
       - name: Package (deb, rpm, AppImage, Flatpak, tarball, browser extensions)
+        env:
+          # Optional: with these set, the Firefox extension is signed by Mozilla (unlisted) so it installs in release Firefox.
+          WEB_EXT_API_KEY: ${{ secrets.AMO_JWT_ISSUER }}
+          WEB_EXT_API_SECRET: ${{ secrets.AMO_JWT_SECRET }}
         run: |
           V='${{ steps.v.outputs.version }}'
           mkdir -p dist
@@ -73,7 +77,13 @@ jobs:
           cp target/Perusal-x86_64.AppImage "dist/Perusal-${V}-x86_64.AppImage"
           cp target/perusal.flatpak "dist/perusal-${V}.flatpak"
           cp extension/dist/perusal-chromium.zip "dist/perusal-extension-chromium-${V}.zip"
-          cp extension/dist/perusal-firefox.zip "dist/perusal-extension-firefox-${V}.zip"
+          cp extension/dist/perusal-firefox.zip "dist/perusal-extension-firefox-unsigned-${V}.zip"
+          if [ -n "$WEB_EXT_API_KEY" ]; then
+            npx --yes web-ext sign --source-dir extension/dist/firefox --artifacts-dir extension/dist/signed --channel unlisted
+            cp extension/dist/signed/*.xpi "dist/perusal-extension-firefox-${V}.xpi"
+          else
+            echo "AMO_JWT_ISSUER/AMO_JWT_SECRET not set: Firefox extension is unsigned"
+          fi
 
           T="perusal-${V}-linux-x86_64"
           mkdir -p "$T"

@@ -33,7 +33,10 @@ Agents run read-only in a checkout of the reviewed head, with a minimal environm
 saved as AI-tagged drafts. Every prompt (chat, review, filter/sort/rule generation) is an editable Markdown template in `~/.config/perusal/prompts/` (Settings, AI, Open prompts folder); see the `AGENTS.md` there.
 
 ## Browser extension
-`extension/build.sh` builds Chromium and Firefox zips. Add self-hosted domains in the extension options.
+`extension/build.sh` builds Chromium and Firefox zips. The **Open in Perusal** button appears on pull/merge request pages of github.com, gitlab.com and any site you enable.
+For a self-hosted GitLab or GitHub Enterprise, open a merge request there and click the Perusal toolbar icon: the extension guesses the type from the URL and page content, you can override it, and **Enable here** asks the browser for permission for that one site.
+The extension settings page lists every site with its type (Auto-detect, GitHub or GitLab), and lets you edit, re-grant or remove it.
+Firefox release builds only install signed add-ons: the release workflow signs the `.xpi` through Mozilla (unlisted) when the `AMO_JWT_ISSUER` / `AMO_JWT_SECRET` secrets exist; otherwise only an unsigned zip is published, which loads temporarily (`about:debugging`) or in Developer/Nightly/ESR with `xpinstall.signatures.required=false`. On Firefox, MV3 sites also need the permission granted (toolbar icon or settings page).
 
 ## Files panel
 Switch between **List** and **Tree** in the Files header (or press `t`; the choice is remembered). Tree mode groups files by directory,

@@ -1,16 +1,51 @@
-const defaults = { "github.com": "github", "gitlab.com": "gitlab" };
+const $ = (id) => document.getElementById(id);
+const originOf = (host) => "https://" + host + "/*";
+const normHost = (s) => { s = s.trim().toLowerCase().replace(/^https?:\/\//, "").replace(/\/.*$/, ""); return /^[a-z0-9.-]+(:\d+)?$/.test(s) ? s : null; };
+const KINDS = [["auto", "Auto-detect"], ["github", "GitHub"], ["gitlab", "GitLab"]];
+
+async function save(sites) { await chrome.storage.sync.set({ sites }); await render(); }
+
 async function render() {
-  const { sites } = await chrome.storage.sync.get({ sites: defaults });
-  const ul = document.getElementById("list"); ul.textContent = "";
-  for (const [h, k] of Object.entries(sites)) { const li = document.createElement("li"); li.textContent = h + " (" + k + ")"; ul.appendChild(li); }
+  const sites = await loadSites(); const list = $("list"); list.textContent = "";
+  const hosts = Object.keys(sites);
+  if (!hosts.length) { const e = document.createElement("div"); e.className = "empty"; e.textContent = "No sites yet."; list.appendChild(e); }
+  for (const host of hosts) {
+    const row = document.createElement("div"); row.className = "site";
+    const name = document.createElement("span"); name.className = "host"; name.textContent = host; row.appendChild(name);
+    const granted = await chrome.permissions.contains({ origins: [originOf(host)] });
+    const badge = document.createElement("span"); badge.className = "badge " + (granted ? "ok" : "warn"); badge.textContent = granted ? "enabled" : "needs permission"; row.appendChild(badge);
+    const sel = document.createElement("select");
+    for (const [v, t] of KINDS) { const o = document.createElement("option"); o.value = v; o.textContent = t; sel.appendChild(o); }
+    sel.value = sites[host];
+    sel.addEventListener("change", () => { const s = { ...sites }; s[host] = sel.value; save(s); });
+    row.appendChild(sel);
+    const actions = document.createElement("span"); actions.style.cssText = "display:flex;gap:6px";
+    if (!granted) { const g = document.createElement("button"); g.textContent = "Grant"; g.addEventListener("click", async () => { await chrome.permissions.request({ origins: [originOf(host)] }); render(); }); actions.appendChild(g); }
+    const rename = document.createElement("button"); rename.textContent = "Edit"; rename.title = "Change the host name";
+    rename.addEventListener("click", async () => {
+      const next = normHost(prompt("Host name", host) || ""); if (!next || next === host) return;
+      const s = {}; for (const [h, k] of Object.entries(sites)) s[h === host ? next : h] = k;
+      await save(s); if (!DEFAULT_SITES[host]) await chrome.permissions.remove({ origins: [originOf(host)] }).catch(() => {});
+      await chrome.permissions.request({ origins: [originOf(next)] }).catch(() => {}); render();
+    });
+    actions.appendChild(rename);
+    const del = document.createElement("button"); del.className = "danger"; del.textContent = "Remove";
+    del.addEventListener("click", async () => {
+      const s = { ...sites }; delete s[host]; await save(s);
+      await chrome.permissions.remove({ origins: [originOf(host)] }).catch(() => {}); render();
+    });
+    actions.appendChild(del); row.appendChild(actions);
+    list.appendChild(row);
+  }
 }
-document.getElementById("f").addEventListener("submit", async (e) => {
+
+$("f").addEventListener("submit", async (e) => {
   e.preventDefault();
-  const host = document.getElementById("host").value.trim().toLowerCase();
-  const granted = await chrome.permissions.request({ origins: ["https://" + host + "/*"] });
-  if (!granted) return;
-  const { sites } = await chrome.storage.sync.get({ sites: defaults });
-  sites[host] = document.getElementById("kind").value;
-  await chrome.storage.sync.set({ sites }); render();
+  const host = normHost($("host").value); if (!host) { $("host").setCustomValidity("Enter a host name like git.example.com"); $("host").reportValidity(); return; }
+  $("host").setCustomValidity("");
+  const sites = await loadSites(); sites[host] = $("kind").value;
+  await chrome.storage.sync.set({ sites });
+  await chrome.permissions.request({ origins: [originOf(host)] }).catch(() => {});
+  $("host").value = ""; render();
 });
 render();
