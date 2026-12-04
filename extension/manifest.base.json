@@ -2,10 +2,12 @@
   "manifest_version": 3,
   "name": "Perusal: open merge requests",
   "version": "0.1.0",
-  "description": "Adds an Open in Perusal button on GitHub pull requests and GitLab merge requests.",
-  "permissions": ["storage"],
+  "description": "Adds an Open in Perusal button on GitHub pull requests and GitLab merge requests, including self-hosted GitLab and GitHub Enterprise.",
+  "icons": { "16": "icons/icon-16.png", "32": "icons/icon-32.png", "48": "icons/icon-48.png", "128": "icons/icon-128.png" },
+  "permissions": ["storage", "scripting", "activeTab"],
   "optional_host_permissions": ["https://*/*"],
   "host_permissions": ["https://github.com/*", "https://gitlab.com/*"],
   "content_scripts": [{ "matches": ["https://github.com/*", "https://gitlab.com/*"], "js": ["detect.js", "content.js"], "run_at": "document_idle" }],
+  "action": { "default_title": "Perusal", "default_popup": "popup.html", "default_icon": { "16": "icons/icon-16.png", "32": "icons/icon-32.png" } },
   "options_ui": { "page": "options.html", "open_in_tab": true }
 }

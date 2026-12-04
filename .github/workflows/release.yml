@@ -59,21 +59,39 @@ jobs:
         run: cargo build --release -p perusal-ui -p perusal-cli
 
       - name: Package (deb, rpm, AppImage, Flatpak, tarball, browser extensions)
+        env:
+          # Optional: with these set, the Firefox extension is signed by Mozilla (unlisted) so it installs in release Firefox.
+          WEB_EXT_API_KEY: ${{ secrets.AMO_JWT_ISSUER }}
+          WEB_EXT_API_SECRET: ${{ secrets.AMO_JWT_SECRET }}
+          # Optional: PEM private key for a signed Chromium .crx (generate once with `openssl genrsa 2048`, never change it).
+          CRX_PRIVATE_KEY: ${{ secrets.CRX_PRIVATE_KEY }}
         run: |
           V='${{ steps.v.outputs.version }}'
           mkdir -p dist
           bash packaging/build-deb.sh
           bash packaging/build-rpm.sh
           bash packaging/build-appimage.sh
-          bash packaging/build-flatpak.sh
+          # Flathub outages must not block the release: skip the Flatpak (with a warning) if it still fails after the retries.
+          bash packaging/build-flatpak.sh || { echo "::warning::Flatpak build FAILED: this release has no .flatpak"; echo "### Flatpak build failed, release has no .flatpak" >> "$GITHUB_STEP_SUMMARY"; }
+          trap 'rm -f /tmp/crx-key.pem' EXIT
+          if [ -n "$CRX_PRIVATE_KEY" ]; then (umask 077; printf '%s\n' "$CRX_PRIVATE_KEY" > /tmp/crx-key.pem); export PERUSAL_CRX_KEY=/tmp/crx-key.pem; fi
           bash extension/build.sh
+          rm -f /tmp/crx-key.pem; unset PERUSAL_CRX_KEY CRX_PRIVATE_KEY  # the key is not needed past the build (web-ext runs later)
 
           cp target/perusal_*_amd64.deb dist/
           cp target/*.rpm dist/
           cp target/Perusal-x86_64.AppImage "dist/Perusal-${V}-x86_64.AppImage"
-          cp target/perusal.flatpak "dist/perusal-${V}.flatpak"
+          if [ -f target/perusal.flatpak ]; then cp target/perusal.flatpak "dist/perusal-${V}.flatpak"; fi
           cp extension/dist/perusal-chromium.zip "dist/perusal-extension-chromium-${V}.zip"
-          cp extension/dist/perusal-firefox.zip "dist/perusal-extension-firefox-${V}.zip"
+          cp extension/dist/perusal-firefox.zip "dist/perusal-extension-firefox-unsigned-${V}.zip"
+          if [ -f extension/dist/perusal-chromium.crx ]; then cp extension/dist/perusal-chromium.crx "dist/perusal-extension-chromium-${V}.crx"; fi
+          if [ -n "$WEB_EXT_API_KEY" ]; then
+            # AMO rejects a version it already has (re-run, or v1.2.3 after v1.2.3-rc.1): warn instead of failing the release
+            if npx --yes web-ext@8.3.0 sign --source-dir extension/dist/firefox --artifacts-dir extension/dist/signed --channel unlisted && cp extension/dist/signed/*.xpi "dist/perusal-extension-firefox-${V}.xpi"; then :
+            else echo "::warning::Firefox signing failed (duplicate version?): only the unsigned zip is published"; echo "### Firefox signing failed, release has no signed .xpi" >> "$GITHUB_STEP_SUMMARY"; fi
+          else
+            echo "AMO_JWT_ISSUER/AMO_JWT_SECRET not set: Firefox extension is unsigned"
+          fi
 
           T="perusal-${V}-linux-x86_64"
           mkdir -p "$T"
