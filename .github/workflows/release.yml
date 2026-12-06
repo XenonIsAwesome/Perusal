@@ -217,29 +217,15 @@ jobs:
           overwrite: true
 
   extension-firefox:
-    name: Firefox extension
+    name: Firefox extension (unsigned)
     needs: version
     runs-on: ubuntu-22.04
     steps:
       - uses: actions/checkout@v5
       - run: packaging/set-version.sh '${{ needs.version.outputs.version }}'
-      - name: Build and sign
-        env:
-          # Optional: with these set, the Firefox extension is signed by Mozilla (unlisted) so it installs in release Firefox.
-          WEB_EXT_API_KEY: ${{ secrets.AMO_JWT_ISSUER }}
-          WEB_EXT_API_SECRET: ${{ secrets.AMO_JWT_SECRET }}
-        run: |
-          V='${{ needs.version.outputs.version }}'
+      - run: |
           bash extension/build.sh
-          mkdir dist
-          cp extension/dist/perusal-firefox.zip "dist/perusal-extension-firefox-unsigned-${V}.zip"
-          if [ -n "$WEB_EXT_API_KEY" ]; then
-            # AMO rejects a version it already has (re-run, or v1.2.3 after v1.2.3-rc.1): warn so the unsigned zip still ships
-            if npx --yes web-ext@8.3.0 sign --source-dir extension/dist/firefox --artifacts-dir extension/dist/signed --channel unlisted && cp extension/dist/signed/*.xpi "dist/perusal-extension-firefox-${V}.xpi"; then :
-            else echo "::warning::Firefox signing failed (duplicate version?): only the unsigned zip is published"; echo "### Firefox signing failed, release has no signed .xpi" >> "$GITHUB_STEP_SUMMARY"; fi
-          else
-            echo "AMO_JWT_ISSUER/AMO_JWT_SECRET not set: Firefox extension is unsigned"
-          fi
+          mkdir dist && cp extension/dist/perusal-firefox.zip 'dist/perusal-extension-firefox-unsigned-${{ needs.version.outputs.version }}.zip'
       - uses: actions/upload-artifact@v7
         with:
           name: pkg-extension-firefox
@@ -247,9 +233,36 @@ jobs:
           if-no-files-found: error
           overwrite: true
 
+  extension-firefox-xpi:
+    name: Firefox extension (signed .xpi)
+    needs: version
+    # Mozilla accepts each version only once and pre-releases share the number (1.2.3-rc.1 is 1.2.3 to the browser),
+    # so signing a pre-release would leave the final release without an .xpi.
+    if: ${{ needs.version.outputs.prerelease == 'false' }}
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v5
+      - run: packaging/set-version.sh '${{ needs.version.outputs.version }}'
+      - name: Build and sign
+        env:
+          # Mozilla (unlisted) signing keys, needed for the extension to install in release Firefox.
+          WEB_EXT_API_KEY: ${{ secrets.AMO_JWT_ISSUER }}
+          WEB_EXT_API_SECRET: ${{ secrets.AMO_JWT_SECRET }}
+        run: |
+          if [ -z "$WEB_EXT_API_KEY" ]; then echo "::error::AMO_JWT_ISSUER/AMO_JWT_SECRET are not set, cannot sign"; exit 1; fi
+          bash extension/build.sh
+          npx --yes web-ext@8.3.0 sign --source-dir extension/dist/firefox --artifacts-dir extension/dist/signed --channel unlisted
+          mkdir dist && cp extension/dist/signed/*.xpi 'dist/perusal-extension-firefox-${{ needs.version.outputs.version }}.xpi'
+      - uses: actions/upload-artifact@v7
+        with:
+          name: pkg-extension-firefox-xpi
+          path: dist/*
+          if-no-files-found: error
+          overwrite: true
+
   publish:
     name: Publish
-    needs: [version, test, binaries, deb, rpm, appimage, flatpak, tarball, extension-chromium, extension-firefox]
+    needs: [version, test, binaries, deb, rpm, appimage, flatpak, tarball, extension-chromium, extension-firefox, extension-firefox-xpi]
     # without this, one failed package job would skip publishing altogether
     if: ${{ !cancelled() && needs.version.result == 'success' && needs.test.result == 'success' }}
     runs-on: ubuntu-22.04
@@ -266,7 +279,7 @@ jobs:
         env:
           NEEDS: ${{ toJSON(needs) }}
         run: |
-          jq -r 'to_entries[] | select(.value.result != "success") | .key' <<< "$NEEDS" | while read -r job; do
+          jq -r 'to_entries[] | select(.value.result != "success") | select((.key == "extension-firefox-xpi" and .value.result == "skipped") | not) | .key' <<< "$NEEDS" | while read -r job; do
             echo "::warning::job '$job' did not succeed: the release has none of its files"
             echo "### Not released: $job" >> "$GITHUB_STEP_SUMMARY"
           done
