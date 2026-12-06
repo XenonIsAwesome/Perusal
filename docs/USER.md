@@ -37,7 +37,7 @@ saved as AI-tagged drafts. Every prompt (chat, review, filter/sort/rule generati
 For a self-hosted GitLab or GitHub Enterprise, open a merge request there and click the Perusal toolbar icon: the extension guesses the type from the URL and page content, you can override it, and **Enable here** asks the browser for permission for that one site.
 The extension settings page also picks which of the four page corners holds the button (default bottom right), and lists every site with its type (Auto-detect, GitHub or GitLab), and lets you edit, re-grant or remove it.
 Releases also include a signed Chromium `.crx` when the `CRX_PRIVATE_KEY` secret is set (install by dragging it onto `chrome://extensions`; the key fixes the extension ID, so never change it).
-Firefox release builds only install signed add-ons: the release workflow signs the `.xpi` through Mozilla (unlisted) when the `AMO_JWT_ISSUER` / `AMO_JWT_SECRET` secrets exist; otherwise only an unsigned zip is published, which loads temporarily (`about:debugging`) or in Developer/Nightly/ESR with `xpinstall.signatures.required=false`. On Firefox, MV3 sites also need the permission granted (toolbar icon or settings page).
+Firefox release builds only install signed add-ons: the release workflow signs the `.xpi` through Mozilla (unlisted) with the `AMO_JWT_ISSUER` / `AMO_JWT_SECRET` secrets, for final tags only (pre-releases get just the unsigned zip, because Mozilla accepts each version number once). The unsigned zip is always published, which loads temporarily (`about:debugging`) or in Developer/Nightly/ESR with `xpinstall.signatures.required=false`. On Firefox, MV3 sites also need the permission granted (toolbar icon or settings page).
 
 ## Files panel
 Switch between **List** and **Tree** in the Files header (or press `t`; the choice is remembered). Tree mode groups files by directory,
@@ -114,7 +114,7 @@ Settings > Appearance > **Open themes folder** opens `~/.config/perusal/themes/`
 - With opencode selected, the Model dropdown lists the models from `opencode models` (free opencode/ ones first); Custom still lets you type any name.
 
 ## Releases
-Push a tag like `v1.2.3` to build and publish: `.deb`, `.rpm`, AppImage, Flatpak bundle, a tarball, both browser extensions and `SHA256SUMS`. The package version is the tag without the `v`. Pull requests run the test suite and clippy.
+Push a tag like `v1.2.3` to build and publish: `.deb`, `.rpm`, AppImage, Flatpak bundle, a tarball, both browser extensions and `SHA256SUMS`. The package version is the tag without the `v`. Each package type is built by its own job: if one fails, the release is published without that type and the run's summary names it ("Re-run failed jobs" adds it later). A failing test blocks the whole release. Pull requests run the test suite and clippy.
 
 ## v5 additions
 - **Keys:** `?` lists every shortcut and `Ctrl+P` opens a command palette (type to filter, Enter runs). Rebind keys in `~/.config/perusal/keymap.toml`:

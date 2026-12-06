@@ -2,7 +2,7 @@
 # Needs appimagetool on PATH. Builds an AppDir; first run offers to install the .desktop entry (see AppRun).
 set -euo pipefail
 cd "$(dirname "$0")/.."
-cargo build --release -p perusal-ui
+[ -n "${PERUSAL_PREBUILT:-}" ] || cargo build --release -p perusal-ui
 A=target/Perusal.AppDir; rm -rf $A; mkdir -p $A/usr/bin
 cp target/release/perusal $A/usr/bin/
 # the desktop file id must match the AppStream component id: appimagetool validates the metainfo and warnings fail the build.

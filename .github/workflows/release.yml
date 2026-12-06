@@ -2,25 +2,28 @@ name: Release
 
 # Tag a commit vX.Y.Z (or vX.Y.Z-rc.1) to build every package type and publish a GitHub release.
 # The package version is taken from the tag: v1.2.3 -> perusal 1.2.3. Cargo.toml in the repository is not changed.
+# Each package type is its own job: a type whose job fails is left out of the release and the others still publish.
+# "Re-run failed jobs" later adds the missing files to the same release. A failing test blocks the whole release.
 on:
   push:
     tags: ['v*']
 
 permissions:
-  contents: write
+  contents: read
 
 env:
   CARGO_TERM_COLOR: always
 
+# Every build runs on ubuntu-22.04: the oldest glibc we support, so the binaries run on newer distributions too.
 jobs:
-  release:
-    name: Build packages and publish
-    runs-on: ubuntu-22.04   # oldest glibc we support, so the binaries run on newer distributions too
+  version:
+    name: Version from the tag
+    runs-on: ubuntu-22.04
+    outputs:
+      version: ${{ steps.v.outputs.version }}
+      prerelease: ${{ steps.v.outputs.prerelease }}
     steps:
-      - uses: actions/checkout@v5
-
-      - name: Version from the tag
-        id: v
+      - id: v
         run: |
           TAG="${GITHUB_REF_NAME}"
           V="${TAG#v}"
@@ -28,77 +31,263 @@ jobs:
             echo "::error::tag '$TAG' is not of the form vX.Y.Z or vX.Y.Z-suffix"; exit 1
           fi
           echo "version=$V" >> "$GITHUB_OUTPUT"
-          echo "core=${V%%-*}" >> "$GITHUB_OUTPUT"
           echo "prerelease=$([[ "$V" == *-* ]] && echo true || echo false)" >> "$GITHUB_OUTPUT"
-          # the workspace version feeds the binary, the deb and the rpm
-          sed -i "s/^version = \".*\"/version = \"$V\"/" Cargo.toml
-          grep -m1 '^version' Cargo.toml
-          # browser extension versions must be plain numbers
-          jq --arg v "${V%%-*}" '.version = $v' extension/manifest.base.json > /tmp/m.json && mv /tmp/m.json extension/manifest.base.json
 
-      - name: System libraries and packaging tools
+  test:
+    name: Test
+    needs: version
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v5
+      - name: System libraries
         run: |
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends \
-            git pkg-config build-essential cmake zip rpm dpkg-dev fakeroot desktop-file-utils appstream \
-            flatpak flatpak-builder elfutils \
+            git pkg-config build-essential cmake \
             libxkbcommon-dev libxkbcommon-x11-dev libwayland-dev \
             libx11-dev libx11-xcb-dev libxcb1-dev libxcb-render0-dev libxcb-shape0-dev libxcb-xfixes0-dev \
-            libfontconfig1-dev libfreetype6-dev libssl-dev libasound2-dev libvulkan-dev libfuse2
-          flatpak remote-add --user --if-not-exists flathub https://flathub.org/repo/flathub.flatpakrepo
-          curl -fsSL -o appimagetool https://github.com/AppImage/appimagetool/releases/download/continuous/appimagetool-x86_64.AppImage
-          chmod +x appimagetool && sudo mv appimagetool /usr/local/bin/appimagetool
-
+            libfontconfig1-dev libfreetype6-dev libssl-dev libasound2-dev libvulkan-dev
       - uses: dtolnay/rust-toolchain@stable
       - uses: Swatinem/rust-cache@v2
+      - run: cargo test --workspace
 
-      - name: Test before publishing
-        run: cargo test --workspace
+  binaries:
+    name: Release binaries
+    needs: version
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v5
+      - name: System libraries
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            git pkg-config build-essential cmake \
+            libxkbcommon-dev libxkbcommon-x11-dev libwayland-dev \
+            libx11-dev libx11-xcb-dev libxcb1-dev libxcb-render0-dev libxcb-shape0-dev libxcb-xfixes0-dev \
+            libfontconfig1-dev libfreetype6-dev libssl-dev libasound2-dev libvulkan-dev
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      - run: packaging/set-version.sh '${{ needs.version.outputs.version }}'
+      - run: cargo build --release -p perusal-ui -p perusal-cli
+      # artifacts drop the executable bit, a tar keeps it
+      - run: tar -C target/release -cf binaries.tar perusal perusal-cli
+      - uses: actions/upload-artifact@v7
+        with:
+          name: binaries
+          path: binaries.tar
+          retention-days: 7
+          overwrite: true
 
-      - name: Build the release binaries
-        run: cargo build --release -p perusal-ui -p perusal-cli
+  deb:
+    name: deb
+    needs: [version, binaries]
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/download-artifact@v8
+        with:
+          name: binaries
+      - run: mkdir -p target/release && tar -xf binaries.tar -C target/release
+      - run: packaging/set-version.sh '${{ needs.version.outputs.version }}'
+      - run: |
+          PERUSAL_PREBUILT=1 bash packaging/build-deb.sh
+          mkdir dist && cp target/perusal_*_amd64.deb dist/
+      - uses: actions/upload-artifact@v7
+        with:
+          name: pkg-deb
+          path: dist/*
+          if-no-files-found: error
+          overwrite: true
 
-      - name: Package (deb, rpm, AppImage, Flatpak, tarball, browser extensions)
+  rpm:
+    name: rpm
+    needs: [version, binaries]
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/download-artifact@v8
+        with:
+          name: binaries
+      - run: mkdir -p target/release && tar -xf binaries.tar -C target/release
+      - run: packaging/set-version.sh '${{ needs.version.outputs.version }}'
+      - run: sudo apt-get update && sudo apt-get install -y --no-install-recommends rpm
+      - run: |
+          PERUSAL_PREBUILT=1 bash packaging/build-rpm.sh
+          mkdir dist && cp target/*.rpm dist/
+      - uses: actions/upload-artifact@v7
+        with:
+          name: pkg-rpm
+          path: dist/*
+          if-no-files-found: error
+          overwrite: true
+
+  appimage:
+    name: AppImage
+    needs: [version, binaries]
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/download-artifact@v8
+        with:
+          name: binaries
+      - run: mkdir -p target/release && tar -xf binaries.tar -C target/release
+      - name: Packaging tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends desktop-file-utils appstream libfuse2
+          curl -fsSL -o appimagetool https://github.com/AppImage/appimagetool/releases/download/continuous/appimagetool-x86_64.AppImage
+          chmod +x appimagetool && sudo mv appimagetool /usr/local/bin/appimagetool
+      - run: |
+          PERUSAL_PREBUILT=1 bash packaging/build-appimage.sh
+          mkdir dist && cp target/Perusal-x86_64.AppImage 'dist/Perusal-${{ needs.version.outputs.version }}-x86_64.AppImage'
+      - uses: actions/upload-artifact@v7
+        with:
+          name: pkg-appimage
+          path: dist/*
+          if-no-files-found: error
+          overwrite: true
+
+  flatpak:
+    name: Flatpak
+    needs: [version, binaries]
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/download-artifact@v8
+        with:
+          name: binaries
+      - run: mkdir -p target/release && tar -xf binaries.tar -C target/release
+      - run: sudo apt-get update && sudo apt-get install -y --no-install-recommends flatpak flatpak-builder elfutils
+      - run: |
+          PERUSAL_PREBUILT=1 bash packaging/build-flatpak.sh
+          mkdir dist && cp target/perusal.flatpak 'dist/perusal-${{ needs.version.outputs.version }}.flatpak'
+      - uses: actions/upload-artifact@v7
+        with:
+          name: pkg-flatpak
+          path: dist/*
+          if-no-files-found: error
+          overwrite: true
+
+  tarball:
+    name: Tarball
+    needs: [version, binaries]
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/download-artifact@v8
+        with:
+          name: binaries
+      - run: |
+          T='perusal-${{ needs.version.outputs.version }}-linux-x86_64'
+          mkdir -p "$T" dist
+          tar -xf binaries.tar -C "$T"
+          cp LICENSE-MIT LICENSE-APACHE README.md "$T/"
+          tar -czf "dist/${T}.tar.gz" "$T"
+      - uses: actions/upload-artifact@v7
+        with:
+          name: pkg-tarball
+          path: dist/*
+          if-no-files-found: error
+          overwrite: true
+
+  extension-chromium:
+    name: Chromium extension
+    needs: version
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v5
+      - run: packaging/set-version.sh '${{ needs.version.outputs.version }}'
+      - name: Build
         env:
-          # Optional: with these set, the Firefox extension is signed by Mozilla (unlisted) so it installs in release Firefox.
-          WEB_EXT_API_KEY: ${{ secrets.AMO_JWT_ISSUER }}
-          WEB_EXT_API_SECRET: ${{ secrets.AMO_JWT_SECRET }}
           # Optional: PEM private key for a signed Chromium .crx (generate once with `openssl genrsa 2048`, never change it).
           CRX_PRIVATE_KEY: ${{ secrets.CRX_PRIVATE_KEY }}
         run: |
-          V='${{ steps.v.outputs.version }}'
-          mkdir -p dist
-          bash packaging/build-deb.sh
-          bash packaging/build-rpm.sh
-          bash packaging/build-appimage.sh
-          # Flathub outages must not block the release: skip the Flatpak (with a warning) if it still fails after the retries.
-          bash packaging/build-flatpak.sh || { echo "::warning::Flatpak build FAILED: this release has no .flatpak"; echo "### Flatpak build failed, release has no .flatpak" >> "$GITHUB_STEP_SUMMARY"; }
+          V='${{ needs.version.outputs.version }}'
           trap 'rm -f /tmp/crx-key.pem' EXIT
           if [ -n "$CRX_PRIVATE_KEY" ]; then (umask 077; printf '%s\n' "$CRX_PRIVATE_KEY" > /tmp/crx-key.pem); export PERUSAL_CRX_KEY=/tmp/crx-key.pem; fi
           bash extension/build.sh
-          rm -f /tmp/crx-key.pem; unset PERUSAL_CRX_KEY CRX_PRIVATE_KEY  # the key is not needed past the build (web-ext runs later)
-
-          cp target/perusal_*_amd64.deb dist/
-          cp target/*.rpm dist/
-          cp target/Perusal-x86_64.AppImage "dist/Perusal-${V}-x86_64.AppImage"
-          if [ -f target/perusal.flatpak ]; then cp target/perusal.flatpak "dist/perusal-${V}.flatpak"; fi
+          mkdir dist
           cp extension/dist/perusal-chromium.zip "dist/perusal-extension-chromium-${V}.zip"
-          cp extension/dist/perusal-firefox.zip "dist/perusal-extension-firefox-unsigned-${V}.zip"
           if [ -f extension/dist/perusal-chromium.crx ]; then cp extension/dist/perusal-chromium.crx "dist/perusal-extension-chromium-${V}.crx"; fi
-          if [ -n "$WEB_EXT_API_KEY" ]; then
-            # AMO rejects a version it already has (re-run, or v1.2.3 after v1.2.3-rc.1): warn instead of failing the release
-            if npx --yes web-ext@8.3.0 sign --source-dir extension/dist/firefox --artifacts-dir extension/dist/signed --channel unlisted && cp extension/dist/signed/*.xpi "dist/perusal-extension-firefox-${V}.xpi"; then :
-            else echo "::warning::Firefox signing failed (duplicate version?): only the unsigned zip is published"; echo "### Firefox signing failed, release has no signed .xpi" >> "$GITHUB_STEP_SUMMARY"; fi
-          else
-            echo "AMO_JWT_ISSUER/AMO_JWT_SECRET not set: Firefox extension is unsigned"
-          fi
+      - uses: actions/upload-artifact@v7
+        with:
+          name: pkg-extension-chromium
+          path: dist/*
+          if-no-files-found: error
+          overwrite: true
 
-          T="perusal-${V}-linux-x86_64"
-          mkdir -p "$T"
-          cp target/release/perusal target/release/perusal-cli LICENSE-MIT LICENSE-APACHE README.md "$T/"
-          tar -czf "dist/${T}.tar.gz" "$T"
+  extension-firefox:
+    name: Firefox extension (unsigned)
+    needs: version
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v5
+      - run: packaging/set-version.sh '${{ needs.version.outputs.version }}'
+      - run: |
+          bash extension/build.sh
+          mkdir dist && cp extension/dist/perusal-firefox.zip 'dist/perusal-extension-firefox-unsigned-${{ needs.version.outputs.version }}.zip'
+      - uses: actions/upload-artifact@v7
+        with:
+          name: pkg-extension-firefox
+          path: dist/*
+          if-no-files-found: error
+          overwrite: true
 
-          (cd dist && sha256sum * > SHA256SUMS)
+  extension-firefox-xpi:
+    name: Firefox extension (signed .xpi)
+    needs: version
+    # Mozilla accepts each version only once and pre-releases share the number (1.2.3-rc.1 is 1.2.3 to the browser),
+    # so signing a pre-release would leave the final release without an .xpi.
+    if: ${{ needs.version.outputs.prerelease == 'false' }}
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v5
+      - run: packaging/set-version.sh '${{ needs.version.outputs.version }}'
+      - name: Build and sign
+        env:
+          # Mozilla (unlisted) signing keys, needed for the extension to install in release Firefox.
+          WEB_EXT_API_KEY: ${{ secrets.AMO_JWT_ISSUER }}
+          WEB_EXT_API_SECRET: ${{ secrets.AMO_JWT_SECRET }}
+        run: |
+          if [ -z "$WEB_EXT_API_KEY" ]; then echo "::error::AMO_JWT_ISSUER/AMO_JWT_SECRET are not set, cannot sign"; exit 1; fi
+          bash extension/build.sh
+          npx --yes web-ext@8.3.0 sign --source-dir extension/dist/firefox --artifacts-dir extension/dist/signed --channel unlisted
+          mkdir dist && cp extension/dist/signed/*.xpi 'dist/perusal-extension-firefox-${{ needs.version.outputs.version }}.xpi'
+      - uses: actions/upload-artifact@v7
+        with:
+          name: pkg-extension-firefox-xpi
+          path: dist/*
+          if-no-files-found: error
+          overwrite: true
+
+  publish:
+    name: Publish
+    needs: [version, test, binaries, deb, rpm, appimage, flatpak, tarball, extension-chromium, extension-firefox, extension-firefox-xpi]
+    # without this, one failed package job would skip publishing altogether
+    if: ${{ !cancelled() && needs.version.result == 'success' && needs.test.result == 'success' }}
+    runs-on: ubuntu-22.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: pkg-*
+          path: dist
+          merge-multiple: true
+
+      - name: Name the missing types
+        env:
+          NEEDS: ${{ toJSON(needs) }}
+        run: |
+          jq -r 'to_entries[] | select(.value.result != "success") | select((.key == "extension-firefox-xpi" and .value.result == "skipped") | not) | .key' <<< "$NEEDS" | while read -r job; do
+            echo "::warning::job '$job' did not succeed: the release has none of its files"
+            echo "### Not released: $job" >> "$GITHUB_STEP_SUMMARY"
+          done
+
+      - name: Checksums
+        run: |
+          if [ -z "$(ls -A dist 2>/dev/null)" ]; then echo "::error::every package job failed, nothing to release"; exit 1; fi
+          (cd dist && sha256sum -- * > ../SHA256SUMS) && mv SHA256SUMS dist/
           ls -la dist
 
       - name: Publish the release
@@ -106,5 +295,5 @@ jobs:
         with:
           files: dist/*
           generate_release_notes: true
-          prerelease: ${{ steps.v.outputs.prerelease }}
+          prerelease: ${{ needs.version.outputs.prerelease }}
           fail_on_unmatched_files: true
