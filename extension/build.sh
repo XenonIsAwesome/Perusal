@@ -8,7 +8,7 @@ const fs = require("fs"); const m = require("./manifest.base.json");
 m.background = { service_worker: "background.js" };
 fs.writeFileSync("dist/chromium/manifest.json", JSON.stringify(m, null, 2));
 m.background = { scripts: ["detect.js", "background.js"] };
-m.browser_specific_settings = { gecko: { id: "perusal@xenonisawesome.github.io", strict_min_version: "115.0", data_collection_permissions: { required: ["none"] } } };
+m.browser_specific_settings = { gecko: { id: "perusal-review@xenonisawesome.github.io", strict_min_version: "115.0", data_collection_permissions: { required: ["none"] } } };
 fs.writeFileSync("dist/firefox/manifest.json", JSON.stringify(m, null, 2));'
 for t in chromium firefox; do (cd dist/$t && zip -qr ../perusal-$t.zip .); done
 cp dist/perusal-firefox.zip dist/perusal-firefox-unsigned.xpi
