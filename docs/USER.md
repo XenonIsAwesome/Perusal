@@ -114,7 +114,7 @@ Settings > Appearance > **Open themes folder** opens `~/.config/perusal/themes/`
 - With opencode selected, the Model dropdown lists the models from `opencode models` (free opencode/ ones first); Custom still lets you type any name.
 
 ## Releases
-Push a tag like `v1.2.3` to build and publish: `.deb`, `.rpm`, AppImage, Flatpak bundle, a tarball, both browser extensions and `SHA256SUMS`. The package version is the tag without the `v`. Pull requests run the test suite and clippy.
+Push a tag like `v1.2.3` to build and publish: `.deb`, `.rpm`, AppImage, Flatpak bundle, a tarball, both browser extensions and `SHA256SUMS`. The package version is the tag without the `v`. Each package type is built by its own job: if one fails, the release is published without that type and the run's summary names it ("Re-run failed jobs" adds it later). A failing test blocks the whole release. Pull requests run the test suite and clippy.
 
 ## v5 additions
 - **Keys:** `?` lists every shortcut and `Ctrl+P` opens a command palette (type to filter, Enter runs). Rebind keys in `~/.config/perusal/keymap.toml`:
