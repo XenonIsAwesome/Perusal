@@ -8,11 +8,13 @@ use super::stub;
 use crate::ctx::Ctx;
 use crate::error::{CliError, CliResult};
 use crate::meta::{ArgMeta, CommandMetaExt};
+use crate::opened::session_err;
 use crate::output::Col;
 use crate::repo;
 use crate::target::Target;
 use clap::{Arg, ArgAction, ArgMatches, Command};
 use perusal_core::store::{Draft, DraftScope, NewDraft, Store};
+use perusal_session::local::{self, OpenOptions};
 use perusal_session::{DiffIndex, Placement};
 use serde_json::{json, Map, Value};
 use std::io::Read;
@@ -148,23 +150,21 @@ fn open(ctx: &mut Ctx) -> CliResult<Opened> {
                         .hint("name one: perusal-cli -r :BRANCH comment list")
                 })?,
             };
-            let key = repo::local_key(&top, &branch);
+            let key = local::local_key(&top, &branch);
             let label = format!("{}:{branch}", top.display());
             match by_key(&key) {
                 Some((id, key)) => (id, key, label),
                 None => {
-                    let base = repo::local_base(&top, &branch, None)?;
-                    let files = perusal_diff::index_range(&top, &base, &branch)
-                        .map_err(|e| CliError::internal(format!("cannot read the diff: {e}")))?;
-                    let id = store
-                        .open_review(
-                            &key,
-                            &format!("{branch} (local)"),
-                            &branch,
-                            files.len() as u32,
-                        )
-                        .map_err(db)?;
-                    (id, key, label)
+                    // first use of this branch: create its review row exactly as `review open` and the desktop app do
+                    let l = local::open_local(
+                        &store,
+                        &ctx.data_dir(),
+                        &top,
+                        &branch,
+                        &OpenOptions::default(),
+                    )
+                    .map_err(session_err)?;
+                    (l.id, key, label)
                 }
             }
         }
@@ -197,7 +197,8 @@ fn open(ctx: &mut Ctx) -> CliResult<Opened> {
         }
     };
     let head = store.pinned_head(id).map_err(db)?;
-    let diff = DiffIndex::for_key(&key, &head);
+    let base_ref = local::saved_base(&ctx.data_dir(), &key);
+    let diff = DiffIndex::for_key(&key, &head, base_ref.as_deref());
     ctx.out.set_review(id, &label, &head);
     Ok(Opened { store, id, diff })
 }

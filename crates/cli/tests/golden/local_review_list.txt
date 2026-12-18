@@ -1,0 +1,2 @@
+ID  CUR  KIND   TITLE            VIEWED  TOTAL  DRAFTS  PIN  STATE  TARGET
+ 1  yes  local  feature (local)       0      6       0  no   open   <REPO>:feature

@@ -132,7 +132,8 @@ impl Parser {
     }
 }
 
-fn language(ext: &str) -> &'static str {
+/// Language name of a file extension (empty when unknown): the value of the `language` field.
+pub fn language(ext: &str) -> &'static str {
     match ext { "rs" => "rust", "py" => "python", "ts" | "tsx" => "typescript", "js" | "jsx" => "javascript", "c" | "h" => "c",
         "cc" | "cpp" | "hpp" => "cpp", "go" => "go", "java" => "java", "md" => "markdown", "toml" => "toml", "json" => "json", _ => "" }
 }

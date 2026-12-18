@@ -1,0 +1,61 @@
+{
+  "schema": 1,
+  "ok": true,
+  "command": "files summary",
+  "review": {
+    "id": 1,
+    "target": "<REPO>:feature",
+    "head": "<SHA>"
+  },
+  "data": {
+    "by": "dir",
+    "depth": 2,
+    "filter": "",
+    "totals": {
+      "files": 12,
+      "additions": 48,
+      "deletions": 48,
+      "viewed": 0,
+      "noisy": 0,
+      "generated": 0,
+      "binary": 0,
+      "whitespace_only": 0
+    },
+    "progress": {
+      "viewed": 0,
+      "total": 12
+    },
+    "groups": [
+      {
+        "key": "src/m0/",
+        "files": 1,
+        "additions": 4,
+        "deletions": 4,
+        "viewed": 0,
+        "noisy": 0
+      },
+      {
+        "key": "src/m1/",
+        "files": 1,
+        "additions": 4,
+        "deletions": 4,
+        "viewed": 0,
+        "noisy": 0
+      },
+      {
+        "key": "src/m10/",
+        "files": 1,
+        "additions": 4,
+        "deletions": 4,
+        "viewed": 0,
+        "noisy": 0
+      }
+    ],
+    "groups_total": 12,
+    "groups_more": 9
+  },
+  "warnings": [],
+  "hints": [
+    "perusal-cli files --filter '<expr>' --sort 'changed desc'"
+  ]
+}

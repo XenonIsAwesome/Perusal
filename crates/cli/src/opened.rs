@@ -1,0 +1,487 @@
+//! Opening the review a command works on, for every command group that reads or changes a review.
+//!
+//! [`open`] resolves the target (`-r`, `PERUSAL_REVIEW`, the current review, the working directory), opens it through the session
+//! layer on the shared database and returns an [`Opened`]: the store, the view model, the settings and the presets. Commands then
+//! select files with [`Opened::select`] (see `crate::select` for the options) or walk the batches with [`Opened::navigation`].
+//!
+//! Only local branches are supported so far. A remote target (a pull or merge request URL, or a saved remote review) fails with
+//! `not_implemented` and a hint, never with a guess.
+use crate::ctx::Ctx;
+use crate::error::{CliError, CliResult, Code};
+use crate::target::{self, Sources, Target};
+use perusal_app::settings::Settings;
+use perusal_core::{presets::Presets, store::Store};
+use perusal_session::local::{self, Local, OpenOptions};
+use perusal_session::select::{self, Env, Fallback, Selected, Selection};
+use perusal_session::{Error as SessionError, ErrorKind};
+use serde_json::{json, Value};
+use std::path::PathBuf;
+
+/// A review opened for one command.
+pub struct Opened {
+    pub store: Store,
+    pub local: Local,
+    pub settings: Settings,
+    pub presets: Presets,
+    /// The project key for per-project presets (the origin remote, else the repository path).
+    pub project: String,
+    pub data_dir: PathBuf,
+}
+
+/// Maps a session error to a CLI error (same codes, a hint where the next step is obvious).
+pub fn session_err(e: SessionError) -> CliError {
+    match e {
+        SessionError::InvalidInput(m) => CliError::invalid_input(m),
+        SessionError::NotFound(m) => CliError::not_found(m),
+        SessionError::AuthRequired { host, why } => CliError::new(
+            Code::AuthRequired,
+            format!("not signed in to {host}: {why}"),
+        )
+        .hint(format!("perusal-cli auth login {host}")),
+        SessionError::Offline(m) => CliError::new(Code::Offline, m),
+        SessionError::RateLimited {
+            retry_after,
+            message,
+        } => CliError::new(Code::RateLimited, message).retry_after(retry_after),
+        SessionError::HeadMoved(m) => {
+            CliError::new(Code::HeadMoved, m).hint("perusal-cli review update")
+        }
+        SessionError::HostRefused(m) => CliError::new(Code::HostRefused, m),
+        SessionError::Internal(m) => CliError::internal(m),
+    }
+}
+
+/// Like [`session_err`], and points a bad filter or sort at the language reference.
+fn select_err(e: SessionError) -> CliError {
+    let words_filter = e.kind() == ErrorKind::InvalidInput
+        && (e.message().starts_with("filter:") || e.message().starts_with("sort:"));
+    let ce = session_err(e);
+    if words_filter {
+        ce.hint("perusal-cli filter fields")
+    } else {
+        ce
+    }
+}
+
+/// The error for a remote target: clear, exit 1, with the way forward.
+pub fn remote_not_supported(what: &str) -> CliError {
+    CliError::new(
+        Code::NotImplemented,
+        format!("{what} is a remote pull or merge request, and only local branches can be reviewed from the command line so far"),
+    )
+    .hint("review a local branch instead: perusal-cli review open <repo>:<branch>")
+}
+
+fn db_err(e: impl std::fmt::Display) -> CliError {
+    CliError::internal(format!("database: {e}"))
+}
+
+/// The facts the target resolver needs from this command's context. `flag` overrides `-r` (for `review open <TARGET>`).
+pub fn sources(ctx: &Ctx, flag: Option<&str>) -> Sources {
+    let dir = ctx.repo_dir();
+    let top = crate::repo::top_level(&dir);
+    Sources {
+        flag: flag
+            .map(String::from)
+            .or_else(|| ctx.g.review.clone().filter(|_| !ctx.g.review_from_env)),
+        env: ctx.g.review.clone().filter(|_| ctx.g.review_from_env),
+        current: ctx.state().current,
+        repo_dir: Some(top.clone().unwrap_or(dir)),
+        in_repo: top.is_some(),
+        branch: top.as_deref().and_then(crate::repo::current_branch),
+        home: std::env::var_os("HOME").map(PathBuf::from),
+    }
+}
+
+/// The saved review row a target names, without opening anything (works for remote reviews too).
+pub fn row_of(ctx: &Ctx, store: &Store, t: &Target) -> CliResult<perusal_core::store::RecentRow> {
+    match t {
+        Target::Saved(id) => local::find_review_by_id(store, *id).map_err(session_err),
+        Target::Last => {
+            let id = ctx.state().last.ok_or_else(|| {
+                CliError::not_found("no review has been opened yet (@last)")
+                    .hint("perusal-cli review open <target>")
+            })?;
+            local::find_review_by_id(store, id).map_err(session_err)
+        }
+        Target::Local { repo, branch } => {
+            let (Some(repo), Some(branch)) = (repo, branch) else {
+                return Err(detached());
+            };
+            local::find_review(store, &local::local_key(repo, branch))
+                .map_err(session_err)?
+                .ok_or_else(|| {
+                    CliError::not_found(format!(
+                        "{}:{branch} has not been opened as a review",
+                        repo.display()
+                    ))
+                    .hint(format!(
+                        "perusal-cli review open {}:{branch}",
+                        repo.display()
+                    ))
+                })
+        }
+        Target::Remote(r) => {
+            let canon = match r.kind {
+                perusal_providers::Kind::GitHub => {
+                    format!("https://{}/{}/pull/{}", r.host, r.project, r.number)
+                }
+                perusal_providers::Kind::GitLab => format!(
+                    "https://{}/{}/-/merge_requests/{}",
+                    r.host, r.project, r.number
+                ),
+            };
+            local::find_review(store, &format!("remote:{canon}"))
+                .map_err(session_err)?
+                .ok_or_else(|| {
+                    CliError::not_found(format!("{canon} has not been opened as a review"))
+                })
+        }
+    }
+}
+
+fn detached() -> CliError {
+    CliError::invalid_input(
+        "HEAD is detached, so the repository has no checked-out branch to review",
+    )
+    .hint("name the branch: perusal-cli review open :<branch>")
+}
+
+/// The repository and branch of the local review a target names.
+fn local_of(ctx: &Ctx, store: &Store, t: &Target) -> CliResult<(PathBuf, String)> {
+    match t {
+        Target::Remote(r) => Err(remote_not_supported(&format!(
+            "{}/{}#{}",
+            r.host, r.project, r.number
+        ))),
+        Target::Local { repo, branch } => match (repo, branch) {
+            (Some(r), Some(b)) => Ok((r.clone(), b.clone())),
+            _ => Err(detached()),
+        },
+        Target::Saved(_) | Target::Last => {
+            let row = row_of(ctx, store, t)?;
+            if local::is_remote_key(&row.key) {
+                return Err(remote_not_supported(&format!(
+                    "review #{} ({})",
+                    row.id,
+                    perusal_session::reviews::target_of(&row.key)
+                )));
+            }
+            local::parse_local_key(&row.key).ok_or_else(|| {
+                CliError::internal(format!("review #{} has an unreadable key", row.id))
+            })
+        }
+    }
+}
+
+/// Resolves the target to a repository and branch without opening (or creating) anything.
+pub fn resolve_local(ctx: &mut Ctx, flag: Option<&str>) -> CliResult<(PathBuf, String)> {
+    let src = sources(ctx, flag);
+    let r = target::resolve(&src)?;
+    let store = ctx.open_store()?;
+    local_of(ctx, &store, &r.target)
+}
+
+/// Opens the review the command works on. `flag` names it explicitly (`review open <TARGET>`); `None` follows the resolution order.
+/// Does not change the current review. Records the review as `@last`.
+pub fn open(ctx: &mut Ctx, flag: Option<&str>, o: &OpenOptions) -> CliResult<Opened> {
+    let src = sources(ctx, flag);
+    let r = target::resolve(&src)?;
+    ctx.out
+        .verbose(&format!("target {:?} (from {})", r.target, r.origin));
+    let store = ctx.open_store()?;
+    let (repo, branch) = local_of(ctx, &store, &r.target)?;
+    let data_dir = ctx.data_dir();
+    let local = local::open_local(&store, &data_dir, &repo, &branch, o).map_err(session_err)?;
+    let project = local::project_of_repo(&local.repo);
+    let op = Opened {
+        store,
+        settings: perusal_session::load_settings(),
+        presets: perusal_session::load_presets(),
+        project,
+        data_dir,
+        local,
+    };
+    let mut st = ctx.state();
+    if st.last != Some(op.local.id) {
+        st.last = Some(op.local.id);
+        ctx.save_state(&mut st)?;
+    }
+    ctx.out.verbose(&format!(
+        "review #{} {} base {} head {}",
+        op.local.id, op.local.key, op.local.base, op.local.rev
+    ));
+    op.announce(ctx);
+    Ok(op)
+}
+
+/// The commit a ref points at, shortened (the ref itself when git cannot tell).
+fn short(repo: &std::path::Path, rev: &str) -> String {
+    perusal_gitops::git(
+        repo,
+        &["rev-parse", "--short=7", &format!("{rev}^{{commit}}")],
+    )
+    .unwrap_or_else(|_| rev.to_string())
+}
+
+impl Opened {
+    /// Tells the output layer which review this is (the envelope's `review` object).
+    pub fn announce(&self, ctx: &mut Ctx) {
+        ctx.out.set_review(
+            self.local.id,
+            &self.target(),
+            &short(&self.local.repo, &self.local.rev),
+        );
+    }
+
+    /// `/path/to/repo:branch`, accepted again by `-r`.
+    pub fn target(&self) -> String {
+        perusal_session::reviews::target_of(&self.local.key)
+    }
+
+    /// Selects files (see `crate::select` and `perusal_session::select`). Warnings go to the output layer.
+    pub fn select(
+        &mut self,
+        ctx: &mut Ctx,
+        sel: &Selection,
+        default: Fallback,
+    ) -> CliResult<Selected> {
+        if sel.preset.is_some() {
+            self.presets = perusal_session::try_load_presets().map_err(session_err)?;
+        }
+        let l = &mut self.local;
+        let env = Env {
+            store: &self.store,
+            id: l.id,
+            repo: &l.repo,
+            base: &l.base,
+            rev: &l.rev,
+            settings: &self.settings,
+            presets: &self.presets,
+            project: &self.project,
+        };
+        let s = select::select(&mut l.vm, &env, sel, default).map_err(select_err)?;
+        for (c, m) in &s.warnings {
+            ctx.out.warn(c, m);
+        }
+        Ok(s)
+    }
+
+    /// Puts the view model in the state the batch commands walk: the saved view, grouping from the settings (or `group`), the saved position.
+    pub fn navigation(&mut self, group: Option<bool>) -> CliResult {
+        let l = &mut self.local;
+        let env = Env {
+            store: &self.store,
+            id: l.id,
+            repo: &l.repo,
+            base: &l.base,
+            rev: &l.rev,
+            settings: &self.settings,
+            presets: &self.presets,
+            project: &self.project,
+        };
+        select::navigation_view(&mut l.vm, &env, group).map_err(select_err)
+    }
+
+    /// Rows of the files at `idx`, in the shape every file listing shares.
+    pub fn file_rows(&self, idx: &[usize]) -> Vec<crate::output::Row> {
+        idx.iter()
+            .map(|&i| file_row(&self.local.vm.files[i]))
+            .collect()
+    }
+
+    /// (viewed, total) over the files of the review.
+    pub fn progress(&self, exclude_noisy: bool) -> (usize, usize) {
+        let it = self
+            .local
+            .vm
+            .files
+            .iter()
+            .filter(|f| !(exclude_noisy && f.noisy()));
+        it.fold((0, 0), |(v, t), f| (v + usize::from(f.viewed), t + 1))
+    }
+
+    /// The review as a document (what `review open|use|show` print as `data`).
+    pub fn summary(&self, current: bool) -> CliResult<Value> {
+        let l = &self.local;
+        let row = local::find_review_by_id(&self.store, l.id).map_err(session_err)?;
+        let t = crate::opened::totals(&l.vm.files);
+        let (viewed, total) = self.progress(false);
+        let drafts = self.store.drafts(l.id).map_err(db_err)?;
+        let view = self.store.ui(l.id).map_err(db_err)?;
+        let pos = self.store.position(l.id).map_err(db_err)?;
+        let position = pos.map(|(file, commits)| {
+            json!({"file": file, "commits": commits.map(|(newest, oldest)| json!({"newest": newest, "oldest": oldest}))})
+        });
+        Ok(json!({
+            "id": l.id,
+            "target": self.target(),
+            "kind": "local",
+            "title": l.title,
+            "state": row.state,
+            "mr_state": row.mr_state,
+            "pinned": row.pinned,
+            "current": current,
+            "repo": l.repo.display().to_string(),
+            "branch": l.branch,
+            "base": l.base,
+            "base_ref": l.base_ref,
+            "head": l.rev,
+            "files": t.files,
+            "additions": t.additions,
+            "deletions": t.deletions,
+            "noisy": t.noisy,
+            "generated": t.generated,
+            "binary": t.binary,
+            "whitespace_only": t.whitespace_only,
+            "viewed": viewed,
+            "total": total,
+            "drafts": drafts.len(),
+            "ai_drafts": drafts.iter().filter(|d| d.ai).count(),
+            "manual_batches": l.vm.manual.len(),
+            "saved_view": view.map(|(filter, sort)| json!({"filter": filter, "sort": sort})),
+            "position": position,
+        }))
+    }
+}
+
+/// Counts over a set of files.
+#[derive(Debug, Default, Clone, PartialEq, Eq)]
+pub struct Totals {
+    pub files: usize,
+    pub additions: u64,
+    pub deletions: u64,
+    pub noisy: usize,
+    pub generated: usize,
+    pub binary: usize,
+    pub whitespace_only: usize,
+    pub viewed: usize,
+}
+
+pub fn totals(files: &[perusal_diff::FileStat]) -> Totals {
+    let mut t = Totals::default();
+    for f in files {
+        t.files += 1;
+        t.additions += u64::from(f.additions);
+        t.deletions += u64::from(f.deletions);
+        t.noisy += usize::from(f.noisy());
+        t.generated += usize::from(f.generated);
+        t.binary += usize::from(f.binary);
+        t.whitespace_only += usize::from(f.ws_only());
+        t.viewed += usize::from(f.viewed);
+    }
+    t
+}
+
+/// One file as a list row: the JSON keys are the table columns, so `--fields` can pick any of them.
+pub fn file_row(f: &perusal_diff::FileStat) -> crate::output::Row {
+    let mut flags: Vec<String> = vec![];
+    for (on, name) in [
+        (f.viewed, "viewed"),
+        (f.noisy(), "noisy"),
+        (f.generated, "generated"),
+        (f.binary, "binary"),
+        (f.ws_only(), "whitespace"),
+        (f.ai_flagged, "ai"),
+    ] {
+        if on {
+            flags.push(name.into());
+        }
+    }
+    if f.comments > 0 {
+        flags.push(format!("c{}", f.comments));
+    }
+    if f.unresolved > 0 {
+        flags.push(format!("u{}", f.unresolved));
+    }
+    crate::row! {
+        "path" => f.path,
+        "status" => f.status.as_str(),
+        "additions" => f.additions,
+        "deletions" => f.deletions,
+        "flags" => flags,
+        "viewed" => f.viewed,
+        "noisy" => f.noisy(),
+        "generated" => f.generated,
+        "binary" => f.binary,
+        "whitespace_only" => f.ws_only(),
+        "comments" => f.comments,
+        "unresolved" => f.unresolved,
+        "ai" => f.ai_flagged,
+        "hunks" => f.hunks,
+        "size" => f.size,
+        "ext" => f.ext(),
+        "language" => perusal_filter::language(f.ext()),
+        "old_path" => f.old_path,
+    }
+}
+
+/// `3412` as `3,412`.
+pub fn thousands(n: impl Into<u64>) -> String {
+    let s = n.into().to_string();
+    let mut out = String::new();
+    for (i, c) in s.chars().enumerate() {
+        if i > 0 && (s.len() - i) % 3 == 0 {
+            out.push(',');
+        }
+        out.push(c);
+    }
+    out
+}
+
+/// `188 / 3,412 viewed (5.5%)`
+pub fn progress_text(viewed: usize, total: usize) -> String {
+    let pct = if total == 0 {
+        0.0
+    } else {
+        viewed as f64 * 100.0 / total as f64
+    };
+    format!(
+        "{} / {} viewed ({pct:.1}%)",
+        thousands(viewed as u64),
+        thousands(total as u64)
+    )
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn numbers_are_grouped_and_progress_reads_well() {
+        assert_eq!(thousands(0u64), "0");
+        assert_eq!(thousands(999u64), "999");
+        assert_eq!(thousands(1000u64), "1,000");
+        assert_eq!(thousands(3412u64), "3,412");
+        assert_eq!(thousands(1234567u64), "1,234,567");
+        assert_eq!(progress_text(188, 3412), "188 / 3,412 viewed (5.5%)");
+        assert_eq!(progress_text(0, 0), "0 / 0 viewed (0.0%)");
+    }
+
+    #[test]
+    fn a_file_row_carries_flags_and_comment_counts() {
+        let mut f = perusal_diff::FileStat::new("vendor/x.rs", perusal_diff::Status::Added, 3, 0);
+        f.viewed = true;
+        f.comments = 2;
+        f.unresolved = 1;
+        let r = file_row(&f);
+        assert_eq!(
+            r["flags"],
+            json!(["viewed", "noisy", "generated", "c2", "u1"])
+        );
+        assert_eq!(r["status"], "added");
+        assert_eq!(r["language"], "rust");
+        assert_eq!(r["old_path"], Value::Null);
+    }
+
+    #[test]
+    fn session_errors_keep_their_exit_codes() {
+        let c = |e| session_err(e).exit();
+        assert_eq!(c(SessionError::InvalidInput("x".into())), 2);
+        assert_eq!(c(SessionError::NotFound("x".into())), 3);
+        assert_eq!(c(SessionError::Offline("x".into())), 5);
+        assert_eq!(c(SessionError::HeadMoved("x".into())), 6);
+        assert_eq!(c(SessionError::Internal("x".into())), 1);
+        assert_eq!(remote_not_supported("x").code, Code::NotImplemented);
+    }
+}

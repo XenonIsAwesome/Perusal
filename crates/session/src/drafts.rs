@@ -238,14 +238,18 @@ impl DiffIndex {
         }
     }
 
-    /// The index of a saved review, from its database key: a local branch (`local:<repo>#<branch>`) is read from its repository, a remote
-    /// request from the clone cache when it exists. `None` when the code is not on this machine.
-    pub fn for_key(key: &str, head: &str) -> Option<DiffIndex> {
-        if let Some(rest) = key.strip_prefix("local:") {
-            let (path, branch) = rest.rsplit_once('#')?;
-            let repo = Path::new(path);
-            let base = perusal_gitops::local_base(repo, branch, None).ok()?;
-            return Some(DiffIndex::new(repo, &base, branch));
+    /// The index of a saved review, from its database key and pinned head: a local branch (`local:<repo>#<branch>`) is read from its
+    /// repository against `base_ref` (what `review open --base` remembered) or else the default branch; a remote request from the
+    /// clone cache when it exists. `None` when the code is not on this machine.
+    pub fn for_key(key: &str, head: &str, base_ref: Option<&str>) -> Option<DiffIndex> {
+        if let Some((repo, branch)) = crate::local::parse_local_key(key) {
+            let head = if head.is_empty() { &branch } else { head };
+            let against = match base_ref {
+                Some(b) => b.to_string(),
+                None => perusal_gitops::default_branch(&repo).ok()?,
+            };
+            let base = perusal_gitops::merge_base(&repo, &against, head).ok()?;
+            return Some(DiffIndex::new(&repo, &base, head));
         }
         let url = key.strip_prefix("remote:")?;
         let r = perusal_providers::parse_mr_url(url).ok()?;

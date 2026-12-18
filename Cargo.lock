@@ -4237,12 +4237,14 @@ version = "0.1.0"
 dependencies = [
  "assert_cmd",
  "clap",
+ "perusal-app",
  "perusal-core",
  "perusal-diff",
  "perusal-filter",
  "perusal-gitops",
  "perusal-providers",
  "perusal-session",
+ "regex",
  "reqwest",
  "serde",
  "serde_json",
@@ -4322,7 +4324,9 @@ dependencies = [
  "perusal-filter",
  "perusal-gitops",
  "perusal-providers",
+ "regex",
  "serde_json",
+ "tempfile",
  "tokio",
 ]
 

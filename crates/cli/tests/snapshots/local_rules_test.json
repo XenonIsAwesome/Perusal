@@ -1,0 +1,23 @@
+{
+  "schema": 1,
+  "ok": true,
+  "command": "rules test",
+  "review": {
+    "id": 1,
+    "target": "<REPO>:feature",
+    "head": "<SHA>"
+  },
+  "data": {
+    "rule": {
+      "id": "rust-tests",
+      "pattern": "^(?:.*/)?(?P<stem>[^/]+?)(?:_test)?\\.rs$",
+      "enabled": true
+    },
+    "files": 6,
+    "matched": 0,
+    "grouped": 0,
+    "groups": []
+  },
+  "warnings": [],
+  "hints": []
+}

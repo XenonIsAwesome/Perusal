@@ -15,7 +15,6 @@ path = "src/lib.rs"
 
 [dependencies]
 perusal-core.workspace = true
-perusal-session.workspace = true
 # unstable-ext: typed metadata on commands and arguments (posts_to_host, guide, accepts_stdin); Cargo.lock pins the exact clap
 clap = { workspace = true, features = ["unstable-ext"] }
 perusal-diff.workspace = true
@@ -24,6 +23,8 @@ serde = { version = "1", features = ["derive"] }
 serde_json = { version = "1", features = ["preserve_order"] }
 toml = "0.8"
 perusal-filter.workspace = true
+perusal-app = { path = "../app" }
+perusal-session = { path = "../session" }
 perusal-providers = { path = "../providers" }
 tokio = { version = "1", features = ["rt-multi-thread", "macros"] }
 reqwest = { version = "0.12", default-features = false, features = ["rustls-tls-native-roots"] }
@@ -32,3 +33,4 @@ reqwest = { version = "0.12", default-features = false, features = ["rustls-tls-
 wiremock = "0.6"
 assert_cmd = "2"
 tempfile = "3"
+regex = "1"

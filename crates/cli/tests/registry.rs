@@ -85,8 +85,7 @@ fn every_global_option_is_accepted_on_any_command() {
         "/x/y",
         "--home",
         "/x",
-        "review",
-        "list",
+        "walk",
     ]);
     assert_eq!(code, 1, "{err}"); // parsed fine, then the stub says not implemented
 }
@@ -94,10 +93,6 @@ fn every_global_option_is_accepted_on_any_command() {
 #[test]
 fn stubs_exit_1_not_implemented_and_never_panic() {
     for g in [
-        "review",
-        "batch",
-        "rules",
-        "viewed",
         "diff",
         "cat",
         "search",

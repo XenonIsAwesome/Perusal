@@ -16,6 +16,21 @@ The CLI shares the desktop app's database (`~/.local/share/perusal/perusal.sqlit
 
 These seven commands are the first CLI's form and stay as hidden aliases while the full CLI is built; each prints a one-line pointer to its new form on stderr (`--quiet` hides it). `gen` and `bench` are now `dev gen` and `dev bench`.
 
+Local branch reviews from the command line (`--json` on any of them prints one stable JSON document):
+
+```
+perusal-cli review open ~/src/app:feature --title 'Login'   # also makes it the current review
+perusal-cli review list --unfinished                        # the Recent list; review show / use / rename / pin / discard / expire
+perusal-cli files summary                                   # totals, progress, biggest directories (--by dir|ext|language|status)
+perusal-cli review view --filter '!noisy && !generated' --sort 'changed desc'   # the saved view the app restores
+perusal-cli files --saved --group                           # files with their batch numbers (--tree for a directory tree)
+perusal-cli batch next --mark                               # walk the batches; the position is saved with the review
+perusal-cli viewed mark 'docs/**'                           # PATH globs, --filter, --all, --exclude-noisy; with nothing named: the current batch
+perusal-cli rules test go-tests                             # how a grouping rule would batch this review
+```
+
+Every command that takes files accepts the same selecting options: `PATH...`, `--filter`, `--sort`, `--preset`, `--saved`, `--commit`, `--range`, `--batch`, `--all`, `--hide-ws`, `--unviewed` and `--exclude-noisy` (see `perusal-cli guide files`). Removing things (`review discard`, `review expire`, `rules remove`) asks first; without a terminal it exits 7 unless `--yes` is given, and `--dry-run` lists what would go. Pull and merge request URLs are not supported by these commands yet (exit 1, `not_implemented`).
+
 ### Skill, guides and the command schema (for agents)
 
 ```
@@ -27,7 +42,7 @@ perusal-cli version               # version, git commit, JSON schema number
 perusal-cli mcp install           # prints a prompt an agent follows to register `perusal-cli mcp` in its own config (edits nothing)
 ```
 
-The skill and the guides are embedded in the binary (`crates/cli/skill/SKILL.md`, `crates/cli/guides/*.md`), so they always match the commands you can run. `guide basics` is written; the other guides are placeholders until their commands exist. `perusal-cli mcp` itself (the server) is not built yet.
+The skill and the guides are embedded in the binary (`crates/cli/skill/SKILL.md`, `crates/cli/guides/*.md`), so they always match the commands you can run. `guide basics`, `guide reviews` and `guide files` are written; the other guides are placeholders until their commands exist. `perusal-cli mcp` itself (the server) is not built yet.
 
 
 ### Options every command accepts

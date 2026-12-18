@@ -43,11 +43,11 @@ pub const ALIASES: &[Group] = &[
 const POINTERS: &[(&str, &str, bool)] = &[
     ("gen", "perusal-cli dev gen <DIR>", true),
     ("bench", "perusal-cli dev bench", true),
-    ("files", "perusal-cli -r <REPO>:<BRANCH> files", false),
+    ("files", "perusal-cli -r <REPO>:<BRANCH> files", true),
     (
         "view",
         "perusal-cli -r <REPO>:<BRANCH> viewed mark <PATH>",
-        false,
+        true,
     ),
     ("draft", "perusal-cli -r <REPO>:<BRANCH> comment add", true),
     ("mr", "perusal-cli mr show <URL>", false),
@@ -365,7 +365,12 @@ fn draft_run(ctx: &mut Ctx, m: &ArgMatches) -> CliResult {
     pointer(ctx, "draft");
     let (repo_dir, branch) = rb(m);
     let (store, id, _) = open_local(ctx, &repo_dir, &branch, None)?;
-    let diff = perusal_session::DiffIndex::for_key(&repo::local_key(&repo_dir, &branch), &branch);
+    let key = repo::local_key(&repo_dir, &branch);
+    let diff = perusal_session::DiffIndex::for_key(
+        &key,
+        &branch,
+        perusal_session::local::saved_base(&ctx.data_dir(), &key).as_deref(),
+    );
     let line = m.get_one::<u32>("line").copied();
     // the same code as `comment add`; the old form only knew one line on the new side
     comment::add_draft(
