@@ -1,0 +1,9 @@
+# Review: feature (local)
+
+- **`a.txt:10`** In the diff.
+
+- **`a.txt:25`** Outside the diff.
+
+- **General** General note.
+
+- **`a.txt:10`** Old side.

@@ -14,6 +14,7 @@ mod paths;
 mod remote;
 pub mod reviews;
 pub mod select;
+pub mod submit;
 pub mod summary;
 mod system;
 

@@ -1374,16 +1374,40 @@
         "path": [
           "submit"
         ],
-        "summary": "Send the review (one atomic post on a remote request)",
+        "summary": "Send the review: a local branch writes the Markdown export; a remote request posts in one atomic call (not built yet)",
         "args": [],
-        "options": [],
-        "posts_to_host": false,
-        "needs_yes_without_tty": false,
-        "guide": null,
+        "options": [
+          {
+            "long": "--verdict",
+            "value": "VERDICT"
+          },
+          {
+            "long": "--summary",
+            "value": "TEXT"
+          },
+          {
+            "long": "--summary-file",
+            "value": "FILE"
+          },
+          {
+            "long": "--keep-drafts"
+          },
+          {
+            "long": "--out",
+            "value": "FILE"
+          }
+        ],
+        "posts_to_host": true,
+        "needs_yes_without_tty": true,
+        "guide": "submit",
         "exit_codes": [
           0,
           1,
-          2
+          2,
+          4,
+          5,
+          6,
+          7
         ]
       },
       {

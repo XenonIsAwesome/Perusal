@@ -1,8 +1,301 @@
-//! `perusal-cli submit`: not built yet. Replace this stub with the real command group (see `cmds/mod.rs` for the contract).
-use super::stub;
-use crate::{ctx::Ctx, error::CliResult};
-use clap::{ArgMatches, Command};
+//! `perusal-cli submit`: finish a review.
+//!
+//! Only local branch reviews are built: the Markdown export goes to stdout or `--out FILE`, the drafts are deleted unless
+//! `--keep-drafts`, and the review is marked `submitted`. A remote pull or merge request exits 1 with `not_implemented` (task D3 replaces
+//! that branch with the atomic post and its confirmation).
+//!
+//! The rules (verdicts, the draft counts, what a submit changes and in which order) are in `perusal_session::submit`;
+//! this file parses the options, resolves the review and prints.
+//!
+//! Confirmation: a local export never leaves the machine, so it asks for nothing and `--yes` has no effect on it. The command is
+//! still marked `posts_to_host` because the remote path will post, and that path asks (`ctx.confirm`) after `--dry-run`.
+use crate::ctx::Ctx;
+use crate::error::{CliError, CliResult, Code};
+use crate::meta::{ArgMeta, CommandMetaExt};
+use crate::opened::{self, session_err};
+use crate::target::{self, Target};
+use clap::{Arg, ArgAction, ArgMatches, Command};
+use perusal_core::store::Store;
+use perusal_session::local::{self, OpenOptions};
+use perusal_session::submit::{self, Preflight};
+use perusal_session::{DiffIndex, Error as SessionError};
+use serde_json::{json, Value};
+use std::io::Read;
+use std::path::PathBuf;
 
-pub fn command() -> Command { stub::command("submit", "Send the review (one atomic post on a remote request)") }
+pub fn command() -> Command {
+    Command::new("submit")
+        .about("Send the review: a local branch writes the Markdown export; a remote request posts in one atomic call (not built yet)")
+        .posts_to_host()
+        .guide("submit")
+        .arg(
+            Arg::new("verdict")
+                .long("verdict")
+                .value_name("VERDICT")
+                .value_parser(["comment", "approve", "request-changes"])
+                .default_value("comment")
+                .help("comment (needs a summary or a draft), approve, or request-changes (needs a summary)"),
+        )
+        .arg(
+            Arg::new("summary")
+                .long("summary")
+                .value_name("TEXT")
+                .accepts_stdin()
+                .help("The review summary; `-` reads stdin"),
+        )
+        .arg(
+            Arg::new("summary_file")
+                .long("summary-file")
+                .value_name("FILE")
+                .value_parser(clap::value_parser!(PathBuf))
+                .conflicts_with("summary")
+                .help("Read the summary from a file"),
+        )
+        .arg(
+            Arg::new("keep_drafts")
+                .long("keep-drafts")
+                .action(ArgAction::SetTrue)
+                .help("Do not delete the drafts after submitting"),
+        )
+        .arg(
+            Arg::new("out")
+                .long("out")
+                .value_name("FILE")
+                .value_parser(clap::value_parser!(PathBuf))
+                .help("Local reviews: write the Markdown here instead of stdout"),
+        )
+}
 
-pub fn run(ctx: &mut Ctx, m: &ArgMatches) -> CliResult { stub::run(ctx, m, "submit") }
+pub fn run(ctx: &mut Ctx, m: &ArgMatches) -> CliResult {
+    let verdict =
+        submit::parse_verdict(m.get_one::<String>("verdict").unwrap()).map_err(session_err)?;
+    let summary = summary_text(m)?;
+    let out = m.get_one::<PathBuf>("out");
+    let keep = m.get_flag("keep_drafts");
+
+    // a remote request is not built yet: say so before touching anything
+    let src = opened::sources(ctx, None);
+    let resolved = target::resolve(&src)?;
+    let store = ctx.open_store()?;
+    if is_remote(ctx, &store, &resolved.target)? {
+        return Err(remote_not_built());
+    }
+    drop(store);
+
+    let op = opened::open(ctx, None, &OpenOptions::default())?;
+    let l = &op.local;
+    let diff = DiffIndex::new(&l.repo, &l.base, &l.rev);
+    let pre = submit::preflight_local(&op.store, l.id, Some(&diff)).map_err(session_err)?;
+    // an invalid verdict is a usage error (exit 2) for a dry run too
+    submit::check_verdict(verdict, &summary, pre.drafts.total).map_err(|e| {
+        let ce = session_err(e);
+        ce.hint("perusal-cli guide submit")
+    })?;
+    let vname = submit::verdict_name(verdict);
+    let dry = ctx.g.dry_run;
+
+    if pre.drafts.folded > 0 {
+        ctx.out.warn(
+            "outside_diff",
+            &format!(
+                "{} comment{} on lines outside the diff: a host folds these into the summary; the local export keeps them in place",
+                pre.drafts.folded,
+                if pre.drafts.folded == 1 { " is" } else { "s are" }
+            ),
+        );
+    }
+    // the human dry-run text already lists the progress line; do not say it twice on a terminal
+    if let (Some(w), true) = (pre.progress_warning(), !dry || ctx.out.is_json()) {
+        ctx.out.warn("progress", &format!("{w} (allowed)"));
+    }
+
+    let dest = match out {
+        Some(p) => p.display().to_string(),
+        None => "stdout".to_string(),
+    };
+    let base = json!({
+        "kind": "local",
+        "verdict": vname,
+        "summary": summary,
+        "preflight": preflight_json(&pre),
+        "payload": {
+            "verdict": vname,
+            "has_summary": !summary.is_empty(),
+            "comments": pre.drafts.total,
+            "inline": pre.drafts.inline,
+            "general": pre.drafts.general,
+            "folded": pre.drafts.folded,
+        },
+    });
+    let mut data = base.as_object().cloned().unwrap_or_default();
+
+    if dry {
+        data.insert("dry_run".into(), json!(true));
+        data.insert("submitted".into(), json!(false));
+        data.insert(
+            "would".into(),
+            json!({
+                "write_export": dest,
+                "delete_drafts": if keep { 0 } else { pre.drafts.total },
+                "mark_review": "submitted",
+            }),
+        );
+        let text = dry_run_text(ctx, &pre, vname, &dest, keep);
+        ctx.out
+            .hint(&format!("perusal-cli submit --verdict {vname}"));
+        ctx.out.doc(Value::Object(data), text);
+        return Ok(());
+    }
+
+    // local export: nothing leaves the machine, so no confirmation (the remote path asks here)
+    let done = submit::submit_local(
+        &op.store,
+        l.id,
+        Some(&diff),
+        verdict,
+        &summary,
+        keep,
+        &mut |md| match out {
+            Some(p) => std::fs::write(p, md)
+                .map_err(|e| SessionError::Internal(format!("cannot write {}: {e}", p.display()))),
+            None => Ok(()),
+        },
+    )
+    .map_err(|e| {
+        let ce = session_err(e);
+        if ce.code == Code::InvalidInput {
+            ce.hint("perusal-cli guide submit")
+        } else {
+            ce
+        }
+    })?;
+
+    data.insert("dry_run".into(), json!(false));
+    data.insert("submitted".into(), json!(true));
+    data.insert("state".into(), json!("submitted"));
+    data.insert("drafts_deleted".into(), json!(done.deleted));
+    data.insert("kept_drafts".into(), json!(keep));
+    data.insert("out".into(), json!(out));
+    if out.is_none() {
+        data.insert("markdown".into(), json!(done.markdown));
+    }
+    let g = ctx.out.style().green("✓");
+    let human = match out {
+        // stdout is the export itself, like `comment export`; the news goes to stderr
+        None => {
+            ctx.out.progress(&format!(
+                "submitted: {} draft{} exported, {}",
+                done.counts.total,
+                plural(done.counts.total),
+                after(keep, done.deleted)
+            ));
+            done.markdown.clone()
+        }
+        Some(p) => format!(
+            "{g} wrote the export of {} draft{} to {}; review marked submitted ({})\n",
+            done.counts.total,
+            plural(done.counts.total),
+            p.display(),
+            after(keep, done.deleted)
+        ),
+    };
+    ctx.out.doc(Value::Object(data), human);
+    Ok(())
+}
+
+fn plural(n: usize) -> &'static str {
+    if n == 1 {
+        ""
+    } else {
+        "s"
+    }
+}
+
+fn after(keep: bool, deleted: usize) -> String {
+    if keep {
+        "drafts kept".into()
+    } else {
+        format!("{deleted} draft{} deleted", plural(deleted))
+    }
+}
+
+fn preflight_json(p: &Preflight) -> Value {
+    json!({
+        "head_current": {"status": p.head_current.status, "detail": p.head_current.detail},
+        "drafts": {
+            "total": p.drafts.total, "inline": p.drafts.inline, "general": p.drafts.general,
+            "folded": p.drafts.folded, "ai": p.drafts.ai,
+        },
+        "progress": {
+            "status": if p.progress_warning().is_some() { "warn" } else { "ok" },
+            "viewed": p.viewed, "files": p.files,
+        },
+    })
+}
+
+/// The human `--dry-run` text, in the layout of the design (`✓` passed, `!` a warning that does not block).
+fn dry_run_text(ctx: &Ctx, p: &Preflight, verdict: &str, dest: &str, keep: bool) -> String {
+    let s = ctx.out.style();
+    let ok = s.green("✓");
+    let warn = s.yellow("!");
+    let d = &p.drafts;
+    let mut t = String::from("Preflight\n");
+    t += &format!("  {ok} head_current  n/a, {}\n", p.head_current.detail);
+    t += &format!(
+        "  {ok} drafts        {} → {} inline · {} general · {} folded into the summary\n",
+        d.total, d.inline, d.general, d.folded
+    );
+    match p.progress_warning() {
+        Some(w) => t += &format!("  {warn} progress      {w} (allowed)\n"),
+        None => t += &format!("  {ok} progress      all {} files viewed\n", p.files),
+    }
+    t += &format!(
+        "\ndry run: --verdict {verdict} would write the Markdown export to {dest}, {}, and mark the review submitted. Nothing was changed.\n",
+        if keep {
+            "keep the drafts".to_string()
+        } else {
+            format!("delete {} draft{}", d.total, plural(d.total))
+        }
+    );
+    t
+}
+
+/// `--summary TEXT`, `--summary -` (stdin) or `--summary-file FILE`; empty when none was given.
+fn summary_text(m: &ArgMatches) -> CliResult<String> {
+    let text = match (
+        m.get_one::<String>("summary"),
+        m.get_one::<PathBuf>("summary_file"),
+    ) {
+        (Some(s), _) if s == "-" => {
+            let mut buf = String::new();
+            std::io::stdin()
+                .read_to_string(&mut buf)
+                .map_err(|e| CliError::invalid_input(format!("cannot read standard input: {e}")))?;
+            buf
+        }
+        (Some(s), _) => s.clone(),
+        (None, Some(p)) => std::fs::read_to_string(p)
+            .map_err(|e| CliError::not_found(format!("cannot read {}: {e}", p.display())))?,
+        (None, None) => String::new(),
+    };
+    Ok(text.trim().to_string())
+}
+
+fn is_remote(ctx: &Ctx, store: &Store, t: &Target) -> CliResult<bool> {
+    Ok(match t {
+        Target::Remote(_) => true,
+        Target::Saved(_) | Target::Last => {
+            local::is_remote_key(&opened::row_of(ctx, store, t)?.key)
+        }
+        Target::Local { .. } => false,
+    })
+}
+
+/// Replaced by the atomic post in task D3.
+fn remote_not_built() -> CliError {
+    CliError::new(
+        Code::NotImplemented,
+        "submit on a remote pull or merge request is not built yet (coming with remote support); only local branch reviews can be submitted so far",
+    )
+    .hint("perusal-cli comment export  writes the drafts as Markdown to hand over by hand")
+}

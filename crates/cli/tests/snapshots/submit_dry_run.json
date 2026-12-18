@@ -1,0 +1,37 @@
+{
+  "kind": "local",
+  "verdict": "comment",
+  "would": {
+    "write_export": "stdout",
+    "delete_drafts": 4,
+    "mark_review": "submitted"
+  },
+  "preflight": {
+    "head_current": {
+      "status": "n/a",
+      "detail": "a local review follows its branch"
+    },
+    "drafts": {
+      "total": 4,
+      "inline": 2,
+      "general": 1,
+      "folded": 1,
+      "ai": 0
+    },
+    "progress": {
+      "status": "warn",
+      "viewed": 0,
+      "files": 2
+    }
+  },
+  "payload": {
+    "verdict": "comment",
+    "has_summary": true,
+    "comments": 4,
+    "inline": 2,
+    "general": 1,
+    "folded": 1
+  },
+  "dry_run": true,
+  "submitted": false
+}
