@@ -1105,11 +1105,12 @@ async fn mr_url_and_open_name_the_web_page_the_ci_page_and_the_deep_link() {
         .status()
         .unwrap();
     w.run(&["mr", "open", URL, "--ci"]).await.ok();
-    for _ in 0..50 {
-        if log.exists() {
+    // the opener is started detached: wait until it has written something
+    for _ in 0..100 {
+        if std::fs::read_to_string(&log).is_ok_and(|t| !t.trim().is_empty()) {
             break;
         }
-        std::thread::sleep(std::time::Duration::from_millis(40));
+        tokio::time::sleep(std::time::Duration::from_millis(40)).await;
     }
     assert_eq!(
         std::fs::read_to_string(&log).unwrap().trim(),
