@@ -33,7 +33,7 @@ pub(crate) fn rt() -> Result<tokio::runtime::Runtime> {
         .map_err(|e| Error::Internal(e.to_string()))
 }
 
-pub(crate) fn canonical(r: &MrRef) -> String {
+pub fn canonical(r: &MrRef) -> String {
     match r.kind {
         Kind::GitHub => format!("https://{}/{}/pull/{}", r.host, r.project, r.number),
         Kind::GitLab => format!(

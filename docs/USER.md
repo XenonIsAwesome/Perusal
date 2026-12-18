@@ -5,8 +5,11 @@
 perusal-cli files <repo> <branch> --base main --filter 'additions > 50 && !viewed' --sort 'additions + deletions desc, name asc'
 perusal-cli files <repo> <branch> --group          # related files batched (foo.h + foo.cpp, foo.ts + foo.test.ts)
 perusal-cli view <repo> <branch> <path>            # mark viewed (--unset to clear)
-perusal-cli draft <repo> <branch> "text" --file f --line 12 [--ai]
-perusal-cli export <repo> <branch>                 # Markdown of drafts
+perusal-cli comment add --path f --line 12 "text"   # a draft; --lines 8-12, --old, --suggest 'code', --ai, --dedupe
+perusal-cli comment list [--ai|--human|--general|--stale] [--path GLOB]
+perusal-cli comment show 3 | edit 3 "new text" | delete 3 | delete --ai --yes
+perusal-cli comment import findings.json --ai --dedupe   # JSON array, all or nothing
+perusal-cli comment export [--format json] [--out FILE]  # Markdown of drafts
 perusal-cli mr https://github.com/o/r/pull/3       # needs PERUSAL_TOKEN
 ```
 The CLI shares the desktop app's database (`~/.local/share/perusal/perusal.sqlite`, or `$XDG_DATA_HOME/perusal`, `--home`/`PERUSAL_HOME`; `--db`/`PERUSAL_DB` override the file), so a review opened in either shows up in the other. Drafts and viewed marks persist across crashes. The base of a local review is the merge-base with the repository's default branch (`origin/HEAD`, else `main`, `master` or `develop`); `--base` overrides it.

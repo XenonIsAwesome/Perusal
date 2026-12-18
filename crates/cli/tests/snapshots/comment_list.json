@@ -1,0 +1,77 @@
+{
+  "schema": 1,
+  "ok": true,
+  "command": "comment list",
+  "hints": [
+    "perusal-cli comment show <ID>"
+  ],
+  "data": [
+    {
+      "id": 1,
+      "path": "a.txt",
+      "start_line": 9,
+      "end_line": 11,
+      "lines": "9-11",
+      "side": "new",
+      "author": "you",
+      "ai": false,
+      "stale": false,
+      "commentable": true,
+      "body": "Simplify.\n\n```suggestion\nlet x = y;\n```",
+      "where": "a.txt:9-11",
+      "text": "Simplify."
+    },
+    {
+      "id": 2,
+      "path": "a.txt",
+      "start_line": 25,
+      "end_line": 25,
+      "lines": "25",
+      "side": "new",
+      "author": "ai",
+      "ai": true,
+      "stale": false,
+      "commentable": false,
+      "body": "far away",
+      "where": "a.txt:25",
+      "text": "far away"
+    },
+    {
+      "id": 3,
+      "path": "a.txt",
+      "start_line": 10,
+      "end_line": 10,
+      "lines": "10",
+      "side": "old",
+      "author": "you",
+      "ai": false,
+      "stale": false,
+      "commentable": true,
+      "body": "old side",
+      "where": "a.txt:10 (old)",
+      "text": "old side"
+    },
+    {
+      "id": 4,
+      "path": null,
+      "start_line": null,
+      "end_line": null,
+      "lines": null,
+      "side": null,
+      "author": "you",
+      "ai": false,
+      "stale": false,
+      "commentable": true,
+      "body": "general",
+      "where": "general",
+      "text": "general"
+    }
+  ],
+  "page": {
+    "total": 4,
+    "offset": 0,
+    "limit": null,
+    "next_offset": null
+  },
+  "warnings": []
+}

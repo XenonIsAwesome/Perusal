@@ -5,7 +5,17 @@ use rusqlite::{params, Connection, Result};
 #[derive(Debug, Clone, PartialEq)]
 pub struct Draft { pub id: i64, pub file: Option<String>, pub start_line: Option<u32>, pub end_line: Option<u32>, pub body: String, pub ai: bool,
     /// The line numbers refer to the old (removed) side of the diff, as for a comment on a deleted line.
-    pub old_side: bool }
+    pub old_side: bool,
+    /// The draft lost its place when the review moved to a newer head (its lines did not survive); it needs a new anchor.
+    pub stale: bool }
+
+/// A draft about to be stored (see [`Store::add_drafts`]).
+#[derive(Debug, Clone, PartialEq)]
+pub struct NewDraft { pub file: Option<String>, pub lines: Option<(u32, u32)>, pub body: String, pub ai: bool, pub old_side: bool }
+
+/// Which drafts [`Store::delete_drafts`] removes.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum DraftScope { Ai, All }
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct RecentRow { pub id: i64, pub key: String, pub title: String, pub viewed: u32, pub total: u32, pub drafts: u32, pub pinned: bool, pub state: String, pub mr_state: String }
@@ -28,7 +38,7 @@ impl Store {
             CREATE TABLE IF NOT EXISTS review_ui(review INTEGER PRIMARY KEY, filter TEXT, sort TEXT);
             CREATE TABLE IF NOT EXISTS review_pos(review INTEGER PRIMARY KEY, file TEXT, newest TEXT, oldest TEXT);")?;
         // additive migrations for databases created by earlier versions
-        for alter in ["ALTER TABLE reviews ADD COLUMN mr_state TEXT DEFAULT ''", "ALTER TABLE reviews ADD COLUMN conv INTEGER DEFAULT 0", "ALTER TABLE chat ADD COLUMN conv INTEGER DEFAULT 0", "ALTER TABLE drafts ADD COLUMN old_side INTEGER DEFAULT 0"] { let _ = conn.execute(alter, []); }
+        for alter in ["ALTER TABLE reviews ADD COLUMN mr_state TEXT DEFAULT ''", "ALTER TABLE reviews ADD COLUMN conv INTEGER DEFAULT 0", "ALTER TABLE chat ADD COLUMN conv INTEGER DEFAULT 0", "ALTER TABLE drafts ADD COLUMN old_side INTEGER DEFAULT 0", "ALTER TABLE drafts ADD COLUMN stale INTEGER DEFAULT 0"] { let _ = conn.execute(alter, []); }
         Ok(Store { conn })
     }
     pub fn memory() -> Result<Self> { Self::open(":memory:") }
@@ -114,9 +124,45 @@ impl Store {
     pub fn edit_draft(&self, id: i64, body: &str) -> Result<()> { self.conn.execute("UPDATE drafts SET body=?2 WHERE id=?1", params![id, body])?; Ok(()) }
     pub fn delete_draft(&self, id: i64) -> Result<()> { self.conn.execute("DELETE FROM drafts WHERE id=?1", params![id])?; Ok(()) }
     pub fn drafts(&self, review: i64) -> Result<Vec<Draft>> {
-        let mut s = self.conn.prepare("SELECT id,file,start_line,end_line,body,ai,COALESCE(old_side,0) FROM drafts WHERE review=?1 ORDER BY id")?;
-        let r = s.query_map(params![review], |r| Ok(Draft { id: r.get(0)?, file: r.get(1)?, start_line: r.get(2)?, end_line: r.get(3)?, body: r.get(4)?, ai: r.get(5)?, old_side: r.get::<_, i64>(6)? != 0 }))?.collect(); r
+        let mut s = self.conn.prepare("SELECT id,file,start_line,end_line,body,ai,COALESCE(old_side,0),COALESCE(stale,0) FROM drafts WHERE review=?1 ORDER BY id")?;
+        let r = s.query_map(params![review], |r| Ok(Draft { id: r.get(0)?, file: r.get(1)?, start_line: r.get(2)?, end_line: r.get(3)?, body: r.get(4)?, ai: r.get(5)?, old_side: r.get::<_, i64>(6)? != 0, stale: r.get::<_, i64>(7)? != 0 }))?.collect(); r
     }
+    /// One draft of `review`, `None` when the id does not exist or belongs to another review.
+    pub fn draft(&self, review: i64, id: i64) -> Result<Option<Draft>> { Ok(self.drafts(review)?.into_iter().find(|d| d.id == id)) }
+    /// Replaces the body of a draft of `review`; false when there is no such draft.
+    pub fn edit_draft_in(&self, review: i64, id: i64, body: &str) -> Result<bool> {
+        let n = self.conn.execute("UPDATE drafts SET body=?3 WHERE id=?1 AND review=?2", params![id, review, body])?;
+        if n > 0 { self.log(review, &format!("draft~ {id}"))?; } Ok(n > 0)
+    }
+    /// Deletes a draft of `review`; false when there is no such draft.
+    pub fn delete_draft_in(&self, review: i64, id: i64) -> Result<bool> {
+        let n = self.conn.execute("DELETE FROM drafts WHERE id=?1 AND review=?2", params![id, review])?;
+        if n > 0 { self.log(review, &format!("draft- {id}"))?; } Ok(n > 0)
+    }
+    /// Deletes every AI draft, or every draft, of `review`. Returns how many went.
+    pub fn delete_drafts(&self, review: i64, scope: DraftScope) -> Result<usize> {
+        let n = self.conn.execute(match scope { DraftScope::Ai => "DELETE FROM drafts WHERE review=?1 AND ai=1", DraftScope::All => "DELETE FROM drafts WHERE review=?1" }, params![review])?;
+        if n > 0 { self.log(review, &format!("draft- {n} ({})", if scope == DraftScope::Ai { "ai" } else { "all" }))?; } Ok(n)
+    }
+    /// Adds all of `drafts` or none (one transaction). Returns the new ids in order.
+    pub fn add_drafts(&self, review: i64, drafts: &[NewDraft]) -> Result<Vec<i64>> {
+        let tx = self.conn.unchecked_transaction()?;
+        let mut ids = Vec::with_capacity(drafts.len());
+        for d in drafts {
+            tx.execute("INSERT INTO drafts(review,file,start_line,end_line,body,ai,old_side) VALUES(?1,?2,?3,?4,?5,?6,?7)",
+                params![review, d.file, d.lines.map(|l| l.0), d.lines.map(|l| l.1), d.body, d.ai, d.old_side])?;
+            ids.push(tx.last_insert_rowid());
+        }
+        tx.commit()?;
+        if !ids.is_empty() { self.reopen(review); self.log(review, &format!("draft+ {}", ids.iter().map(|i| i.to_string()).collect::<Vec<_>>().join(",")))?; }
+        Ok(ids)
+    }
+    /// The draft of `review` with exactly this file, lines, side and body (used to make retries idempotent).
+    pub fn find_draft(&self, review: i64, file: Option<&str>, lines: Option<(u32, u32)>, body: &str, old_side: bool) -> Result<Option<i64>> {
+        Ok(self.drafts(review)?.into_iter().find(|d| d.file.as_deref() == file && d.start_line == lines.map(|l| l.0) && d.end_line == lines.map(|l| l.1) && d.body == body && (d.old_side == old_side || file.is_none())).map(|d| d.id))
+    }
+    /// Marks a draft as having lost (or regained) its place.
+    pub fn set_draft_stale(&self, id: i64, stale: bool) -> Result<()> { self.conn.execute("UPDATE drafts SET stale=?2 WHERE id=?1", params![id, stale])?; Ok(()) }
     /// Markdown export of the drafts, grouped by file.
     pub fn export_markdown(&self, review: i64) -> Result<String> {
         let title: String = self.conn.query_row("SELECT title FROM reviews WHERE id=?1", params![review], |r| r.get(0))?;
@@ -139,8 +185,8 @@ impl Store {
             let moved = match (content(f, true), content(f, false)) {
                 (Some(o), Some(n)) => perusal_diff::text::reanchor(&o, &n, (a, b)), _ => None };
             match moved {
-                Some((x, y)) => { self.conn.execute("UPDATE drafts SET start_line=?2,end_line=?3 WHERE id=?1", params![d.id, x, y])?; }
-                None => lost.push(d.id),
+                Some((x, y)) => { self.conn.execute("UPDATE drafts SET start_line=?2,end_line=?3,stale=0 WHERE id=?1", params![d.id, x, y])?; }
+                None => { self.set_draft_stale(d.id, true)?; lost.push(d.id) }
             }
         }
         self.conn.execute("UPDATE reviews SET head=?2 WHERE id=?1", params![review, new_head])?;
@@ -285,6 +331,43 @@ mod tests {
         { let s = Store::open(ps).unwrap(); let r = s.open_review("k", "t", "h", 1).unwrap(); s.add_draft(r, None, None, "kept", false).unwrap(); }
         let s = Store::open(ps).unwrap(); let r = s.open_review("k", "t", "h", 1).unwrap();
         assert_eq!(s.drafts(r).unwrap()[0].body, "kept");
+        for e in ["", "-wal", "-shm"] { let _ = std::fs::remove_file(format!("{ps}{e}")); }
+    }
+    #[test] fn draft_helpers_scope_to_their_review_and_batches_are_atomic() {
+        let s = Store::memory().unwrap(); let a = s.open_review("a", "a", "h", 1).unwrap(); let b = s.open_review("b", "b", "h", 1).unwrap();
+        let nd = |body: &str, ai| NewDraft { file: Some("f".into()), lines: Some((2, 4)), body: body.into(), ai, old_side: false };
+        let ids = s.add_drafts(a, &[nd("one", false), nd("two", true)]).unwrap(); assert_eq!(ids.len(), 2);
+        let other = s.add_drafts(b, &[nd("x", false)]).unwrap()[0];
+        assert_eq!(s.draft(a, ids[1]).unwrap().unwrap().body, "two"); assert!(s.draft(a, other).unwrap().is_none(), "another review's draft is not visible");
+        assert!(!s.edit_draft_in(a, other, "hijack").unwrap()); assert!(!s.delete_draft_in(a, other).unwrap()); assert_eq!(s.drafts(b).unwrap()[0].body, "x");
+        assert!(s.edit_draft_in(a, ids[0], "uno").unwrap()); assert_eq!(s.find_draft(a, Some("f"), Some((2, 4)), "uno", false).unwrap(), Some(ids[0]));
+        assert_eq!(s.find_draft(a, Some("f"), Some((2, 4)), "uno", true).unwrap(), None, "the side is part of the identity");
+        assert_eq!(s.delete_drafts(a, DraftScope::Ai).unwrap(), 1); assert_eq!(s.drafts(a).unwrap().len(), 1);
+        assert_eq!(s.delete_drafts(a, DraftScope::All).unwrap(), 1); assert_eq!(s.drafts(b).unwrap().len(), 1);
+    }
+    #[test] fn moving_the_head_flags_lost_drafts_stale_and_clears_the_flag_for_moved_ones() {
+        let s = Store::memory().unwrap(); let r = s.open_review("k", "t", "h", 1).unwrap();
+        let keep = s.add_draft(r, Some("f"), Some((3, 3)), "keep", false).unwrap(); let gone = s.add_draft(r, Some("f"), Some((2, 2)), "gone", false).unwrap();
+        s.set_draft_stale(keep, true).unwrap();
+        let lost = s.move_head(r, "h2", &|_, was_old| Some(if was_old { "a\nb\nc\n".into() } else { "x\na\nB\nc\n".to_string() })).unwrap();
+        assert_eq!(lost, vec![gone]); let ds = s.drafts(r).unwrap();
+        assert!(!ds.iter().find(|d| d.id == keep).unwrap().stale && ds.iter().find(|d| d.id == gone).unwrap().stale);
+    }
+    /// A database made before drafts had `old_side` and `stale` still opens, keeps its drafts, and takes new ones.
+    #[test] fn an_old_schema_database_is_migrated_in_place() {
+        let p = std::env::temp_dir().join(format!("perusal-old-{}.sqlite", std::process::id())); let ps = p.to_str().unwrap();
+        for e in ["", "-wal", "-shm"] { let _ = std::fs::remove_file(format!("{ps}{e}")); }
+        { let c = Connection::open(ps).unwrap();
+          c.execute_batch("CREATE TABLE reviews(id INTEGER PRIMARY KEY, key TEXT UNIQUE, title TEXT, head TEXT, pinned INTEGER DEFAULT 0, state TEXT DEFAULT 'open', total_files INTEGER DEFAULT 0, last_opened INTEGER DEFAULT 0);
+            CREATE TABLE drafts(id INTEGER PRIMARY KEY, review INTEGER, file TEXT, start_line INTEGER, end_line INTEGER, body TEXT, ai INTEGER DEFAULT 0);
+            INSERT INTO reviews(id,key,title,head) VALUES(1,'k','t','h');
+            INSERT INTO drafts(review,file,start_line,end_line,body,ai) VALUES(1,'a.rs',3,5,'old draft',1),(1,NULL,NULL,NULL,'general',0);").unwrap(); }
+        let s = Store::open(ps).unwrap();
+        let ds = s.drafts(1).unwrap(); assert_eq!(ds.len(), 2);
+        assert_eq!((ds[0].file.as_deref(), ds[0].start_line, ds[0].end_line, ds[0].ai, ds[0].old_side, ds[0].stale), (Some("a.rs"), Some(3), Some(5), true, false, false));
+        let n = s.add_draft_side(1, Some("a.rs"), Some((1, 1)), "new", false, true).unwrap(); s.set_draft_stale(n, true).unwrap();
+        let d = s.draft(1, n).unwrap().unwrap(); assert!(d.old_side && d.stale);
+        drop(s); Store::open(ps).unwrap(); // opening twice is fine: the additive ALTERs are idempotent
         for e in ["", "-wal", "-shm"] { let _ = std::fs::remove_file(format!("{ps}{e}")); }
     }
 }

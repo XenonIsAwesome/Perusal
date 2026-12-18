@@ -393,6 +393,9 @@ impl Output {
                 em.insert("retry_after".into(), json!(s));
             }
             em.insert("retryable".into(), json!(e.retryable()));
+            if let Some(i) = &e.item {
+                em.insert("item".into(), (**i).clone());
+            }
             m.insert("error".into(), Value::Object(em));
         }
         Value::Object(m)

@@ -4325,6 +4325,7 @@ dependencies = [
  "perusal-gitops",
  "perusal-providers",
  "regex",
+ "serde_json",
  "tempfile",
  "tokio",
 ]
