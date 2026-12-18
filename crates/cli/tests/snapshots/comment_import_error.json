@@ -1,0 +1,18 @@
+{
+  "schema": 1,
+  "ok": false,
+  "command": "comment import",
+  "warnings": [],
+  "hints": [],
+  "error": {
+    "code": "invalid_input",
+    "exit": 2,
+    "message": "items[1] (a.txt): end_line 1 is before start_line 3; nothing was imported",
+    "hint": "each item: {\"path\":\"src/a.rs\",\"start_line\":44,\"end_line\":44,\"body\":\"...\",\"severity\":\"major\"}  (perusal-cli guide comments)",
+    "retryable": false,
+    "item": {
+      "index": 1,
+      "path": "a.txt"
+    }
+  }
+}

@@ -3,6 +3,7 @@
 //!
 //! Rules: no GPUI, no printing, no process exit. Failures come back as the typed [`Error`]; a front end maps `Error::kind()`
 //! to an exit code or a toast. Front ends that want side information (avatars) install an [`Observer`].
+mod drafts;
 mod error;
 mod gen;
 mod model;
@@ -11,6 +12,9 @@ mod paths;
 mod remote;
 mod system;
 
+pub use drafts::{
+    glob_match, parse_import, parse_lines, with_suggestion, DiffIndex, ImportError, Placement, Severity,
+};
 pub use error::{Error, ErrorKind, Result};
 pub use gen::run_gen;
 pub use model::{project_of, Model, Moved};

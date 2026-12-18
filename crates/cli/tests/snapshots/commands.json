@@ -284,14 +284,266 @@
       },
       {
         "path": [
-          "comment"
+          "comment",
+          "add"
         ],
-        "summary": "Draft comments: add, list, edit, delete, import, export",
+        "summary": "Save a draft. Drafts are local until `submit`",
+        "args": [
+          {
+            "name": "BODY",
+            "required": false,
+            "accepts_stdin": true
+          }
+        ],
+        "options": [
+          {
+            "long": "--path",
+            "value": "PATH"
+          },
+          {
+            "long": "--line",
+            "value": "N"
+          },
+          {
+            "long": "--lines",
+            "value": "A-B"
+          },
+          {
+            "long": "--old"
+          },
+          {
+            "long": "--suggest",
+            "value": "TEXT"
+          },
+          {
+            "long": "--body-file",
+            "value": "FILE"
+          },
+          {
+            "long": "--ai"
+          },
+          {
+            "long": "--dedupe"
+          }
+        ],
+        "posts_to_host": false,
+        "needs_yes_without_tty": false,
+        "guide": "comments",
+        "exit_codes": [
+          0,
+          1,
+          2
+        ]
+      },
+      {
+        "path": [
+          "comment",
+          "list"
+        ],
+        "summary": "List drafts with their anchors",
+        "args": [],
+        "options": [
+          {
+            "long": "--path",
+            "value": "GLOB"
+          },
+          {
+            "long": "--ai"
+          },
+          {
+            "long": "--human"
+          },
+          {
+            "long": "--general"
+          },
+          {
+            "long": "--stale"
+          }
+        ],
+        "posts_to_host": false,
+        "needs_yes_without_tty": false,
+        "guide": "comments",
+        "exit_codes": [
+          0,
+          1,
+          2
+        ]
+      },
+      {
+        "path": [
+          "comment",
+          "show"
+        ],
+        "summary": "Show one draft in full, with the lines it points at",
+        "args": [
+          {
+            "name": "ID",
+            "required": true,
+            "accepts_stdin": false
+          }
+        ],
+        "options": [],
+        "posts_to_host": false,
+        "needs_yes_without_tty": false,
+        "guide": "comments",
+        "exit_codes": [
+          0,
+          1,
+          2
+        ]
+      },
+      {
+        "path": [
+          "comment",
+          "edit"
+        ],
+        "summary": "Replace a draft's body (AI drafts too)",
+        "args": [
+          {
+            "name": "ID",
+            "required": true,
+            "accepts_stdin": false
+          },
+          {
+            "name": "BODY",
+            "required": false,
+            "accepts_stdin": true
+          }
+        ],
+        "options": [
+          {
+            "long": "--body-file",
+            "value": "FILE"
+          }
+        ],
+        "posts_to_host": false,
+        "needs_yes_without_tty": false,
+        "guide": "comments",
+        "exit_codes": [
+          0,
+          1,
+          2
+        ]
+      },
+      {
+        "path": [
+          "comment",
+          "delete"
+        ],
+        "summary": "Delete drafts by number, or every AI draft, or every draft",
+        "args": [
+          {
+            "name": "ID",
+            "required": false,
+            "accepts_stdin": false
+          }
+        ],
+        "options": [
+          {
+            "long": "--ai"
+          },
+          {
+            "long": "--all"
+          }
+        ],
+        "posts_to_host": false,
+        "needs_yes_without_tty": true,
+        "guide": "comments",
+        "exit_codes": [
+          0,
+          1,
+          2,
+          7
+        ]
+      },
+      {
+        "path": [
+          "comment",
+          "publish"
+        ],
+        "summary": "Post single drafts now, outside the review (not built yet)",
+        "args": [],
+        "options": [],
+        "posts_to_host": true,
+        "needs_yes_without_tty": true,
+        "guide": "comments",
+        "exit_codes": [
+          0,
+          1,
+          2,
+          4,
+          5,
+          6,
+          7
+        ]
+      },
+      {
+        "path": [
+          "comment",
+          "relocate"
+        ],
+        "summary": "Give a draft that lost its place a new anchor (not built yet)",
         "args": [],
         "options": [],
         "posts_to_host": false,
         "needs_yes_without_tty": false,
-        "guide": null,
+        "guide": "comments",
+        "exit_codes": [
+          0,
+          1,
+          2
+        ]
+      },
+      {
+        "path": [
+          "comment",
+          "import"
+        ],
+        "summary": "Add many drafts at once from a JSON array (all or nothing)",
+        "args": [
+          {
+            "name": "FILE",
+            "required": true,
+            "accepts_stdin": true
+          }
+        ],
+        "options": [
+          {
+            "long": "--ai"
+          },
+          {
+            "long": "--dedupe"
+          }
+        ],
+        "posts_to_host": false,
+        "needs_yes_without_tty": false,
+        "guide": "comments",
+        "exit_codes": [
+          0,
+          1,
+          2
+        ]
+      },
+      {
+        "path": [
+          "comment",
+          "export"
+        ],
+        "summary": "Write the drafts as Markdown (grouped by file) or JSON",
+        "args": [],
+        "options": [
+          {
+            "long": "--format",
+            "value": "FORMAT"
+          },
+          {
+            "long": "--out",
+            "value": "FILE"
+          }
+        ],
+        "posts_to_host": false,
+        "needs_yes_without_tty": false,
+        "guide": "comments",
         "exit_codes": [
           0,
           1,

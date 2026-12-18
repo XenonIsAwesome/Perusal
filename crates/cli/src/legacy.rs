@@ -1,7 +1,7 @@
 //! The first CLI's seven commands (`gen files view draft mr bench export`), kept as hidden aliases for one release.
 //! Each prints a one-line pointer to the new form on stderr (not with `--quiet`) and otherwise behaves as before, except that
 //! they now share the desktop app's database, detect the default branch instead of assuming `main`, and fail with typed errors.
-use crate::cmds::Group;
+use crate::cmds::{comment, Group};
 use crate::ctx::Ctx;
 use crate::error::{CliError, CliResult};
 use crate::repo;
@@ -49,12 +49,12 @@ const POINTERS: &[(&str, &str, bool)] = &[
         "perusal-cli -r <REPO>:<BRANCH> viewed mark <PATH>",
         false,
     ),
-    ("draft", "perusal-cli -r <REPO>:<BRANCH> comment add", false),
+    ("draft", "perusal-cli -r <REPO>:<BRANCH> comment add", true),
     ("mr", "perusal-cli mr show <URL>", false),
     (
         "export",
         "perusal-cli -r <REPO>:<BRANCH> comment export",
-        false,
+        true,
     ),
 ];
 
@@ -364,28 +364,23 @@ fn draft_cmd() -> Command {
 fn draft_run(ctx: &mut Ctx, m: &ArgMatches) -> CliResult {
     pointer(ctx, "draft");
     let (repo_dir, branch) = rb(m);
-    let (store, r, _) = open_local(ctx, &repo_dir, &branch, None)?;
-    let body = m.get_one::<String>("body").unwrap();
-    let file = m.get_one::<String>("file");
+    let (store, id, _) = open_local(ctx, &repo_dir, &branch, None)?;
+    let diff = perusal_session::DiffIndex::for_key(&repo::local_key(&repo_dir, &branch), &branch);
     let line = m.get_one::<u32>("line").copied();
-    if ctx.g.dry_run {
-        ctx.out.doc(
-            json!({"review": r, "dry_run": true}),
-            "dry run: would add 1 draft",
-        );
-        return Ok(());
-    }
-    let id = store
-        .add_draft(
-            r,
-            file.map(String::as_str),
-            line.map(|l| (l, l)),
-            body,
-            m.get_flag("ai"),
-        )
-        .map_err(|e| CliError::internal(format!("database: {e}")))?;
-    ctx.out.doc(json!({"review": r, "draft": id}), "");
-    Ok(())
+    // the same code as `comment add`; the old form only knew one line on the new side
+    comment::add_draft(
+        ctx,
+        &comment::Opened { store, id, diff },
+        comment::AddSpec {
+            path: m.get_one::<String>("file").cloned(),
+            lines: line.map(|l| (l, l)),
+            old_side: false,
+            body: m.get_one::<String>("body").unwrap().clone(),
+            suggest: None,
+            ai: m.get_flag("ai"),
+            dedupe: false,
+        },
+    )
 }
 
 fn export_cmd() -> Command {
@@ -398,10 +393,15 @@ fn export_cmd() -> Command {
 fn export_run(ctx: &mut Ctx, m: &ArgMatches) -> CliResult {
     pointer(ctx, "export");
     let (repo_dir, branch) = rb(m);
-    let (store, r, _) = open_local(ctx, &repo_dir, &branch, None)?;
-    let md = store
-        .export_markdown(r)
-        .map_err(|e| CliError::internal(format!("database: {e}")))?;
-    ctx.out.doc(json!({"review": r, "markdown": md}), md);
-    Ok(())
+    let (store, id, _) = open_local(ctx, &repo_dir, &branch, None)?;
+    comment::export_to(
+        ctx,
+        &comment::Opened {
+            store,
+            id,
+            diff: None,
+        },
+        "md",
+        None,
+    )
 }

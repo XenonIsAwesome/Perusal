@@ -4242,6 +4242,7 @@ dependencies = [
  "perusal-filter",
  "perusal-gitops",
  "perusal-providers",
+ "perusal-session",
  "reqwest",
  "serde",
  "serde_json",
@@ -4321,6 +4322,7 @@ dependencies = [
  "perusal-filter",
  "perusal-gitops",
  "perusal-providers",
+ "serde_json",
  "tokio",
 ]
 

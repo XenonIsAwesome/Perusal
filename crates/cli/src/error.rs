@@ -96,6 +96,8 @@ pub struct CliError {
     pub hint: Option<String>,
     /// Seconds to wait before retrying (rate limits).
     pub retry_after: Option<u64>,
+    /// Which part of a batch input was rejected (`error.item` in JSON): `{"index": 3, ...}`. Only set by commands that take a batch.
+    pub item: Option<Box<serde_json::Value>>,
 }
 
 pub type CliResult<T = ()> = Result<T, CliError>;
@@ -110,7 +112,13 @@ impl CliError {
             message: message.into(),
             hint: None,
             retry_after: None,
+            item: None,
         }
+    }
+    /// Names the rejected item of a batch (`error.item`).
+    pub fn item(mut self, item: serde_json::Value) -> Self {
+        self.item = Some(Box::new(item));
+        self
     }
     pub fn hint(mut self, hint: impl Into<String>) -> Self {
         self.hint = Some(hint.into());
