@@ -1,0 +1,407 @@
+//! The first CLI's seven commands (`gen files view draft mr bench export`), kept as hidden aliases for one release.
+//! Each prints a one-line pointer to the new form on stderr (not with `--quiet`) and otherwise behaves as before, except that
+//! they now share the desktop app's database, detect the default branch instead of assuming `main`, and fail with typed errors.
+use crate::cmds::Group;
+use crate::ctx::Ctx;
+use crate::error::{CliError, CliResult};
+use crate::repo;
+use clap::{Arg, ArgAction, ArgMatches, Command};
+use perusal_core::store::Store;
+use serde_json::json;
+use std::path::{Path, PathBuf};
+
+/// Hidden top-level aliases that are not command groups of their own (`files` and `mr` are groups and carry the legacy form themselves).
+pub const ALIASES: &[Group] = &[
+    Group {
+        name: "gen",
+        command: gen_cmd,
+        run: gen_run,
+    },
+    Group {
+        name: "view",
+        command: view_cmd,
+        run: view_run,
+    },
+    Group {
+        name: "draft",
+        command: draft_cmd,
+        run: draft_run,
+    },
+    Group {
+        name: "bench",
+        command: bench_cmd,
+        run: bench_run,
+    },
+    Group {
+        name: "export",
+        command: export_cmd,
+        run: export_run,
+    },
+];
+
+/// `(old form, new form, is the new form built yet)`.
+const POINTERS: &[(&str, &str, bool)] = &[
+    ("gen", "perusal-cli dev gen <DIR>", true),
+    ("bench", "perusal-cli dev bench", true),
+    ("files", "perusal-cli -r <REPO>:<BRANCH> files", false),
+    (
+        "view",
+        "perusal-cli -r <REPO>:<BRANCH> viewed mark <PATH>",
+        false,
+    ),
+    ("draft", "perusal-cli -r <REPO>:<BRANCH> comment add", false),
+    ("mr", "perusal-cli mr show <URL>", false),
+    (
+        "export",
+        "perusal-cli -r <REPO>:<BRANCH> comment export",
+        false,
+    ),
+];
+
+fn pointer(ctx: &mut Ctx, old: &str) {
+    if ctx.g.quiet {
+        return;
+    }
+    let Some((_, new, ready)) = POINTERS.iter().find(|(o, _, _)| *o == old) else {
+        return;
+    };
+    let s = ctx.out.err_style();
+    let line = format!(
+        "`perusal-cli {old}` is the old form; use `{new}`{}",
+        if *ready {
+            ""
+        } else {
+            " (not available yet, this keeps working until it is)"
+        }
+    );
+    let note = s.dim(&format!("note: {line}"));
+    let _ = writeln!(ctx.out.stderr(), "{note}");
+}
+fn repo_branch_args(c: Command) -> Command {
+    c.arg(
+        Arg::new("repo_path")
+            .required(true)
+            .value_name("REPO")
+            .value_parser(clap::value_parser!(PathBuf))
+            .help("Local git repository"),
+    )
+    .arg(
+        Arg::new("branch")
+            .required(true)
+            .value_name("BRANCH")
+            .help("Branch to review"),
+    )
+}
+
+fn rb(m: &ArgMatches) -> (PathBuf, String) {
+    (
+        m.get_one::<PathBuf>("repo_path").unwrap().clone(),
+        m.get_one::<String>("branch").unwrap().clone(),
+    )
+}
+
+/// Opens (or creates) the review row of a local branch exactly as the desktop app does and returns it with the file stats.
+fn open_local(
+    ctx: &mut Ctx,
+    repo_dir: &Path,
+    branch: &str,
+    base: Option<&str>,
+) -> CliResult<(Store, i64, Vec<perusal_diff::FileStat>)> {
+    let base_sha = repo::local_base(repo_dir, branch, base)?;
+    ctx.out.verbose(&format!(
+        "repository {} branch {branch} base {base_sha}",
+        repo_dir.display()
+    ));
+    let files = perusal_diff::index_range(repo_dir, &base_sha, branch)
+        .map_err(|e| CliError::internal(format!("cannot read the diff: {e}")))?;
+    let store = ctx.open_store()?;
+    let id = store
+        .open_review(
+            &repo::local_key(repo_dir, branch),
+            &format!("{branch} (local)"),
+            branch,
+            files.len() as u32,
+        )
+        .map_err(|e| CliError::internal(format!("database: {e}")))?;
+    let mut st = ctx.state();
+    st.opened(id, true);
+    ctx.save_state(&mut st)?;
+    ctx.out
+        .set_review(id, &format!("{}:{branch}", repo_dir.display()), branch);
+    Ok((store, id, files))
+}
+
+// ---- files ----
+
+pub fn files(
+    ctx: &mut Ctx,
+    repo_dir: &str,
+    branch: &str,
+    base: Option<&str>,
+    filter: &str,
+    sort: &str,
+    group: bool,
+) -> CliResult {
+    pointer(ctx, "files");
+    let repo_dir = PathBuf::from(repo_dir);
+    let (store, r, mut files) = open_local(ctx, &repo_dir, branch, base)?;
+    let viewed = store
+        .viewed(r)
+        .map_err(|e| CliError::internal(format!("database: {e}")))?;
+    for f in &mut files {
+        f.viewed = viewed.contains(&f.path);
+    }
+    let mut idx = perusal_filter::filter(&files, filter).map_err(|e| {
+        CliError::invalid_input(format!("filter: {e}")).hint("perusal-cli filter fields")
+    })?;
+    perusal_filter::sort(&files, &mut idx, sort).map_err(|e| {
+        CliError::invalid_input(format!("sort: {e}")).hint("perusal-cli filter fields")
+    })?;
+    let (v, t) = store
+        .progress(r)
+        .map_err(|e| CliError::internal(format!("database: {e}")))?;
+    let mut human = format!("viewed {v}/{t}\n");
+    let value = if group {
+        let sel: Vec<_> = idx.iter().map(|&i| files[i].clone()).collect();
+        let mut batches = vec![];
+        for (n, g) in perusal_diff::group_files(&sel, &perusal_diff::rules::builtin_rules())
+            .iter()
+            .enumerate()
+        {
+            let paths: Vec<&str> = g.iter().map(|&i| sel[i].path.as_str()).collect();
+            human.push_str(&format!("batch {n}: {}\n", paths.join(", ")));
+            batches.push(json!({"batch": n, "paths": paths}));
+        }
+        json!({"viewed": v, "total": t, "batches": batches})
+    } else {
+        let mut rows = vec![];
+        for i in idx {
+            let f = &files[i];
+            human.push_str(&format!(
+                "{} {:>6} +{} -{} {}{}\n",
+                if f.viewed { "v" } else { " " },
+                f.status.as_str(),
+                f.additions,
+                f.deletions,
+                f.path,
+                if f.noisy() { " [noisy]" } else { "" }
+            ));
+            rows.push(json!({"path": f.path, "status": f.status.as_str(), "additions": f.additions, "deletions": f.deletions, "viewed": f.viewed, "noisy": f.noisy()}));
+        }
+        json!({"viewed": v, "total": t, "files": rows})
+    };
+    ctx.out.doc(value, human);
+    Ok(())
+}
+
+// ---- mr ----
+
+pub fn mr(ctx: &mut Ctx, url: &str, api: Option<&str>, token: &str) -> CliResult {
+    use perusal_providers::{github::GitHub, gitlab::GitLab, Kind, Provider};
+    pointer(ctx, "mr");
+    ctx.require_network("mr")?;
+    let r = perusal_providers::parse_mr_url(url)
+        .map_err(|e| CliError::invalid_input(format!("{url}: {e}")))?;
+    let http = perusal_providers::auth::client(None).map_err(CliError::internal)?;
+    let p: Box<dyn Provider> = match r.kind {
+        Kind::GitHub => Box::new(GitHub {
+            http,
+            api: api.map(String::from).unwrap_or(GitHub::api_base(&r.host)),
+            token: token.into(),
+        }),
+        Kind::GitLab => Box::new(GitLab {
+            http,
+            api: api.map(String::from).unwrap_or(GitLab::api_base(&r.host)),
+            token: token.into(),
+        }),
+    };
+    let rt = tokio::runtime::Builder::new_current_thread()
+        .enable_all()
+        .build()?;
+    let i = rt
+        .block_on(p.mr_info(&r))
+        .map_err(|e| host_error(e, &r.host))?;
+    let ci = rt
+        .block_on(p.ci(&r, &i.head_sha))
+        .map_err(|e| host_error(e, &r.host))?;
+    ctx.out.doc(json!({"title": i.title, "state": i.state, "author": i.author, "head_sha": i.head_sha, "ci": format!("{ci:?}")}),
+        format!("{} [{}] by {} @ {}\nci: {ci:?}", i.title, i.state, i.author, i.head_sha));
+    Ok(())
+}
+
+fn host_error(e: perusal_providers::Error, host: &str) -> CliError {
+    let mut e = CliError::from(e);
+    if e.code == crate::error::Code::AuthRequired {
+        e.hint = Some(format!("perusal-cli auth login {host} --token-stdin"));
+    }
+    e
+}
+
+// ---- gen, bench ----
+
+fn gen_cmd() -> Command {
+    Command::new("gen")
+        .hide(true)
+        .about("Generate a synthetic MR repository (old form of `dev gen`)")
+        .arg(
+            Arg::new("dir")
+                .required(true)
+                .value_parser(clap::value_parser!(PathBuf)),
+        )
+        .arg(
+            Arg::new("files")
+                .long("files")
+                .value_parser(clap::value_parser!(usize))
+                .default_value("10000"),
+        )
+        .arg(
+            Arg::new("lines")
+                .long("lines")
+                .value_parser(clap::value_parser!(usize))
+                .default_value("500000"),
+        )
+}
+fn gen_run(ctx: &mut Ctx, m: &ArgMatches) -> CliResult {
+    pointer(ctx, "gen");
+    crate::cmds::dev::generate(
+        ctx,
+        m.get_one::<PathBuf>("dir").unwrap(),
+        *m.get_one("files").unwrap(),
+        *m.get_one("lines").unwrap(),
+    )
+}
+fn bench_cmd() -> Command {
+    Command::new("bench")
+        .hide(true)
+        .about("Benchmark open/filter/sort (old form of `dev bench`)")
+        .arg(
+            Arg::new("files")
+                .long("files")
+                .value_parser(clap::value_parser!(usize))
+                .default_value("10000"),
+        )
+        .arg(
+            Arg::new("lines")
+                .long("lines")
+                .value_parser(clap::value_parser!(usize))
+                .default_value("500000"),
+        )
+}
+fn bench_run(ctx: &mut Ctx, m: &ArgMatches) -> CliResult {
+    pointer(ctx, "bench");
+    crate::cmds::dev::bench(
+        ctx,
+        *m.get_one("files").unwrap(),
+        *m.get_one("lines").unwrap(),
+    )
+}
+
+// ---- view, draft, export ----
+
+fn view_cmd() -> Command {
+    repo_branch_args(
+        Command::new("view")
+            .hide(true)
+            .about("Mark a file viewed (old form of `viewed mark`)"),
+    )
+    .arg(Arg::new("path").required(true).help("File path"))
+    .arg(
+        Arg::new("unset")
+            .long("unset")
+            .action(ArgAction::SetTrue)
+            .help("Clear the mark instead"),
+    )
+}
+fn view_run(ctx: &mut Ctx, m: &ArgMatches) -> CliResult {
+    pointer(ctx, "view");
+    let (repo_dir, branch) = rb(m);
+    let (store, r, _) = open_local(ctx, &repo_dir, &branch, None)?;
+    let (path, unset) = (m.get_one::<String>("path").unwrap(), m.get_flag("unset"));
+    if ctx.g.dry_run {
+        ctx.out.doc(
+            json!({"review": r, "path": path, "viewed": !unset, "dry_run": true}),
+            format!(
+                "dry run: would mark {path} {}",
+                if unset { "unviewed" } else { "viewed" }
+            ),
+        );
+        return Ok(());
+    }
+    store
+        .set_viewed(r, path, !unset)
+        .map_err(|e| CliError::internal(format!("database: {e}")))?;
+    ctx.out
+        .doc(json!({"review": r, "path": path, "viewed": !unset}), "");
+    Ok(())
+}
+
+fn draft_cmd() -> Command {
+    repo_branch_args(
+        Command::new("draft")
+            .hide(true)
+            .about("Add a draft comment (old form of `comment add`)"),
+    )
+    .arg(Arg::new("body").required(true).help("Comment text"))
+    .arg(
+        Arg::new("file")
+            .long("file")
+            .value_name("PATH")
+            .help("File the comment is about"),
+    )
+    .arg(
+        Arg::new("line")
+            .long("line")
+            .value_parser(clap::value_parser!(u32))
+            .help("Line number (new side)"),
+    )
+    .arg(
+        Arg::new("ai")
+            .long("ai")
+            .action(ArgAction::SetTrue)
+            .help("Tag the draft as AI-made"),
+    )
+}
+fn draft_run(ctx: &mut Ctx, m: &ArgMatches) -> CliResult {
+    pointer(ctx, "draft");
+    let (repo_dir, branch) = rb(m);
+    let (store, r, _) = open_local(ctx, &repo_dir, &branch, None)?;
+    let body = m.get_one::<String>("body").unwrap();
+    let file = m.get_one::<String>("file");
+    let line = m.get_one::<u32>("line").copied();
+    if ctx.g.dry_run {
+        ctx.out.doc(
+            json!({"review": r, "dry_run": true}),
+            "dry run: would add 1 draft",
+        );
+        return Ok(());
+    }
+    let id = store
+        .add_draft(
+            r,
+            file.map(String::as_str),
+            line.map(|l| (l, l)),
+            body,
+            m.get_flag("ai"),
+        )
+        .map_err(|e| CliError::internal(format!("database: {e}")))?;
+    ctx.out.doc(json!({"review": r, "draft": id}), "");
+    Ok(())
+}
+
+fn export_cmd() -> Command {
+    repo_branch_args(
+        Command::new("export")
+            .hide(true)
+            .about("Export drafts as Markdown (old form of `comment export`)"),
+    )
+}
+fn export_run(ctx: &mut Ctx, m: &ArgMatches) -> CliResult {
+    pointer(ctx, "export");
+    let (repo_dir, branch) = rb(m);
+    let (store, r, _) = open_local(ctx, &repo_dir, &branch, None)?;
+    let md = store
+        .export_markdown(r)
+        .map_err(|e| CliError::internal(format!("database: {e}")))?;
+    ctx.out.doc(json!({"review": r, "markdown": md}), md);
+    Ok(())
+}

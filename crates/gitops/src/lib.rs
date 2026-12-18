@@ -111,10 +111,10 @@ pub fn files_in(dir: &Path, from: Option<&str>, to: &str) -> Result<Vec<String>>
     Ok(out.lines().map(String::from).collect())
 }
 
-/// Default branch: origin/HEAD target if known, else `main` or `master` if present.
+/// Default branch: origin/HEAD target if known, else `main`, `master` or `develop` if present (in that order).
 pub fn default_branch(dir: &Path) -> Result<String> {
     if let Ok(r) = git(dir, &["symbolic-ref", "--short", "refs/remotes/origin/HEAD"]) { return Ok(r); }
-    for b in ["main", "master"] { if git(dir, &["rev-parse", "--verify", "-q", b]).is_ok() { return Ok(b.into()); } }
+    for b in ["main", "master", "develop"] { if git(dir, &["rev-parse", "--verify", "-q", b]).is_ok() { return Ok(b.into()); } }
     Err("cannot determine the default branch".into())
 }
 

@@ -1,0 +1,10 @@
+{
+  "schema": 1,
+  "ok": true,
+  "command": "files",
+  "data": {
+    "count": 5
+  },
+  "warnings": [],
+  "hints": []
+}

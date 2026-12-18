@@ -9,7 +9,16 @@ perusal-cli draft <repo> <branch> "text" --file f --line 12 [--ai]
 perusal-cli export <repo> <branch>                 # Markdown of drafts
 perusal-cli mr https://github.com/o/r/pull/3       # needs PERUSAL_TOKEN
 ```
-State lives in `perusal.sqlite` (override with `--db`). Drafts and viewed marks persist across crashes.
+The CLI shares the desktop app's database (`~/.local/share/perusal/perusal.sqlite`, or `$XDG_DATA_HOME/perusal`, `--home`/`PERUSAL_HOME`; `--db`/`PERUSAL_DB` override the file), so a review opened in either shows up in the other. Drafts and viewed marks persist across crashes. The base of a local review is the merge-base with the repository's default branch (`origin/HEAD`, else `main`, `master` or `develop`); `--base` overrides it.
+
+These seven commands are the first CLI's form and stay as hidden aliases while the full CLI is built; each prints a one-line pointer to its new form on stderr (`--quiet` hides it). `gen` and `bench` are now `dev gen` and `dev bench`.
+
+### Options every command accepts
+`-r/--review TARGET` (`PERUSAL_REVIEW`), `-C/--repo DIR`, `--json` (`PERUSAL_FORMAT=json`), `--jsonl`, `--fields a,b,c`, `--limit N`, `--offset N`, `--count`, `-q/--quiet`, `-v/--verbose`, `--color auto|always|never` (`NO_COLOR`), `--no-pager`, `--yes` (`PERUSAL_YES=1`), `--dry-run`, `--wizard`, `--offline` (`PERUSAL_OFFLINE=1`), `--db PATH`, `--home DIR`. Commands that are not built yet exit 1 with `not_implemented`.
+
+A target is a URL (`https://github.com/o/r/pull/12`, `https://git.acme.dev/g/p/-/merge_requests/9`), a short form (`github.com/o/r#12`, `git.acme.dev/g/p!9`), `path:branch`, `:branch`, `.`, `#14` (a saved review) or `@last`. Without `-r` the CLI uses `PERUSAL_REVIEW`, then the current review (`cli_state.toml` in the data folder), then the repository and branch of the working directory; otherwise it exits 2 and lists these choices.
+
+Output is a table on a terminal (colour, pager) or one JSON envelope with `--json`: `{schema, ok, command, review, data, page, warnings, hints, error}`; progress and prompts go to stderr. Errors read `error[code] message` with a `next:` hint and use these exit codes: 1 internal/not_implemented, 2 invalid_input/needs_terminal, 3 not_found, 4 auth_required, 5 offline/rate_limited, 6 head_moved/host_refused, 7 needs_confirmation, 8 agent_missing/agent_failed, 9 empty, 10 ci_failed, 11 timeout. A command that posts or deletes asks `[y/N]` on a terminal and exits 7 without one unless `--yes`.
 
 ## Filter language
 

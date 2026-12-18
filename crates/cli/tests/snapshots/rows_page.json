@@ -1,0 +1,37 @@
+{
+  "schema": 1,
+  "ok": true,
+  "command": "files",
+  "review": {
+    "id": 14,
+    "target": "git.acme.dev/platform/billing!482",
+    "head": "9f3c2a1"
+  },
+  "data": [
+    {
+      "path": "src/f2.rs",
+      "additions": 20,
+      "batch": 2
+    },
+    {
+      "path": "src/f3.rs",
+      "additions": 30,
+      "batch": 3
+    }
+  ],
+  "page": {
+    "total": 5,
+    "offset": 1,
+    "limit": 2,
+    "next_offset": 3
+  },
+  "warnings": [
+    {
+      "code": "anchor_not_in_diff",
+      "message": "line 99 is not part of the diff"
+    }
+  ],
+  "hints": [
+    "perusal-cli diff src/f2.rs"
+  ]
+}
