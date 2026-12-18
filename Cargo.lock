@@ -4311,6 +4311,20 @@ dependencies = [
 ]
 
 [[package]]
+name = "perusal-session"
+version = "0.1.0"
+dependencies = [
+ "perusal-agents",
+ "perusal-app",
+ "perusal-core",
+ "perusal-diff",
+ "perusal-filter",
+ "perusal-gitops",
+ "perusal-providers",
+ "tokio",
+]
+
+[[package]]
 name = "perusal-ui"
 version = "0.1.0"
 dependencies = [
@@ -4324,6 +4338,7 @@ dependencies = [
  "perusal-filter",
  "perusal-gitops",
  "perusal-providers",
+ "perusal-session",
  "tokio",
 ]
 

@@ -167,8 +167,8 @@ impl Root {
                 v.update(cx, |v, cx| v.start_polling(cx));
                 self.tabs.push(TabItem { key, title, ci: String::new(), view: v, _sub: sub }); self.active = Some(self.tabs.len() - 1); self.msg = None; self.token_host = None; self.refresh_recent();
             }
-            Err(OpenErr::NeedsToken { host, why }) => { self.say(NKind::Error, format!("{why}. Paste an access token for {host} below, or sign in from Settings.")); self.token_host = Some(host); self.hf = Some(Hf::Token); }
-            Err(OpenErr::Msg(m)) => self.say(NKind::Error, m),
+            Err(OpenErr::AuthRequired { host, why }) => { self.say(NKind::Error, format!("{why}. Paste an access token for {host} below, or sign in from Settings.")); self.token_host = Some(host); self.hf = Some(Hf::Token); }
+            Err(e) => self.say(NKind::Error, e.to_string()),
         }
         cx.notify();
     }
@@ -188,8 +188,8 @@ impl Root {
                         t.tabs[i].title = v.read(cx).tab_title(); t.tabs[i].view = v; t.tabs[i]._sub = sub;
                         t.toast(NKind::Success, msg, cx);
                     }
-                    Err(OpenErr::NeedsToken { host, .. }) => t.toast(NKind::Error, format!("Sign in to {host} from Settings to move this review."), cx),
-                    Err(OpenErr::Msg(m)) => t.toast(NKind::Error, m, cx),
+                    Err(OpenErr::AuthRequired { host, .. }) => t.toast(NKind::Error, format!("Sign in to {host} from Settings to move this review."), cx),
+                    Err(e) => t.toast(NKind::Error, e.to_string(), cx),
                 }
                 cx.notify();
             });
@@ -315,8 +315,8 @@ impl Root {
             t.busy = false;
             match r {
                 Ok(l) => { t.say(NKind::Success, format!("{} open merge/pull requests", l.len())); t.mrs = l; }
-                Err(OpenErr::NeedsToken { host, why }) => { t.say(NKind::Error, format!("{why}. Paste an access token for {host} below, or sign in from Settings.")); t.token_host = Some(host); t.hf = Some(Hf::Token); }
-                Err(OpenErr::Msg(m)) => t.say(NKind::Error, m),
+                Err(OpenErr::AuthRequired { host, why }) => { t.say(NKind::Error, format!("{why}. Paste an access token for {host} below, or sign in from Settings.")); t.token_host = Some(host); t.hf = Some(Hf::Token); }
+                Err(e) => t.say(NKind::Error, e.to_string()),
             }
             cx.notify(); }); }).detach();
     }
@@ -737,6 +737,7 @@ impl Render for Root {
 }
 
 pub fn run(initial: Initial) {
+    crate::model::install_observer();
     std::thread::spawn(|| { let _ = perusal_agents::search_dirs(); }); // warm the login-shell PATH lookup off the UI thread
     gpui_platform::application().run(move |cx: &mut App| {
         let _ = cx.text_system().add_fonts(vec![std::borrow::Cow::Borrowed(include_bytes!("../assets/MaterialIcons-Regular.ttf").as_slice())]);

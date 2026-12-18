@@ -75,7 +75,7 @@ impl SettingsView {
         let hosts: Vec<(String, String)> = self.accounts.iter().filter(|a| matches!(a.2, Acc::Unknown)).map(|a| (a.0.clone(), a.1.clone())).collect();
         if hosts.is_empty() { return; }
         let task = cx.background_executor().spawn(async move { hosts.into_iter().map(|(h, k)| { let r = model::account_user(&h, &k); (h, r) }).collect::<Vec<_>>() });
-        cx.spawn(async move |this, cx| { let r = task.await; let _ = this.update(cx, |t, cx| { for (h, res) in r { if let Some(a) = t.accounts.iter_mut().find(|a| a.0 == h) { a.2 = match res { Ok(u) => Acc::In(u), Err(e) => Acc::Bad(e) }; } } cx.notify(); }); }).detach();
+        cx.spawn(async move |this, cx| { let r = task.await; let _ = this.update(cx, |t, cx| { for (h, res) in r { if let Some(a) = t.accounts.iter_mut().find(|a| a.0 == h) { a.2 = match res { Ok(u) => Acc::In(u), Err(e) => Acc::Bad(e.to_string()) }; } } cx.notify(); }); }).detach();
     }
     fn save_token(&mut self, cx: &mut Context<Self>) {
         let (Some(host), tok) = (self.token_host.clone(), self.token.f.text.trim().to_string()) else { return };
@@ -175,14 +175,14 @@ impl SettingsView {
             self.key_msg = Some(format!("{} is already used by \"{}\".", crate::view::show_key_name(&name), perusal_app::keymap::label(other)));
         } else {
             self.keys.insert(action.to_string(), name);
-            match model::save_keymap(&self.keys, self.settings.vim_keys) { Ok(()) => { self.key_msg = None; cx.emit(SettingsEvent::Changed); } Err(e) => self.key_msg = Some(e) }
+            match model::save_keymap(&self.keys, self.settings.vim_keys) { Ok(()) => { self.key_msg = None; cx.emit(SettingsEvent::Changed); } Err(e) => self.key_msg = Some(e.to_string()) }
         }
         cx.notify();
     }
     fn reset_keys(&mut self, only: Option<&'static str>, cx: &mut Context<Self>) {
         let base = perusal_app::keymap::load("", self.settings.vim_keys).unwrap_or_else(|_| perusal_app::keymap::default_map());
         match only { Some(a) => { if let Some(k) = base.get(a) { self.keys.insert(a.to_string(), k.clone()); } } None => self.keys = base }
-        match model::save_keymap(&self.keys, self.settings.vim_keys) { Ok(()) => { self.key_msg = None; cx.emit(SettingsEvent::Changed); } Err(e) => self.key_msg = Some(e) }
+        match model::save_keymap(&self.keys, self.settings.vim_keys) { Ok(()) => { self.key_msg = None; cx.emit(SettingsEvent::Changed); } Err(e) => self.key_msg = Some(e.to_string()) }
         cx.notify();
     }
     /// Switches the settings tab (reloading what the Presets and Keyboard tabs show).
@@ -236,7 +236,7 @@ impl SettingsView {
         let task = cx.background_executor().spawn(async move { model::run_gen(&st, perusal_agents::GenKind::GroupRule, &req, &cancel) });
         cx.spawn(async move |this, cx| { let r = task.await; let _ = this.update(cx, |t, cx| {
             t.gen_busy = false;
-            match r { Ok(v) => { t.label.f.set(&v[0]); t.pat.f.set(&v[1]); t.rule_gen.f.clear(); t.say(true, "The agent wrote a rule. Check it below, then add it."); } Err(e) => t.rule_err = Some(e) }
+            match r { Ok(v) => { t.label.f.set(&v[0]); t.pat.f.set(&v[1]); t.rule_gen.f.clear(); t.say(true, "The agent wrote a rule. Check it below, then add it."); } Err(e) => t.rule_err = Some(e.to_string()) }
             cx.notify(); }); }).detach();
         cx.notify();
     }
