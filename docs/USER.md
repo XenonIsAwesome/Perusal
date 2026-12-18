@@ -189,3 +189,7 @@ Push a tag like `v1.2.3` to build and publish: `.deb`, `.rpm`, AppImage, Flatpak
 - **Go to file:** `Ctrl+Shift+P` opens a file search (file-name matches first); Enter jumps to the batch that holds the file. Files hidden by the current filter say so.
 - **Rebinding in the app:** Settings > Keyboard lists every shortcut; click one and press the new key (Esc cancels, conflicts and keys the app keeps for itself are refused). Changes apply at once and are written to `keymap.toml`, which then holds only your overrides.
 - **👍 toggle:** the 👍 button on a thread card is highlighted when you already liked that comment and then removes your reaction; otherwise it adds one.
+
+## Signing in from the command line
+
+`perusal-cli auth login HOST --token-stdin` (token piped in), `--from-cli` / `auth import` (gh and glab logins) or `--device` save a token in the same place the app uses, so both are signed in. `auth status` shows hosts, users, token source and scopes; `auth logout HOST` removes the token; `auth token-page HOST` prints where to create one (GitHub `repo`, GitLab `api`). `host add HOST --kind github|gitlab` adds a self-hosted host (private CA: `PERUSAL_CA_FILE`). `doctor` checks the environment and `doctor --fix` repairs what is safe. Exit status 4 means sign in first.

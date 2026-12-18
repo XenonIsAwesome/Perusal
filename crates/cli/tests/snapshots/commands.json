@@ -1436,14 +1436,21 @@
       },
       {
         "path": [
-          "auth"
+          "auth",
+          "status"
         ],
-        "summary": "Sign in to hosts: tokens, device flow, gh/glab import",
-        "args": [],
+        "summary": "Hosts, who you are on each, where the token lives and what it can do (with HOST: exit 4 unless the token works)",
+        "args": [
+          {
+            "name": "HOST",
+            "required": false,
+            "accepts_stdin": false
+          }
+        ],
         "options": [],
         "posts_to_host": false,
         "needs_yes_without_tty": false,
-        "guide": null,
+        "guide": "auth",
         "exit_codes": [
           0,
           1,
@@ -1452,18 +1459,195 @@
       },
       {
         "path": [
-          "host"
+          "auth",
+          "login"
         ],
-        "summary": "List, add and remove configured hosts",
-        "args": [],
-        "options": [],
+        "summary": "Save a token for a host (stdin, PERUSAL_TOKEN, --device or --from-cli); the app is signed in too",
+        "args": [
+          {
+            "name": "HOST",
+            "required": true,
+            "accepts_stdin": false
+          }
+        ],
+        "options": [
+          {
+            "long": "--kind",
+            "value": "KIND"
+          },
+          {
+            "long": "--token-stdin"
+          },
+          {
+            "long": "--device"
+          },
+          {
+            "long": "--client-id",
+            "value": "ID"
+          },
+          {
+            "long": "--from-cli"
+          },
+          {
+            "long": "--no-verify"
+          }
+        ],
         "posts_to_host": false,
         "needs_yes_without_tty": false,
-        "guide": null,
+        "guide": "auth",
         "exit_codes": [
           0,
           1,
           2
+        ]
+      },
+      {
+        "path": [
+          "auth",
+          "import"
+        ],
+        "summary": "Import every login of the gh and glab CLIs (GitHub Enterprise and self-hosted GitLab included)",
+        "args": [],
+        "options": [
+          {
+            "long": "--host",
+            "value": "HOST"
+          },
+          {
+            "long": "--no-verify"
+          }
+        ],
+        "posts_to_host": false,
+        "needs_yes_without_tty": false,
+        "guide": "auth",
+        "exit_codes": [
+          0,
+          1,
+          2
+        ]
+      },
+      {
+        "path": [
+          "auth",
+          "logout"
+        ],
+        "summary": "Delete the saved token of a host (the desktop app is signed out of it too)",
+        "args": [
+          {
+            "name": "HOST",
+            "required": true,
+            "accepts_stdin": false
+          }
+        ],
+        "options": [],
+        "posts_to_host": false,
+        "needs_yes_without_tty": true,
+        "guide": "auth",
+        "exit_codes": [
+          0,
+          1,
+          2,
+          7
+        ]
+      },
+      {
+        "path": [
+          "auth",
+          "token-page"
+        ],
+        "summary": "Print the address of the page that creates a token with the right scopes (GitHub repo, GitLab api)",
+        "args": [
+          {
+            "name": "HOST",
+            "required": true,
+            "accepts_stdin": false
+          }
+        ],
+        "options": [
+          {
+            "long": "--kind",
+            "value": "KIND"
+          },
+          {
+            "long": "--open"
+          }
+        ],
+        "posts_to_host": false,
+        "needs_yes_without_tty": false,
+        "guide": "auth",
+        "exit_codes": [
+          0,
+          1,
+          2
+        ]
+      },
+      {
+        "path": [
+          "host",
+          "list"
+        ],
+        "summary": "Configured hosts with their kind and whether a token is saved",
+        "args": [],
+        "options": [],
+        "posts_to_host": false,
+        "needs_yes_without_tty": false,
+        "guide": "auth",
+        "exit_codes": [
+          0,
+          1,
+          2
+        ]
+      },
+      {
+        "path": [
+          "host",
+          "add"
+        ],
+        "summary": "Add a self-hosted GitHub Enterprise or GitLab host (or change its kind)",
+        "args": [
+          {
+            "name": "HOST",
+            "required": true,
+            "accepts_stdin": false
+          }
+        ],
+        "options": [
+          {
+            "long": "--kind",
+            "value": "KIND"
+          }
+        ],
+        "posts_to_host": false,
+        "needs_yes_without_tty": false,
+        "guide": "auth",
+        "exit_codes": [
+          0,
+          1,
+          2
+        ]
+      },
+      {
+        "path": [
+          "host",
+          "remove"
+        ],
+        "summary": "Remove a self-hosted host (its token stays until `auth logout`)",
+        "args": [
+          {
+            "name": "HOST",
+            "required": true,
+            "accepts_stdin": false
+          }
+        ],
+        "options": [],
+        "posts_to_host": false,
+        "needs_yes_without_tty": true,
+        "guide": "auth",
+        "exit_codes": [
+          0,
+          1,
+          2,
+          7
         ]
       },
       {
@@ -1598,12 +1782,19 @@
         "path": [
           "doctor"
         ],
-        "summary": "Check the environment and say how to fix each problem",
+        "summary": "Check git, database, folders, hosts, tokens, agent CLIs and the terminal, and say how to fix each problem",
         "args": [],
-        "options": [],
+        "options": [
+          {
+            "long": "--fix"
+          },
+          {
+            "long": "--strict"
+          }
+        ],
         "posts_to_host": false,
         "needs_yes_without_tty": false,
-        "guide": null,
+        "guide": "auth",
         "exit_codes": [
           0,
           1,
