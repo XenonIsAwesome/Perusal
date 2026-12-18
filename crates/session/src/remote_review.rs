@@ -849,7 +849,7 @@ mod tests {
             project: "o/r".into(),
             number: 1,
         };
-        let o = |offline| RemoteOpenOptions {
+        let o = |offline: bool| RemoteOpenOptions {
             no_fetch: !offline,
             offline,
             ..Default::default()

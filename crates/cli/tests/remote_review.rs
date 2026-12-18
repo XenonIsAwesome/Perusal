@@ -267,6 +267,12 @@ async fn open_a_pull_request_then_list_files_mark_viewed_and_walk_batches() {
     let b = w.json(&["batch", "list"]).await;
     assert!(!b.as_array().unwrap().is_empty(), "{b}");
 
+    // the readers work on the cache too
+    let diff = w.json(&["diff", "a.txt"]).await;
+    assert!(diff.to_string().contains("a3"), "{diff}");
+    let cat = w.run(&["cat", "b.txt"]).await.ok();
+    assert!(cat.out.contains("b5"), "{}", cat.out);
+
     // saved reviews list it as remote, and show reopens it from what is saved
     let l = w.json(&["review", "list", "--kind", "remote"]).await;
     assert_eq!(

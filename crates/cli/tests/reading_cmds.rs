@@ -618,11 +618,16 @@ fn commits_list_files_and_scope() {
 }
 
 #[test]
-fn a_remote_target_says_it_is_not_implemented() {
+fn a_remote_target_that_was_never_opened_says_how_to_open_it() {
+    // reading a request works once `review open <URL>` has fetched it (tests/remote_review.rs); before that the way forward is named
     let e = env();
     let (code, _, err) = e.fail(&["-r", "https://github.com/o/r/pull/1", "diff", "--all"]);
-    assert_eq!(code, 1, "{err}");
-    assert!(err.contains("not_implemented"), "{err}");
+    assert_eq!(code, 3, "{err}");
+    assert!(err.contains("has not been opened as a review"), "{err}");
+    assert!(
+        err.contains("perusal-cli review open https://github.com/o/r/pull/1"),
+        "{err}"
+    );
     let (code, _, _) = e.fail(&["-r", "https://github.com/o/r/pull/1", "cat", "a"]);
-    assert_eq!(code, 1);
+    assert_eq!(code, 3);
 }
