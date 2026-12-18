@@ -121,12 +121,7 @@ fn stubs_exit_1_not_implemented_and_never_panic() {
         "doctor",
         "cache",
         "db",
-        "mcp",
-        "skill",
-        "guide",
-        "commands",
         "completions",
-        "version",
         "walk",
     ] {
         let (code, out, err) = invoke(&[g, "sub", "arg", "--json"]);

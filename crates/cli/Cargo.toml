@@ -15,7 +15,8 @@ path = "src/lib.rs"
 
 [dependencies]
 perusal-core.workspace = true
-clap.workspace = true
+# unstable-ext: typed metadata on commands and arguments (posts_to_host, guide, accepts_stdin); Cargo.lock pins the exact clap
+clap = { workspace = true, features = ["unstable-ext"] }
 perusal-diff.workspace = true
 perusal-gitops.workspace = true
 serde = { version = "1", features = ["derive"] }

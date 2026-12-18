@@ -1,0 +1,13 @@
+Add the Perusal MCP server to your own configuration. Perusal reviews GitHub pull requests, GitLab merge requests and local git branches.
+
+Server: name "perusal", transport stdio, command `perusal-cli`, arguments {SERVER_ARGS}.
+It needs no environment variables and no token. The user signs in with `perusal-cli auth login`.
+
+1. Run `perusal-cli version`. If the command is missing, tell the user to install Perusal and stop.
+2. Register the server with the method your own tool uses: its "add MCP server" command, or the
+   mcpServers / mcp_servers / mcp section of its settings file. Use the user's own scope unless they asked
+   for a project one. Keep every existing server.
+3. {POSTING_STEP}
+4. Tell the user to reload this session so the tools load. Then call `review_list` once to prove it works.
+5. Read the resource perusal://skill for how to use the tools.
+{TIP}
