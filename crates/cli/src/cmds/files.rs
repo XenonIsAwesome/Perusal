@@ -85,29 +85,16 @@ fn list(ctx: &mut Ctx, m: &ArgMatches) -> CliResult {
             batch_of[i] = n + 1;
         }
     }
-    let mut rows: Vec<Row> = vec![];
-    for &i in &picked.idx {
-        let mut r = opened::file_row(&op.local.vm.files[i]);
-        if group {
+    // `batch` is a field of every row (the batch of the selection the file is in); the table shows it with --group
+    let rows: Vec<Row> = picked
+        .idx
+        .iter()
+        .map(|&i| {
+            let mut r = opened::file_row(&op.local.vm.files[i]);
             r.insert("batch".into(), json!(batch_of[i]));
-        }
-        rows.push(r);
-    }
-    // the batch number goes first when it was asked for
-    let rows: Vec<Row> = if group {
-        rows.into_iter()
-            .map(|r| {
-                let mut o = Row::new();
-                o.insert("batch".into(), r["batch"].clone());
-                for (k, v) in r {
-                    o.entry(k).or_insert(v);
-                }
-                o
-            })
-            .collect()
-    } else {
-        rows
-    };
+            r
+        })
+        .collect();
     let mut cols = vec![];
     if group {
         cols.push(Col::new("batch", "BATCH").right());

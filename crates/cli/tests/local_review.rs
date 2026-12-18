@@ -454,6 +454,9 @@ fn files_group_tree_and_summary() {
     assert_golden("local_files_group", &e.norm(&out));
     let v = e.json(&["files", "--group", "--limit", "2", "--fields", "batch,path"]);
     assert_eq!(v["data"][1]["batch"], 2);
+    // `batch` is a field of every row, grouped or not (the skill's quick start asks for it)
+    let v = e.json(&["files", "--limit", "2", "--fields", "path,batch"]);
+    assert_eq!(v["data"][1]["batch"], 2);
     let (out, _) = e.ok(&["files", "--tree", "--limit", "9"]);
     assert_golden("local_files_tree", &e.norm(&out));
     let (out, _) = e.ok(&["files", "summary", "--top", "3"]);

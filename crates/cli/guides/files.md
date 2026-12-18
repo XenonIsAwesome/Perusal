@@ -25,7 +25,8 @@ the repository is in `(root)`.
     perusal-cli files --filter 'ext == "lock"' --fail-empty
 
 Every row has `path`, `status`, `additions`, `deletions`, `flags`, `viewed`, `noisy`, `generated`, `binary`, `whitespace_only`,
-`comments`, `unresolved`, `ai`, `hunks`, `size`, `ext`, `language` and `old_path`; with `--group` also `batch`. `flags` is a list such as
+`comments`, `unresolved`, `ai`, `hunks`, `size`, `ext`, `language`, `old_path` and `batch` (the batch of the listed files the row is in; `--group`
+turns grouping on for it and shows the column). `flags` is a list such as
 `viewed`, `noisy`, `generated`, `binary`, `whitespace`, `ai`, `c3` (three comments) and `u1` (one unresolved thread). Use `--fields`
 to keep only the keys you need, `--limit` and `--offset` to page, and `--count` for how many match. With `--json` the envelope's
 `page.next_offset` says where to continue.
