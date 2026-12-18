@@ -14,6 +14,7 @@ mod model;
 pub mod mr_list;
 mod observe;
 mod paths;
+pub mod reading;
 mod remote;
 pub mod remote_review;
 pub mod reviews;
