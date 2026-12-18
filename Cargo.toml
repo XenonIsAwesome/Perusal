@@ -1,7 +1,7 @@
 [workspace]
 resolver = "2"
-default-members = ["crates/ui","crates/core","crates/gitops","crates/diff","crates/filter","crates/providers","crates/agents","crates/app","crates/cli"]
-members = ["crates/ui","crates/core","crates/gitops","crates/diff","crates/filter","crates/providers","crates/agents","crates/app","crates/cli"]
+default-members = ["crates/ui","crates/core","crates/gitops","crates/diff","crates/filter","crates/providers","crates/agents","crates/app","crates/cli","crates/session"]
+members = ["crates/ui","crates/core","crates/gitops","crates/diff","crates/filter","crates/providers","crates/agents","crates/app","crates/cli","crates/session"]
 exclude = ["fuzz"]
 
 [workspace.package]
@@ -16,4 +16,5 @@ perusal-core = { path = "crates/core" }
 perusal-gitops = { path = "crates/gitops" }
 perusal-filter = { path = "crates/filter" }
 perusal-agents = { path = "crates/agents" }
+perusal-session = { path = "crates/session" }
 clap = { version = "4", features = ["derive", "env"] }
