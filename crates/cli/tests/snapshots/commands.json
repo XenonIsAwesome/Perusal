@@ -1,0 +1,829 @@
+{
+  "schema": 1,
+  "ok": true,
+  "command": "commands",
+  "data": {
+    "schema": 1,
+    "name": "perusal-cli",
+    "version": "<version>",
+    "global_options": [
+      {
+        "long": "--review",
+        "short": "-r",
+        "value": "TARGET",
+        "env": "PERUSAL_REVIEW"
+      },
+      {
+        "long": "--repo",
+        "short": "-C",
+        "value": "DIR"
+      },
+      {
+        "long": "--json"
+      },
+      {
+        "long": "--jsonl"
+      },
+      {
+        "long": "--fields",
+        "value": "a,b,c"
+      },
+      {
+        "long": "--limit",
+        "value": "N"
+      },
+      {
+        "long": "--offset",
+        "value": "N"
+      },
+      {
+        "long": "--count"
+      },
+      {
+        "long": "--quiet",
+        "short": "-q"
+      },
+      {
+        "long": "--verbose",
+        "short": "-v"
+      },
+      {
+        "long": "--color",
+        "value": "WHEN"
+      },
+      {
+        "long": "--no-pager"
+      },
+      {
+        "long": "--yes",
+        "env": "PERUSAL_YES"
+      },
+      {
+        "long": "--dry-run"
+      },
+      {
+        "long": "--wizard"
+      },
+      {
+        "long": "--offline",
+        "env": "PERUSAL_OFFLINE"
+      },
+      {
+        "long": "--db",
+        "value": "PATH",
+        "env": "PERUSAL_DB"
+      },
+      {
+        "long": "--home",
+        "value": "DIR",
+        "env": "PERUSAL_HOME"
+      }
+    ],
+    "exit_codes": {
+      "0": "ok",
+      "1": "internal, not_implemented",
+      "2": "invalid_input, needs_terminal",
+      "3": "not_found",
+      "4": "auth_required",
+      "5": "offline, rate_limited",
+      "6": "head_moved, host_refused",
+      "7": "needs_confirmation",
+      "8": "agent_missing, agent_failed",
+      "9": "empty",
+      "10": "ci_failed",
+      "11": "timeout"
+    },
+    "commands": [
+      {
+        "path": [
+          "review"
+        ],
+        "summary": "Open, list and manage saved reviews",
+        "args": [],
+        "options": [],
+        "posts_to_host": false,
+        "needs_yes_without_tty": false,
+        "guide": null,
+        "exit_codes": [
+          0,
+          1,
+          2
+        ]
+      },
+      {
+        "path": [
+          "mr"
+        ],
+        "summary": "Requests on the host (today: mr <URL> prints title, state and CI)",
+        "args": [
+          {
+            "name": "URL",
+            "required": false,
+            "accepts_stdin": false
+          }
+        ],
+        "options": [],
+        "posts_to_host": false,
+        "needs_yes_without_tty": false,
+        "guide": null,
+        "exit_codes": [
+          0,
+          1,
+          2
+        ]
+      },
+      {
+        "path": [
+          "files"
+        ],
+        "summary": "List changed files with stats (today: files <REPO> <BRANCH>)",
+        "args": [
+          {
+            "name": "REPO BRANCH",
+            "required": false,
+            "accepts_stdin": false
+          }
+        ],
+        "options": [
+          {
+            "long": "--base",
+            "value": "REF"
+          },
+          {
+            "long": "--filter",
+            "value": "EXPR"
+          },
+          {
+            "long": "--sort",
+            "value": "EXPR"
+          },
+          {
+            "long": "--group"
+          }
+        ],
+        "posts_to_host": false,
+        "needs_yes_without_tty": false,
+        "guide": null,
+        "exit_codes": [
+          0,
+          1,
+          2
+        ]
+      },
+      {
+        "path": [
+          "batch"
+        ],
+        "summary": "Step through batches of files and group files by hand",
+        "args": [],
+        "options": [],
+        "posts_to_host": false,
+        "needs_yes_without_tty": false,
+        "guide": null,
+        "exit_codes": [
+          0,
+          1,
+          2
+        ]
+      },
+      {
+        "path": [
+          "rules"
+        ],
+        "summary": "List, test and edit file grouping rules",
+        "args": [],
+        "options": [],
+        "posts_to_host": false,
+        "needs_yes_without_tty": false,
+        "guide": null,
+        "exit_codes": [
+          0,
+          1,
+          2
+        ]
+      },
+      {
+        "path": [
+          "viewed"
+        ],
+        "summary": "Mark files viewed and show progress",
+        "args": [],
+        "options": [],
+        "posts_to_host": false,
+        "needs_yes_without_tty": false,
+        "guide": null,
+        "exit_codes": [
+          0,
+          1,
+          2
+        ]
+      },
+      {
+        "path": [
+          "diff"
+        ],
+        "summary": "Show the diff of files",
+        "args": [],
+        "options": [],
+        "posts_to_host": false,
+        "needs_yes_without_tty": false,
+        "guide": null,
+        "exit_codes": [
+          0,
+          1,
+          2
+        ]
+      },
+      {
+        "path": [
+          "cat"
+        ],
+        "summary": "Print a file at the head, the base or a commit",
+        "args": [],
+        "options": [],
+        "posts_to_host": false,
+        "needs_yes_without_tty": false,
+        "guide": null,
+        "exit_codes": [
+          0,
+          1,
+          2
+        ]
+      },
+      {
+        "path": [
+          "search"
+        ],
+        "summary": "Find text in the changed lines of the review",
+        "args": [],
+        "options": [],
+        "posts_to_host": false,
+        "needs_yes_without_tty": false,
+        "guide": null,
+        "exit_codes": [
+          0,
+          1,
+          2
+        ]
+      },
+      {
+        "path": [
+          "commits"
+        ],
+        "summary": "Commit graph of the request and commit scope",
+        "args": [],
+        "options": [],
+        "posts_to_host": false,
+        "needs_yes_without_tty": false,
+        "guide": null,
+        "exit_codes": [
+          0,
+          1,
+          2
+        ]
+      },
+      {
+        "path": [
+          "comment"
+        ],
+        "summary": "Draft comments: add, list, edit, delete, import, export",
+        "args": [],
+        "options": [],
+        "posts_to_host": false,
+        "needs_yes_without_tty": false,
+        "guide": null,
+        "exit_codes": [
+          0,
+          1,
+          2
+        ]
+      },
+      {
+        "path": [
+          "thread"
+        ],
+        "summary": "Discussion threads on the host: list, reply, resolve, react",
+        "args": [],
+        "options": [],
+        "posts_to_host": false,
+        "needs_yes_without_tty": false,
+        "guide": null,
+        "exit_codes": [
+          0,
+          1,
+          2
+        ]
+      },
+      {
+        "path": [
+          "submit"
+        ],
+        "summary": "Send the review (one atomic post on a remote request)",
+        "args": [],
+        "options": [],
+        "posts_to_host": false,
+        "needs_yes_without_tty": false,
+        "guide": null,
+        "exit_codes": [
+          0,
+          1,
+          2
+        ]
+      },
+      {
+        "path": [
+          "ci"
+        ],
+        "summary": "CI status of the request, and waiting for it",
+        "args": [],
+        "options": [],
+        "posts_to_host": false,
+        "needs_yes_without_tty": false,
+        "guide": null,
+        "exit_codes": [
+          0,
+          1,
+          2
+        ]
+      },
+      {
+        "path": [
+          "watch"
+        ],
+        "summary": "Poll a request and print one event per change",
+        "args": [],
+        "options": [],
+        "posts_to_host": false,
+        "needs_yes_without_tty": false,
+        "guide": null,
+        "exit_codes": [
+          0,
+          1,
+          2
+        ]
+      },
+      {
+        "path": [
+          "ai"
+        ],
+        "summary": "Ask, review and generate with your own agent CLIs",
+        "args": [],
+        "options": [],
+        "posts_to_host": false,
+        "needs_yes_without_tty": false,
+        "guide": null,
+        "exit_codes": [
+          0,
+          1,
+          2
+        ]
+      },
+      {
+        "path": [
+          "auth"
+        ],
+        "summary": "Sign in to hosts: tokens, device flow, gh/glab import",
+        "args": [],
+        "options": [],
+        "posts_to_host": false,
+        "needs_yes_without_tty": false,
+        "guide": null,
+        "exit_codes": [
+          0,
+          1,
+          2
+        ]
+      },
+      {
+        "path": [
+          "host"
+        ],
+        "summary": "List, add and remove configured hosts",
+        "args": [],
+        "options": [],
+        "posts_to_host": false,
+        "needs_yes_without_tty": false,
+        "guide": null,
+        "exit_codes": [
+          0,
+          1,
+          2
+        ]
+      },
+      {
+        "path": [
+          "filter"
+        ],
+        "summary": "Check, test and explain the filter and sort language",
+        "args": [],
+        "options": [],
+        "posts_to_host": false,
+        "needs_yes_without_tty": false,
+        "guide": null,
+        "exit_codes": [
+          0,
+          1,
+          2
+        ]
+      },
+      {
+        "path": [
+          "preset"
+        ],
+        "summary": "Saved filter and sort presets, global and per project",
+        "args": [],
+        "options": [],
+        "posts_to_host": false,
+        "needs_yes_without_tty": false,
+        "guide": null,
+        "exit_codes": [
+          0,
+          1,
+          2
+        ]
+      },
+      {
+        "path": [
+          "config"
+        ],
+        "summary": "Read and change settings",
+        "args": [],
+        "options": [],
+        "posts_to_host": false,
+        "needs_yes_without_tty": false,
+        "guide": null,
+        "exit_codes": [
+          0,
+          1,
+          2
+        ]
+      },
+      {
+        "path": [
+          "keys"
+        ],
+        "summary": "Show and rebind keyboard shortcuts",
+        "args": [],
+        "options": [],
+        "posts_to_host": false,
+        "needs_yes_without_tty": false,
+        "guide": null,
+        "exit_codes": [
+          0,
+          1,
+          2
+        ]
+      },
+      {
+        "path": [
+          "theme"
+        ],
+        "summary": "List, check and choose themes",
+        "args": [],
+        "options": [],
+        "posts_to_host": false,
+        "needs_yes_without_tty": false,
+        "guide": null,
+        "exit_codes": [
+          0,
+          1,
+          2
+        ]
+      },
+      {
+        "path": [
+          "controls"
+        ],
+        "summary": "Hide and show review-screen buttons",
+        "args": [],
+        "options": [],
+        "posts_to_host": false,
+        "needs_yes_without_tty": false,
+        "guide": null,
+        "exit_codes": [
+          0,
+          1,
+          2
+        ]
+      },
+      {
+        "path": [
+          "notify"
+        ],
+        "summary": "Choose which events send desktop notifications",
+        "args": [],
+        "options": [],
+        "posts_to_host": false,
+        "needs_yes_without_tty": false,
+        "guide": null,
+        "exit_codes": [
+          0,
+          1,
+          2
+        ]
+      },
+      {
+        "path": [
+          "gui"
+        ],
+        "summary": "Hand a review over to the desktop app",
+        "args": [],
+        "options": [],
+        "posts_to_host": false,
+        "needs_yes_without_tty": false,
+        "guide": null,
+        "exit_codes": [
+          0,
+          1,
+          2
+        ]
+      },
+      {
+        "path": [
+          "doctor"
+        ],
+        "summary": "Check the environment and say how to fix each problem",
+        "args": [],
+        "options": [],
+        "posts_to_host": false,
+        "needs_yes_without_tty": false,
+        "guide": null,
+        "exit_codes": [
+          0,
+          1,
+          2
+        ]
+      },
+      {
+        "path": [
+          "cache"
+        ],
+        "summary": "Clone caches and AI snapshots",
+        "args": [],
+        "options": [],
+        "posts_to_host": false,
+        "needs_yes_without_tty": false,
+        "guide": null,
+        "exit_codes": [
+          0,
+          1,
+          2
+        ]
+      },
+      {
+        "path": [
+          "db"
+        ],
+        "summary": "Inspect and compact the database",
+        "args": [],
+        "options": [],
+        "posts_to_host": false,
+        "needs_yes_without_tty": false,
+        "guide": null,
+        "exit_codes": [
+          0,
+          1,
+          2
+        ]
+      },
+      {
+        "path": [
+          "dev",
+          "gen"
+        ],
+        "summary": "Generate a synthetic request: main plus a feature branch",
+        "args": [
+          {
+            "name": "DIR",
+            "required": true,
+            "accepts_stdin": false
+          }
+        ],
+        "options": [
+          {
+            "long": "--files",
+            "value": "N"
+          },
+          {
+            "long": "--lines",
+            "value": "N"
+          }
+        ],
+        "posts_to_host": false,
+        "needs_yes_without_tty": false,
+        "guide": null,
+        "exit_codes": [
+          0,
+          1,
+          2
+        ]
+      },
+      {
+        "path": [
+          "dev",
+          "bench"
+        ],
+        "summary": "Benchmark open, filter and sort and check the budgets (open under 1 s, filter and sort under 100 ms; use a release build)",
+        "args": [],
+        "options": [
+          {
+            "long": "--files",
+            "value": "N"
+          },
+          {
+            "long": "--lines",
+            "value": "N"
+          }
+        ],
+        "posts_to_host": false,
+        "needs_yes_without_tty": false,
+        "guide": null,
+        "exit_codes": [
+          0,
+          1,
+          2
+        ]
+      },
+      {
+        "path": [
+          "mcp"
+        ],
+        "summary": "Run Perusal as an MCP server on stdio (not built yet); `mcp install` prints how an agent adds it",
+        "args": [],
+        "options": [],
+        "posts_to_host": false,
+        "needs_yes_without_tty": false,
+        "guide": "mcp",
+        "exit_codes": [
+          0,
+          1,
+          2
+        ]
+      },
+      {
+        "path": [
+          "mcp",
+          "install"
+        ],
+        "summary": "Print a prompt that tells an agent how to add the Perusal MCP server to its own configuration (edits nothing)",
+        "args": [],
+        "options": [
+          {
+            "long": "--client",
+            "value": "NAME"
+          },
+          {
+            "long": "--allow-post"
+          }
+        ],
+        "posts_to_host": false,
+        "needs_yes_without_tty": false,
+        "guide": "mcp",
+        "exit_codes": [
+          0,
+          1,
+          2
+        ]
+      },
+      {
+        "path": [
+          "skill"
+        ],
+        "summary": "Print the skill for agents: ground rules, quick start and the guide subjects (--install writes it to an agent's skills folder)",
+        "args": [],
+        "options": [
+          {
+            "long": "--install"
+          },
+          {
+            "long": "--dir",
+            "value": "DIR"
+          }
+        ],
+        "posts_to_host": false,
+        "needs_yes_without_tty": false,
+        "guide": "basics",
+        "exit_codes": [
+          0,
+          1,
+          2
+        ]
+      },
+      {
+        "path": [
+          "guide"
+        ],
+        "summary": "Short guides for agents and people: without a subject lists them, with one prints it",
+        "args": [
+          {
+            "name": "SUBJECT",
+            "required": false,
+            "accepts_stdin": false
+          }
+        ],
+        "options": [
+          {
+            "long": "--all"
+          }
+        ],
+        "posts_to_host": false,
+        "needs_yes_without_tty": false,
+        "guide": "basics",
+        "exit_codes": [
+          0,
+          1,
+          2
+        ]
+      },
+      {
+        "path": [
+          "guide",
+          "search"
+        ],
+        "summary": "Search every guide for a word and print the subject and line",
+        "args": [
+          {
+            "name": "TEXT",
+            "required": true,
+            "accepts_stdin": true
+          }
+        ],
+        "options": [],
+        "posts_to_host": false,
+        "needs_yes_without_tty": false,
+        "guide": "basics",
+        "exit_codes": [
+          0,
+          1,
+          2
+        ]
+      },
+      {
+        "path": [
+          "commands"
+        ],
+        "summary": "Machine-readable command tree: names, arguments, options, exit codes and which commands post to a host",
+        "args": [],
+        "options": [],
+        "posts_to_host": false,
+        "needs_yes_without_tty": false,
+        "guide": "basics",
+        "exit_codes": [
+          0,
+          1,
+          2
+        ]
+      },
+      {
+        "path": [
+          "completions"
+        ],
+        "summary": "Shell completions",
+        "args": [],
+        "options": [],
+        "posts_to_host": false,
+        "needs_yes_without_tty": false,
+        "guide": null,
+        "exit_codes": [
+          0,
+          1,
+          2
+        ]
+      },
+      {
+        "path": [
+          "version"
+        ],
+        "summary": "Version, git commit and JSON schema number of this build",
+        "args": [],
+        "options": [],
+        "posts_to_host": false,
+        "needs_yes_without_tty": false,
+        "guide": "admin",
+        "exit_codes": [
+          0,
+          1,
+          2
+        ]
+      },
+      {
+        "path": [
+          "walk"
+        ],
+        "summary": "A guided review in the terminal",
+        "args": [],
+        "options": [],
+        "posts_to_host": false,
+        "needs_yes_without_tty": false,
+        "guide": null,
+        "exit_codes": [
+          0,
+          1,
+          2
+        ]
+      }
+    ]
+  },
+  "warnings": [],
+  "hints": []
+}

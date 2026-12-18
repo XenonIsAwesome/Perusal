@@ -13,6 +13,20 @@ The CLI shares the desktop app's database (`~/.local/share/perusal/perusal.sqlit
 
 These seven commands are the first CLI's form and stay as hidden aliases while the full CLI is built; each prints a one-line pointer to its new form on stderr (`--quiet` hides it). `gen` and `bench` are now `dev gen` and `dev bench`.
 
+### Skill, guides and the command schema (for agents)
+
+```
+perusal-cli skill                 # one short page for an agent: ground rules, quick start, guide subjects
+perusal-cli skill --install       # write it to ~/.claude/skills/perusal/SKILL.md (--dir <folder> for another agent; --dry-run previews)
+perusal-cli guide                 # list the guide subjects; `guide basics` prints one, `guide --all` every one, `guide search <text>` finds a word
+perusal-cli commands --json       # every command, argument, option and exit code; marks the commands that post to a host
+perusal-cli version               # version, git commit, JSON schema number
+perusal-cli mcp install           # prints a prompt an agent follows to register `perusal-cli mcp` in its own config (edits nothing)
+```
+
+The skill and the guides are embedded in the binary (`crates/cli/skill/SKILL.md`, `crates/cli/guides/*.md`), so they always match the commands you can run. `guide basics` is written; the other guides are placeholders until their commands exist. `perusal-cli mcp` itself (the server) is not built yet.
+
+
 ### Options every command accepts
 `-r/--review TARGET` (`PERUSAL_REVIEW`), `-C/--repo DIR`, `--json` (`PERUSAL_FORMAT=json`), `--jsonl`, `--fields a,b,c`, `--limit N`, `--offset N`, `--count`, `-q/--quiet`, `-v/--verbose`, `--color auto|always|never` (`NO_COLOR`), `--no-pager`, `--yes` (`PERUSAL_YES=1`), `--dry-run`, `--wizard`, `--offline` (`PERUSAL_OFFLINE=1`), `--db PATH`, `--home DIR`. Commands that are not built yet exit 1 with `not_implemented`.
 
