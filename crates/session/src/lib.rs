@@ -5,10 +5,15 @@
 //! to an exit code or a toast. Front ends that want side information (avatars) install an [`Observer`].
 mod error;
 mod gen;
+pub mod grouping;
+pub mod local;
 mod model;
 mod observe;
 mod paths;
 mod remote;
+pub mod reviews;
+pub mod select;
+pub mod summary;
 mod system;
 
 pub use error::{Error, ErrorKind, Result};

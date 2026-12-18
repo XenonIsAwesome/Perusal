@@ -17,4 +17,8 @@ perusal-gitops.workspace = true
 perusal-agents.workspace = true
 perusal-app = { path = "../app" }
 perusal-providers = { path = "../providers" }
+regex = "1"
 tokio = { version = "1", features = ["rt", "time"] }
+
+[dev-dependencies]
+tempfile = "3"

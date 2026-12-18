@@ -15,9 +15,11 @@ pub mod error;
 pub mod globals;
 pub mod legacy;
 pub mod meta;
+pub mod opened;
 pub mod output;
 pub mod paths;
 pub mod repo;
+pub mod select;
 pub mod state;
 pub mod target;
 

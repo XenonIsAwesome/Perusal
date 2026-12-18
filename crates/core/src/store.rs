@@ -164,10 +164,15 @@ impl Store {
     /// Retention: reviews stay until submitted or discarded; submitted/merged ones expire after `days`; pinned never expire.
     /// `now` is unix seconds. Returns how many were removed.
     pub fn expire(&self, now: i64, days: i64) -> Result<usize> {
-        let mut s = self.conn.prepare("SELECT id FROM reviews WHERE pinned=0 AND state IN ('submitted','merged') AND last_opened < ?1")?;
-        let ids: Vec<i64> = s.query_map(params![now - days * 86400], |r| r.get(0))?.collect::<Result<_>>()?;
+        let ids = self.expirable(now, days)?;
         for id in &ids { self.discard(*id)?; }
         Ok(ids.len())
+    }
+    /// The reviews `expire` would remove (same rule, nothing is deleted), for a dry run.
+    pub fn expirable(&self, now: i64, days: i64) -> Result<Vec<i64>> {
+        let mut s = self.conn.prepare("SELECT id FROM reviews WHERE pinned=0 AND state IN ('submitted','merged') AND last_opened < ?1 ORDER BY id")?;
+        let ids = s.query_map(params![now - days * 86400], |r| r.get(0))?.collect::<Result<Vec<i64>>>()?;
+        Ok(ids)
     }
     pub fn discard(&self, review: i64) -> Result<()> {
         for t in ["viewed", "drafts", "journal", "chat", "groups", "review_ui", "review_pos"] { self.conn.execute(&format!("DELETE FROM {t} WHERE review=?1"), params![review])?; }

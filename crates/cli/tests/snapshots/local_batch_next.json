@@ -1,0 +1,57 @@
+{
+  "schema": 1,
+  "ok": true,
+  "command": "batch next",
+  "review": {
+    "id": 1,
+    "target": "<REPO>:feature",
+    "head": "<SHA>"
+  },
+  "data": {
+    "batch": 1,
+    "of": 3,
+    "current": true,
+    "kind": "single",
+    "files": 1,
+    "additions": 4,
+    "deletions": 4,
+    "viewed": 0,
+    "paths": [
+      "src/m3/f3.txt"
+    ],
+    "rows": [
+      {
+        "path": "src/m3/f3.txt",
+        "status": "modified",
+        "additions": 4,
+        "deletions": 4,
+        "flags": [],
+        "viewed": false,
+        "noisy": false,
+        "generated": false,
+        "binary": false,
+        "whitespace_only": false,
+        "comments": 0,
+        "unresolved": 0,
+        "ai": false,
+        "hunks": 1,
+        "size": 0,
+        "ext": "txt",
+        "language": "",
+        "old_path": null
+      }
+    ],
+    "from": 3,
+    "moved": true,
+    "wrapped": true,
+    "marked": [],
+    "dry_run": false
+  },
+  "warnings": [
+    {
+      "code": "wrapped",
+      "message": "went past the last batch and came back to the first"
+    }
+  ],
+  "hints": []
+}

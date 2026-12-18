@@ -1,0 +1,27 @@
+{
+  "schema": 1,
+  "ok": true,
+  "command": "viewed mark",
+  "review": {
+    "id": 1,
+    "target": "<REPO>:feature",
+    "head": "<SHA>"
+  },
+  "data": {
+    "marked": 2,
+    "already": 1,
+    "viewed": true,
+    "paths": [
+      "src/m2/f2.txt",
+      "src/m3/f3.txt"
+    ],
+    "selection": "filter `path ~ /m[1-3]/`",
+    "dry_run": false,
+    "progress": {
+      "viewed": 4,
+      "total": 6
+    }
+  },
+  "warnings": [],
+  "hints": []
+}

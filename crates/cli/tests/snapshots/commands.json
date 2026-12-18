@@ -96,18 +96,313 @@
     "commands": [
       {
         "path": [
-          "review"
+          "review",
+          "open"
         ],
-        "summary": "Open, list and manage saved reviews",
-        "args": [],
-        "options": [],
+        "summary": "Open or refresh a review and make it the current one",
+        "args": [
+          {
+            "name": "TARGET",
+            "required": true,
+            "accepts_stdin": false
+          }
+        ],
+        "options": [
+          {
+            "long": "--base",
+            "value": "REF"
+          },
+          {
+            "long": "--head",
+            "value": "SHA"
+          },
+          {
+            "long": "--no-use"
+          },
+          {
+            "long": "--no-fetch"
+          },
+          {
+            "long": "--title",
+            "value": "TEXT"
+          }
+        ],
         "posts_to_host": false,
         "needs_yes_without_tty": false,
-        "guide": null,
+        "guide": "reviews",
         "exit_codes": [
           0,
           1,
           2
+        ]
+      },
+      {
+        "path": [
+          "review",
+          "list"
+        ],
+        "summary": "List saved reviews, pinned first, then most recently opened",
+        "args": [],
+        "options": [
+          {
+            "long": "--status",
+            "value": "STATE"
+          },
+          {
+            "long": "--mr-state",
+            "value": "STATE"
+          },
+          {
+            "long": "--kind",
+            "value": "KIND"
+          },
+          {
+            "long": "--pinned"
+          },
+          {
+            "long": "--unfinished"
+          },
+          {
+            "long": "--query",
+            "value": "TEXT"
+          }
+        ],
+        "posts_to_host": false,
+        "needs_yes_without_tty": false,
+        "guide": "reviews",
+        "exit_codes": [
+          0,
+          1,
+          2
+        ]
+      },
+      {
+        "path": [
+          "review",
+          "show"
+        ],
+        "summary": "Everything about one review: pin, base, progress, drafts, saved view, position",
+        "args": [
+          {
+            "name": "TARGET",
+            "required": false,
+            "accepts_stdin": false
+          }
+        ],
+        "options": [
+          {
+            "long": "--refresh"
+          }
+        ],
+        "posts_to_host": false,
+        "needs_yes_without_tty": false,
+        "guide": "reviews",
+        "exit_codes": [
+          0,
+          1,
+          2
+        ]
+      },
+      {
+        "path": [
+          "review",
+          "use"
+        ],
+        "summary": "Make a review the current one, so later commands need no --review",
+        "args": [
+          {
+            "name": "TARGET",
+            "required": true,
+            "accepts_stdin": false
+          }
+        ],
+        "options": [],
+        "posts_to_host": false,
+        "needs_yes_without_tty": false,
+        "guide": "reviews",
+        "exit_codes": [
+          0,
+          1,
+          2
+        ]
+      },
+      {
+        "path": [
+          "review",
+          "current"
+        ],
+        "summary": "Print the current review",
+        "args": [],
+        "options": [
+          {
+            "long": "--short"
+          }
+        ],
+        "posts_to_host": false,
+        "needs_yes_without_tty": false,
+        "guide": "reviews",
+        "exit_codes": [
+          0,
+          1,
+          2
+        ]
+      },
+      {
+        "path": [
+          "review",
+          "unuse"
+        ],
+        "summary": "Forget the current review (the review itself is kept)",
+        "args": [],
+        "options": [],
+        "posts_to_host": false,
+        "needs_yes_without_tty": false,
+        "guide": "reviews",
+        "exit_codes": [
+          0,
+          1,
+          2
+        ]
+      },
+      {
+        "path": [
+          "review",
+          "view"
+        ],
+        "summary": "Show or set the saved view: the filter and sort the desktop app restores and `batch next` follows",
+        "args": [],
+        "options": [
+          {
+            "long": "--filter",
+            "value": "EXPR"
+          },
+          {
+            "long": "--sort",
+            "value": "EXPR"
+          },
+          {
+            "long": "--preset",
+            "value": "NAME"
+          },
+          {
+            "long": "--clear"
+          }
+        ],
+        "posts_to_host": false,
+        "needs_yes_without_tty": false,
+        "guide": "reviews",
+        "exit_codes": [
+          0,
+          1,
+          2
+        ]
+      },
+      {
+        "path": [
+          "review",
+          "rename"
+        ],
+        "summary": "Give the review your own name (it survives reopening)",
+        "args": [
+          {
+            "name": "TITLE",
+            "required": true,
+            "accepts_stdin": false
+          }
+        ],
+        "options": [],
+        "posts_to_host": false,
+        "needs_yes_without_tty": false,
+        "guide": "reviews",
+        "exit_codes": [
+          0,
+          1,
+          2
+        ]
+      },
+      {
+        "path": [
+          "review",
+          "pin"
+        ],
+        "summary": "Keep the review from expiring",
+        "args": [],
+        "options": [],
+        "posts_to_host": false,
+        "needs_yes_without_tty": false,
+        "guide": "reviews",
+        "exit_codes": [
+          0,
+          1,
+          2
+        ]
+      },
+      {
+        "path": [
+          "review",
+          "unpin"
+        ],
+        "summary": "Allow the review to expire after it is submitted or merged",
+        "args": [],
+        "options": [],
+        "posts_to_host": false,
+        "needs_yes_without_tty": false,
+        "guide": "reviews",
+        "exit_codes": [
+          0,
+          1,
+          2
+        ]
+      },
+      {
+        "path": [
+          "review",
+          "discard"
+        ],
+        "summary": "Delete reviews with their drafts, viewed marks, chat and groups",
+        "args": [
+          {
+            "name": "TARGET",
+            "required": false,
+            "accepts_stdin": false
+          }
+        ],
+        "options": [
+          {
+            "long": "--submitted"
+          }
+        ],
+        "posts_to_host": false,
+        "needs_yes_without_tty": true,
+        "guide": "reviews",
+        "exit_codes": [
+          0,
+          1,
+          2,
+          7
+        ]
+      },
+      {
+        "path": [
+          "review",
+          "expire"
+        ],
+        "summary": "Apply the retention rule now: submitted or merged reviews older than N days go, pinned ones never",
+        "args": [],
+        "options": [
+          {
+            "long": "--days",
+            "value": "N"
+          }
+        ],
+        "posts_to_host": false,
+        "needs_yes_without_tty": true,
+        "guide": "reviews",
+        "exit_codes": [
+          0,
+          1,
+          2,
+          7
         ]
       },
       {
@@ -136,19 +431,15 @@
         "path": [
           "files"
         ],
-        "summary": "List changed files with stats (today: files <REPO> <BRANCH>)",
+        "summary": "List changed files with stats: filter, sort, group, scope to a commit",
         "args": [
           {
-            "name": "REPO BRANCH",
+            "name": "PATH",
             "required": false,
             "accepts_stdin": false
           }
         ],
         "options": [
-          {
-            "long": "--base",
-            "value": "REF"
-          },
           {
             "long": "--filter",
             "value": "EXPR"
@@ -158,12 +449,48 @@
             "value": "EXPR"
           },
           {
+            "long": "--preset",
+            "value": "NAME"
+          },
+          {
+            "long": "--saved"
+          },
+          {
+            "long": "--commit",
+            "value": "SHA"
+          },
+          {
+            "long": "--range",
+            "value": "OLD..NEW"
+          },
+          {
+            "long": "--batch"
+          },
+          {
+            "long": "--all"
+          },
+          {
+            "long": "--hide-ws"
+          },
+          {
+            "long": "--unviewed"
+          },
+          {
+            "long": "--exclude-noisy"
+          },
+          {
             "long": "--group"
+          },
+          {
+            "long": "--tree"
+          },
+          {
+            "long": "--fail-empty"
           }
         ],
         "posts_to_host": false,
         "needs_yes_without_tty": false,
-        "guide": null,
+        "guide": "files",
         "exit_codes": [
           0,
           1,
@@ -172,14 +499,32 @@
       },
       {
         "path": [
-          "batch"
+          "files",
+          "summary"
         ],
-        "summary": "Step through batches of files and group files by hand",
+        "summary": "Aggregate before you read: totals, progress, noisy counts, biggest directories, extensions or languages",
         "args": [],
-        "options": [],
+        "options": [
+          {
+            "long": "--by",
+            "value": "KEY"
+          },
+          {
+            "long": "--depth",
+            "value": "N"
+          },
+          {
+            "long": "--top",
+            "value": "N"
+          },
+          {
+            "long": "--filter",
+            "value": "EXPR"
+          }
+        ],
         "posts_to_host": false,
         "needs_yes_without_tty": false,
-        "guide": null,
+        "guide": "files",
         "exit_codes": [
           0,
           1,
@@ -188,14 +533,20 @@
       },
       {
         "path": [
-          "rules"
+          "batch",
+          "list"
         ],
-        "summary": "List, test and edit file grouping rules",
+        "summary": "List the batches of the saved view: one file, a manual group, or an automatic group each",
         "args": [],
-        "options": [],
+        "options": [
+          {
+            "long": "--group",
+            "value": "on|off"
+          }
+        ],
         "posts_to_host": false,
         "needs_yes_without_tty": false,
-        "guide": null,
+        "guide": "files",
         "exit_codes": [
           0,
           1,
@@ -204,14 +555,467 @@
       },
       {
         "path": [
-          "viewed"
+          "batch",
+          "show"
         ],
-        "summary": "Mark files viewed and show progress",
+        "summary": "Show one batch: its files and stats (default: the current batch)",
+        "args": [
+          {
+            "name": "N",
+            "required": false,
+            "accepts_stdin": false
+          }
+        ],
+        "options": [],
+        "posts_to_host": false,
+        "needs_yes_without_tty": false,
+        "guide": "files",
+        "exit_codes": [
+          0,
+          1,
+          2
+        ]
+      },
+      {
+        "path": [
+          "batch",
+          "next"
+        ],
+        "summary": "Move to the next batch of the saved view, wrapping at the end; the position is saved",
+        "args": [],
+        "options": [
+          {
+            "long": "--mark"
+          },
+          {
+            "long": "--unviewed"
+          }
+        ],
+        "posts_to_host": false,
+        "needs_yes_without_tty": false,
+        "guide": "files",
+        "exit_codes": [
+          0,
+          1,
+          2
+        ]
+      },
+      {
+        "path": [
+          "batch",
+          "back"
+        ],
+        "summary": "Go back one batch (covers a forgotten comment)",
         "args": [],
         "options": [],
         "posts_to_host": false,
         "needs_yes_without_tty": false,
-        "guide": null,
+        "guide": "files",
+        "exit_codes": [
+          0,
+          1,
+          2
+        ]
+      },
+      {
+        "path": [
+          "batch",
+          "group"
+        ],
+        "summary": "Make a manual batch out of two or more files; files already in another manual batch leave it",
+        "args": [
+          {
+            "name": "PATH",
+            "required": true,
+            "accepts_stdin": false
+          }
+        ],
+        "options": [],
+        "posts_to_host": false,
+        "needs_yes_without_tty": false,
+        "guide": "files",
+        "exit_codes": [
+          0,
+          1,
+          2
+        ]
+      },
+      {
+        "path": [
+          "batch",
+          "ungroup"
+        ],
+        "summary": "Dissolve the manual batch of each path (default: the current batch)",
+        "args": [
+          {
+            "name": "PATH",
+            "required": false,
+            "accepts_stdin": false
+          }
+        ],
+        "options": [
+          {
+            "long": "--all"
+          }
+        ],
+        "posts_to_host": false,
+        "needs_yes_without_tty": false,
+        "guide": "files",
+        "exit_codes": [
+          0,
+          1,
+          2
+        ]
+      },
+      {
+        "path": [
+          "rules",
+          "list"
+        ],
+        "summary": "List grouping rules: id, label, pattern, enabled",
+        "args": [],
+        "options": [],
+        "posts_to_host": false,
+        "needs_yes_without_tty": false,
+        "guide": "files",
+        "exit_codes": [
+          0,
+          1,
+          2
+        ]
+      },
+      {
+        "path": [
+          "rules",
+          "add"
+        ],
+        "summary": "Add a custom grouping rule; the pattern needs a (?P<stem>...) group naming the shared part",
+        "args": [
+          {
+            "name": "ID",
+            "required": true,
+            "accepts_stdin": false
+          }
+        ],
+        "options": [
+          {
+            "long": "--label",
+            "value": "TEXT"
+          },
+          {
+            "long": "--pattern",
+            "value": "REGEX"
+          }
+        ],
+        "posts_to_host": false,
+        "needs_yes_without_tty": false,
+        "guide": "files",
+        "exit_codes": [
+          0,
+          1,
+          2
+        ]
+      },
+      {
+        "path": [
+          "rules",
+          "remove"
+        ],
+        "summary": "Remove a custom rule (built-in rules can only be disabled)",
+        "args": [
+          {
+            "name": "ID",
+            "required": true,
+            "accepts_stdin": false
+          }
+        ],
+        "options": [],
+        "posts_to_host": false,
+        "needs_yes_without_tty": true,
+        "guide": "files",
+        "exit_codes": [
+          0,
+          1,
+          2,
+          7
+        ]
+      },
+      {
+        "path": [
+          "rules",
+          "enable"
+        ],
+        "summary": "Turn a rule on",
+        "args": [
+          {
+            "name": "ID",
+            "required": true,
+            "accepts_stdin": false
+          }
+        ],
+        "options": [],
+        "posts_to_host": false,
+        "needs_yes_without_tty": false,
+        "guide": "files",
+        "exit_codes": [
+          0,
+          1,
+          2
+        ]
+      },
+      {
+        "path": [
+          "rules",
+          "disable"
+        ],
+        "summary": "Turn a rule off",
+        "args": [
+          {
+            "name": "ID",
+            "required": true,
+            "accepts_stdin": false
+          }
+        ],
+        "options": [],
+        "posts_to_host": false,
+        "needs_yes_without_tty": false,
+        "guide": "files",
+        "exit_codes": [
+          0,
+          1,
+          2
+        ]
+      },
+      {
+        "path": [
+          "rules",
+          "test"
+        ],
+        "summary": "Show how a rule would group the files of the current review, before saving it",
+        "args": [
+          {
+            "name": "PATTERN|ID",
+            "required": true,
+            "accepts_stdin": false
+          }
+        ],
+        "options": [],
+        "posts_to_host": false,
+        "needs_yes_without_tty": false,
+        "guide": "files",
+        "exit_codes": [
+          0,
+          1,
+          2
+        ]
+      },
+      {
+        "path": [
+          "viewed",
+          "mark"
+        ],
+        "summary": "Mark files viewed (with no PATH: the current batch)",
+        "args": [
+          {
+            "name": "PATH",
+            "required": false,
+            "accepts_stdin": false
+          }
+        ],
+        "options": [
+          {
+            "long": "--filter",
+            "value": "EXPR"
+          },
+          {
+            "long": "--sort",
+            "value": "EXPR"
+          },
+          {
+            "long": "--preset",
+            "value": "NAME"
+          },
+          {
+            "long": "--saved"
+          },
+          {
+            "long": "--commit",
+            "value": "SHA"
+          },
+          {
+            "long": "--range",
+            "value": "OLD..NEW"
+          },
+          {
+            "long": "--batch"
+          },
+          {
+            "long": "--all"
+          },
+          {
+            "long": "--hide-ws"
+          },
+          {
+            "long": "--unviewed"
+          },
+          {
+            "long": "--exclude-noisy"
+          },
+          {
+            "long": "--sync"
+          }
+        ],
+        "posts_to_host": false,
+        "needs_yes_without_tty": false,
+        "guide": "files",
+        "exit_codes": [
+          0,
+          1,
+          2
+        ]
+      },
+      {
+        "path": [
+          "viewed",
+          "unmark"
+        ],
+        "summary": "Clear viewed marks (same selectors as mark)",
+        "args": [
+          {
+            "name": "PATH",
+            "required": false,
+            "accepts_stdin": false
+          }
+        ],
+        "options": [
+          {
+            "long": "--filter",
+            "value": "EXPR"
+          },
+          {
+            "long": "--sort",
+            "value": "EXPR"
+          },
+          {
+            "long": "--preset",
+            "value": "NAME"
+          },
+          {
+            "long": "--saved"
+          },
+          {
+            "long": "--commit",
+            "value": "SHA"
+          },
+          {
+            "long": "--range",
+            "value": "OLD..NEW"
+          },
+          {
+            "long": "--batch"
+          },
+          {
+            "long": "--all"
+          },
+          {
+            "long": "--hide-ws"
+          },
+          {
+            "long": "--unviewed"
+          },
+          {
+            "long": "--exclude-noisy"
+          },
+          {
+            "long": "--sync"
+          }
+        ],
+        "posts_to_host": false,
+        "needs_yes_without_tty": false,
+        "guide": "files",
+        "exit_codes": [
+          0,
+          1,
+          2
+        ]
+      },
+      {
+        "path": [
+          "viewed",
+          "list"
+        ],
+        "summary": "Print viewed paths, or with --unviewed the remaining ones",
+        "args": [
+          {
+            "name": "PATH",
+            "required": false,
+            "accepts_stdin": false
+          }
+        ],
+        "options": [
+          {
+            "long": "--filter",
+            "value": "EXPR"
+          },
+          {
+            "long": "--sort",
+            "value": "EXPR"
+          },
+          {
+            "long": "--preset",
+            "value": "NAME"
+          },
+          {
+            "long": "--saved"
+          },
+          {
+            "long": "--commit",
+            "value": "SHA"
+          },
+          {
+            "long": "--range",
+            "value": "OLD..NEW"
+          },
+          {
+            "long": "--batch"
+          },
+          {
+            "long": "--all"
+          },
+          {
+            "long": "--hide-ws"
+          },
+          {
+            "long": "--unviewed"
+          },
+          {
+            "long": "--exclude-noisy"
+          }
+        ],
+        "posts_to_host": false,
+        "needs_yes_without_tty": false,
+        "guide": "files",
+        "exit_codes": [
+          0,
+          1,
+          2
+        ]
+      },
+      {
+        "path": [
+          "viewed",
+          "progress"
+        ],
+        "summary": "Viewed count over total (exit code 0 always)",
+        "args": [],
+        "options": [
+          {
+            "long": "--exclude-noisy"
+          }
+        ],
+        "posts_to_host": false,
+        "needs_yes_without_tty": false,
+        "guide": "files",
         "exit_codes": [
           0,
           1,

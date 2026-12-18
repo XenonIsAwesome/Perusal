@@ -1,0 +1,5 @@
+made a manual batch of 2 files
+batch 3 / 3    2 files    +8 -8   manual
+STATUS    PATH           +ADD  -DEL  FLAGS
+modified  src/m1/f1.txt     4     4  
+modified  src/m0/f0.txt     4     4  

@@ -43,11 +43,11 @@ pub const ALIASES: &[Group] = &[
 const POINTERS: &[(&str, &str, bool)] = &[
     ("gen", "perusal-cli dev gen <DIR>", true),
     ("bench", "perusal-cli dev bench", true),
-    ("files", "perusal-cli -r <REPO>:<BRANCH> files", false),
+    ("files", "perusal-cli -r <REPO>:<BRANCH> files", true),
     (
         "view",
         "perusal-cli -r <REPO>:<BRANCH> viewed mark <PATH>",
-        false,
+        true,
     ),
     ("draft", "perusal-cli -r <REPO>:<BRANCH> comment add", false),
     ("mr", "perusal-cli mr show <URL>", false),
