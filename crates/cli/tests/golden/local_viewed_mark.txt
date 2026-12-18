@@ -1,0 +1,1 @@
+✓ marked 2 files viewed (paths src/m0/f0.txt, src/m1/f1.txt)    progress 2 / 6 viewed (33.3%)

@@ -1,0 +1,44 @@
+{
+  "schema": 1,
+  "ok": true,
+  "command": "review open",
+  "review": {
+    "id": 1,
+    "target": "<REPO>:feature",
+    "head": "<SHA>"
+  },
+  "data": {
+    "id": 1,
+    "target": "<REPO>:feature",
+    "kind": "local",
+    "title": "feature (local)",
+    "state": "open",
+    "mr_state": "",
+    "pinned": false,
+    "current": true,
+    "repo": "<REPO>",
+    "branch": "feature",
+    "base": "<SHA>",
+    "base_ref": null,
+    "head": "feature",
+    "files": 12,
+    "additions": 48,
+    "deletions": 48,
+    "noisy": 0,
+    "generated": 0,
+    "binary": 0,
+    "whitespace_only": 0,
+    "viewed": 0,
+    "total": 12,
+    "drafts": 0,
+    "ai_drafts": 0,
+    "manual_batches": 0,
+    "saved_view": null,
+    "position": null,
+    "created": false
+  },
+  "warnings": [],
+  "hints": [
+    "perusal-cli files summary"
+  ]
+}

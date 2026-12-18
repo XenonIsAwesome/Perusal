@@ -1,0 +1,13 @@
+{
+  "schema": 1,
+  "ok": true,
+  "command": "review current",
+  "data": {
+    "id": 1,
+    "target": "<REPO>:feature",
+    "title": "feature (local)",
+    "kind": "local"
+  },
+  "warnings": [],
+  "hints": []
+}

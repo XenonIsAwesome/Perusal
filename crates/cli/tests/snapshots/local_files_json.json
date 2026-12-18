@@ -1,0 +1,38 @@
+{
+  "schema": 1,
+  "ok": true,
+  "command": "files",
+  "review": {
+    "id": 1,
+    "target": "<REPO>:feature",
+    "head": "<SHA>"
+  },
+  "data": [
+    {
+      "path": "src/m0/f0.txt",
+      "additions": 4,
+      "deletions": 4,
+      "viewed": false
+    },
+    {
+      "path": "src/m1/f1.txt",
+      "additions": 4,
+      "deletions": 4,
+      "viewed": false
+    },
+    {
+      "path": "src/m10/f10.txt",
+      "additions": 4,
+      "deletions": 4,
+      "viewed": false
+    }
+  ],
+  "page": {
+    "total": 12,
+    "offset": 0,
+    "limit": 3,
+    "next_offset": 3
+  },
+  "warnings": [],
+  "hints": []
+}

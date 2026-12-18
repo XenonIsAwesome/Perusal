@@ -1,0 +1,25 @@
+{
+  "schema": 1,
+  "ok": true,
+  "command": "review view",
+  "review": {
+    "id": 1,
+    "target": "<REPO>:feature",
+    "head": "<SHA>"
+  },
+  "data": {
+    "filter": "path ~ /m[0-3]/",
+    "sort": "name desc",
+    "set": true,
+    "changed": false,
+    "files": 4,
+    "of": 6,
+    "batches": 4,
+    "grouping": false,
+    "dry_run": false
+  },
+  "warnings": [],
+  "hints": [
+    "perusal-cli files --saved"
+  ]
+}

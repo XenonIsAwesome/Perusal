@@ -1,0 +1,8 @@
+files     12   +48 -48    noisy 0 · generated 0 · binary 0 · whitespace-only 0
+progress  0 / 12 viewed (0.0%)
+
+DIR       FILES  ADDED  DELETED  VIEWED
+src/m0/       1      4        4   0 / 1
+src/m1/       1      4        4   0 / 1
+src/m10/      1      4        4   0 / 1
+… 9 more directories (--top 12)
