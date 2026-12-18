@@ -1,5 +1,7 @@
 # CLAUDE.md
 
+> **perusal-cli work:** read `docs/cli-workflow.md` before starting. PRs go to `feat/perusal-cli`, not `main`.
+
 This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
 
 Perusal is a native Rust + GPUI desktop reviewer for GitHub pull requests and GitLab merge requests. Linux (X11/Wayland) is the only supported platform today.
