@@ -1,0 +1,4 @@
+<ESC>[31merror[invalid_input]<ESC>[0m filter: unknown field 'bogus'
+  <ESC>[2mnext:<ESC>[0m accepted fields:
+    additions
+    deletions

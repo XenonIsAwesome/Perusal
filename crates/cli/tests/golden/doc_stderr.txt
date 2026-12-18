@@ -1,0 +1,3 @@
+indexing 3,412 files
+warning[anchor_not_in_diff] line 99 is not part of the diff
+next: perusal-cli files summary
