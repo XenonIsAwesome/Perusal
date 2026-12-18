@@ -18,7 +18,7 @@ fn marking(name: &'static str, about: &'static str) -> Command {
         Arg::new("sync")
             .long("sync")
             .action(ArgAction::SetTrue)
-            .help("Also tell the host (GitHub viewed sync); local reviews have no host, so this only warns"),
+            .help("Also tell the host (GitHub keeps viewed marks per pull request); GitLab and local branches keep marks on this machine and only warn"),
     )
 }
 
@@ -50,10 +50,24 @@ pub fn run(ctx: &mut Ctx, m: &ArgMatches) -> CliResult {
 
 fn mark(ctx: &mut Ctx, m: &ArgMatches, viewed: bool) -> CliResult {
     let sel = select::from_matches(m);
-    if m.get_flag("sync") {
-        ctx.out.warn("sync_not_supported", "--sync tells the host which files are viewed, and a local branch has no host: the marks stay on this machine");
-    }
+    let sync = m.get_flag("sync");
     let mut op = open(ctx, None, &OpenOptions::default())?;
+    // --sync only does something for a GitHub pull request; say so before changing anything
+    let sync_to = match (&op.remote, sync) {
+        (Some(r), true) if r.mr.kind == perusal_providers::Kind::GitHub => {
+            ctx.require_network("viewed --sync")?;
+            Some(r.mr.clone())
+        }
+        (Some(r), true) => {
+            ctx.out.warn("sync_not_supported", &format!("{} keeps no viewed state: the marks stay on this machine", r.mr.host));
+            None
+        }
+        (None, true) => {
+            ctx.out.warn("sync_not_supported", "--sync tells the host which files are viewed, and a local branch has no host: the marks stay on this machine");
+            None
+        }
+        _ => None,
+    };
     let picked = op.select(ctx, &sel, Fallback::CurrentBatch)?;
     let dry = ctx.g.dry_run;
     let (mut changed, mut already) = (vec![], 0usize);
@@ -68,6 +82,14 @@ fn mark(ctx: &mut Ctx, m: &ArgMatches, viewed: bool) -> CliResult {
             vm.set_viewed(store, i, viewed);
         }
     }
+    // local marks first (they are the source of truth); the host copy follows and a failure there does not undo them
+    let mut synced = None;
+    if let (Some(mr), false, false) = (&sync_to, dry, changed.is_empty()) {
+        match perusal_session::remote_review::sync_viewed(mr, &changed, viewed) {
+            Ok(n) => synced = Some(n),
+            Err(e) => ctx.out.warn("sync_failed", &format!("the marks are saved here but {} did not take them: {e}", mr.host)),
+        }
+    }
     let (v, t) = op.progress(false);
     let (v, t) = if dry {
         let delta = if viewed { changed.len() as isize } else { -(changed.len() as isize) };
@@ -77,8 +99,12 @@ fn mark(ctx: &mut Ctx, m: &ArgMatches, viewed: bool) -> CliResult {
     };
     let word = if viewed { "viewed" } else { "unviewed" };
     let n = changed.len();
+    let synced_note = match synced {
+        Some(k) => format!(", synced {k} to the host"),
+        None => String::new(),
+    };
     let verb = if dry { "dry run: would mark" } else { "marked" };
-    let already_note = if already > 0 { format!(", {already} already {word}") } else { String::new() };
+    let already_note = format!("{}{synced_note}", if already > 0 { format!(", {already} already {word}") } else { String::new() });
     let mut human = format!(
         "{verb} {n} file{} {word} ({}){already_note}    progress {}",
         if n == 1 { "" } else { "s" },
@@ -88,10 +114,11 @@ fn mark(ctx: &mut Ctx, m: &ArgMatches, viewed: bool) -> CliResult {
     if !dry {
         human = format!("{} {human}", ctx.out.style().green("✓"));
     }
-    ctx.out.doc(
-        json!({"marked": changed.len(), "already": already, "viewed": viewed, "paths": changed, "selection": picked.described, "dry_run": dry, "progress": {"viewed": v, "total": t}}),
-        human,
-    );
+    let mut doc = json!({"marked": changed.len(), "already": already, "viewed": viewed, "paths": changed, "selection": picked.described, "dry_run": dry, "progress": {"viewed": v, "total": t}});
+    if sync_to.is_some() {
+        doc["synced"] = json!(synced);
+    }
+    ctx.out.doc(doc, human);
     Ok(())
 }
 

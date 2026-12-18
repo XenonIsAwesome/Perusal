@@ -4,14 +4,18 @@
 //! layer on the shared database and returns an [`Opened`]: the store, the view model, the settings and the presets. Commands then
 //! select files with [`Opened::select`] (see `crate::select` for the options) or walk the batches with [`Opened::navigation`].
 //!
-//! Only local branches are supported so far. A remote target (a pull or merge request URL, or a saved remote review) fails with
-//! `not_implemented` and a hint, never with a guess.
+//! A target is a local branch or a remote request. A remote review is opened from the saved host state and the partial-clone cache,
+//! never from the network: only `review open <URL>`, `review check|update|refresh` and `--refresh` ask the host. Everything else
+//! (files, batches, viewed marks, selections) then works on a remote review exactly as on a local one, because the review is a
+//! repository, a base and a pinned head either way.
 use crate::ctx::Ctx;
 use crate::error::{CliError, CliResult, Code};
 use crate::target::{self, Sources, Target};
 use perusal_app::settings::Settings;
 use perusal_core::{presets::Presets, store::Store};
+use perusal_providers::MrRef;
 use perusal_session::local::{self, Local, OpenOptions};
+use perusal_session::remote_review::{self, HostState, RemoteOpenOptions, RemoteReview};
 use perusal_session::select::{self, Env, Fallback, Selected, Selection};
 use perusal_session::{Error as SessionError, ErrorKind};
 use serde_json::{json, Value};
@@ -26,6 +30,19 @@ pub struct Opened {
     /// The project key for per-project presets (the origin remote, else the repository path).
     pub project: String,
     pub data_dir: PathBuf,
+    /// Set for a pull or merge request: the request and what the host said last.
+    pub remote: Option<Remote>,
+}
+
+/// The request behind a remote review.
+#[derive(Debug, Clone)]
+pub struct Remote {
+    pub mr: MrRef,
+    pub host: HostState,
+    /// The host was asked while opening.
+    pub fetched: bool,
+    /// The host has a head other than the pinned one.
+    pub behind: bool,
 }
 
 /// Maps a session error to a CLI error (same codes, a hint where the next step is obvious).
@@ -61,15 +78,6 @@ fn select_err(e: SessionError) -> CliError {
     } else {
         ce
     }
-}
-
-/// The error for a remote target: clear, exit 1, with the way forward.
-pub fn remote_not_supported(what: &str) -> CliError {
-    CliError::new(
-        Code::NotImplemented,
-        format!("{what} is a remote pull or merge request, and only local branches can be reviewed from the command line so far"),
-    )
-    .hint("review a local branch instead: perusal-cli review open <repo>:<branch>")
 }
 
 fn db_err(e: impl std::fmt::Display) -> CliError {
@@ -147,30 +155,50 @@ fn detached() -> CliError {
     .hint("name the branch: perusal-cli review open :<branch>")
 }
 
-/// The repository and branch of the local review a target names.
-fn local_of(ctx: &Ctx, store: &Store, t: &Target) -> CliResult<(PathBuf, String)> {
+/// What a target opens: a local branch, or a remote request.
+#[derive(Debug, Clone)]
+pub enum Opening {
+    Local(PathBuf, String),
+    Remote(MrRef),
+}
+
+/// Which review a target names. A saved review (`#14`, `@last`) is looked up in the database; a request URL names its review by key.
+fn opening_of(ctx: &Ctx, store: &Store, t: &Target) -> CliResult<Opening> {
     match t {
-        Target::Remote(r) => Err(remote_not_supported(&format!(
-            "{}/{}#{}",
-            r.host, r.project, r.number
-        ))),
+        Target::Remote(r) => Ok(Opening::Remote(r.clone())),
         Target::Local { repo, branch } => match (repo, branch) {
-            (Some(r), Some(b)) => Ok((r.clone(), b.clone())),
+            (Some(r), Some(b)) => Ok(Opening::Local(r.clone(), b.clone())),
             _ => Err(detached()),
         },
         Target::Saved(_) | Target::Last => {
             let row = row_of(ctx, store, t)?;
             if local::is_remote_key(&row.key) {
-                return Err(remote_not_supported(&format!(
-                    "review #{} ({})",
-                    row.id,
-                    perusal_session::reviews::target_of(&row.key)
-                )));
+                return remote_review::mr_of_key(&row.key)
+                    .map(Opening::Remote)
+                    .map_err(session_err);
             }
-            local::parse_local_key(&row.key).ok_or_else(|| {
-                CliError::internal(format!("review #{} has an unreadable key", row.id))
-            })
+            local::parse_local_key(&row.key)
+                .map(|(r, b)| Opening::Local(r, b))
+                .ok_or_else(|| {
+                    CliError::internal(format!("review #{} has an unreadable key", row.id))
+                })
         }
+    }
+}
+
+/// The request a target names, for commands that talk to the host (`mr show`, `mr url`, `review check`...). `flag` is an explicit
+/// target (a URL, `#14`...); `None` follows the resolution order. A local branch has no request: the error says how to find it.
+pub fn resolve_mr(ctx: &mut Ctx, flag: Option<&str>) -> CliResult<MrRef> {
+    let src = sources(ctx, flag);
+    let r = target::resolve(&src)?;
+    let store = ctx.open_store()?;
+    match opening_of(ctx, &store, &r.target)? {
+        Opening::Remote(mr) => Ok(mr),
+        Opening::Local(repo, branch) => Err(CliError::invalid_input(format!(
+            "{}:{branch} is a local branch, and a local branch has no pull or merge request of its own",
+            repo.display()
+        ))
+        .hint("perusal-cli mr find   (looks for the request whose source branch is checked out), or name the request: github.com/o/r#12")),
     }
 }
 
@@ -179,7 +207,13 @@ pub fn resolve_local(ctx: &mut Ctx, flag: Option<&str>) -> CliResult<(PathBuf, S
     let src = sources(ctx, flag);
     let r = target::resolve(&src)?;
     let store = ctx.open_store()?;
-    local_of(ctx, &store, &r.target)
+    match opening_of(ctx, &store, &r.target)? {
+        Opening::Local(repo, branch) => Ok((repo, branch)),
+        Opening::Remote(mr) => Err(CliError::invalid_input(format!(
+            "{} is a pull or merge request, not a local branch",
+            perusal_session::canonical(&mr)
+        ))),
+    }
 }
 
 /// Opens the review the command works on. `flag` names it explicitly (`review open <TARGET>`); `None` follows the resolution order.
@@ -190,17 +224,45 @@ pub fn open(ctx: &mut Ctx, flag: Option<&str>, o: &OpenOptions) -> CliResult<Ope
     ctx.out
         .verbose(&format!("target {:?} (from {})", r.target, r.origin));
     let store = ctx.open_store()?;
-    let (repo, branch) = local_of(ctx, &store, &r.target)?;
     let data_dir = ctx.data_dir();
-    let local = local::open_local(&store, &data_dir, &repo, &branch, o).map_err(session_err)?;
-    let project = local::project_of_repo(&local.repo);
-    let op = Opened {
-        store,
-        settings: perusal_session::load_settings(),
-        presets: perusal_session::load_presets(),
-        project,
-        data_dir,
-        local,
+    let op = match opening_of(ctx, &store, &r.target)? {
+        Opening::Local(repo, branch) => {
+            let local =
+                local::open_local(&store, &data_dir, &repo, &branch, o).map_err(session_err)?;
+            let project = local::project_of_repo(&local.repo);
+            Opened {
+                store,
+                settings: perusal_session::load_settings(),
+                presets: perusal_session::load_presets(),
+                project,
+                data_dir,
+                local,
+                remote: None,
+            }
+        }
+        Opening::Remote(mr) => {
+            // a saved remote review reopens from the saved state; only `review open <URL>` asks the host
+            let key = remote_review::review_key(&mr);
+            if local::find_review(&store, &key)
+                .map_err(session_err)?
+                .is_none()
+            {
+                let url = perusal_session::canonical(&mr);
+                return Err(
+                    CliError::not_found(format!("{url} has not been opened as a review"))
+                        .hint(format!("perusal-cli review open {url}")),
+                );
+            }
+            let ro = RemoteOpenOptions {
+                no_fetch: true,
+                title: o.title.clone(),
+                head: o.head.clone(),
+                ..Default::default()
+            };
+            let rr =
+                remote_review::open_remote(&store, &data_dir, &mr, &ro).map_err(session_err)?;
+            from_remote(store, data_dir, rr)
+        }
     };
     let mut st = ctx.state();
     if st.last != Some(op.local.id) {
@@ -211,6 +273,54 @@ pub fn open(ctx: &mut Ctx, flag: Option<&str>, o: &OpenOptions) -> CliResult<Ope
         "review #{} {} base {} head {}",
         op.local.id, op.local.key, op.local.base, op.local.rev
     ));
+    op.announce(ctx);
+    Ok(op)
+}
+
+fn from_remote(store: Store, data_dir: PathBuf, rr: RemoteReview) -> Opened {
+    Opened {
+        store,
+        settings: perusal_session::load_settings(),
+        presets: perusal_session::load_presets(),
+        project: remote_review::project_of(&rr.mr),
+        data_dir,
+        remote: Some(Remote {
+            mr: rr.mr,
+            host: rr.host,
+            fetched: rr.fetched,
+            behind: rr.behind,
+        }),
+        local: rr.local,
+    }
+}
+
+/// `review open <URL>`: fetches the request into the cache (unless `no_fetch`), pins the head and saves the host state.
+pub fn open_remote_url(ctx: &mut Ctx, mr: &MrRef, o: &RemoteOpenOptions) -> CliResult<Opened> {
+    let store = ctx.open_store()?;
+    let data_dir = ctx.data_dir();
+    if !(o.no_fetch || o.offline) {
+        ctx.require_network(&format!("opening {}", perusal_session::canonical(mr)))?;
+    }
+    let o = RemoteOpenOptions {
+        offline: o.offline || ctx.g.offline,
+        ..o.clone()
+    };
+    ctx.out
+        .progress(&format!("opening {}", perusal_session::canonical(mr)));
+    let rr = remote_review::open_remote(&store, &data_dir, mr, &o).map_err(|e| {
+        let ce = session_err(e);
+        if ce.code == Code::NotFound && ce.hint.is_none() {
+            ce.hint("perusal-cli review open <URL> (needs the network once)")
+        } else {
+            ce
+        }
+    })?;
+    let op = from_remote(store, data_dir, rr);
+    let mut st = ctx.state();
+    if st.last != Some(op.local.id) {
+        st.last = Some(op.local.id);
+        ctx.save_state(&mut st)?;
+    }
     op.announce(ctx);
     Ok(op)
 }
@@ -313,10 +423,10 @@ impl Opened {
         let position = pos.map(|(file, commits)| {
             json!({"file": file, "commits": commits.map(|(newest, oldest)| json!({"newest": newest, "oldest": oldest}))})
         });
-        Ok(json!({
+        let mut doc = json!({
             "id": l.id,
             "target": self.target(),
-            "kind": "local",
+            "kind": if self.remote.is_some() { "remote" } else { "local" },
             "title": l.title,
             "state": row.state,
             "mr_state": row.mr_state,
@@ -341,7 +451,22 @@ impl Opened {
             "manual_batches": l.vm.manual.len(),
             "saved_view": view.map(|(filter, sort)| json!({"filter": filter, "sort": sort})),
             "position": position,
-        }))
+        });
+        if let Some(r) = &self.remote {
+            doc["host"] = json!({
+                "url": perusal_session::canonical(&r.mr),
+                "title": r.host.title,
+                "author": r.host.author,
+                "state": r.host.state,
+                "ci": r.host.ci,
+                "source_branch": r.host.source_ref,
+                "target_branch": r.host.base_ref,
+                "head": r.host.host_head,
+                "behind": r.behind,
+                "fetched_at": r.host.fetched_at,
+            });
+        }
+        Ok(doc)
     }
 }
 
@@ -482,6 +607,5 @@ mod tests {
         assert_eq!(c(SessionError::Offline("x".into())), 5);
         assert_eq!(c(SessionError::HeadMoved("x".into())), 6);
         assert_eq!(c(SessionError::Internal("x".into())), 1);
-        assert_eq!(remote_not_supported("x").code, Code::NotImplemented);
     }
 }
