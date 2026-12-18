@@ -690,7 +690,8 @@ pub struct FileText {
 }
 
 pub fn file_text(text: &str, from: Option<u32>, to: Option<u32>, max: usize) -> FileText {
-    let all: Vec<&str> = text.lines().collect();
+    // split on \n only: a CRLF file keeps its \r, so line endings stay visible and the output is byte-exact
+    let all: Vec<&str> = text.split_terminator('\n').collect();
     let total = all.len();
     let start = from.unwrap_or(1).max(1) as usize;
     let end = to.map(|t| t as usize).unwrap_or(total).min(total);
@@ -1027,6 +1028,9 @@ mod tests {
         assert_eq!(w.lines.len(), 2);
         assert_eq!(w.omitted_after, 3);
         assert!(file_text(t, Some(9), None, 0).lines.is_empty());
+        let crlf = file_text("c1\r\nc3\r\n", None, None, 0);
+        assert_eq!(crlf.lines, vec![(1, "c1\r".into()), (2, "c3\r".into())]);
+        assert_eq!(crlf.total_lines, 2);
     }
 
     #[test]
