@@ -1,0 +1,20 @@
+//! The headless session layer. Everything the desktop app and the CLI both do (open a review, submit it, act on threads, read
+//! settings and tokens, list reviews, ask an agent for a filter) lives here as plain blocking functions.
+//!
+//! Rules: no GPUI, no printing, no process exit. Failures come back as the typed [`Error`]; a front end maps `Error::kind()`
+//! to an exit code or a toast. Front ends that want side information (avatars) install an [`Observer`].
+mod error;
+mod gen;
+mod model;
+mod observe;
+mod paths;
+mod remote;
+mod system;
+
+pub use error::{Error, ErrorKind, Result};
+pub use gen::run_gen;
+pub use model::{project_of, Model, Moved};
+pub use observe::{set_observer, Observer};
+pub use paths::*;
+pub use remote::*;
+pub use system::*;

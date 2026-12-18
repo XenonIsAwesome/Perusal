@@ -1,0 +1,20 @@
+[package]
+name = "perusal-session"
+version.workspace = true
+repository.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[lib]
+name = "perusal_session"
+path = "src/lib.rs"
+
+[dependencies]
+perusal-core.workspace = true
+perusal-diff.workspace = true
+perusal-filter.workspace = true
+perusal-gitops.workspace = true
+perusal-agents.workspace = true
+perusal-app = { path = "../app" }
+perusal-providers = { path = "../providers" }
+tokio = { version = "1", features = ["rt", "time"] }

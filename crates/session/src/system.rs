@@ -1,0 +1,132 @@
+//! Small integrations with the desktop: file manager, browser, notifications, the `perusal://` link handler, exports.
+use crate::{data_dir, themes_dir, Error, Result};
+use std::path::{Path, PathBuf};
+
+fn detached(prog: &str, args: &[&std::ffi::OsStr]) -> Result<()> {
+    std::process::Command::new(prog)
+        .args(args)
+        .stdin(std::process::Stdio::null())
+        .stdout(std::process::Stdio::null())
+        .stderr(std::process::Stdio::null())
+        .spawn()
+        .map(|_| ())
+        .map_err(|e| Error::NotFound(format!("cannot start {prog}: {e}")))
+}
+
+/// Opens a folder in the platform file manager, creating it first.
+pub fn open_dir(path: &Path) -> Result<()> {
+    std::fs::create_dir_all(path).map_err(|e| Error::Internal(e.to_string()))?;
+    let prog = if cfg!(target_os = "macos") {
+        "open"
+    } else if cfg!(target_os = "windows") {
+        "explorer"
+    } else {
+        "xdg-open"
+    };
+    detached(prog, &[path.as_os_str()])
+}
+
+/// Opens a web link in the default browser. Only http(s) links are accepted.
+pub fn open_url(url: &str) -> Result<()> {
+    if !url.starts_with("https://") && !url.starts_with("http://") {
+        return Err(Error::InvalidInput("only web links can be opened".into()));
+    }
+    let prog = if cfg!(target_os = "macos") {
+        "open"
+    } else if cfg!(target_os = "windows") {
+        "explorer"
+    } else {
+        "xdg-open"
+    };
+    detached(prog, &[std::ffi::OsStr::new(url)])
+}
+
+/// Writes the AGENTS.md that explains the theme format to an AI agent, if the folder does not have one yet.
+pub fn ensure_theme_docs() -> PathBuf {
+    let d = themes_dir();
+    let _ = std::fs::create_dir_all(&d);
+    let f = d.join("AGENTS.md");
+    if !f.exists() {
+        let _ = std::fs::write(&f, include_str!("../../app/themes/AGENTS.md"));
+    }
+    d
+}
+
+/// Saves a Markdown export of a local review and returns its path.
+pub fn export_markdown_file(title: &str, md: &str) -> Result<PathBuf> {
+    let d = data_dir().join("exports");
+    std::fs::create_dir_all(&d).map_err(|e| Error::Internal(e.to_string()))?;
+    let safe: String = title
+        .chars()
+        .map(|c| {
+            if c.is_alphanumeric() || c == '-' || c == '_' {
+                c
+            } else {
+                '-'
+            }
+        })
+        .collect();
+    let stamp = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|d| d.as_secs())
+        .unwrap_or(0);
+    let f = d.join(format!("{safe}-{stamp}.md"));
+    std::fs::write(&f, md).map_err(|e| Error::Internal(e.to_string()))?;
+    Ok(f)
+}
+
+/// Registers this binary (the AppImage when running from one) as the `perusal://` handler for the current user.
+pub fn register_link_handler() -> Result<PathBuf> {
+    let exe = perusal_app::desktop::appimage()
+        .or_else(|| std::env::current_exe().ok())
+        .ok_or_else(|| Error::Internal("cannot tell which program is running".into()))?;
+    let home = std::env::var_os("HOME")
+        .map(PathBuf::from)
+        .ok_or_else(|| Error::Internal("HOME is not set".into()))?;
+    let path = perusal_app::desktop::entry_path(
+        &home,
+        std::env::var_os("XDG_DATA_HOME")
+            .map(PathBuf::from)
+            .as_deref(),
+    );
+    std::fs::create_dir_all(path.parent().unwrap()).map_err(|e| Error::Internal(e.to_string()))?;
+    std::fs::write(&path, perusal_app::desktop::entry(&exe, None))
+        .map_err(|e| Error::Internal(e.to_string()))?;
+    // best effort: refresh the desktop database and make it the default scheme handler
+    let _ = std::process::Command::new("update-desktop-database")
+        .arg(path.parent().unwrap())
+        .output();
+    let _ = std::process::Command::new("xdg-mime")
+        .args(["default", "perusal.desktop", "x-scheme-handler/perusal"])
+        .output();
+    Ok(path)
+}
+
+/// Best-effort desktop notification (notify-send on Linux, osascript on macOS). Never blocks or fails the caller.
+pub fn desktop_notify(title: &str, body: &str) {
+    let (t, b) = (title.to_string(), body.to_string());
+    std::thread::spawn(move || {
+        let _ = if cfg!(target_os = "macos") {
+            std::process::Command::new("osascript")
+                .args([
+                    "-e",
+                    &format!(
+                        "display notification {:?} with title {:?}",
+                        b,
+                        format!("Perusal: {t}")
+                    ),
+                ])
+                .output()
+        } else if cfg!(target_os = "windows") {
+            Ok(std::process::Output {
+                status: Default::default(),
+                stdout: vec![],
+                stderr: vec![],
+            })
+        } else {
+            std::process::Command::new("notify-send")
+                .args(["--app-name=Perusal", &format!("Perusal: {t}"), &b])
+                .output()
+        };
+    });
+}

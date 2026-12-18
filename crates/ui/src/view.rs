@@ -489,8 +489,8 @@ impl View {
                     if kind == perusal_agents::GenKind::Filter { t.filter.f.set(&v[0]); t.apply_filter(); } else { let tiers = perusal_filter::parse_tiers(&v[0]); t.set_tiers(tiers); }
                     t.gen_for = None; t.gen.f.clear(); t.note(NKind::Success, format!("Applied: {}", v[0]), None); t.flush(cx);
                 }
-                Err(e) if e.contains("stopped") || e.contains("cancel") => t.gen_msg = Some("Stopped.".into()),
-                Err(e) => t.gen_msg = Some(e),
+                Err(e) if e.to_string().contains("stopped") || e.to_string().contains("cancel") => t.gen_msg = Some("Stopped.".into()),
+                Err(e) => t.gen_msg = Some(e.to_string()),
             }
             cx.notify(); }); }).detach();
         cx.notify();
@@ -665,7 +665,7 @@ impl View {
         let (remote, repo, branch, base, mr) = (self.m.remote.clone(), self.m.repo.clone(), self.m.branch.clone(), self.m.base_sha.clone(), self.m.mr.clone());
         let task = cx.background_executor().spawn(async move {
             let m = match &remote { Some(u) => Model::open_remote(u), None => Model::open_local(&repo, &branch, Some(&base)) };
-            let st = mr.as_ref().map(model::fetch_remote_state);
+            let st = mr.as_ref().map(|r| model::fetch_remote_state(r).map_err(|e| e.to_string()));
             (m, st)
         });
         cx.spawn(async move |this, cx| { let (m, st) = task.await; let _ = this.update(cx, |t, cx| t.finish_refresh(m, st, cx)); }).detach();
@@ -930,7 +930,7 @@ impl View {
         let Some(mr) = self.m.mr.clone() else { return };
         let Some(d) = self.m.store.drafts(self.m.vm.review).unwrap_or_default().into_iter().find(|d| d.id == id) else { return };
         let sub = self.submission_of(vec![d], String::new(), Verdict::Comment);
-        let task = cx.background_executor().spawn(async move { model::submit_review(&mr, &sub) });
+        let task = cx.background_executor().spawn(async move { model::submit_review(&mr, &sub).map_err(|e| e.to_string()) });
         cx.spawn(async move |this, cx| {
             let r = task.await;
             let _ = this.update(cx, |t, cx| {
@@ -948,7 +948,7 @@ impl View {
         let sub = self.build_submission();
         if sub.comments.is_empty() && sub.general.is_empty() && sub.summary.is_empty() && sub.verdict == Verdict::Comment { self.submit_msg = Some((false, "Add a summary or at least one comment, or choose Approve or Request changes.".into())); return; }
         self.submit_busy = true; self.submit_msg = None;
-        let task = cx.background_executor().spawn(async move { model::submit_review(&mr, &sub) });
+        let task = cx.background_executor().spawn(async move { model::submit_review(&mr, &sub).map_err(|e| e.to_string()) });
         cx.spawn(async move |this, cx| { let r = task.await; let _ = this.update(cx, |t, cx| t.finish_submit(r, cx)); }).detach();
         cx.notify();
     }
@@ -965,7 +965,7 @@ impl View {
         self.flush(cx); cx.notify();
     }
     fn export_local(&mut self, cx: &mut Context<Self>) {
-        match self.m.store.export_markdown(self.m.vm.review).map_err(|e| e.to_string()).and_then(|md| { cx.write_to_clipboard(gpui::ClipboardItem::new_string(md.clone())); model::export_markdown_file(&self.m.title, &md) }) {
+        match self.m.store.export_markdown(self.m.vm.review).map_err(|e| e.to_string()).and_then(|md| { cx.write_to_clipboard(gpui::ClipboardItem::new_string(md.clone())); model::export_markdown_file(&self.m.title, &md).map_err(|e| e.to_string()) }) {
             Ok(p) => { let _ = self.m.store.set_state(self.m.vm.review, "submitted"); self.submit_msg = Some((true, format!("Copied to the clipboard and saved to {}", p.display()))) }
             Err(e) => self.submit_msg = Some((false, e)),
         }

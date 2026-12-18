@@ -1,0 +1,141 @@
+//! Where things live on disk, plus the settings, presets, keymap and token loaders.
+use crate::{Error, Result};
+use perusal_providers::auth::{FileStore, KeyringStore, TokenStore};
+use std::path::PathBuf;
+
+pub fn data_dir() -> PathBuf {
+    let d = std::env::var_os("PERUSAL_HOME")
+        .map(PathBuf::from)
+        .or_else(|| std::env::var_os("XDG_DATA_HOME").map(|p| PathBuf::from(p).join("perusal")))
+        .or_else(|| std::env::var_os("HOME").map(|h| PathBuf::from(h).join(".local/share/perusal")))
+        .unwrap_or_else(|| PathBuf::from("."));
+    let _ = std::fs::create_dir_all(&d);
+    d
+}
+pub fn config_dir() -> PathBuf {
+    std::env::var_os("XDG_CONFIG_HOME")
+        .map(|p| PathBuf::from(p).join("perusal"))
+        .or_else(|| std::env::var_os("HOME").map(|h| PathBuf::from(h).join(".config/perusal")))
+        .unwrap_or_else(|| PathBuf::from("."))
+}
+pub fn keymap_path() -> PathBuf {
+    config_dir().join("keymap.toml")
+}
+pub fn themes_dir() -> PathBuf {
+    config_dir().join("themes")
+}
+/// Editable prompt templates (`~/.config/perusal/prompts`); the defaults and an AGENTS.md are written there on first use.
+pub fn prompts_dir() -> PathBuf {
+    config_dir().join("prompts")
+}
+pub fn settings_path() -> PathBuf {
+    config_dir().join("settings.toml")
+}
+pub fn presets_path() -> PathBuf {
+    config_dir().join("presets.toml")
+}
+/// Where the read-only code snapshot for agents lives, per review and head.
+pub fn snapshot_dir(review: i64, rev: &str) -> PathBuf {
+    data_dir().join("snapshots").join(format!(
+        "{review}-{}",
+        rev[..rev.len().min(12)].replace('/', "_")
+    ))
+}
+pub fn db_path() -> String {
+    std::env::var("PERUSAL_DB")
+        .unwrap_or_else(|_| data_dir().join("perusal.sqlite").display().to_string())
+}
+
+fn write_config(path: PathBuf, text: String) -> Result<()> {
+    std::fs::create_dir_all(config_dir()).map_err(|e| Error::Internal(e.to_string()))?;
+    std::fs::write(&path, text)
+        .map_err(|e| Error::Internal(format!("cannot write {}: {e}", path.display())))
+}
+
+/// The effective keymap (defaults, vim preset, keymap.toml overrides). A broken file falls back to the defaults and says why.
+pub fn load_keymap(vim: bool) -> (std::collections::BTreeMap<String, String>, Option<String>) {
+    let txt = std::fs::read_to_string(keymap_path()).unwrap_or_default();
+    match perusal_app::keymap::load(&txt, vim) {
+        Ok(m) => (m, None),
+        Err(e) => (
+            perusal_app::keymap::load("", vim)
+                .unwrap_or_else(|_| perusal_app::keymap::default_map()),
+            Some(format!("keymap.toml ignored: {e}")),
+        ),
+    }
+}
+/// Writes the overrides of `map` (keys differing from the defaults) to keymap.toml; no overrides removes the file.
+pub fn save_keymap(map: &std::collections::BTreeMap<String, String>, vim: bool) -> Result<()> {
+    let text = perusal_app::keymap::overrides_toml(map, vim);
+    if text.is_empty() {
+        let _ = std::fs::remove_file(keymap_path());
+        return Ok(());
+    }
+    write_config(keymap_path(), text)
+}
+
+/// Prompt templates with the user's overrides. Creates the folder and missing default files once per run.
+pub fn prompts() -> perusal_agents::Prompts {
+    static ONCE: std::sync::Once = std::sync::Once::new();
+    ONCE.call_once(|| perusal_agents::ensure_prompt_files(&prompts_dir()));
+    perusal_agents::Prompts::new(prompts_dir())
+}
+
+/// My reviews filters, remembered globally.
+pub fn load_mine_state() -> perusal_app::mine::Saved {
+    std::fs::read_to_string(config_dir().join("ui_state.toml"))
+        .map(|s| perusal_app::mine::Saved::from_toml(&s))
+        .unwrap_or_default()
+}
+pub fn save_mine_state(s: &perusal_app::mine::Saved) {
+    let _ = write_config(config_dir().join("ui_state.toml"), s.to_toml());
+}
+
+/// Settings from settings.toml; a missing or unreadable file gives the defaults.
+pub fn load_settings() -> perusal_app::settings::Settings {
+    std::fs::read_to_string(settings_path())
+        .map(|s| perusal_app::settings::Settings::from_toml(&s))
+        .unwrap_or_default()
+}
+/// Writes settings.toml, reporting a failure.
+pub fn try_save_settings(s: &perusal_app::settings::Settings) -> Result<()> {
+    write_config(settings_path(), s.to_toml())
+}
+/// Like `try_save_settings` but best effort (the desktop app saves on every change and never blocks on it).
+pub fn save_settings(s: &perusal_app::settings::Settings) {
+    let _ = try_save_settings(s);
+}
+
+/// Presets from presets.toml; a missing or broken file gives none.
+pub fn load_presets() -> perusal_core::presets::Presets {
+    try_load_presets().unwrap_or_default()
+}
+/// Presets from presets.toml: a missing file is empty, a file that does not parse is `invalid_input`.
+pub fn try_load_presets() -> Result<perusal_core::presets::Presets> {
+    match std::fs::read_to_string(presets_path()) {
+        Ok(s) => perusal_core::presets::Presets::from_toml(&s)
+            .map_err(|e| Error::InvalidInput(format!("presets.toml: {e}"))),
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(Default::default()),
+        Err(e) => Err(Error::Internal(e.to_string())),
+    }
+}
+pub fn try_save_presets(p: &perusal_core::presets::Presets) -> Result<()> {
+    write_config(presets_path(), p.to_toml())
+}
+pub fn save_presets(p: &perusal_core::presets::Presets) {
+    let _ = try_save_presets(p);
+}
+
+pub fn token_store() -> KeyringStore {
+    KeyringStore::detect(FileStore {
+        dir: config_dir().join("tokens"),
+    })
+}
+/// The token for `host`: the token store first, then `PERUSAL_TOKEN`.
+pub fn token_for(host: &str) -> Option<String> {
+    token_store().get(host).or_else(|| {
+        std::env::var("PERUSAL_TOKEN")
+            .ok()
+            .filter(|t| !t.is_empty())
+    })
+}
