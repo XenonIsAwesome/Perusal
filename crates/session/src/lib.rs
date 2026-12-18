@@ -13,6 +13,7 @@ pub mod local;
 mod model;
 mod observe;
 mod paths;
+pub mod reading;
 mod remote;
 pub mod reviews;
 pub mod select;
