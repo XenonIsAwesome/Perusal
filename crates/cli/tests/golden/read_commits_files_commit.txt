@@ -1,0 +1,6 @@
+STATUS    PATH        +ADD  -DEL
+modified  data.bin       0     0
+deleted   gone.txt       0     2
+modified  indent.py      2     2
+modified  logo.png       0     0
+modified  src/lib.rs     1     1

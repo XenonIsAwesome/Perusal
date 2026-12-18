@@ -1026,12 +1026,87 @@
         "path": [
           "diff"
         ],
-        "summary": "Show the diff of files",
-        "args": [],
-        "options": [],
+        "summary": "Show the diff of files: unified or split, with context, word changes, drafts and a commit scope",
+        "args": [
+          {
+            "name": "PATH",
+            "required": false,
+            "accepts_stdin": false
+          }
+        ],
+        "options": [
+          {
+            "long": "--filter",
+            "value": "EXPR"
+          },
+          {
+            "long": "--sort",
+            "value": "EXPR"
+          },
+          {
+            "long": "--preset",
+            "value": "NAME"
+          },
+          {
+            "long": "--saved"
+          },
+          {
+            "long": "--commit",
+            "value": "SHA"
+          },
+          {
+            "long": "--range",
+            "value": "OLD..NEW"
+          },
+          {
+            "long": "--batch"
+          },
+          {
+            "long": "--all"
+          },
+          {
+            "long": "--hide-ws"
+          },
+          {
+            "long": "--unviewed"
+          },
+          {
+            "long": "--exclude-noisy"
+          },
+          {
+            "long": "--format",
+            "value": "FORMAT"
+          },
+          {
+            "long": "--context",
+            "short": "-U",
+            "value": "N"
+          },
+          {
+            "long": "--full"
+          },
+          {
+            "long": "--ignore-ws",
+            "short": "-w"
+          },
+          {
+            "long": "--words"
+          },
+          {
+            "long": "--with-comments"
+          },
+          {
+            "long": "--max-lines",
+            "value": "N"
+          },
+          {
+            "long": "--width",
+            "value": "COLUMNS"
+          }
+        ],
         "posts_to_host": false,
         "needs_yes_without_tty": false,
-        "guide": null,
+        "guide": "diff",
         "exit_codes": [
           0,
           1,
@@ -1042,12 +1117,35 @@
         "path": [
           "cat"
         ],
-        "summary": "Print a file at the head, the base or a commit",
-        "args": [],
-        "options": [],
+        "summary": "Print a file at the head, the base or a commit, whole or a range of lines",
+        "args": [
+          {
+            "name": "PATH",
+            "required": true,
+            "accepts_stdin": false
+          }
+        ],
+        "options": [
+          {
+            "long": "--at",
+            "value": "head|base|SHA"
+          },
+          {
+            "long": "--lines",
+            "value": "N|A-B"
+          },
+          {
+            "long": "--numbers",
+            "short": "-n"
+          },
+          {
+            "long": "--max-lines",
+            "value": "N"
+          }
+        ],
         "posts_to_host": false,
         "needs_yes_without_tty": false,
-        "guide": null,
+        "guide": "diff",
         "exit_codes": [
           0,
           1,
@@ -1058,12 +1156,84 @@
         "path": [
           "search"
         ],
-        "summary": "Find text in the changed lines of the review",
-        "args": [],
-        "options": [],
+        "summary": "Find text in the changed lines of the review: regex or literal, old or new side, with context",
+        "args": [
+          {
+            "name": "QUERY",
+            "required": true,
+            "accepts_stdin": false
+          },
+          {
+            "name": "PATH",
+            "required": false,
+            "accepts_stdin": false
+          }
+        ],
+        "options": [
+          {
+            "long": "--filter",
+            "value": "EXPR"
+          },
+          {
+            "long": "--sort",
+            "value": "EXPR"
+          },
+          {
+            "long": "--preset",
+            "value": "NAME"
+          },
+          {
+            "long": "--saved"
+          },
+          {
+            "long": "--commit",
+            "value": "SHA"
+          },
+          {
+            "long": "--range",
+            "value": "OLD..NEW"
+          },
+          {
+            "long": "--batch"
+          },
+          {
+            "long": "--all"
+          },
+          {
+            "long": "--hide-ws"
+          },
+          {
+            "long": "--unviewed"
+          },
+          {
+            "long": "--exclude-noisy"
+          },
+          {
+            "long": "--fixed",
+            "short": "-F"
+          },
+          {
+            "long": "--ignore-case",
+            "short": "-i"
+          },
+          {
+            "long": "--side",
+            "value": "SIDE"
+          },
+          {
+            "long": "--whole-files"
+          },
+          {
+            "long": "--context",
+            "value": "N"
+          },
+          {
+            "long": "--fail-empty"
+          }
+        ],
         "posts_to_host": false,
         "needs_yes_without_tty": false,
-        "guide": null,
+        "guide": "diff",
         "exit_codes": [
           0,
           1,
@@ -1072,14 +1242,70 @@
       },
       {
         "path": [
-          "commits"
+          "commits",
+          "list"
         ],
-        "summary": "Commit graph of the request and commit scope",
+        "summary": "The commits of the review, newest first, with target-branch context below them",
         "args": [],
+        "options": [
+          {
+            "long": "--context",
+            "value": "N"
+          }
+        ],
+        "posts_to_host": false,
+        "needs_yes_without_tty": false,
+        "guide": "diff",
+        "exit_codes": [
+          0,
+          1,
+          2
+        ]
+      },
+      {
+        "path": [
+          "commits",
+          "files"
+        ],
+        "summary": "The files one commit, or a range of commits, changes",
+        "args": [
+          {
+            "name": "SHA|OLD..NEW",
+            "required": true,
+            "accepts_stdin": false
+          }
+        ],
         "options": [],
         "posts_to_host": false,
         "needs_yes_without_tty": false,
-        "guide": null,
+        "guide": "diff",
+        "exit_codes": [
+          0,
+          1,
+          2
+        ]
+      },
+      {
+        "path": [
+          "commits",
+          "scope"
+        ],
+        "summary": "Show, set or clear the saved commit scope (the commit range of the Commits panel)",
+        "args": [
+          {
+            "name": "SHA|OLD..NEW",
+            "required": false,
+            "accepts_stdin": false
+          }
+        ],
+        "options": [
+          {
+            "long": "--clear"
+          }
+        ],
+        "posts_to_host": false,
+        "needs_yes_without_tty": false,
+        "guide": "diff",
         "exit_codes": [
           0,
           1,

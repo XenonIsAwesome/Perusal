@@ -42,8 +42,19 @@ perusal-cli version               # version, git commit, JSON schema number
 perusal-cli mcp install           # prints a prompt an agent follows to register `perusal-cli mcp` in its own config (edits nothing)
 ```
 
-The skill and the guides are embedded in the binary (`crates/cli/skill/SKILL.md`, `crates/cli/guides/*.md`), so they always match the commands you can run. `guide basics`, `guide reviews` and `guide files` are written; the other guides are placeholders until their commands exist. `perusal-cli mcp` itself (the server) is not built yet.
+The skill and the guides are embedded in the binary (`crates/cli/skill/SKILL.md`, `crates/cli/guides/*.md`), so they always match the commands you can run. `guide basics`, `guide reviews`, `guide files` and `guide diff` are written; the other guides are placeholders until their commands exist. `perusal-cli mcp` itself (the server) is not built yet.
 
+
+### Reading code (`diff`, `cat`, `search`, `commits`)
+```
+perusal-cli diff src/lib.rs --context 5            # unified diff; --format split, --full, --ignore-ws, --words
+perusal-cli diff --with-comments                   # your drafts under the lines they are about
+perusal-cli diff --commit 3f9a2c1                  # one commit's own change (also --range OLD..NEW, --saved)
+perusal-cli cat src/lib.rs --at base --lines 10-40 # a file at head, base or any commit
+perusal-cli search 'TODO|FIXME' --context 2        # changed lines; --side old|both, --whole-files, -F, -i
+perusal-cli commits list | commits files SHA | commits scope [SHA|OLD..NEW | --clear]
+```
+`diff` takes the same file selection as `files`; with none it shows the current batch. `--json` rows have `kind`, `old_no`, `new_no`, `text` and `commentable` (whether a comment can be anchored there). Output stops at `--max-lines` (default 2000) with an explicit `truncated` row; `0` never cuts. The saved commit scope applies only with `--saved`. `perusal-cli guide diff` has the details.
 
 ### Options every command accepts
 `-r/--review TARGET` (`PERUSAL_REVIEW`), `-C/--repo DIR`, `--json` (`PERUSAL_FORMAT=json`), `--jsonl`, `--fields a,b,c`, `--limit N`, `--offset N`, `--count`, `-q/--quiet`, `-v/--verbose`, `--color auto|always|never` (`NO_COLOR`), `--no-pager`, `--yes` (`PERUSAL_YES=1`), `--dry-run`, `--wizard`, `--offline` (`PERUSAL_OFFLINE=1`), `--db PATH`, `--home DIR`. Commands that are not built yet exit 1 with `not_implemented`.
