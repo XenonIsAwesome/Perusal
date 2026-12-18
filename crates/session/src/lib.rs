@@ -3,6 +3,8 @@
 //!
 //! Rules: no GPUI, no printing, no process exit. Failures come back as the typed [`Error`]; a front end maps `Error::kind()`
 //! to an exit code or a toast. Front ends that want side information (avatars) install an [`Observer`].
+pub mod accounts;
+pub mod doctor;
 mod drafts;
 mod error;
 mod gen;
