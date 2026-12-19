@@ -1,0 +1,6 @@
+Preflight
+  ✓ head_current  n/a, a local review follows its branch
+  ✓ drafts        4 → 2 inline · 1 general · 1 folded into the summary
+  ! progress      0 of 2 files viewed (allowed)
+
+dry run: --verdict comment would write the Markdown export to stdout, delete 4 drafts, and mark the review submitted. Nothing was changed.

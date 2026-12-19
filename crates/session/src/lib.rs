@@ -19,6 +19,7 @@ mod remote;
 pub mod remote_review;
 pub mod reviews;
 pub mod select;
+pub mod submit;
 pub mod summary;
 mod system;
 

@@ -27,9 +27,11 @@ perusal-cli files --saved --group                           # files with their b
 perusal-cli batch next --mark                               # walk the batches; the position is saved with the review
 perusal-cli viewed mark 'docs/**'                           # PATH globs, --filter, --all, --exclude-noisy; with nothing named: the current batch
 perusal-cli rules test go-tests                             # how a grouping rule would batch this review
+perusal-cli submit --verdict comment --summary 'Two fixes needed.' --dry-run --json   # preflight (draft counts, unviewed files); changes nothing
+perusal-cli submit --verdict approve --out review.md         # local branch: write the Markdown export, mark the review submitted, delete the drafts
 ```
 
-Every command that takes files accepts the same selecting options: `PATH...`, `--filter`, `--sort`, `--preset`, `--saved`, `--commit`, `--range`, `--batch`, `--all`, `--hide-ws`, `--unviewed` and `--exclude-noisy` (see `perusal-cli guide files`). Removing things (`review discard`, `review expire`, `rules remove`) asks first; without a terminal it exits 7 unless `--yes` is given, and `--dry-run` lists what would go. Pull and merge request URLs are not supported by these commands yet (exit 1, `not_implemented`).
+Every command that takes files accepts the same selecting options: `PATH...`, `--filter`, `--sort`, `--preset`, `--saved`, `--commit`, `--range`, `--batch`, `--all`, `--hide-ws`, `--unviewed` and `--exclude-noisy` (see `perusal-cli guide files`). Removing things (`review discard`, `review expire`, `rules remove`) asks first; without a terminal it exits 7 unless `--yes` is given, and `--dry-run` lists what would go. Pull and merge request URLs are not supported by these commands yet (exit 1, `not_implemented`). `submit` on a local branch writes the same Markdown the app's Finish review writes (stdout or `--out`), deletes the drafts unless `--keep-drafts`, and marks the review submitted; it asks for nothing because nothing leaves the machine. A comment needs a summary or a draft, request-changes needs a summary (exit 2 otherwise). New drafts or viewed marks reopen a submitted review. Not submitting is "Keep for later". Posting to a pull or merge request is not built yet.
 
 ### Skill, guides and the command schema (for agents)
 

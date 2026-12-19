@@ -94,7 +94,6 @@ fn every_global_option_is_accepted_on_any_command() {
 fn stubs_exit_1_not_implemented_and_never_panic() {
     for g in [
         "thread",
-        "submit",
         "ci",
         "watch",
         "ai",
