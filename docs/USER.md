@@ -44,8 +44,19 @@ perusal-cli version               # version, git commit, JSON schema number
 perusal-cli mcp install           # prints a prompt an agent follows to register `perusal-cli mcp` in its own config (edits nothing)
 ```
 
-The skill and the guides are embedded in the binary (`crates/cli/skill/SKILL.md`, `crates/cli/guides/*.md`), so they always match the commands you can run. `guide basics`, `guide reviews` and `guide files` are written; the other guides are placeholders until their commands exist. `perusal-cli mcp` itself (the server) is not built yet.
+The skill and the guides are embedded in the binary (`crates/cli/skill/SKILL.md`, `crates/cli/guides/*.md`), so they always match the commands you can run. `guide basics`, `guide reviews`, `guide files` and `guide diff` are written; the other guides are placeholders until their commands exist. `perusal-cli mcp` itself (the server) is not built yet.
 
+
+### Reading code (`diff`, `cat`, `search`, `commits`)
+```
+perusal-cli diff src/lib.rs --context 5            # unified diff; --format split, --full, --ignore-ws, --words
+perusal-cli diff --with-comments                   # your drafts under the lines they are about
+perusal-cli diff --commit 3f9a2c1                  # one commit's own change (also --range OLD..NEW, --saved)
+perusal-cli cat src/lib.rs --at base --lines 10-40 # a file at head, base or any commit
+perusal-cli search 'TODO|FIXME' --context 2        # changed lines; --side old|both, --whole-files, -F, -i
+perusal-cli commits list | commits files SHA | commits scope [SHA|OLD..NEW | --clear]
+```
+`diff` takes the same file selection as `files`; with none it shows the current batch. `--json` rows have `kind`, `old_no`, `new_no`, `text` and `commentable` (whether a comment can be anchored there). Output stops at `--max-lines` (default 2000) with an explicit `truncated` row; `0` never cuts. The saved commit scope applies only with `--saved`. `perusal-cli guide diff` has the details.
 
 ### Options every command accepts
 `-r/--review TARGET` (`PERUSAL_REVIEW`), `-C/--repo DIR`, `--json` (`PERUSAL_FORMAT=json`), `--jsonl`, `--fields a,b,c`, `--limit N`, `--offset N`, `--count`, `-q/--quiet`, `-v/--verbose`, `--color auto|always|never` (`NO_COLOR`), `--no-pager`, `--yes` (`PERUSAL_YES=1`), `--dry-run`, `--wizard`, `--offline` (`PERUSAL_OFFLINE=1`), `--db PATH`, `--home DIR`. Commands that are not built yet exit 1 with `not_implemented`.
@@ -195,3 +206,7 @@ Push a tag like `v1.2.3` to build and publish: `.deb`, `.rpm`, AppImage, Flatpak
 ## Signing in from the command line
 
 `perusal-cli auth login HOST --token-stdin` (token piped in), `--from-cli` / `auth import` (gh and glab logins) or `--device` save a token in the same place the app uses, so both are signed in. `auth status` shows hosts, users, token source and scopes; `auth logout HOST` removes the token; `auth token-page HOST` prints where to create one (GitHub `repo`, GitLab `api`). `host add HOST --kind github|gitlab` adds a self-hosted host (private CA: `PERUSAL_CA_FILE`). `doctor` checks the environment and `doctor --fix` repairs what is safe. Exit status 4 means sign in first.
+
+### Reviewing a pull or merge request from the command line
+
+`perusal-cli review open <URL>` opens a request (once, with network and a signed-in host); `files`, `batch`, `viewed`, `diff` and the rest then work on it offline, and the desktop app shows the same review. The review stays pinned to the head it was opened at: `review check` says whether the host has new commits, was force-pushed, merged or closed, and `review update` moves the pin (drafts follow their lines, viewed marks stay on files that did not change; `--dry-run` shows what would happen first). `mr list` lists what waits for you, `mr show`, `mr find`, `mr url` and `mr open` look at one request, and `mr request-review` asks people to review it. See `perusal-cli guide reviews`.

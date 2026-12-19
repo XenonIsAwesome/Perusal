@@ -1,0 +1,11 @@
+indent.py-1-  def f():
+indent.py:2:      return 1
+indent.py-3-  
+indent.py-4-  def g():
+indent.py:5:      return 2
+--
+indent.py-1-  def f():
+indent.py:2 (old):    return 1
+indent.py-3-  
+indent.py-4-  def g():
+indent.py:5 (old):    return 2

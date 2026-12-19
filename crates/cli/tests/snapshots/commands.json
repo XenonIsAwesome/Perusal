@@ -206,6 +206,88 @@
       {
         "path": [
           "review",
+          "check"
+        ],
+        "summary": "Ask the host whether the pinned head is still the request's head (up to date, new commits, force-pushed, merged, closed)",
+        "args": [
+          {
+            "name": "TARGET",
+            "required": false,
+            "accepts_stdin": false
+          }
+        ],
+        "options": [
+          {
+            "long": "--strict"
+          }
+        ],
+        "posts_to_host": false,
+        "needs_yes_without_tty": false,
+        "guide": "reviews",
+        "exit_codes": [
+          0,
+          1,
+          2
+        ]
+      },
+      {
+        "path": [
+          "review",
+          "update"
+        ],
+        "summary": "Move the pinned head to the host's newest commit; drafts follow their lines, viewed marks stay on unchanged files",
+        "args": [
+          {
+            "name": "TARGET",
+            "required": false,
+            "accepts_stdin": false
+          }
+        ],
+        "options": [
+          {
+            "long": "--to",
+            "value": "SHA"
+          }
+        ],
+        "posts_to_host": false,
+        "needs_yes_without_tty": false,
+        "guide": "reviews",
+        "exit_codes": [
+          0,
+          1,
+          2
+        ]
+      },
+      {
+        "path": [
+          "review",
+          "refresh"
+        ],
+        "summary": "Ask the host for the current state of the request (state, CI, head) and save it; the pin does not move",
+        "args": [
+          {
+            "name": "TARGET",
+            "required": false,
+            "accepts_stdin": false
+          }
+        ],
+        "options": [
+          {
+            "long": "--all"
+          }
+        ],
+        "posts_to_host": false,
+        "needs_yes_without_tty": false,
+        "guide": "reviews",
+        "exit_codes": [
+          0,
+          1,
+          2
+        ]
+      },
+      {
+        "path": [
+          "review",
           "use"
         ],
         "summary": "Make a review the current one, so later commands need no --review",
@@ -409,18 +491,206 @@
         "path": [
           "mr"
         ],
-        "summary": "Requests on the host (today: mr <URL> prints title, state and CI)",
+        "summary": "Pull and merge requests on the host: list, show, find, request a review, print or open the address",
+        "args": [],
+        "options": [],
+        "posts_to_host": false,
+        "needs_yes_without_tty": false,
+        "guide": "reviews",
+        "exit_codes": [
+          0,
+          1,
+          2
+        ]
+      },
+      {
+        "path": [
+          "mr",
+          "list"
+        ],
+        "summary": "List requests on your hosts: waiting for your review, yours, assigned to you, or everything you can review",
         "args": [
           {
-            "name": "URL",
+            "name": "HOST/PROJECT",
             "required": false,
             "accepts_stdin": false
           }
         ],
-        "options": [],
+        "options": [
+          {
+            "long": "--role",
+            "value": "ROLE"
+          },
+          {
+            "long": "--state",
+            "value": "STATE"
+          },
+          {
+            "long": "--host",
+            "value": "HOST"
+          },
+          {
+            "long": "--author",
+            "value": "LOGIN"
+          },
+          {
+            "long": "--assignee",
+            "value": "LOGIN"
+          },
+          {
+            "long": "--label",
+            "value": "LABEL"
+          },
+          {
+            "long": "--query",
+            "value": "TEXT"
+          },
+          {
+            "long": "--draft",
+            "value": "MODE"
+          }
+        ],
         "posts_to_host": false,
         "needs_yes_without_tty": false,
-        "guide": null,
+        "guide": "reviews",
+        "exit_codes": [
+          0,
+          1,
+          2
+        ]
+      },
+      {
+        "path": [
+          "mr",
+          "show"
+        ],
+        "summary": "Title, state, author, CI, reviewers and threads of one request, from the host",
+        "args": [
+          {
+            "name": "TARGET",
+            "required": false,
+            "accepts_stdin": false
+          }
+        ],
+        "options": [
+          {
+            "long": "--description"
+          }
+        ],
+        "posts_to_host": false,
+        "needs_yes_without_tty": false,
+        "guide": "reviews",
+        "exit_codes": [
+          0,
+          1,
+          2
+        ]
+      },
+      {
+        "path": [
+          "mr",
+          "find"
+        ],
+        "summary": "The open request whose source branch is checked out (looked up through the origin remote)",
+        "args": [],
+        "options": [
+          {
+            "long": "--branch",
+            "value": "BRANCH"
+          }
+        ],
+        "posts_to_host": false,
+        "needs_yes_without_tty": false,
+        "guide": "reviews",
+        "exit_codes": [
+          0,
+          1,
+          2
+        ]
+      },
+      {
+        "path": [
+          "mr",
+          "request-review"
+        ],
+        "summary": "Ask people to review the request (posts to the host)",
+        "args": [
+          {
+            "name": "USER",
+            "required": true,
+            "accepts_stdin": false
+          }
+        ],
+        "options": [
+          {
+            "long": "--mr",
+            "value": "TARGET"
+          }
+        ],
+        "posts_to_host": true,
+        "needs_yes_without_tty": true,
+        "guide": "reviews",
+        "exit_codes": [
+          0,
+          1,
+          2,
+          4,
+          5,
+          6,
+          7
+        ]
+      },
+      {
+        "path": [
+          "mr",
+          "url"
+        ],
+        "summary": "Print the address of the request",
+        "args": [
+          {
+            "name": "TARGET",
+            "required": false,
+            "accepts_stdin": false
+          }
+        ],
+        "options": [
+          {
+            "long": "--ci"
+          },
+          {
+            "long": "--deep"
+          }
+        ],
+        "posts_to_host": false,
+        "needs_yes_without_tty": false,
+        "guide": "reviews",
+        "exit_codes": [
+          0,
+          1,
+          2
+        ]
+      },
+      {
+        "path": [
+          "mr",
+          "open"
+        ],
+        "summary": "Open the request in the web browser",
+        "args": [
+          {
+            "name": "TARGET",
+            "required": false,
+            "accepts_stdin": false
+          }
+        ],
+        "options": [
+          {
+            "long": "--ci"
+          }
+        ],
+        "posts_to_host": false,
+        "needs_yes_without_tty": false,
+        "guide": "reviews",
         "exit_codes": [
           0,
           1,
@@ -1026,12 +1296,87 @@
         "path": [
           "diff"
         ],
-        "summary": "Show the diff of files",
-        "args": [],
-        "options": [],
+        "summary": "Show the diff of files: unified or split, with context, word changes, drafts and a commit scope",
+        "args": [
+          {
+            "name": "PATH",
+            "required": false,
+            "accepts_stdin": false
+          }
+        ],
+        "options": [
+          {
+            "long": "--filter",
+            "value": "EXPR"
+          },
+          {
+            "long": "--sort",
+            "value": "EXPR"
+          },
+          {
+            "long": "--preset",
+            "value": "NAME"
+          },
+          {
+            "long": "--saved"
+          },
+          {
+            "long": "--commit",
+            "value": "SHA"
+          },
+          {
+            "long": "--range",
+            "value": "OLD..NEW"
+          },
+          {
+            "long": "--batch"
+          },
+          {
+            "long": "--all"
+          },
+          {
+            "long": "--hide-ws"
+          },
+          {
+            "long": "--unviewed"
+          },
+          {
+            "long": "--exclude-noisy"
+          },
+          {
+            "long": "--format",
+            "value": "FORMAT"
+          },
+          {
+            "long": "--context",
+            "short": "-U",
+            "value": "N"
+          },
+          {
+            "long": "--full"
+          },
+          {
+            "long": "--ignore-ws",
+            "short": "-w"
+          },
+          {
+            "long": "--words"
+          },
+          {
+            "long": "--with-comments"
+          },
+          {
+            "long": "--max-lines",
+            "value": "N"
+          },
+          {
+            "long": "--width",
+            "value": "COLUMNS"
+          }
+        ],
         "posts_to_host": false,
         "needs_yes_without_tty": false,
-        "guide": null,
+        "guide": "diff",
         "exit_codes": [
           0,
           1,
@@ -1042,12 +1387,35 @@
         "path": [
           "cat"
         ],
-        "summary": "Print a file at the head, the base or a commit",
-        "args": [],
-        "options": [],
+        "summary": "Print a file at the head, the base or a commit, whole or a range of lines",
+        "args": [
+          {
+            "name": "PATH",
+            "required": true,
+            "accepts_stdin": false
+          }
+        ],
+        "options": [
+          {
+            "long": "--at",
+            "value": "head|base|SHA"
+          },
+          {
+            "long": "--lines",
+            "value": "N|A-B"
+          },
+          {
+            "long": "--numbers",
+            "short": "-n"
+          },
+          {
+            "long": "--max-lines",
+            "value": "N"
+          }
+        ],
         "posts_to_host": false,
         "needs_yes_without_tty": false,
-        "guide": null,
+        "guide": "diff",
         "exit_codes": [
           0,
           1,
@@ -1058,12 +1426,84 @@
         "path": [
           "search"
         ],
-        "summary": "Find text in the changed lines of the review",
-        "args": [],
-        "options": [],
+        "summary": "Find text in the changed lines of the review: regex or literal, old or new side, with context",
+        "args": [
+          {
+            "name": "QUERY",
+            "required": true,
+            "accepts_stdin": false
+          },
+          {
+            "name": "PATH",
+            "required": false,
+            "accepts_stdin": false
+          }
+        ],
+        "options": [
+          {
+            "long": "--filter",
+            "value": "EXPR"
+          },
+          {
+            "long": "--sort",
+            "value": "EXPR"
+          },
+          {
+            "long": "--preset",
+            "value": "NAME"
+          },
+          {
+            "long": "--saved"
+          },
+          {
+            "long": "--commit",
+            "value": "SHA"
+          },
+          {
+            "long": "--range",
+            "value": "OLD..NEW"
+          },
+          {
+            "long": "--batch"
+          },
+          {
+            "long": "--all"
+          },
+          {
+            "long": "--hide-ws"
+          },
+          {
+            "long": "--unviewed"
+          },
+          {
+            "long": "--exclude-noisy"
+          },
+          {
+            "long": "--fixed",
+            "short": "-F"
+          },
+          {
+            "long": "--ignore-case",
+            "short": "-i"
+          },
+          {
+            "long": "--side",
+            "value": "SIDE"
+          },
+          {
+            "long": "--whole-files"
+          },
+          {
+            "long": "--context",
+            "value": "N"
+          },
+          {
+            "long": "--fail-empty"
+          }
+        ],
         "posts_to_host": false,
         "needs_yes_without_tty": false,
-        "guide": null,
+        "guide": "diff",
         "exit_codes": [
           0,
           1,
@@ -1072,14 +1512,70 @@
       },
       {
         "path": [
-          "commits"
+          "commits",
+          "list"
         ],
-        "summary": "Commit graph of the request and commit scope",
+        "summary": "The commits of the review, newest first, with target-branch context below them",
         "args": [],
+        "options": [
+          {
+            "long": "--context",
+            "value": "N"
+          }
+        ],
+        "posts_to_host": false,
+        "needs_yes_without_tty": false,
+        "guide": "diff",
+        "exit_codes": [
+          0,
+          1,
+          2
+        ]
+      },
+      {
+        "path": [
+          "commits",
+          "files"
+        ],
+        "summary": "The files one commit, or a range of commits, changes",
+        "args": [
+          {
+            "name": "SHA|OLD..NEW",
+            "required": true,
+            "accepts_stdin": false
+          }
+        ],
         "options": [],
         "posts_to_host": false,
         "needs_yes_without_tty": false,
-        "guide": null,
+        "guide": "diff",
+        "exit_codes": [
+          0,
+          1,
+          2
+        ]
+      },
+      {
+        "path": [
+          "commits",
+          "scope"
+        ],
+        "summary": "Show, set or clear the saved commit scope (the commit range of the Commits panel)",
+        "args": [
+          {
+            "name": "SHA|OLD..NEW",
+            "required": false,
+            "accepts_stdin": false
+          }
+        ],
+        "options": [
+          {
+            "long": "--clear"
+          }
+        ],
+        "posts_to_host": false,
+        "needs_yes_without_tty": false,
+        "guide": "diff",
         "exit_codes": [
           0,
           1,

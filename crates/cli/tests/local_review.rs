@@ -260,26 +260,26 @@ fn the_default_branch_is_detected_whatever_it_is_called() {
 }
 
 #[test]
-fn remote_targets_say_what_is_missing() {
+fn remote_targets_need_a_token_and_a_saved_review_needs_its_cache() {
     let e = env(2);
-    for t in ["https://github.com/o/r/pull/12", "git.acme.dev/g/p!9"] {
+    // opening a request needs a token: exit 4 and the way to get one (the full open against mock hosts is tests/remote_review.rs)
+    for (t, host) in [
+        ("https://github.com/o/r/pull/12", "github.com"),
+        ("git.acme.dev/g/p!9", "git.acme.dev"),
+    ] {
         let (code, out, err) = e.fail(&["review", "open", t, "--json"]);
-        assert_eq!(code, 1, "{t}: {err}");
+        assert_eq!(code, 4, "{t}: {err}");
         let v: Value = serde_json::from_str(&out).unwrap();
-        assert_eq!(v["error"]["code"], "not_implemented");
+        assert_eq!(v["error"]["code"], "auth_required");
         assert!(
-            v["error"]["message"]
+            v["error"]["hint"]
                 .as_str()
                 .unwrap()
-                .contains("only local branches"),
+                .contains(&format!("auth login {host}")),
             "{v}"
         );
-        assert!(v["error"]["hint"]
-            .as_str()
-            .unwrap()
-            .contains("review open <repo>:<branch>"));
     }
-    // a saved remote review lists, renames and discards, but cannot be read yet
+    // a saved remote review lists, renames and discards without the network; reading its files needs the cache the open made
     let db = Store::open(&e.db.display().to_string()).unwrap();
     let id = db
         .open_review(
@@ -293,8 +293,9 @@ fn remote_targets_say_what_is_missing() {
         e.json(&["review", "list", "--kind", "remote"])["data"][0]["target"],
         "https://github.com/o/r/pull/12"
     );
-    let (code, _, _) = e.fail(&["-r", &format!("#{id}"), "files"]);
-    assert_eq!(code, 1);
+    let (code, _, err) = e.fail(&["-r", &format!("#{id}"), "files"]);
+    assert_eq!(code, 3, "{err}");
+    assert!(err.contains("has not been opened on this machine"), "{err}");
     e.ok(&["review", "discard", &format!("#{id}"), "--yes"]);
     assert_eq!(db.recent_rows().unwrap().len(), 0);
 }

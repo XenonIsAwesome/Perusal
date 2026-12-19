@@ -1,9 +1,10 @@
 //! `perusal-cli review`: open, list, show and manage saved reviews (the Recent list of the desktop app, from a terminal).
 //!
-//! Local branches only for now. A remote target (`review open <URL>`) fails with `not_implemented` and a hint; listing, renaming,
-//! pinning and discarding saved remote reviews work, because they only touch the database.
+//! A local branch or a remote request. `review open <URL>` asks the host once (fetch into the partial-clone cache, pin the head, save
+//! the host state); every other command reopens the saved review without the network. `check`, `update` and `refresh` are the only
+//! commands that ask the host again: the pinned head never moves unless `review update` (or `review open --head`) says so.
 use crate::ctx::Ctx;
-use crate::error::{CliError, CliResult};
+use crate::error::{CliError, CliResult, Code};
 use crate::meta::CommandMetaExt;
 use crate::opened::{self, open, session_err, thousands, Opened};
 use crate::output::{Col, Paint, Row};
@@ -12,6 +13,7 @@ use crate::target;
 use clap::{Arg, ArgAction, ArgMatches, Command};
 use perusal_core::store::RecentRow;
 use perusal_session::local::{self, OpenOptions};
+use perusal_session::remote_review::{self, RemoteOpenOptions, Status as HeadStatus};
 use perusal_session::reviews::{self, Kind, ListFilter, Status};
 use serde_json::{json, Value};
 
@@ -30,11 +32,11 @@ pub fn command() -> Command {
         .subcommand(
             Command::new("open")
                 .about("Open or refresh a review and make it the current one")
-                .arg(target_arg("A local branch: path:branch, :branch or '.' (pull and merge request URLs are not supported yet)").required(true))
+                .arg(target_arg("A pull or merge request (URL, github.com/o/r#12, git.acme.dev/g/p!9) or a local branch (path:branch, :branch, '.')").required(true))
                 .arg(Arg::new("base").long("base").value_name("REF").help("Base for a local branch (default: merge-base with the repository's default branch)"))
-                .arg(Arg::new("head").long("head").value_name("SHA").help("Pin to this commit instead of the branch tip"))
+                .arg(Arg::new("head").long("head").value_name("SHA").help("Pin to this commit instead of the branch tip (a request: the host's head, or the pin kept from before)"))
                 .arg(Arg::new("no_use").long("no-use").action(ArgAction::SetTrue).help("Do not make this the current review"))
-                .arg(Arg::new("no_fetch").long("no-fetch").action(ArgAction::SetTrue).help("Never touch the network (local branches never do)"))
+                .arg(Arg::new("no_fetch").long("no-fetch").action(ArgAction::SetTrue).help("Do not ask the host: reopen a request from what is saved (local branches never use the network)"))
                 .arg(Arg::new("title").long("title").value_name("TEXT").help("Name the review (same as the rename button)")),
         )
         .subcommand(
@@ -52,6 +54,25 @@ pub fn command() -> Command {
                 .about("Everything about one review: pin, base, progress, drafts, saved view, position")
                 .arg(target_arg("The review (default: the current one)"))
                 .arg(Arg::new("refresh").long("refresh").action(ArgAction::SetTrue).help("Ask the host for fresh request state first (local branches have no host)")),
+        )
+        .subcommand(
+            Command::new("check")
+                .about("Ask the host whether the pinned head is still the request's head (up to date, new commits, force-pushed, merged, closed)")
+                .arg(target_arg("The review (default: the current one)"))
+                .arg(Arg::new("strict").long("strict").action(ArgAction::SetTrue).help("Exit 6 unless the review is up to date (for scripts and agents)")),
+        )
+        .subcommand(
+            Command::new("update")
+                .about("Move the pinned head to the host's newest commit; drafts follow their lines, viewed marks stay on unchanged files")
+                .arg(target_arg("The review (default: the current one)"))
+                .arg(Arg::new("to").long("to").value_name("SHA").help("Move to this commit of the request instead of the host's newest"))
+            ,
+        )
+        .subcommand(
+            Command::new("refresh")
+                .about("Ask the host for the current state of the request (state, CI, head) and save it; the pin does not move")
+                .arg(target_arg("The review (default: the current one)"))
+                .arg(Arg::new("all").long("all").action(ArgAction::SetTrue).help("Every saved remote review that is not submitted, merged or closed")),
         )
         .subcommand(
             Command::new("use")
@@ -98,6 +119,9 @@ pub fn run(ctx: &mut Ctx, m: &ArgMatches) -> CliResult {
     match m.subcommand() {
         Some(("open", s)) => open_cmd(ctx, s, true),
         Some(("use", s)) => open_cmd(ctx, s, false),
+        Some(("check", s)) => check(ctx, s),
+        Some(("update", s)) => update(ctx, s),
+        Some(("refresh", s)) => refresh(ctx, s),
         Some(("list", s)) => list(ctx, s),
         Some(("show", s)) => show(ctx, s),
         Some(("current", s)) => current(ctx, s),
@@ -120,6 +144,12 @@ fn db(e: impl std::fmt::Display) -> CliError {
 
 fn open_cmd(ctx: &mut Ctx, m: &ArgMatches, is_open: bool) -> CliResult {
     let target = m.get_one::<String>("target").expect("required");
+    let home = std::env::var_os("HOME").map(std::path::PathBuf::from);
+    if is_open {
+        if let Ok(target::Target::Remote(mr)) = target::parse_target(target, home.as_deref()) {
+            return open_remote_cmd(ctx, m, &mr);
+        }
+    }
     let o = OpenOptions {
         base: m.try_get_one::<String>("base").ok().flatten().cloned(),
         head: m.try_get_one::<String>("head").ok().flatten().cloned(),
@@ -158,6 +188,10 @@ fn open_cmd(ctx: &mut Ctx, m: &ArgMatches, is_open: bool) -> CliResult {
 
 /// `review open --dry-run`: checks that the repository, branch and base exist and says what would be opened; writes nothing.
 fn open_dry_run(ctx: &mut Ctx, target: &str, o: &OpenOptions) -> CliResult {
+    let home = std::env::var_os("HOME").map(std::path::PathBuf::from);
+    if let Ok(target::Target::Remote(mr)) = target::parse_target(target, home.as_deref()) {
+        return remote_dry_run(ctx, &mr, o);
+    }
     let (repo, branch) = opened::resolve_local(ctx, Some(target))?;
     let base = crate::repo::local_base(&repo, &branch, o.base.as_deref())?;
     let rev = o.head.as_deref().unwrap_or(&branch);
@@ -180,11 +214,14 @@ fn describe(ctx: &Ctx, op: &Opened, verb: &str, with_target_line: bool) -> CliRe
     let t = opened::totals(&l.vm.files);
     let (viewed, total) = op.progress(false);
     let drafts = op.store.drafts(l.id).map_err(db)?.len();
-    let against = l
-        .base_ref
-        .clone()
-        .or_else(|| perusal_gitops::default_branch(&l.repo).ok())
-        .unwrap_or_default();
+    let against = match &op.remote {
+        Some(r) => r.host.base_ref.clone(),
+        None => l
+            .base_ref
+            .clone()
+            .or_else(|| perusal_gitops::default_branch(&l.repo).ok())
+            .unwrap_or_default(),
+    };
     let mut out = format!(
         "{} {} {}  {}\n",
         s.green("✓"),
@@ -193,13 +230,29 @@ fn describe(ctx: &Ctx, op: &Opened, verb: &str, with_target_line: bool) -> CliRe
         l.title
     );
     if with_target_line {
-        out.push_str(&format!("  target    {}  local branch\n", op.target()));
+        match &op.remote {
+            Some(r) => out.push_str(&format!(
+                "  target    {}  {} by {} · {} · CI {}\n",
+                op.target(),
+                if r.mr.kind == perusal_providers::Kind::GitHub { "pull request" } else { "merge request" },
+                r.host.author,
+                r.host.state,
+                if r.host.ci.is_empty() { "unknown" } else { &r.host.ci },
+            )),
+            None => out.push_str(&format!("  target    {}  local branch\n", op.target())),
+        }
     }
     let short_base = l.base.chars().take(7).collect::<String>();
+    let head = if op.remote.is_some() { l.rev.chars().take(7).collect() } else { l.rev.clone() };
     out.push_str(&format!(
-        "  base      {short_base} (merge-base with {against})   head {}\n",
-        l.rev
+        "  base      {short_base} (merge-base with {against})   head {head}\n"
     ));
+    if let Some(r) = op.remote.as_ref().filter(|r| r.behind) {
+        out.push_str(&format!(
+            "  host      has {} (this review is pinned to {head}): perusal-cli review update\n",
+            r.host.host_head.chars().take(7).collect::<String>()
+        ));
+    }
     out.push_str(&format!(
         "  files     {}   {} {}    noisy {} · generated {} · binary {}\n",
         thousands(t.files as u64),
@@ -217,6 +270,266 @@ fn describe(ctx: &Ctx, op: &Opened, verb: &str, with_target_line: bool) -> CliRe
         if drafts == 1 { "" } else { "s" }
     ));
     Ok(out)
+}
+
+// ---- remote open ----
+
+fn remote_options(ctx: &Ctx, m: &ArgMatches) -> CliResult<RemoteOpenOptions> {
+    if m.get_one::<String>("base").is_some() {
+        return Err(CliError::invalid_input(
+            "--base is for local branches: the base of a request is the target branch the host names",
+        ));
+    }
+    Ok(RemoteOpenOptions {
+        head: m.get_one::<String>("head").cloned(),
+        no_fetch: m.get_flag("no_fetch"),
+        offline: ctx.g.offline,
+        title: m.get_one::<String>("title").cloned(),
+    })
+}
+
+fn open_remote_cmd(ctx: &mut Ctx, m: &ArgMatches, mr: &perusal_providers::MrRef) -> CliResult {
+    let o = remote_options(ctx, m)?;
+    if ctx.g.dry_run {
+        return remote_dry_run(ctx, mr, &OpenOptions::default());
+    }
+    let op = opened::open_remote_url(ctx, mr, &o)?;
+    let make_current = !m.get_flag("no_use");
+    let mut st = ctx.state();
+    st.opened(op.local.id, make_current);
+    ctx.save_state(&mut st)?;
+    let verb = if op.local.created { "opened review" } else { "reopened review" };
+    let mut data = op.summary(make_current)?;
+    let mut human = describe(ctx, &op, verb, true)?;
+    if let Some(r) = &op.local.moved {
+        data["moved"] = json!({"force_pushed": r.force_pushed, "kept": r.kept, "lost": r.lost, "unviewed": r.unviewed});
+        human.push_str(&format!("  {}\n", perusal_app::movehead::summary(r)));
+    }
+    data["created"] = json!(op.local.created);
+    data["fetched"] = json!(op.remote.as_ref().is_some_and(|r| r.fetched));
+    if make_current {
+        human.push_str("  this is now the current review, so the next commands need no --review\n");
+    }
+    if op.remote.as_ref().is_some_and(|r| r.behind) {
+        ctx.out.hint("perusal-cli review update");
+    } else {
+        ctx.out.hint("perusal-cli files summary");
+    }
+    ctx.out.doc(data, human);
+    Ok(())
+}
+
+/// `review open <URL> --dry-run`: asks the host what it would open (read only: no clone, nothing saved).
+fn remote_dry_run(ctx: &mut Ctx, mr: &perusal_providers::MrRef, _o: &OpenOptions) -> CliResult {
+    let url = perusal_session::canonical(mr);
+    ctx.require_network(&format!("looking up {url}"))?;
+    let (info, ci) = remote_review::peek(mr).map_err(session_err)?;
+    let human = format!(
+        "dry run: would open {url}  {} by {} ({}, head {}, base {})",
+        info.title,
+        info.author,
+        perusal_session::norm_state(&info.state),
+        info.head_sha.chars().take(7).collect::<String>(),
+        info.base_ref
+    );
+    ctx.out.doc(
+        json!({"dry_run": true, "target": url, "title": info.title, "author": info.author,
+               "state": perusal_session::norm_state(&info.state), "ci": perusal_session::ci_label(&ci),
+               "head": info.head_sha, "base_ref": info.base_ref}),
+        human,
+    );
+    Ok(())
+}
+
+// ---- check, update, refresh ----
+
+/// The saved remote review the command works on (explicit target, `-r`, the current review), without opening it.
+fn remote_row(ctx: &mut Ctx, m: &ArgMatches) -> CliResult<RecentRow> {
+    let flag = m.get_one::<String>("target").cloned();
+    let src = opened::sources(ctx, flag.as_deref());
+    let r = target::resolve(&src)?;
+    let store = ctx.open_store()?;
+    let row = opened::row_of(ctx, &store, &r.target).map_err(|e| {
+        if e.hint.is_none() { e.hint("perusal-cli review open <URL>") } else { e }
+    })?;
+    if !local::is_remote_key(&row.key) {
+        return Err(CliError::invalid_input(format!(
+            "review #{} is a local branch; a local branch has no host to ask",
+            row.id
+        ))
+        .hint("perusal-cli review list --kind remote"));
+    }
+    Ok(row)
+}
+
+fn short(sha: &str) -> String {
+    sha.chars().take(7).collect()
+}
+
+fn status_text(r: &remote_review::CheckReport) -> String {
+    let (p, h) = (short(&r.pinned), short(&r.host_head));
+    match r.status {
+        HeadStatus::UpToDate => format!("up to date (head {p})"),
+        HeadStatus::NewCommits => format!(
+            "{} new commit{} on the host (pinned {p}, host {h})",
+            r.new_commits,
+            if r.new_commits == 1 { "" } else { "s" }
+        ),
+        HeadStatus::ForcePushed => format!("force-pushed: the host's head {h} does not contain the pinned {p}"),
+        HeadStatus::Merged => format!("merged (pinned {p}, host {h})"),
+        HeadStatus::Closed => format!("closed without merging (pinned {p}, host {h})"),
+    }
+}
+
+fn check_json(r: &remote_review::CheckReport) -> Value {
+    json!({
+        "id": r.id, "target": r.target, "status": r.status.as_str(), "up_to_date": r.status == HeadStatus::UpToDate,
+        "pinned": r.pinned, "host_head": r.host_head, "new_commits": r.new_commits, "mr_state": r.mr_state, "ci": r.ci,
+    })
+}
+
+fn check(ctx: &mut Ctx, m: &ArgMatches) -> CliResult {
+    let row = remote_row(ctx, m)?;
+    ctx.require_network("review check")?;
+    let store = ctx.open_store()?;
+    let rep = remote_review::check(&store, &ctx.data_dir(), row.id).map_err(session_err)?;
+    let text = status_text(&rep);
+    if m.get_flag("strict") && rep.status != HeadStatus::UpToDate {
+        return Err(CliError::new(Code::HeadMoved, format!("review #{} is not up to date: {text}", row.id))
+            .hint(match rep.status {
+                HeadStatus::Merged | HeadStatus::Closed => "perusal-cli review discard, or keep the review as it is",
+                _ => "perusal-cli review update",
+            }));
+    }
+    let human = format!(
+        "{} review #{}  {text}  ·  request {}  ·  CI {}",
+        if rep.status == HeadStatus::UpToDate { ctx.out.style().green("✓") } else { ctx.out.style().yellow("!") },
+        row.id,
+        rep.mr_state,
+        rep.ci
+    );
+    if matches!(rep.status, HeadStatus::NewCommits | HeadStatus::ForcePushed) {
+        ctx.out.hint("perusal-cli review update --dry-run");
+    }
+    ctx.out.doc(check_json(&rep), human);
+    Ok(())
+}
+
+fn update(ctx: &mut Ctx, m: &ArgMatches) -> CliResult {
+    let row = remote_row(ctx, m)?;
+    let store = ctx.open_store()?;
+    let dry = ctx.g.dry_run;
+    let to = m.get_one::<String>("to").map(String::as_str);
+    let rep = remote_review::update(&store, &ctx.data_dir(), row.id, to, dry, ctx.g.offline)
+        .map_err(session_err)?;
+    let lost: Vec<String> = rep.lost.iter().map(|d| format!("#{d}")).collect();
+    let mut human = String::new();
+    if !rep.changed {
+        human.push_str(&format!(
+            "{} review #{} is already on {}: nothing to move",
+            ctx.out.style().green("✓"),
+            rep.id,
+            short(&rep.to)
+        ));
+    } else {
+        human.push_str(&format!(
+            "{}review #{}: {} {} → {}{}\n",
+            if dry { "dry run: would move " } else { "" },
+            rep.id,
+            if rep.force_pushed { "force-pushed head" } else { "new commits" },
+            short(&rep.from),
+            short(&rep.to),
+            if dry { "" } else { "  (moved)" }
+        ));
+        human.push_str(&format!(
+            "  drafts    {} kept · {} need a new place{}\n",
+            rep.kept,
+            rep.lost.len(),
+            if lost.is_empty() { String::new() } else { format!(" ({})", lost.join(", ")) }
+        ));
+        human.push_str(&format!(
+            "  viewed    {} kept · {} changed and unmarked{}\n",
+            rep.viewed_kept,
+            rep.unviewed.len(),
+            if rep.unviewed.is_empty() { String::new() } else { format!(": {}", rep.unviewed.join(", ")) }
+        ));
+        human.push_str(&format!("  files     {} in the review now", opened::thousands(rep.files as u64)));
+        if !lost.is_empty() && !dry {
+            ctx.out.warn("drafts_need_a_place", &format!("{} draft{} could not follow their lines and stay marked stale: {}", lost.len(), if lost.len() == 1 { "" } else { "s" }, lost.join(", ")));
+        }
+    }
+    ctx.out.doc(
+        json!({
+            "id": rep.id, "target": rep.target, "from": rep.from, "to": rep.to, "changed": rep.changed, "dry_run": dry,
+            "force_pushed": rep.force_pushed, "base": rep.base, "files": rep.files,
+            "drafts": {"kept": rep.kept, "lost": rep.lost},
+            "viewed": {"kept": rep.viewed_kept, "unmarked": rep.unviewed},
+        }),
+        human,
+    );
+    Ok(())
+}
+
+fn refresh(ctx: &mut Ctx, m: &ArgMatches) -> CliResult {
+    let store = ctx.open_store()?;
+    let ids = if m.get_flag("all") {
+        if m.get_one::<String>("target").is_some() {
+            return Err(CliError::invalid_input("name a review or pass --all, not both"));
+        }
+        remote_review::open_remote_ids(&store).map_err(session_err)?
+    } else {
+        vec![remote_row(ctx, m)?.id]
+    };
+    if ids.is_empty() {
+        ctx.out.rows(refresh_cols(), vec![]);
+        return Ok(());
+    }
+    ctx.require_network("review refresh")?;
+    let results = remote_review::refresh(&store, &ctx.data_dir(), &ids);
+    if let [(_, Err(_))] = results.as_slice() {
+        let (_, r) = results.into_iter().next().expect("one result");
+        return Err(session_err(r.expect_err("checked")));
+    }
+    let all_failed = results.iter().all(|(_, r)| r.is_err());
+    let mut rows = vec![];
+    let mut first_err = None;
+    for (id, r) in results {
+        match r {
+            Ok(c) => rows.push(row! {
+                "id" => id, "target" => c.target, "status" => c.status.as_str(), "state" => c.mr_state, "ci" => c.ci,
+                "new_commits" => c.new_commits, "pinned" => short(&c.pinned), "host_head" => short(&c.host_head), "error" => "",
+            }),
+            Err(e) => {
+                let target = store.recent_rows().ok().and_then(|rs| rs.into_iter().find(|r| r.id == id)).map(|r| reviews::target_of(&r.key)).unwrap_or_default();
+                rows.push(row! {
+                    "id" => id, "target" => target, "status" => "error", "state" => "", "ci" => "",
+                    "new_commits" => 0, "pinned" => "", "host_head" => "", "error" => format!("{}: {e}", e.kind().code()),
+                });
+                first_err.get_or_insert(e);
+            }
+        }
+    }
+    if all_failed {
+        if let Some(e) = first_err {
+            return Err(session_err(e));
+        }
+    }
+    ctx.out.rows(refresh_cols(), rows);
+    Ok(())
+}
+
+fn refresh_cols() -> Vec<Col> {
+    vec![
+        Col::new("id", "ID").right(),
+        Col::new("target", "TARGET"),
+        Col::new("status", "STATUS"),
+        Col::new("state", "REQUEST"),
+        Col::new("ci", "CI"),
+        Col::new("new_commits", "NEW").right(),
+        Col::new("pinned", "PINNED"),
+        Col::new("host_head", "HOST"),
+        Col::new("error", "ERROR"),
+    ]
 }
 
 // ---- list ----
@@ -296,13 +609,19 @@ fn review_row(r: &RecentRow, current: Option<i64>) -> Row {
 
 fn show(ctx: &mut Ctx, m: &ArgMatches) -> CliResult {
     let target = m.get_one::<String>("target").cloned();
+    let mut op = open(ctx, target.as_deref(), &OpenOptions::default())?;
     if m.get_flag("refresh") {
-        ctx.out.warn(
-            "refresh_not_applicable",
-            "--refresh asks the host, and a local branch has no host",
-        );
+        if op.remote.is_none() {
+            ctx.out.warn(
+                "refresh_not_applicable",
+                "--refresh asks the host, and a local branch has no host",
+            );
+        } else {
+            ctx.require_network("review show --refresh")?;
+            remote_review::check(&op.store, &op.data_dir, op.local.id).map_err(session_err)?;
+            op = open(ctx, target.as_deref(), &OpenOptions::default())?;
+        }
     }
-    let op = open(ctx, target.as_deref(), &OpenOptions::default())?;
     let current = ctx.state().current == Some(op.local.id);
     let data = op.summary(current)?;
     let mut human = describe(ctx, &op, "review", true)?;
@@ -495,6 +814,7 @@ fn forget(ctx: &Ctx, store_rows: &[RecentRow]) {
     let before = (st.current, st.last);
     for r in store_rows {
         let _ = local::save_base(&ctx.data_dir(), &r.key, None);
+        remote_review::forget_state(&ctx.data_dir(), &r.key);
         if st.current == Some(r.id) {
             st.current = None;
         }
