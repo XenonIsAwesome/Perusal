@@ -3,6 +3,7 @@ use crate::{safety, Launch};
 use serde_json::Value;
 use std::collections::BTreeMap;
 use std::io::{BufRead, BufReader, Read};
+use std::os::unix::process::CommandExt;
 use std::path::Path;
 use std::process::{Command, Stdio};
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -65,11 +66,21 @@ pub fn parse_claude_line(line: &str) -> Vec<AgentEvent> {
     out
 }
 
+/// Set in every agent's environment: `perusal-cli ai` refuses to run when it sees it, so an agent cannot start another agent.
+pub const SNAPSHOT_ENV: &str = "PERUSAL_AI_SNAPSHOT";
+
+/// Kills the agent and whatever it started (it leads its own process group).
+fn stop(child: &mut std::process::Child) {
+    let _ = Command::new("kill").args(["-9", "--", &format!("-{}", child.id())]).stderr(Stdio::null()).status();
+    let _ = child.kill();
+    let _ = child.wait();
+}
+
 /// Runs the agent in `cwd` with a minimal environment (plus the launch's own extras). Calls `on_event` as output
 /// arrives. Returns the final answer. Setting `cancel` kills the process.
 pub fn run_streaming(l: &Launch, cwd: &Path, env: &BTreeMap<String, String>, timeout: Duration, cancel: &AtomicBool, mut on_event: impl FnMut(AgentEvent)) -> Result<String, RunError> {
     let mut child = Command::new(crate::find_program(&l.program).unwrap_or_else(|| l.program.clone().into())).args(&l.args).current_dir(cwd).env_clear().envs(env).envs(l.env.iter().cloned())
-        .stdin(Stdio::null()).stdout(Stdio::piped()).stderr(Stdio::piped()).spawn().map_err(|e| RunError::Failed(format!("cannot start {}: {e}", l.program)))?;
+        .process_group(0).stdin(Stdio::null()).stdout(Stdio::piped()).stderr(Stdio::piped()).spawn().map_err(|e| RunError::Failed(format!("cannot start {}: {e}", l.program)))?;
     let (tx, rx) = mpsc::channel::<String>();
     let out = child.stdout.take().unwrap();
     std::thread::spawn(move || { for line in BufReader::new(out).lines().map_while(Result::ok) { if tx.send(line).is_err() { break; } } });
@@ -79,8 +90,8 @@ pub fn run_streaming(l: &Launch, cwd: &Path, env: &BTreeMap<String, String>, tim
     let start = Instant::now();
     let (mut text, mut fin) = (String::new(), None::<String>);
     loop {
-        if cancel.load(Ordering::Relaxed) { let _ = child.kill(); let _ = child.wait(); return Err(RunError::Cancelled); }
-        if start.elapsed() > timeout { let _ = child.kill(); let _ = child.wait(); return Err(RunError::TimedOut(timeout.as_secs())); }
+        if cancel.load(Ordering::Relaxed) { stop(&mut child); return Err(RunError::Cancelled); }
+        if start.elapsed() > timeout { stop(&mut child); return Err(RunError::TimedOut(timeout.as_secs())); }
         match rx.recv_timeout(Duration::from_millis(100)) {
             Ok(line) => {
                 let events = if l.stream_json { parse_claude_line(&line) } else { vec![AgentEvent::Text(line)] };
@@ -96,9 +107,13 @@ pub fn run_streaming(l: &Launch, cwd: &Path, env: &BTreeMap<String, String>, tim
     let status = child.wait().map_err(|e| RunError::Failed(e.to_string()))?;
     std::thread::sleep(Duration::from_millis(20));
     let answer = fin.unwrap_or(text);
-    if !status.success() && answer.trim().is_empty() {
+    if cancel.load(Ordering::Relaxed) { return Err(RunError::Cancelled); }
+    // a failed run is not an answer, even when it printed something (claude reports "please log in" as its result)
+    if !status.success() {
         let e = errbuf.lock().unwrap().clone();
-        return Err(RunError::Failed(if e.trim().is_empty() { format!("{} exited with {status}", l.program) } else { e.chars().take(500).collect() }));
+        let why = if e.trim().is_empty() { &answer } else { &e };
+        let why: String = why.trim().chars().take(500).collect();
+        return Err(RunError::Failed(if why.is_empty() { format!("{} exited with {status}", l.program) } else { format!("{} exited with {status}: {why}", l.program) }));
     }
     Ok(answer)
 }
@@ -108,6 +123,7 @@ pub fn agent_env() -> BTreeMap<String, String> {
     let mut e = safety::minimal_env(&std::env::vars().collect());
     // the same directories on_path searches, so shims and launchers find their interpreters
     if let Ok(j) = std::env::join_paths(crate::search_dirs()) { e.insert("PATH".into(), j.to_string_lossy().into_owned()); }
+    e.insert(SNAPSHOT_ENV.into(), "1".into());
     e
 }
 

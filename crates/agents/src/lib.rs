@@ -239,7 +239,7 @@ pub fn parse_review(output: &str) -> Result<Vec<AiComment>, String> {
     for c in &mut v {
         if !["blocker", "major", "minor", "nit"].contains(&c.severity.as_str()) { return Err(format!("unknown severity '{}'", c.severity)); }
         if c.start_line == 0 || c.end_line < c.start_line { return Err(format!("bad line range in {}", c.file)); }
-        if c.body.len() > 4000 { c.body.truncate(4000); }
+        if c.body.len() > 4000 { let mut n = 4000; while !c.body.is_char_boundary(n) { n -= 1; } c.body.truncate(n); }
     }
     Ok(v)
 }
@@ -289,6 +289,10 @@ mod tests {
         assert!(parse_review("nothing").is_err());
         assert!(parse_review("[{\"file\":\"a\",\"start_line\":1,\"end_line\":1,\"severity\":\"huge\",\"body\":\"x\"}]").is_err());
         assert!(parse_review("[{\"file\":\"a\",\"start_line\":5,\"end_line\":1,\"severity\":\"nit\",\"body\":\"x\"}]").is_err());
+    }
+    #[test] fn long_bodies_are_cut_at_a_character_boundary() {
+        let j = format!("[{{\"file\":\"a\",\"start_line\":1,\"end_line\":1,\"severity\":\"nit\",\"body\":\"x{}\"}}]", "é".repeat(3000));
+        assert_eq!(parse_review(&j).unwrap()[0].body.len(), 3999);
     }
     #[test] fn prompts_and_launch() {
         let sel = Selection { file: "a.rs".into(), start: 2, end: 4, snippet: "fn x() {}".into(), old_side: false };
