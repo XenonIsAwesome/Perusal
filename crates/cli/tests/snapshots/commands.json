@@ -2253,14 +2253,351 @@
       },
       {
         "path": [
-          "ai"
+          "ai",
+          "agents"
         ],
-        "summary": "Ask, review and generate with your own agent CLIs",
+        "summary": "Which agent CLIs are installed, their versions, and the model and effort a run would use",
         "args": [],
         "options": [],
         "posts_to_host": false,
         "needs_yes_without_tty": false,
-        "guide": null,
+        "guide": "ai",
+        "exit_codes": [
+          0,
+          1,
+          2
+        ]
+      },
+      {
+        "path": [
+          "ai",
+          "models"
+        ],
+        "summary": "Models and effort levels of an agent",
+        "args": [
+          {
+            "name": "AGENT",
+            "required": false,
+            "accepts_stdin": false
+          }
+        ],
+        "options": [],
+        "posts_to_host": false,
+        "needs_yes_without_tty": false,
+        "guide": "ai",
+        "exit_codes": [
+          0,
+          1,
+          2
+        ]
+      },
+      {
+        "path": [
+          "ai",
+          "ask"
+        ],
+        "summary": "Ask the agent about the code, in a read-only copy of the reviewed head; the exchange is saved with the review",
+        "args": [
+          {
+            "name": "QUESTION",
+            "required": true,
+            "accepts_stdin": true
+          }
+        ],
+        "options": [
+          {
+            "long": "--path",
+            "value": "PATH"
+          },
+          {
+            "long": "--lines",
+            "value": "A-B"
+          },
+          {
+            "long": "--old"
+          },
+          {
+            "long": "--commit",
+            "value": "SHA"
+          },
+          {
+            "long": "--as-draft"
+          },
+          {
+            "long": "--stream"
+          },
+          {
+            "long": "--prompt-only"
+          },
+          {
+            "long": "--agent",
+            "value": "NAME"
+          },
+          {
+            "long": "--model",
+            "value": "NAME"
+          },
+          {
+            "long": "--effort",
+            "value": "LEVEL"
+          },
+          {
+            "long": "--timeout",
+            "value": "TIME"
+          }
+        ],
+        "posts_to_host": false,
+        "needs_yes_without_tty": false,
+        "guide": "ai",
+        "exit_codes": [
+          0,
+          1,
+          2
+        ]
+      },
+      {
+        "path": [
+          "ai",
+          "review"
+        ],
+        "summary": "Full AI review: findings become drafts tagged AI; nothing is posted",
+        "args": [],
+        "options": [
+          {
+            "long": "--path",
+            "value": "PATH"
+          },
+          {
+            "long": "--filter",
+            "value": "EXPR"
+          },
+          {
+            "long": "--replace"
+          },
+          {
+            "long": "--min-severity",
+            "value": "LEVEL"
+          },
+          {
+            "long": "--dedupe"
+          },
+          {
+            "long": "--stream"
+          },
+          {
+            "long": "--prompt-only"
+          },
+          {
+            "long": "--agent",
+            "value": "NAME"
+          },
+          {
+            "long": "--model",
+            "value": "NAME"
+          },
+          {
+            "long": "--effort",
+            "value": "LEVEL"
+          },
+          {
+            "long": "--timeout",
+            "value": "TIME"
+          }
+        ],
+        "posts_to_host": false,
+        "needs_yes_without_tty": false,
+        "guide": "ai",
+        "exit_codes": [
+          0,
+          1,
+          2
+        ]
+      },
+      {
+        "path": [
+          "ai",
+          "generate"
+        ],
+        "summary": "Have the agent write a filter, sort or grouping rule; it is checked before it is shown",
+        "args": [
+          {
+            "name": "KIND",
+            "required": true,
+            "accepts_stdin": false
+          },
+          {
+            "name": "REQUEST",
+            "required": true,
+            "accepts_stdin": true
+          }
+        ],
+        "options": [
+          {
+            "long": "--apply"
+          },
+          {
+            "long": "--stream"
+          },
+          {
+            "long": "--agent",
+            "value": "NAME"
+          },
+          {
+            "long": "--model",
+            "value": "NAME"
+          },
+          {
+            "long": "--effort",
+            "value": "LEVEL"
+          },
+          {
+            "long": "--timeout",
+            "value": "TIME"
+          }
+        ],
+        "posts_to_host": false,
+        "needs_yes_without_tty": false,
+        "guide": "ai",
+        "exit_codes": [
+          0,
+          1,
+          2
+        ]
+      },
+      {
+        "path": [
+          "ai",
+          "chat",
+          "show"
+        ],
+        "summary": "Print the conversation",
+        "args": [],
+        "options": [],
+        "posts_to_host": false,
+        "needs_yes_without_tty": false,
+        "guide": "ai",
+        "exit_codes": [
+          0,
+          1,
+          2
+        ]
+      },
+      {
+        "path": [
+          "ai",
+          "chat",
+          "new"
+        ],
+        "summary": "Start a fresh conversation (earlier ones stay in the database)",
+        "args": [],
+        "options": [],
+        "posts_to_host": false,
+        "needs_yes_without_tty": false,
+        "guide": "ai",
+        "exit_codes": [
+          0,
+          1,
+          2
+        ]
+      },
+      {
+        "path": [
+          "ai",
+          "prompts",
+          "list"
+        ],
+        "summary": "Templates, their placeholders and whether you changed them",
+        "args": [],
+        "options": [
+          {
+            "long": "--path"
+          }
+        ],
+        "posts_to_host": false,
+        "needs_yes_without_tty": false,
+        "guide": "ai",
+        "exit_codes": [
+          0,
+          1,
+          2
+        ]
+      },
+      {
+        "path": [
+          "ai",
+          "prompts",
+          "show"
+        ],
+        "summary": "Print the template in effect",
+        "args": [
+          {
+            "name": "KIND",
+            "required": true,
+            "accepts_stdin": false
+          }
+        ],
+        "options": [],
+        "posts_to_host": false,
+        "needs_yes_without_tty": false,
+        "guide": "ai",
+        "exit_codes": [
+          0,
+          1,
+          2
+        ]
+      },
+      {
+        "path": [
+          "ai",
+          "prompts",
+          "set"
+        ],
+        "summary": "Replace a template with your own",
+        "args": [
+          {
+            "name": "KIND",
+            "required": true,
+            "accepts_stdin": false
+          },
+          {
+            "name": "TEXT",
+            "required": false,
+            "accepts_stdin": true
+          }
+        ],
+        "options": [
+          {
+            "long": "--file",
+            "value": "FILE"
+          }
+        ],
+        "posts_to_host": false,
+        "needs_yes_without_tty": false,
+        "guide": "ai",
+        "exit_codes": [
+          0,
+          1,
+          2
+        ]
+      },
+      {
+        "path": [
+          "ai",
+          "prompts",
+          "reset"
+        ],
+        "summary": "Go back to the built-in template",
+        "args": [
+          {
+            "name": "KIND",
+            "required": true,
+            "accepts_stdin": false
+          }
+        ],
+        "options": [],
+        "posts_to_host": false,
+        "needs_yes_without_tty": false,
+        "guide": "ai",
         "exit_codes": [
           0,
           1,
