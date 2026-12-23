@@ -33,6 +33,19 @@ perusal-cli submit --verdict approve --out review.md         # local branch: wri
 
 Every command that takes files accepts the same selecting options: `PATH...`, `--filter`, `--sort`, `--preset`, `--saved`, `--commit`, `--range`, `--batch`, `--all`, `--hide-ws`, `--unviewed` and `--exclude-noisy` (see `perusal-cli guide files`). Removing things (`review discard`, `review expire`, `rules remove`) asks first; without a terminal it exits 7 unless `--yes` is given, and `--dry-run` lists what would go. Pull and merge request URLs are not supported by these commands yet (exit 1, `not_implemented`). `submit` on a local branch writes the same Markdown the app's Finish review writes (stdout or `--out`), deletes the drafts unless `--keep-drafts`, and marks the review submitted; it asks for nothing because nothing leaves the machine. A comment needs a summary or a draft, request-changes needs a summary (exit 2 otherwise). New drafts or viewed marks reopen a submitted review. Not submitting is "Keep for later". On a pull or merge request `submit` posts to the host as you: GitHub gets one review call (general comments follow it as conversation comments), GitLab draft notes and one bulk publish, removed again if that fails. It first checks that the pinned head is still the host's, that the token can write, and (GitHub) that you are not approving your own request; `--dry-run` stops there. It asks before posting (without a terminal: exit 7 unless `--yes`). Comments on lines outside the diff, on whole files or stale ones join the summary. If GitLab refuses the approval after publishing, or a GitHub general comment fails after the review, do not submit again: the posted drafts are deleted (unless `--keep-drafts`).
 
+### AI from the terminal (`ai`)
+
+```bash
+perusal-cli ai agents                              # which agent CLIs are installed; `ai models [AGENT]` lists models and effort levels
+perusal-cli ai ask 'Could this overflow?' --path src/a.rs --lines 40-44 --as-draft
+perusal-cli ai review --min-severity major --replace --dedupe   # findings become AI drafts; nothing is posted
+perusal-cli ai generate filter 'big unviewed Rust files' --apply   # also sort and rule
+perusal-cli ai chat show | ai chat new             # the same chat the desktop app shows
+perusal-cli ai prompts list | show review | set chat --file my.md | reset chat
+```
+
+The agent is your own CLI, run read-only where it has such a mode, in a copy of the code at the pinned head, without tokens in its environment. It uses the agent, model and effort from the settings (`--agent`, `--model`, `--effort`, `--timeout` override). A missing, failing, timed-out or stopped agent exits 8, and `ai` refuses to run from inside an agent's snapshot. `perusal-cli guide ai` has the details.
+
 ### Skill, guides and the command schema (for agents)
 
 ```
@@ -44,7 +57,7 @@ perusal-cli version               # version, git commit, JSON schema number
 perusal-cli mcp install           # prints a prompt an agent follows to register `perusal-cli mcp` in its own config (edits nothing)
 ```
 
-The skill and the guides are embedded in the binary (`crates/cli/skill/SKILL.md`, `crates/cli/guides/*.md`), so they always match the commands you can run. `guide basics`, `guide reviews`, `guide files` and `guide diff` are written; the other guides are placeholders until their commands exist. `perusal-cli mcp` itself (the server) is not built yet.
+The skill and the guides are embedded in the binary (`crates/cli/skill/SKILL.md`, `crates/cli/guides/*.md`), so they always match the commands you can run. a guide is a placeholder until its commands exist. `perusal-cli mcp` itself (the server) is not built yet.
 
 
 ### Reading code (`diff`, `cat`, `search`, `commits`)
