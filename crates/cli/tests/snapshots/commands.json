@@ -3369,7 +3369,28 @@
         "path": [
           "mcp"
         ],
-        "summary": "Run Perusal as an MCP server on stdio (not built yet); `mcp install` prints how an agent adds it",
+        "summary": "Run Perusal as an MCP server on stdio; `mcp tools` lists its tools, `mcp install` prints how an agent adds it",
+        "args": [],
+        "options": [
+          {
+            "long": "--allow-post"
+          }
+        ],
+        "posts_to_host": false,
+        "needs_yes_without_tty": false,
+        "guide": "mcp",
+        "exit_codes": [
+          0,
+          1,
+          2
+        ]
+      },
+      {
+        "path": [
+          "mcp",
+          "tools"
+        ],
+        "summary": "List the tools the server offers: name, group and description",
         "args": [],
         "options": [],
         "posts_to_host": false,

@@ -1,19 +1,30 @@
-//! `perusal-cli mcp`: the MCP server itself is a later ticket (it prints `not_implemented` until then);
-//! `mcp install` prints the prompt an agent follows to register that server in its own configuration. It edits nothing.
+//! `perusal-cli mcp` runs the MCP server on stdio (`crate::mcp`); `mcp tools` lists what it offers; `mcp install` prints the
+//! prompt an agent follows to register it in its own configuration. It edits nothing.
 use crate::ctx::Ctx;
 use crate::docs;
-use crate::error::{CliError, CliResult};
+use crate::error::CliResult;
+use crate::mcp::{self, tools};
 use crate::meta::CommandMetaExt;
+use crate::output::{Col, Row};
 use clap::{Arg, ArgAction, ArgMatches, Command};
 use serde_json::{json, Value};
 
 const CLIENTS: [&str; 5] = ["claude-code", "claude-desktop", "codex", "gemini", "opencode"];
 
 pub fn command() -> Command {
+    let allow_post = || {
+        Arg::new("allow_post")
+            .long("allow-post")
+            .action(ArgAction::SetTrue)
+            .help("Also offer the posting tools (none exist yet)")
+    };
     Command::new("mcp")
-        .about("Run Perusal as an MCP server on stdio (not built yet); `mcp install` prints how an agent adds it")
+        .about("Run Perusal as an MCP server on stdio; `mcp tools` lists its tools, `mcp install` prints how an agent adds it")
         .guide("mcp")
         .subcommand_required(false)
+        .args_conflicts_with_subcommands(true)
+        .arg(allow_post())
+        .subcommand(Command::new("tools").guide("mcp").about("List the tools the server offers: name, group and description"))
         .subcommand(Command::new("install").guide("mcp")
             .about("Print a prompt that tells an agent how to add the Perusal MCP server to its own configuration (edits nothing)")
             .arg(Arg::new("client").long("client").value_name("NAME").value_parser(CLIENTS).help("Tailor the wording to one client (default: generic)"))
@@ -23,8 +34,43 @@ pub fn command() -> Command {
 pub fn run(ctx: &mut Ctx, m: &ArgMatches) -> CliResult {
     match m.subcommand() {
         Some(("install", s)) => install(ctx, s.get_one::<String>("client").map(String::as_str), s.get_flag("allow_post")),
-        _ => Err(CliError::not_implemented("mcp").hint("perusal-cli mcp install prints how to register the server once it exists")),
+        Some(("tools", _)) => list_tools(ctx),
+        _ => mcp::serve(ctx, m.get_flag("allow_post")),
     }
+}
+
+fn list_tools(ctx: &mut Ctx) -> CliResult {
+    let server = mcp::Server::new(&ctx.g);
+    let rows: Vec<Row> = server
+        .tools()
+        .into_iter()
+        .map(|t| {
+            let group = tools::find(&t.name).map_or("", |s| s.group.as_str());
+            crate::row! {
+                "name" => t.name,
+                "group" => group,
+                "description" => t.description,
+                "input_schema" => Value::Object((*t.input_schema).clone()),
+                "annotations" => t.annotations,
+            }
+        })
+        .collect();
+    ctx.out.rows(
+        vec![Col::new("name", "TOOL"), Col::new("group", "GROUP"), Col::new("description", "DESCRIPTION")],
+        rows,
+    );
+    ctx.out.hint("perusal-cli mcp tools --json");
+    Ok(())
+}
+
+/// `review_list, diff, ...` of one group, for the install prompt.
+fn group_names(group: tools::Group) -> String {
+    tools::TOOLS
+        .iter()
+        .filter(|t| t.group == group)
+        .map(|t| t.name)
+        .collect::<Vec<_>>()
+        .join(", ")
 }
 
 /// The arguments the agent registers after `perusal-cli`.
@@ -63,12 +109,14 @@ pub fn prompt(client: Option<&str>, allow_post: bool) -> String {
     let posting = if allow_post {
         "The user asked for posting tools: register the server with the argument `--allow-post`."
     } else {
-        "Posting tools are off by default. Add the argument `--allow-post` only if the user asked for it."
+        "Posting tools are off by default (this version has none). Add the argument `--allow-post` only if the user asked for it."
     };
     let text = docs::MCP_INSTALL
         .replace("{SERVER_ARGS}", &shown)
         .replace("{POSTING_STEP}", posting)
-        .replace("{TIP}", &tip(client, &args));
+        .replace("{TIP}", &tip(client, &args))
+        .replace("{READ_TOOLS}", &group_names(tools::Group::Read))
+        .replace("{DRAFT_TOOLS}", &group_names(tools::Group::Draft));
     format!("{}\n", text.trim_end())
 }
 
@@ -88,7 +136,7 @@ mod tests {
         for c in [None, Some("claude-code"), Some("codex"), Some("opencode"), Some("gemini"), Some("claude-desktop")] {
             for p in [false, true] {
                 let t = prompt(c, p);
-                for ph in ["{SERVER_ARGS}", "{POSTING_STEP}", "{TIP}"] {
+                for ph in ["{SERVER_ARGS}", "{POSTING_STEP}", "{TIP}", "{READ_TOOLS}", "{DRAFT_TOOLS}"] {
                     assert!(!t.contains(ph), "{c:?}: {ph} left in {t}");
                 }
             }

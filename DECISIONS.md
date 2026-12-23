@@ -244,3 +244,8 @@
 - CLI C3: `rustfmt` applied only to files this ticket owns (as in C2).
 - CLI C3: claude is launched with `--setting-sources user --strict-mcp-config` (desktop too). Reason: it runs inside the branch under review, whose `.claude/settings.json` hooks ran otherwise. The branch's CLAUDE.md is no longer loaded either. Custom commands, gemini, codex and opencode are launched as before and are not verified against this.
 - CLI C3: `ai ask --commit ... --as-draft` anchors lines only when the file is the same at that commit and at the pinned head (base with `--old`); otherwise the draft is on the file, with a warning.
+- CLI C4: MCP SDK is `rmcp` (stdio and server features only). Reason: it is the Model Context Protocol organisation's own Rust SDK, maintained, Apache-2.0, and handles the protocol versions so we do not.
+- CLI C4: tool input schemas are read from the CLI's clap definitions (the CLI has no argument structs, so no `schemars`), filtered by a per-tool allowlist. Reason: one definition of each argument, and a new CLI flag (a posting one, say) is never offered to an agent by accident.
+- CLI C4: a tool call runs the same command function in process with `--json` rather than a second adapter over `perusal-session`. Reason: identical envelopes, error codes and behaviour; the command modules are themselves thin over the session layer. No subprocess.
+- CLI C4: no tool posts, deletes all drafts at once, or writes a path the caller chose; `submit_dry_run` always passes `--dry-run`. `--allow-post` is accepted and adds nothing until the posting tools (E1).
+- CLI C4: rustfmt applied only to `perusal-cli` (as in C2).
