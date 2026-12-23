@@ -2485,14 +2485,25 @@
       },
       {
         "path": [
-          "filter"
+          "filter",
+          "check"
         ],
-        "summary": "Check, test and explain the filter and sort language",
-        "args": [],
-        "options": [],
+        "summary": "Parse a filter and say what is wrong and where (exit 2 when invalid)",
+        "args": [
+          {
+            "name": "EXPR",
+            "required": true,
+            "accepts_stdin": false
+          }
+        ],
+        "options": [
+          {
+            "long": "--sort"
+          }
+        ],
         "posts_to_host": false,
         "needs_yes_without_tty": false,
-        "guide": null,
+        "guide": "filter",
         "exit_codes": [
           0,
           1,
@@ -2501,14 +2512,307 @@
       },
       {
         "path": [
-          "preset"
+          "filter",
+          "test"
         ],
-        "summary": "Saved filter and sort presets, global and per project",
+        "summary": "Run a filter against the current review: match count and a sample (--limit, default 5)",
+        "args": [
+          {
+            "name": "EXPR",
+            "required": true,
+            "accepts_stdin": false
+          }
+        ],
+        "options": [
+          {
+            "long": "--sort",
+            "value": "EXPR"
+          }
+        ],
+        "posts_to_host": false,
+        "needs_yes_without_tty": false,
+        "guide": "filter",
+        "exit_codes": [
+          0,
+          1,
+          2
+        ]
+      },
+      {
+        "path": [
+          "filter",
+          "fields"
+        ],
+        "summary": "List the fields with their type and a one-line description",
         "args": [],
         "options": [],
         "posts_to_host": false,
         "needs_yes_without_tty": false,
-        "guide": null,
+        "guide": "filter",
+        "exit_codes": [
+          0,
+          1,
+          2
+        ]
+      },
+      {
+        "path": [
+          "filter",
+          "functions"
+        ],
+        "summary": "List the aggregate functions",
+        "args": [],
+        "options": [],
+        "posts_to_host": false,
+        "needs_yes_without_tty": false,
+        "guide": "filter",
+        "exit_codes": [
+          0,
+          1,
+          2
+        ]
+      },
+      {
+        "path": [
+          "filter",
+          "reference"
+        ],
+        "summary": "Print the full language reference (the text the AI prompts use)",
+        "args": [],
+        "options": [],
+        "posts_to_host": false,
+        "needs_yes_without_tty": false,
+        "guide": "filter",
+        "exit_codes": [
+          0,
+          1,
+          2
+        ]
+      },
+      {
+        "path": [
+          "filter",
+          "suggest"
+        ],
+        "summary": "What would complete the end of PARTIAL: fields, functions, values and operators",
+        "args": [
+          {
+            "name": "PARTIAL",
+            "required": true,
+            "accepts_stdin": false
+          }
+        ],
+        "options": [
+          {
+            "long": "--sort"
+          }
+        ],
+        "posts_to_host": false,
+        "needs_yes_without_tty": false,
+        "guide": "filter",
+        "exit_codes": [
+          0,
+          1,
+          2
+        ]
+      },
+      {
+        "path": [
+          "preset",
+          "list"
+        ],
+        "summary": "List the presets of both scopes with the defaults marked",
+        "args": [],
+        "options": [
+          {
+            "long": "--project"
+          },
+          {
+            "long": "--global"
+          }
+        ],
+        "posts_to_host": false,
+        "needs_yes_without_tty": false,
+        "guide": "filter",
+        "exit_codes": [
+          0,
+          1,
+          2
+        ]
+      },
+      {
+        "path": [
+          "preset",
+          "show"
+        ],
+        "summary": "Print one preset's filter and sort",
+        "args": [
+          {
+            "name": "NAME",
+            "required": true,
+            "accepts_stdin": false
+          }
+        ],
+        "options": [
+          {
+            "long": "--project"
+          },
+          {
+            "long": "--global"
+          }
+        ],
+        "posts_to_host": false,
+        "needs_yes_without_tty": false,
+        "guide": "filter",
+        "exit_codes": [
+          0,
+          1,
+          2
+        ]
+      },
+      {
+        "path": [
+          "preset",
+          "save"
+        ],
+        "summary": "Save a filter and sort under a name (replaces a preset of that name)",
+        "args": [
+          {
+            "name": "NAME",
+            "required": true,
+            "accepts_stdin": false
+          }
+        ],
+        "options": [
+          {
+            "long": "--filter",
+            "value": "EXPR"
+          },
+          {
+            "long": "--sort",
+            "value": "EXPR"
+          },
+          {
+            "long": "--project"
+          },
+          {
+            "long": "--global"
+          }
+        ],
+        "posts_to_host": false,
+        "needs_yes_without_tty": false,
+        "guide": "filter",
+        "exit_codes": [
+          0,
+          1,
+          2
+        ]
+      },
+      {
+        "path": [
+          "preset",
+          "delete"
+        ],
+        "summary": "Remove a preset",
+        "args": [
+          {
+            "name": "NAME",
+            "required": true,
+            "accepts_stdin": false
+          }
+        ],
+        "options": [
+          {
+            "long": "--project"
+          },
+          {
+            "long": "--global"
+          }
+        ],
+        "posts_to_host": false,
+        "needs_yes_without_tty": true,
+        "guide": "filter",
+        "exit_codes": [
+          0,
+          1,
+          2,
+          7
+        ]
+      },
+      {
+        "path": [
+          "preset",
+          "default"
+        ],
+        "summary": "Show or set the preset that applies by itself; a project default wins over the global one",
+        "args": [
+          {
+            "name": "NAME",
+            "required": false,
+            "accepts_stdin": false
+          }
+        ],
+        "options": [
+          {
+            "long": "--clear"
+          },
+          {
+            "long": "--project"
+          },
+          {
+            "long": "--global"
+          }
+        ],
+        "posts_to_host": false,
+        "needs_yes_without_tty": false,
+        "guide": "filter",
+        "exit_codes": [
+          0,
+          1,
+          2
+        ]
+      },
+      {
+        "path": [
+          "preset",
+          "apply"
+        ],
+        "summary": "Make a preset the saved view of the current review",
+        "args": [
+          {
+            "name": "NAME",
+            "required": true,
+            "accepts_stdin": false
+          }
+        ],
+        "options": [
+          {
+            "long": "--project"
+          },
+          {
+            "long": "--global"
+          }
+        ],
+        "posts_to_host": false,
+        "needs_yes_without_tty": false,
+        "guide": "filter",
+        "exit_codes": [
+          0,
+          1,
+          2
+        ]
+      },
+      {
+        "path": [
+          "preset",
+          "resolve"
+        ],
+        "summary": "Print the preset `default` means here: the project's default, else the global one",
+        "args": [],
+        "options": [],
+        "posts_to_host": false,
+        "needs_yes_without_tty": false,
+        "guide": "filter",
         "exit_codes": [
           0,
           1,
