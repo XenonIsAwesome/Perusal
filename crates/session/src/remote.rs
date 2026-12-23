@@ -76,6 +76,7 @@ fn reword(e: Error, message: String) -> Error {
         },
         Error::HeadMoved(_) => Error::HeadMoved(message),
         Error::HostRefused(_) => Error::HostRefused(message),
+        Error::ApprovalRefused(_) => Error::ApprovalRefused(message),
         Error::InvalidInput(_) => Error::InvalidInput(message),
         Error::Internal(_) => Error::Internal(message),
     }
@@ -143,6 +144,9 @@ pub fn submit_review(mr: &MrRef, sub: &perusal_providers::Submission) -> Result<
         )),
         other => {
             let msg = perusal_providers::explain_submit_error(&mr.kind, sub.verdict, &other);
+            if mr.kind == Kind::GitLab && perusal_providers::is_approval_step(&other) {
+                return Error::ApprovalRefused(msg);
+            }
             reword(Error::from_host(other, &mr.host), msg)
         }
     })

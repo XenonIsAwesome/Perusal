@@ -11,6 +11,7 @@ pub enum ErrorKind {
     RateLimited,
     HeadMoved,
     HostRefused,
+    ApprovalRefused,
     Internal,
 }
 
@@ -24,6 +25,7 @@ impl ErrorKind {
             ErrorKind::RateLimited => "rate_limited",
             ErrorKind::HeadMoved => "head_moved",
             ErrorKind::HostRefused => "host_refused",
+            ErrorKind::ApprovalRefused => "approval_refused",
             ErrorKind::Internal => "internal",
         }
     }
@@ -49,6 +51,8 @@ pub enum Error {
     HeadMoved(String),
     /// The host answered and refused (validation, permissions, unsupported action).
     HostRefused(String),
+    /// GitLab refused the approval after the review's comments were published: submitting again would post them twice.
+    ApprovalRefused(String),
     /// Anything else: disk, database, git, agent failures.
     Internal(String),
 }
@@ -65,6 +69,7 @@ impl Error {
             Error::RateLimited { .. } => ErrorKind::RateLimited,
             Error::HeadMoved(_) => ErrorKind::HeadMoved,
             Error::HostRefused(_) => ErrorKind::HostRefused,
+            Error::ApprovalRefused(_) => ErrorKind::ApprovalRefused,
             Error::Internal(_) => ErrorKind::Internal,
         }
     }
@@ -103,6 +108,7 @@ impl std::fmt::Display for Error {
             | Error::Offline(m)
             | Error::HeadMoved(m)
             | Error::HostRefused(m)
+            | Error::ApprovalRefused(m)
             | Error::Internal(m) => write!(f, "{m}"),
             Error::AuthRequired { why, .. } => write!(f, "{why}"),
             Error::RateLimited { message, .. } => write!(f, "{message}"),

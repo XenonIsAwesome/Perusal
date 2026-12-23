@@ -1,5 +1,6 @@
 //! Shared helpers: golden text files and JSON snapshots. Run with `UPDATE_GOLDEN=1` to (re)write them, then review the diff.
 #![allow(dead_code)]
+pub mod remote;
 use serde_json::Value;
 use std::path::PathBuf;
 
