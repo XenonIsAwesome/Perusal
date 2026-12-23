@@ -230,3 +230,7 @@
 - CLI B5: `complete_at` (operators and positions) is separate from `suggest`, so the desktop app's autocomplete does not change.
 - CLI B5: the filter guide's field table is committed and a test compares it with `filter::field_table_markdown()` (`UPDATE_GOLDEN=1` rewrites it). No wizard chooser for presets: the wizard (B2) is not merged.
 - CLI B5: rustfmt applied only to `perusal-cli` (as in C2); `perusal-filter` keeps its existing hand style.
+- CLI D3: GitHub general comments stay separate conversation comments after the one review call (the app's rule). If one fails after the review was accepted, the posted drafts are deleted, the rest kept, and the error (`host_refused`) says not to resubmit. Reason: resubmitting would post the review twice.
+- CLI D3: new error code `approval_refused` (exit 6). GitLab marks every failure of the approve call, network and rate limit too, as that step, because the comments are already published and nothing about it is safe to retry. An approval with nothing to publish skips the bulk publish (it would publish drafts left in the web page) and a refusal then says nothing was posted.
+- CLI D3: stale drafts are folded into the summary like lines outside the diff: posting them inline could point at unrelated code.
+- CLI D3: the token check refuses only scopes the host reports and that cannot write (GitHub `public_repo` is accepted; fine-grained tokens report none). The head is checked again after the confirmation.

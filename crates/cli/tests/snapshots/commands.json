@@ -86,7 +86,7 @@
       "3": "not_found",
       "4": "auth_required",
       "5": "offline, rate_limited",
-      "6": "head_moved, host_refused",
+      "6": "head_moved, host_refused, approval_refused",
       "7": "needs_confirmation",
       "8": "agent_missing, agent_failed",
       "9": "empty",
@@ -2183,7 +2183,7 @@
         "path": [
           "submit"
         ],
-        "summary": "Send the review: a local branch writes the Markdown export; a remote request posts in one atomic call (not built yet)",
+        "summary": "Send the review: a local branch writes the Markdown export; a pull or merge request is posted to its host (asks first)",
         "args": [],
         "options": [
           {

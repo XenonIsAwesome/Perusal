@@ -13,6 +13,7 @@ pub enum Code {
     RateLimited,
     HeadMoved,
     HostRefused,
+    ApprovalRefused,
     NeedsConfirmation,
     AgentMissing,
     AgentFailed,
@@ -25,7 +26,7 @@ pub enum Code {
 }
 
 impl Code {
-    pub const ALL: [Code; 16] = [
+    pub const ALL: [Code; 17] = [
         Code::InvalidInput,
         Code::NeedsTerminal,
         Code::NotFound,
@@ -34,6 +35,7 @@ impl Code {
         Code::RateLimited,
         Code::HeadMoved,
         Code::HostRefused,
+        Code::ApprovalRefused,
         Code::NeedsConfirmation,
         Code::AgentMissing,
         Code::AgentFailed,
@@ -54,6 +56,7 @@ impl Code {
             Code::RateLimited => "rate_limited",
             Code::HeadMoved => "head_moved",
             Code::HostRefused => "host_refused",
+            Code::ApprovalRefused => "approval_refused",
             Code::NeedsConfirmation => "needs_confirmation",
             Code::AgentMissing => "agent_missing",
             Code::AgentFailed => "agent_failed",
@@ -73,7 +76,7 @@ impl Code {
             Code::NotFound => 3,
             Code::AuthRequired => 4,
             Code::Offline | Code::RateLimited => 5,
-            Code::HeadMoved | Code::HostRefused => 6,
+            Code::HeadMoved | Code::HostRefused | Code::ApprovalRefused => 6,
             Code::NeedsConfirmation => 7,
             Code::AgentMissing | Code::AgentFailed => 8,
             Code::Empty => 9,
@@ -224,6 +227,7 @@ mod tests {
             (Code::RateLimited, 5),
             (Code::HeadMoved, 6),
             (Code::HostRefused, 6),
+            (Code::ApprovalRefused, 6),
             (Code::NeedsConfirmation, 7),
             (Code::AgentMissing, 8),
             (Code::AgentFailed, 8),
