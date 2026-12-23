@@ -44,8 +44,18 @@ perusal-cli version               # version, git commit, JSON schema number
 perusal-cli mcp install           # prints a prompt an agent follows to register `perusal-cli mcp` in its own config (edits nothing)
 ```
 
-The skill and the guides are embedded in the binary (`crates/cli/skill/SKILL.md`, `crates/cli/guides/*.md`), so they always match the commands you can run. `guide basics`, `guide reviews`, `guide files` and `guide diff` are written; the other guides are placeholders until their commands exist. `perusal-cli mcp` itself (the server) is not built yet.
+The skill and the guides are embedded in the binary (`crates/cli/skill/SKILL.md`, `crates/cli/guides/*.md`), so they always match the commands you can run. `guide basics`, `guide reviews`, `guide files` and `guide diff` are written; the other guides (except `mcp`) are placeholders until their commands exist.
 
+
+### MCP server (for agents)
+
+```
+perusal-cli mcp                   # an MCP server on stdio; only the protocol goes to stdout, logs go to stderr
+perusal-cli mcp tools             # the tools it offers (`--json`: input schemas and annotations)
+claude mcp add perusal -- perusal-cli mcp
+```
+
+It uses the same database as the app, so drafts an agent writes show up there. The tools cover opening and reading a review and writing local drafts, ending at a dry run of submit; no tool posts to a host (`--allow-post` adds nothing yet). Waiting and streaming commands stay on the command line. `perusal-cli guide mcp` lists the tools, resources and prompts.
 
 ### Reading code (`diff`, `cat`, `search`, `commits`)
 ```

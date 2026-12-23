@@ -1,0 +1,1383 @@
+[
+  {
+    "name": "guide",
+    "description": "Short guides for agents and people: without a subject lists them, with one prints it",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "subject": {
+          "type": "string",
+          "description": "The subject to print (basics, auth, reviews, ...); leave it out to list them"
+        }
+      },
+      "required": [],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "openWorldHint": false
+    }
+  },
+  {
+    "name": "review_open",
+    "description": "Open or refresh a review and make it the current one. A review opened here is the default for later tool calls of this session.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "target": {
+          "type": "string",
+          "description": "A pull or merge request (URL, github.com/o/r#12, git.acme.dev/g/p!9) or a local branch (path:branch, :branch, '.')"
+        },
+        "base": {
+          "type": "string",
+          "description": "Base for a local branch (default: merge-base with the repository's default branch)"
+        },
+        "head": {
+          "type": "string",
+          "description": "Pin to this commit instead of the branch tip (a request: the host's head, or the pin kept from before)"
+        },
+        "no_use": {
+          "type": "boolean",
+          "description": "Do not make this the current review"
+        },
+        "no_fetch": {
+          "type": "boolean",
+          "description": "Do not ask the host: reopen a request from what is saved (local branches never use the network)"
+        },
+        "title": {
+          "type": "string",
+          "description": "Name the review (same as the rename button)"
+        },
+        "repo": {
+          "type": "string",
+          "description": "Git repository for local targets (default: where the server runs)"
+        },
+        "dry_run": {
+          "type": "boolean",
+          "description": "On any write: print what would change and change nothing"
+        }
+      },
+      "required": [
+        "target"
+      ],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "openWorldHint": true
+    }
+  },
+  {
+    "name": "review_list",
+    "description": "List saved reviews, pinned first, then most recently opened",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "status": {
+          "type": "string",
+          "enum": [
+            "open",
+            "submitted",
+            "all"
+          ],
+          "default": "open",
+          "description": "Review state"
+        },
+        "mr_state": {
+          "type": "string",
+          "enum": [
+            "open",
+            "merged",
+            "closed",
+            "any"
+          ],
+          "default": "any",
+          "description": "State of the request on the host, as last refreshed"
+        },
+        "kind": {
+          "type": "string",
+          "enum": [
+            "local",
+            "remote"
+          ],
+          "description": "Only local branches or only remote requests"
+        },
+        "pinned": {
+          "type": "boolean",
+          "description": "Only pinned reviews"
+        },
+        "unfinished": {
+          "type": "boolean",
+          "description": "Only reviews that would trigger the quit prompt (drafts, or partly viewed)"
+        },
+        "query": {
+          "type": "string",
+          "description": "Match title, project, number or author"
+        },
+        "limit": {
+          "type": "integer",
+          "description": "Show at most N rows",
+          "default": 100
+        },
+        "offset": {
+          "type": "integer",
+          "default": 0,
+          "description": "Skip the first N rows"
+        },
+        "fields": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "Keep only these keys (JSON) or columns (tables)"
+        },
+        "count": {
+          "type": "boolean",
+          "description": "Print only how many rows match"
+        }
+      },
+      "required": [],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "openWorldHint": false
+    }
+  },
+  {
+    "name": "review_show",
+    "description": "Everything about one review: pin, base, progress, drafts, saved view, position",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "target": {
+          "type": "string",
+          "description": "The review (default: the current one)"
+        },
+        "refresh": {
+          "type": "boolean",
+          "description": "Ask the host for fresh request state first (local branches have no host)"
+        },
+        "review": {
+          "type": "string",
+          "description": "Review to work on: URL, owner/repo#N, path:branch, :branch, '.', #ID or @last"
+        },
+        "repo": {
+          "type": "string",
+          "description": "Git repository for local targets (default: where the server runs)"
+        }
+      },
+      "required": [],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "openWorldHint": true
+    }
+  },
+  {
+    "name": "review_current",
+    "description": "Print the current review",
+    "inputSchema": {
+      "type": "object",
+      "properties": {},
+      "required": [],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "openWorldHint": false
+    }
+  },
+  {
+    "name": "files_list",
+    "description": "List changed files with stats: filter, sort, group, scope to a commit",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "paths": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "Paths or quoted globs ('src/**/*.rs'); a folder selects what is inside it"
+        },
+        "filter": {
+          "type": "string",
+          "description": "Filter expression, e.g. '!viewed && additions > 50' (see `guide filter`)"
+        },
+        "sort": {
+          "type": "string",
+          "description": "Sort tiers, each asc or desc, e.g. 'changed desc, path asc'"
+        },
+        "preset": {
+          "type": "string",
+          "description": "A saved preset's filter and sort; `default` is the project default, else the global one"
+        },
+        "saved": {
+          "type": "boolean",
+          "description": "The review's saved view: its filter, sort and commit range (see `review view`)"
+        },
+        "commit": {
+          "type": "string",
+          "description": "Only files touched by this commit"
+        },
+        "range": {
+          "type": "string",
+          "description": "Only files touched by this commit range, both ends included; both must be commits of the review"
+        },
+        "batch": {
+          "type": "boolean",
+          "description": "The current batch of the saved view"
+        },
+        "all": {
+          "type": "boolean",
+          "description": "Every file of the review"
+        },
+        "hide_ws": {
+          "type": "boolean",
+          "description": "Leave out files whose changes are whitespace only"
+        },
+        "unviewed": {
+          "type": "boolean",
+          "description": "Only files not marked viewed"
+        },
+        "exclude_noisy": {
+          "type": "boolean",
+          "description": "Leave out lockfiles, generated, minified, huge and binary files"
+        },
+        "group": {
+          "type": "boolean",
+          "description": "Show each file's batch number using the grouping rules"
+        },
+        "tree": {
+          "type": "boolean",
+          "description": "Directory tree instead of a flat list"
+        },
+        "fail_empty": {
+          "type": "boolean",
+          "description": "Exit 9 when nothing matches"
+        },
+        "review": {
+          "type": "string",
+          "description": "Review to work on: URL, owner/repo#N, path:branch, :branch, '.', #ID or @last"
+        },
+        "repo": {
+          "type": "string",
+          "description": "Git repository for local targets (default: where the server runs)"
+        },
+        "limit": {
+          "type": "integer",
+          "description": "Show at most N rows",
+          "default": 100
+        },
+        "offset": {
+          "type": "integer",
+          "default": 0,
+          "description": "Skip the first N rows"
+        },
+        "fields": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "Keep only these keys (JSON) or columns (tables)"
+        },
+        "count": {
+          "type": "boolean",
+          "description": "Print only how many rows match"
+        }
+      },
+      "required": [],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "openWorldHint": false
+    }
+  },
+  {
+    "name": "files_summary",
+    "description": "Aggregate before you read: totals, progress, noisy counts, biggest directories, extensions or languages. Start here on a large review.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "by": {
+          "type": "string",
+          "enum": [
+            "dir",
+            "ext",
+            "language",
+            "status"
+          ],
+          "default": "dir",
+          "description": "Grouping key"
+        },
+        "depth": {
+          "type": "integer",
+          "default": 2,
+          "description": "Directory depth for --by dir"
+        },
+        "top": {
+          "type": "integer",
+          "default": 10,
+          "description": "Rows to show"
+        },
+        "filter": {
+          "type": "string",
+          "description": "Summarise only matching files"
+        },
+        "review": {
+          "type": "string",
+          "description": "Review to work on: URL, owner/repo#N, path:branch, :branch, '.', #ID or @last"
+        },
+        "repo": {
+          "type": "string",
+          "description": "Git repository for local targets (default: where the server runs)"
+        }
+      },
+      "required": [],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "openWorldHint": false
+    }
+  },
+  {
+    "name": "batch_list",
+    "description": "List the batches of the saved view: one file, a manual group, or an automatic group each",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "group": {
+          "type": "string",
+          "enum": [
+            "on",
+            "off"
+          ],
+          "description": "Override the grouping setting for this call"
+        },
+        "review": {
+          "type": "string",
+          "description": "Review to work on: URL, owner/repo#N, path:branch, :branch, '.', #ID or @last"
+        },
+        "repo": {
+          "type": "string",
+          "description": "Git repository for local targets (default: where the server runs)"
+        },
+        "limit": {
+          "type": "integer",
+          "description": "Show at most N rows",
+          "default": 100
+        },
+        "offset": {
+          "type": "integer",
+          "default": 0,
+          "description": "Skip the first N rows"
+        },
+        "fields": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "Keep only these keys (JSON) or columns (tables)"
+        },
+        "count": {
+          "type": "boolean",
+          "description": "Print only how many rows match"
+        }
+      },
+      "required": [],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "openWorldHint": false
+    }
+  },
+  {
+    "name": "batch_next",
+    "description": "Move to the next batch of the saved view, wrapping at the end; the position is saved",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "mark": {
+          "type": "boolean",
+          "description": "Mark the batch you are leaving as viewed first"
+        },
+        "unviewed": {
+          "type": "boolean",
+          "description": "Skip batches that are already fully viewed"
+        },
+        "review": {
+          "type": "string",
+          "description": "Review to work on: URL, owner/repo#N, path:branch, :branch, '.', #ID or @last"
+        },
+        "repo": {
+          "type": "string",
+          "description": "Git repository for local targets (default: where the server runs)"
+        },
+        "dry_run": {
+          "type": "boolean",
+          "description": "On any write: print what would change and change nothing"
+        }
+      },
+      "required": [],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "openWorldHint": false
+    }
+  },
+  {
+    "name": "batch_back",
+    "description": "Go back one batch (covers a forgotten comment)",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "review": {
+          "type": "string",
+          "description": "Review to work on: URL, owner/repo#N, path:branch, :branch, '.', #ID or @last"
+        },
+        "repo": {
+          "type": "string",
+          "description": "Git repository for local targets (default: where the server runs)"
+        },
+        "dry_run": {
+          "type": "boolean",
+          "description": "On any write: print what would change and change nothing"
+        }
+      },
+      "required": [],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "openWorldHint": false
+    }
+  },
+  {
+    "name": "viewed_mark",
+    "description": "Mark files viewed (with no PATH: the current batch)",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "paths": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "Paths or quoted globs ('src/**/*.rs'); a folder selects what is inside it"
+        },
+        "filter": {
+          "type": "string",
+          "description": "Filter expression, e.g. '!viewed && additions > 50' (see `guide filter`)"
+        },
+        "sort": {
+          "type": "string",
+          "description": "Sort tiers, each asc or desc, e.g. 'changed desc, path asc'"
+        },
+        "preset": {
+          "type": "string",
+          "description": "A saved preset's filter and sort; `default` is the project default, else the global one"
+        },
+        "saved": {
+          "type": "boolean",
+          "description": "The review's saved view: its filter, sort and commit range (see `review view`)"
+        },
+        "commit": {
+          "type": "string",
+          "description": "Only files touched by this commit"
+        },
+        "range": {
+          "type": "string",
+          "description": "Only files touched by this commit range, both ends included; both must be commits of the review"
+        },
+        "batch": {
+          "type": "boolean",
+          "description": "The current batch of the saved view"
+        },
+        "all": {
+          "type": "boolean",
+          "description": "Every file of the review"
+        },
+        "hide_ws": {
+          "type": "boolean",
+          "description": "Leave out files whose changes are whitespace only"
+        },
+        "unviewed": {
+          "type": "boolean",
+          "description": "Only files not marked viewed"
+        },
+        "exclude_noisy": {
+          "type": "boolean",
+          "description": "Leave out lockfiles, generated, minified, huge and binary files"
+        },
+        "review": {
+          "type": "string",
+          "description": "Review to work on: URL, owner/repo#N, path:branch, :branch, '.', #ID or @last"
+        },
+        "repo": {
+          "type": "string",
+          "description": "Git repository for local targets (default: where the server runs)"
+        },
+        "dry_run": {
+          "type": "boolean",
+          "description": "On any write: print what would change and change nothing"
+        }
+      },
+      "required": [],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "openWorldHint": false
+    }
+  },
+  {
+    "name": "viewed_unmark",
+    "description": "Clear viewed marks (same selectors as mark)",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "paths": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "Paths or quoted globs ('src/**/*.rs'); a folder selects what is inside it"
+        },
+        "filter": {
+          "type": "string",
+          "description": "Filter expression, e.g. '!viewed && additions > 50' (see `guide filter`)"
+        },
+        "sort": {
+          "type": "string",
+          "description": "Sort tiers, each asc or desc, e.g. 'changed desc, path asc'"
+        },
+        "preset": {
+          "type": "string",
+          "description": "A saved preset's filter and sort; `default` is the project default, else the global one"
+        },
+        "saved": {
+          "type": "boolean",
+          "description": "The review's saved view: its filter, sort and commit range (see `review view`)"
+        },
+        "commit": {
+          "type": "string",
+          "description": "Only files touched by this commit"
+        },
+        "range": {
+          "type": "string",
+          "description": "Only files touched by this commit range, both ends included; both must be commits of the review"
+        },
+        "batch": {
+          "type": "boolean",
+          "description": "The current batch of the saved view"
+        },
+        "all": {
+          "type": "boolean",
+          "description": "Every file of the review"
+        },
+        "hide_ws": {
+          "type": "boolean",
+          "description": "Leave out files whose changes are whitespace only"
+        },
+        "unviewed": {
+          "type": "boolean",
+          "description": "Only files not marked viewed"
+        },
+        "exclude_noisy": {
+          "type": "boolean",
+          "description": "Leave out lockfiles, generated, minified, huge and binary files"
+        },
+        "review": {
+          "type": "string",
+          "description": "Review to work on: URL, owner/repo#N, path:branch, :branch, '.', #ID or @last"
+        },
+        "repo": {
+          "type": "string",
+          "description": "Git repository for local targets (default: where the server runs)"
+        },
+        "dry_run": {
+          "type": "boolean",
+          "description": "On any write: print what would change and change nothing"
+        }
+      },
+      "required": [],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": true,
+      "openWorldHint": false
+    }
+  },
+  {
+    "name": "viewed_progress",
+    "description": "Viewed count over total (exit code 0 always)",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "exclude_noisy": {
+          "type": "boolean",
+          "description": "Do not count noisy files, as the progress bar can"
+        },
+        "review": {
+          "type": "string",
+          "description": "Review to work on: URL, owner/repo#N, path:branch, :branch, '.', #ID or @last"
+        },
+        "repo": {
+          "type": "string",
+          "description": "Git repository for local targets (default: where the server runs)"
+        }
+      },
+      "required": [],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "openWorldHint": false
+    }
+  },
+  {
+    "name": "diff",
+    "description": "Show the diff of files: unified or split, with context, word changes, drafts and a commit scope. Rows carry old_no, new_no and `commentable`. Without paths or a selection: the current batch.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "paths": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "Paths or quoted globs ('src/**/*.rs'); a folder selects what is inside it"
+        },
+        "filter": {
+          "type": "string",
+          "description": "Filter expression, e.g. '!viewed && additions > 50' (see `guide filter`)"
+        },
+        "sort": {
+          "type": "string",
+          "description": "Sort tiers, each asc or desc, e.g. 'changed desc, path asc'"
+        },
+        "preset": {
+          "type": "string",
+          "description": "A saved preset's filter and sort; `default` is the project default, else the global one"
+        },
+        "saved": {
+          "type": "boolean",
+          "description": "The review's saved view: its filter, sort and commit range (see `review view`)"
+        },
+        "commit": {
+          "type": "string",
+          "description": "Only files touched by this commit"
+        },
+        "range": {
+          "type": "string",
+          "description": "Only files touched by this commit range, both ends included; both must be commits of the review"
+        },
+        "batch": {
+          "type": "boolean",
+          "description": "The current batch of the saved view"
+        },
+        "all": {
+          "type": "boolean",
+          "description": "Every file of the review"
+        },
+        "hide_ws": {
+          "type": "boolean",
+          "description": "Leave out files whose changes are whitespace only"
+        },
+        "unviewed": {
+          "type": "boolean",
+          "description": "Only files not marked viewed"
+        },
+        "exclude_noisy": {
+          "type": "boolean",
+          "description": "Leave out lockfiles, generated, minified, huge and binary files"
+        },
+        "context": {
+          "type": "integer",
+          "default": 3,
+          "description": "Lines of context around changes"
+        },
+        "full": {
+          "type": "boolean",
+          "description": "Show each whole file, changed lines marked"
+        },
+        "ignore_ws": {
+          "type": "boolean",
+          "description": "Treat lines that differ only in whitespace as unchanged"
+        },
+        "words": {
+          "type": "boolean",
+          "description": "Mark the words that changed within a line ({+added+} and [-removed-]; byte ranges in JSON)"
+        },
+        "with_comments": {
+          "type": "boolean",
+          "description": "Put your drafts under the lines they are about"
+        },
+        "max_lines": {
+          "type": "integer",
+          "default": 500,
+          "description": "Stop after N rows over all files and say how many were left out; 0 for no limit"
+        },
+        "review": {
+          "type": "string",
+          "description": "Review to work on: URL, owner/repo#N, path:branch, :branch, '.', #ID or @last"
+        },
+        "repo": {
+          "type": "string",
+          "description": "Git repository for local targets (default: where the server runs)"
+        }
+      },
+      "required": [],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "openWorldHint": false
+    }
+  },
+  {
+    "name": "cat",
+    "description": "Print a file at the head, the base or a commit, whole or a range of lines",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "path": {
+          "type": "string",
+          "description": "Path from the repository root, like src/lib.rs"
+        },
+        "at": {
+          "type": "string",
+          "default": "head",
+          "description": "The version to read: the review's head or base, or any commit"
+        },
+        "lines": {
+          "type": "string",
+          "description": "Only these lines (1-based, both ends included)"
+        },
+        "max_lines": {
+          "type": "integer",
+          "default": 500,
+          "description": "Print at most N lines and say how many were left out; 0 for no limit"
+        },
+        "review": {
+          "type": "string",
+          "description": "Review to work on: URL, owner/repo#N, path:branch, :branch, '.', #ID or @last"
+        },
+        "repo": {
+          "type": "string",
+          "description": "Git repository for local targets (default: where the server runs)"
+        }
+      },
+      "required": [
+        "path"
+      ],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "openWorldHint": false
+    }
+  },
+  {
+    "name": "search",
+    "description": "Find text in the changed lines of the review: regex or literal, old or new side, with context",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "paths": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "Paths or quoted globs ('src/**/*.rs'); a folder selects what is inside it"
+        },
+        "filter": {
+          "type": "string",
+          "description": "Filter expression, e.g. '!viewed && additions > 50' (see `guide filter`)"
+        },
+        "sort": {
+          "type": "string",
+          "description": "Sort tiers, each asc or desc, e.g. 'changed desc, path asc'"
+        },
+        "preset": {
+          "type": "string",
+          "description": "A saved preset's filter and sort; `default` is the project default, else the global one"
+        },
+        "saved": {
+          "type": "boolean",
+          "description": "The review's saved view: its filter, sort and commit range (see `review view`)"
+        },
+        "commit": {
+          "type": "string",
+          "description": "Only files touched by this commit"
+        },
+        "range": {
+          "type": "string",
+          "description": "Only files touched by this commit range, both ends included; both must be commits of the review"
+        },
+        "batch": {
+          "type": "boolean",
+          "description": "The current batch of the saved view"
+        },
+        "all": {
+          "type": "boolean",
+          "description": "Every file of the review"
+        },
+        "hide_ws": {
+          "type": "boolean",
+          "description": "Leave out files whose changes are whitespace only"
+        },
+        "unviewed": {
+          "type": "boolean",
+          "description": "Only files not marked viewed"
+        },
+        "exclude_noisy": {
+          "type": "boolean",
+          "description": "Leave out lockfiles, generated, minified, huge and binary files"
+        },
+        "query": {
+          "type": "string",
+          "description": "A regular expression (Rust syntax), or text with --fixed"
+        },
+        "fixed": {
+          "type": "boolean",
+          "description": "QUERY is plain text, not a regular expression"
+        },
+        "ignore_case": {
+          "type": "boolean",
+          "description": "Ignore case"
+        },
+        "side": {
+          "type": "string",
+          "enum": [
+            "old",
+            "new",
+            "both"
+          ],
+          "default": "new",
+          "description": "new: lines of the head; old: lines of the base; both: the head plus lines only the base has"
+        },
+        "whole_files": {
+          "type": "boolean",
+          "description": "Search every line of the files, not only the changed ones"
+        },
+        "context": {
+          "type": "integer",
+          "default": 0,
+          "description": "Lines of context around each match"
+        },
+        "fail_empty": {
+          "type": "boolean",
+          "description": "Exit 9 when nothing matches"
+        },
+        "review": {
+          "type": "string",
+          "description": "Review to work on: URL, owner/repo#N, path:branch, :branch, '.', #ID or @last"
+        },
+        "repo": {
+          "type": "string",
+          "description": "Git repository for local targets (default: where the server runs)"
+        },
+        "limit": {
+          "type": "integer",
+          "description": "Show at most N rows",
+          "default": 100
+        },
+        "offset": {
+          "type": "integer",
+          "default": 0,
+          "description": "Skip the first N rows"
+        },
+        "fields": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "Keep only these keys (JSON) or columns (tables)"
+        },
+        "count": {
+          "type": "boolean",
+          "description": "Print only how many rows match"
+        }
+      },
+      "required": [
+        "query"
+      ],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "openWorldHint": false
+    }
+  },
+  {
+    "name": "commits_list",
+    "description": "The commits of the review, newest first, with target-branch context below them",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "context": {
+          "type": "integer",
+          "default": 3,
+          "description": "Commits of the target branch to show below the review's"
+        },
+        "review": {
+          "type": "string",
+          "description": "Review to work on: URL, owner/repo#N, path:branch, :branch, '.', #ID or @last"
+        },
+        "repo": {
+          "type": "string",
+          "description": "Git repository for local targets (default: where the server runs)"
+        },
+        "limit": {
+          "type": "integer",
+          "description": "Show at most N rows",
+          "default": 100
+        },
+        "offset": {
+          "type": "integer",
+          "default": 0,
+          "description": "Skip the first N rows"
+        },
+        "fields": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "Keep only these keys (JSON) or columns (tables)"
+        },
+        "count": {
+          "type": "boolean",
+          "description": "Print only how many rows match"
+        }
+      },
+      "required": [],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "openWorldHint": false
+    }
+  },
+  {
+    "name": "filter_check",
+    "description": "Check a filter and sort expression before using it.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "filter": {
+          "type": "string",
+          "description": "Filter expression, e.g. '!viewed && additions > 50'"
+        },
+        "sort": {
+          "type": "string",
+          "description": "Sort tiers, e.g. 'changed desc, path asc'"
+        }
+      },
+      "required": [],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "openWorldHint": false
+    }
+  },
+  {
+    "name": "preset_list",
+    "description": "List the saved filter and sort presets, global and per project.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {},
+      "required": [],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "openWorldHint": false
+    }
+  },
+  {
+    "name": "comment_add",
+    "description": "Save a draft. Drafts are local until `submit`. `ai` defaults to true, so the user sees which drafts are yours. Nothing is posted.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "body": {
+          "type": "string",
+          "description": "The comment (Markdown). Without --path it is a general comment"
+        },
+        "path": {
+          "type": "string",
+          "description": "File the comment is about"
+        },
+        "line": {
+          "type": "integer",
+          "description": "One line (new side unless --old)"
+        },
+        "lines": {
+          "type": "string",
+          "description": "A range of lines, e.g. 88-92"
+        },
+        "old": {
+          "type": "boolean",
+          "description": "The line numbers are old-side (a comment on a removed line)"
+        },
+        "suggest": {
+          "type": "string",
+          "description": "Attach a suggestion block that replaces exactly the anchored lines"
+        },
+        "ai": {
+          "type": "boolean",
+          "description": "Tag the draft as AI-made, for the user to vet",
+          "default": true
+        },
+        "dedupe": {
+          "type": "boolean",
+          "description": "Do nothing if a draft with the same path, lines, side and body exists. Makes retries safe"
+        },
+        "review": {
+          "type": "string",
+          "description": "Review to work on: URL, owner/repo#N, path:branch, :branch, '.', #ID or @last"
+        },
+        "repo": {
+          "type": "string",
+          "description": "Git repository for local targets (default: where the server runs)"
+        },
+        "dry_run": {
+          "type": "boolean",
+          "description": "On any write: print what would change and change nothing"
+        }
+      },
+      "required": [
+        "body"
+      ],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "openWorldHint": false
+    }
+  },
+  {
+    "name": "comment_list",
+    "description": "List drafts with their anchors",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "path": {
+          "type": "string",
+          "description": "Only drafts on matching files"
+        },
+        "ai": {
+          "type": "boolean",
+          "description": "Only AI drafts"
+        },
+        "human": {
+          "type": "boolean",
+          "description": "Only drafts you wrote"
+        },
+        "general": {
+          "type": "boolean",
+          "description": "Only comments without a file"
+        },
+        "stale": {
+          "type": "boolean",
+          "description": "Only drafts whose lines are no longer in the diff"
+        },
+        "review": {
+          "type": "string",
+          "description": "Review to work on: URL, owner/repo#N, path:branch, :branch, '.', #ID or @last"
+        },
+        "repo": {
+          "type": "string",
+          "description": "Git repository for local targets (default: where the server runs)"
+        },
+        "limit": {
+          "type": "integer",
+          "description": "Show at most N rows",
+          "default": 100
+        },
+        "offset": {
+          "type": "integer",
+          "default": 0,
+          "description": "Skip the first N rows"
+        },
+        "fields": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "Keep only these keys (JSON) or columns (tables)"
+        },
+        "count": {
+          "type": "boolean",
+          "description": "Print only how many rows match"
+        }
+      },
+      "required": [],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "openWorldHint": false
+    }
+  },
+  {
+    "name": "comment_edit",
+    "description": "Replace a draft's body (AI drafts too)",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "integer",
+          "description": "Draft number (see `comment list`)"
+        },
+        "body": {
+          "type": "string",
+          "description": "The new text"
+        },
+        "review": {
+          "type": "string",
+          "description": "Review to work on: URL, owner/repo#N, path:branch, :branch, '.', #ID or @last"
+        },
+        "repo": {
+          "type": "string",
+          "description": "Git repository for local targets (default: where the server runs)"
+        },
+        "dry_run": {
+          "type": "boolean",
+          "description": "On any write: print what would change and change nothing"
+        }
+      },
+      "required": [
+        "body",
+        "id"
+      ],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": true,
+      "openWorldHint": false
+    }
+  },
+  {
+    "name": "comment_delete",
+    "description": "Delete local drafts by number",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "ids": {
+          "type": "array",
+          "items": {
+            "type": "integer"
+          },
+          "description": "Draft numbers"
+        },
+        "review": {
+          "type": "string",
+          "description": "Review to work on: URL, owner/repo#N, path:branch, :branch, '.', #ID or @last"
+        },
+        "repo": {
+          "type": "string",
+          "description": "Git repository for local targets (default: where the server runs)"
+        },
+        "dry_run": {
+          "type": "boolean",
+          "description": "On any write: print what would change and change nothing"
+        }
+      },
+      "required": [
+        "ids"
+      ],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": true,
+      "openWorldHint": false
+    }
+  },
+  {
+    "name": "comment_import",
+    "description": "Add many drafts at once from a JSON array (all or nothing). `ai` and `dedupe` default to true.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "findings": {
+          "type": "array",
+          "description": "Review findings, saved all or nothing: one bad item rejects the whole list",
+          "items": {
+            "type": "object",
+            "properties": {
+              "path": {
+                "type": "string",
+                "description": "File the finding is about; leave out for a general comment"
+              },
+              "start_line": {
+                "type": "integer"
+              },
+              "end_line": {
+                "type": "integer"
+              },
+              "body": {
+                "type": "string",
+                "description": "The comment (Markdown)"
+              },
+              "severity": {
+                "type": "string",
+                "enum": [
+                  "blocker",
+                  "major",
+                  "minor",
+                  "nit"
+                ]
+              },
+              "old_side": {
+                "type": "boolean",
+                "description": "The lines are old-side (removed) lines"
+              }
+            },
+            "required": [
+              "body"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "ai": {
+          "type": "boolean",
+          "description": "Tag every imported draft as AI-made",
+          "default": true
+        },
+        "dedupe": {
+          "type": "boolean",
+          "description": "Skip drafts that already exist. Makes retries safe",
+          "default": true
+        },
+        "review": {
+          "type": "string",
+          "description": "Review to work on: URL, owner/repo#N, path:branch, :branch, '.', #ID or @last"
+        },
+        "repo": {
+          "type": "string",
+          "description": "Git repository for local targets (default: where the server runs)"
+        },
+        "dry_run": {
+          "type": "boolean",
+          "description": "On any write: print what would change and change nothing"
+        }
+      },
+      "required": [
+        "findings"
+      ],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "openWorldHint": false
+    }
+  },
+  {
+    "name": "comment_export",
+    "description": "Write the drafts as Markdown (grouped by file) or JSON",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "format": {
+          "type": "string",
+          "enum": [
+            "md",
+            "json"
+          ],
+          "default": "md",
+          "description": "md or json"
+        },
+        "review": {
+          "type": "string",
+          "description": "Review to work on: URL, owner/repo#N, path:branch, :branch, '.', #ID or @last"
+        },
+        "repo": {
+          "type": "string",
+          "description": "Git repository for local targets (default: where the server runs)"
+        }
+      },
+      "required": [],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "openWorldHint": false
+    }
+  },
+  {
+    "name": "submit_dry_run",
+    "description": "Preflight of sending the review: counts and warnings. Always a dry run, nothing is posted or changed; the user submits",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "verdict": {
+          "type": "string",
+          "enum": [
+            "comment",
+            "approve",
+            "request-changes"
+          ],
+          "default": "comment",
+          "description": "comment (needs a summary or a draft), approve, or request-changes (needs a summary)"
+        },
+        "summary": {
+          "type": "string",
+          "description": "The review summary"
+        },
+        "keep_drafts": {
+          "type": "boolean",
+          "description": "Do not delete the drafts after submitting"
+        },
+        "review": {
+          "type": "string",
+          "description": "Review to work on: URL, owner/repo#N, path:branch, :branch, '.', #ID or @last"
+        },
+        "repo": {
+          "type": "string",
+          "description": "Git repository for local targets (default: where the server runs)"
+        }
+      },
+      "required": [],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "openWorldHint": true
+    }
+  }
+]
