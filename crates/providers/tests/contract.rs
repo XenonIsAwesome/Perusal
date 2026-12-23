@@ -361,3 +361,24 @@ fn sub(v: Verdict) -> Submission { Submission { head_sha: "abc".into(), summary:
     let c = InlineComment { path: "a.rs".into(), start_line: 2, end_line: 4, body: "x".into(), start_old: 2, end_old: 3, old_side: false };
     gh(&s).submit(&ghref(), &Submission { head_sha: "abc".into(), summary: String::new(), verdict: Verdict::Comment, comments: vec![c], general: vec![] }).await.unwrap();
 }
+
+#[tokio::test] async fn github_single_comments_and_conversation_ids() {
+    let s = MockServer::start().await;
+    Mock::given(method("POST")).and(path("/repos/o/r/pulls/3/comments")).and(body_partial_json(json!({"commit_id":"abc","path":"a.rs","start_line":2,"line":4,"side":"RIGHT"})))
+        .respond_with(ResponseTemplate::new(201).set_body_json(json!({"id":1}))).expect(1).mount(&s).await;
+    Mock::given(method("POST")).and(path("/repos/o/r/issues/3/comments")).and(body_partial_json(json!({"body":"overall"})))
+        .respond_with(ResponseTemplate::new(201).set_body_json(json!({"id":2}))).expect(2).mount(&s).await;
+    Mock::given(method("PATCH")).and(path("/repos/o/r/issues/comments/9")).respond_with(ResponseTemplate::new(200).set_body_json(json!({}))).expect(1).mount(&s).await;
+    let g = gh(&s);
+    g.post_comment(&ghref(), "abc", &NewComment::Inline(sub(Verdict::Comment).comments[0].clone())).await.unwrap();
+    g.post_comment(&ghref(), "abc", &NewComment::General("overall".into())).await.unwrap();
+    g.reply(&ghref(), "i9", "overall").await.unwrap();
+    g.edit_comment(&ghref(), "i9", "i9", "new").await.unwrap();
+}
+#[tokio::test] async fn gitlab_single_comment_is_a_discussion_not_a_draft_note() {
+    let s = MockServer::start().await;
+    Mock::given(method("GET")).and(path("/projects/g%2Fp/merge_requests/4")).respond_with(ResponseTemplate::new(200).set_body_json(json!({"diff_refs":{"base_sha":"BASE","start_sha":"START","head_sha":"HEAD"}}))).mount(&s).await;
+    Mock::given(method("POST")).and(path("/projects/g%2Fp/merge_requests/4/discussions")).and(body_partial_json(json!({"body":"hm","position":{"base_sha":"BASE","head_sha":"abc","new_path":"a.rs"}})))
+        .respond_with(ResponseTemplate::new(201).set_body_json(json!({"id":"d"}))).expect(1).mount(&s).await;
+    gl(&s).post_comment(&glref(), "abc", &NewComment::Inline(sub(Verdict::Comment).comments[0].clone())).await.unwrap();
+}

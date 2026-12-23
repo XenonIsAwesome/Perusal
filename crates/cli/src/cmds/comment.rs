@@ -1,10 +1,11 @@
 //! `perusal-cli comment`: local draft comments. Add, list, show, edit, delete, import, export. Drafts live in the database the
-//! desktop app uses, so what is written here shows in the app and the other way round. Nothing here talks to a host
-//! (`publish` and `relocate` are registered but belong to a later ticket).
+//! desktop app uses, so what is written here shows in the app and the other way round. Only `publish` talks to a host
+//! (it and `relocate` live in `comment/publish.rs`).
 //!
 //! The rules (anchors, ranges, suggestion blocks, severity prefixes, the import format, "is this line in the diff") are in
 //! `perusal_session::drafts`; storage is `perusal_core::store::Store`. This file parses arguments, resolves the review and prints.
-use super::stub;
+mod publish;
+
 use crate::ctx::Ctx;
 use crate::error::{CliError, CliResult};
 use crate::meta::{ArgMeta, CommandMetaExt};
@@ -78,8 +79,8 @@ pub fn command() -> Command {
                 .arg(Arg::new("ai").long("ai").action(ArgAction::SetTrue).conflicts_with("all").help("Delete every AI draft instead of naming ids (asks first)"))
                 .arg(Arg::new("all").long("all").action(ArgAction::SetTrue).help("Delete every draft (asks first)")),
         )
-        .subcommand(stub::command("publish", "Post single drafts now, outside the review (not built yet)").posts_to_host().guide("comments"))
-        .subcommand(stub::command("relocate", "Give a draft that lost its place a new anchor (not built yet)").guide("comments"))
+        .subcommand(publish::publish_command())
+        .subcommand(publish::relocate_command())
         .subcommand(
             Command::new("import")
                 .about("Add many drafts at once from a JSON array (all or nothing)")
@@ -104,8 +105,8 @@ pub fn run(ctx: &mut Ctx, m: &ArgMatches) -> CliResult {
         Some(("delete", s)) => delete(ctx, s),
         Some(("import", s)) => import(ctx, s),
         Some(("export", s)) => export(ctx, s),
-        Some(("publish", _)) => Err(CliError::not_implemented("comment publish")),
-        Some(("relocate", _)) => Err(CliError::not_implemented("comment relocate")),
+        Some(("publish", s)) => publish::publish(ctx, s),
+        Some(("relocate", s)) => publish::relocate(ctx, s),
         _ => unreachable!("subcommand_required"),
     }
 }

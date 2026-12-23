@@ -113,7 +113,11 @@ pub struct Submission { pub head_sha: String, pub summary: String, pub verdict: 
     pub general: Vec<String> }
 
 #[derive(Debug, Clone, PartialEq)]
-pub struct Thread { pub id: String, pub path: Option<String>, pub line: Option<u32>, pub resolved: bool, pub comments: Vec<(String, String)>,
+pub struct Thread { pub id: String, pub path: Option<String>, pub line: Option<u32>, pub resolved: bool,
+    /// Set when the thread is anchored on the old (removed) side: the line number there.
+    pub old_line: Option<u32>,
+    /// Whether the host can resolve it at all (general conversation comments usually cannot).
+    pub resolvable: bool, pub comments: Vec<(String, String)>,
     /// Host ids of `comments`, same order (used to react to, edit or delete a single comment).
     pub comment_ids: Vec<String>,
     /// GitHub only: the GraphQL id needed to resolve/unresolve the thread (`None` when it could not be fetched).
@@ -124,6 +128,10 @@ impl Thread {
     /// The id to pass to `resolve` for this host, if resolving is possible.
     pub fn resolve_id(&self, kind: Kind) -> Option<&str> { match kind { Kind::GitLab => Some(self.id.as_str()), Kind::GitHub => self.node_id.as_deref() } }
 }
+
+/// One comment posted on its own, outside a review.
+#[derive(Debug, Clone, PartialEq)]
+pub enum NewComment { Inline(InlineComment), General(String) }
 
 #[derive(Debug)]
 pub enum Error { Unauthorized, RateLimited(Option<u64>), Offline(String), Unsupported(&'static str), Http(u16, String) }
@@ -225,6 +233,8 @@ pub trait Provider: Send + Sync {
     /// Sync a viewed mark to the host; hosts without support return `Unsupported` and the mark stays local.
     async fn set_viewed(&self, r: &MrRef, path: &str, viewed: bool) -> Result<()>;
     async fn list_open(&self, project: &str) -> Result<Vec<(u64, String)>>;
+    /// Posts one comment now, on its own. Never touches the user's other pending drafts on the host.
+    async fn post_comment(&self, _r: &MrRef, _head_sha: &str, _c: &NewComment) -> Result<()> { Err(Error::Unsupported("single comments")) }
     /// Thread actions go to the host immediately, outside the pending review.
     async fn reply(&self, _r: &MrRef, _thread: &str, _body: &str) -> Result<()> { Err(Error::Unsupported("reply")) }
     async fn resolve(&self, _r: &MrRef, _thread: &str, _resolved: bool) -> Result<()> { Err(Error::Unsupported("resolve")) }
@@ -242,6 +252,10 @@ pub trait Provider: Send + Sync {
     /// Open MR/PR number whose source branch is `branch`, for attaching a local-branch review.
     async fn find_for_branch(&self, project: &str, branch: &str) -> Result<Option<u64>>;
 }
+
+/// Items per page asked of list endpoints, and the most pages read.
+pub(crate) const PAGE: usize = 100;
+pub(crate) const MAX_PAGES: usize = 50;
 
 pub(crate) async fn check(resp: std::result::Result<reqwest::Response, reqwest::Error>) -> Result<reqwest::Response> {
     let resp = resp.map_err(|e| Error::Offline(e.without_url().to_string()))?;

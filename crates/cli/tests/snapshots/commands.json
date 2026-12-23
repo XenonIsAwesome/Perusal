@@ -1761,8 +1761,14 @@
           "comment",
           "publish"
         ],
-        "summary": "Post single drafts now, outside the review (not built yet)",
-        "args": [],
+        "summary": "Post drafts now as single comments, outside the review (posts at once)",
+        "args": [
+          {
+            "name": "ID",
+            "required": true,
+            "accepts_stdin": false
+          }
+        ],
         "options": [],
         "posts_to_host": true,
         "needs_yes_without_tty": true,
@@ -1782,9 +1788,31 @@
           "comment",
           "relocate"
         ],
-        "summary": "Give a draft that lost its place a new anchor (not built yet)",
-        "args": [],
-        "options": [],
+        "summary": "Give a draft a new anchor, e.g. after `review update` left it stale (local)",
+        "args": [
+          {
+            "name": "ID",
+            "required": true,
+            "accepts_stdin": false
+          }
+        ],
+        "options": [
+          {
+            "long": "--path",
+            "value": "PATH"
+          },
+          {
+            "long": "--line",
+            "value": "N"
+          },
+          {
+            "long": "--lines",
+            "value": "A-B"
+          },
+          {
+            "long": "--old"
+          }
+        ],
         "posts_to_host": false,
         "needs_yes_without_tty": false,
         "guide": "comments",
@@ -1852,18 +1880,303 @@
       },
       {
         "path": [
-          "thread"
+          "thread",
+          "list"
         ],
-        "summary": "Discussion threads on the host: list, reply, resolve, react",
+        "summary": "List the host's discussion threads",
         "args": [],
-        "options": [],
+        "options": [
+          {
+            "long": "--state",
+            "value": "STATE"
+          },
+          {
+            "long": "--unresolved"
+          },
+          {
+            "long": "--path",
+            "value": "GLOB"
+          },
+          {
+            "long": "--author",
+            "value": "USER"
+          },
+          {
+            "long": "--mine"
+          },
+          {
+            "long": "--general"
+          }
+        ],
         "posts_to_host": false,
         "needs_yes_without_tty": false,
-        "guide": null,
+        "guide": "threads",
         "exit_codes": [
           0,
           1,
           2
+        ]
+      },
+      {
+        "path": [
+          "thread",
+          "show"
+        ],
+        "summary": "One thread with every comment and the code it points at",
+        "args": [
+          {
+            "name": "ID",
+            "required": true,
+            "accepts_stdin": false
+          }
+        ],
+        "options": [],
+        "posts_to_host": false,
+        "needs_yes_without_tty": false,
+        "guide": "threads",
+        "exit_codes": [
+          0,
+          1,
+          2
+        ]
+      },
+      {
+        "path": [
+          "thread",
+          "reply"
+        ],
+        "summary": "Reply to a thread (posts at once)",
+        "args": [
+          {
+            "name": "ID",
+            "required": true,
+            "accepts_stdin": false
+          },
+          {
+            "name": "BODY",
+            "required": false,
+            "accepts_stdin": true
+          }
+        ],
+        "options": [
+          {
+            "long": "--body-file",
+            "value": "FILE"
+          },
+          {
+            "long": "--resolve"
+          }
+        ],
+        "posts_to_host": true,
+        "needs_yes_without_tty": true,
+        "guide": "threads",
+        "exit_codes": [
+          0,
+          1,
+          2,
+          4,
+          5,
+          6,
+          7
+        ]
+      },
+      {
+        "path": [
+          "thread",
+          "resolve"
+        ],
+        "summary": "Mark threads resolved (posts at once)",
+        "args": [
+          {
+            "name": "ID",
+            "required": true,
+            "accepts_stdin": false
+          }
+        ],
+        "options": [],
+        "posts_to_host": true,
+        "needs_yes_without_tty": true,
+        "guide": "threads",
+        "exit_codes": [
+          0,
+          1,
+          2,
+          4,
+          5,
+          6,
+          7
+        ]
+      },
+      {
+        "path": [
+          "thread",
+          "unresolve"
+        ],
+        "summary": "Reopen resolved threads (posts at once)",
+        "args": [
+          {
+            "name": "ID",
+            "required": true,
+            "accepts_stdin": false
+          }
+        ],
+        "options": [],
+        "posts_to_host": true,
+        "needs_yes_without_tty": true,
+        "guide": "threads",
+        "exit_codes": [
+          0,
+          1,
+          2,
+          4,
+          5,
+          6,
+          7
+        ]
+      },
+      {
+        "path": [
+          "thread",
+          "react"
+        ],
+        "summary": "React to a comment (posts at once)",
+        "args": [
+          {
+            "name": "ID",
+            "required": true,
+            "accepts_stdin": false
+          }
+        ],
+        "options": [
+          {
+            "long": "--comment",
+            "value": "CID"
+          },
+          {
+            "long": "--emoji",
+            "value": "NAME"
+          }
+        ],
+        "posts_to_host": true,
+        "needs_yes_without_tty": true,
+        "guide": "threads",
+        "exit_codes": [
+          0,
+          1,
+          2,
+          4,
+          5,
+          6,
+          7
+        ]
+      },
+      {
+        "path": [
+          "thread",
+          "unreact"
+        ],
+        "summary": "Remove your reaction (posts at once)",
+        "args": [
+          {
+            "name": "ID",
+            "required": true,
+            "accepts_stdin": false
+          }
+        ],
+        "options": [
+          {
+            "long": "--comment",
+            "value": "CID"
+          },
+          {
+            "long": "--emoji",
+            "value": "NAME"
+          }
+        ],
+        "posts_to_host": true,
+        "needs_yes_without_tty": true,
+        "guide": "threads",
+        "exit_codes": [
+          0,
+          1,
+          2,
+          4,
+          5,
+          6,
+          7
+        ]
+      },
+      {
+        "path": [
+          "thread",
+          "edit"
+        ],
+        "summary": "Edit one of your own comments (posts at once)",
+        "args": [
+          {
+            "name": "ID",
+            "required": true,
+            "accepts_stdin": false
+          },
+          {
+            "name": "BODY",
+            "required": false,
+            "accepts_stdin": true
+          }
+        ],
+        "options": [
+          {
+            "long": "--body-file",
+            "value": "FILE"
+          },
+          {
+            "long": "--comment",
+            "value": "CID"
+          }
+        ],
+        "posts_to_host": true,
+        "needs_yes_without_tty": true,
+        "guide": "threads",
+        "exit_codes": [
+          0,
+          1,
+          2,
+          4,
+          5,
+          6,
+          7
+        ]
+      },
+      {
+        "path": [
+          "thread",
+          "delete"
+        ],
+        "summary": "Delete one of your own comments (posts at once)",
+        "args": [
+          {
+            "name": "ID",
+            "required": true,
+            "accepts_stdin": false
+          }
+        ],
+        "options": [
+          {
+            "long": "--comment",
+            "value": "CID"
+          }
+        ],
+        "posts_to_host": true,
+        "needs_yes_without_tty": true,
+        "guide": "threads",
+        "exit_codes": [
+          0,
+          1,
+          2,
+          4,
+          5,
+          6,
+          7
         ]
       },
       {

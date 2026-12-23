@@ -217,3 +217,10 @@
 - CLI C2: `viewed mark --sync` writes the local mark first, then GitHub; a host failure is a `sync_failed` warning, never an undo. GitLab has no viewed state, so it only warns. `mr request-review` posts as the user: `--dry-run`, then a confirmation or `--yes`.
 - CLI C2: `mr` keeps the old `mr <URL> [--api] [--token]` form (hidden positional) next to the subcommands (`args_conflicts_with_subcommands`).
 - CLI C2: rustfmt applied only to the crates this ticket owns (`cargo fmt -p perusal-cli -p perusal-session`); `cargo fmt --all` rewrites about 60 files of the older crates, which would collide with the parallel tickets.
+- CLI D2: `thread *` and `comment publish` post as the user, outside the pending review; every one goes through one gate (`cmds::thread::gate`): `--dry-run` shows the text, target and account, otherwise a confirmation or `--yes`. A test fails when a new `posts_to_host` command is not listed with its confirmation test.
+- CLI D2: thread ids are the host's. GitHub conversation comments are listed with ids `i<number>` (the REST paths differ from review comments); resolving uses the GraphQL node id internally, and a GraphQL answer with `errors` is now a failure.
+- CLI D2: `comment publish` refuses stale drafts, lines outside the diff (the app folds them into the summary at submit, which a single comment has not got) and a request whose head moved (exit 6). It deletes each draft only after the host accepted it. All drafts are checked before the first post.
+- CLI D2: on GitLab a single comment is a new discussion, not a draft note plus bulk publish, which would also publish drafts the user left pending in the web UI.
+- CLI D2: `thread edit|delete` without `--comment` means your last comment in the thread; `react` without it means the first. Someone else's comment is refused (exit 2) before anything is sent.
+- CLI D2: `diff --with-comments` still shows only local drafts; interleaving host threads is a follow-up (it would add a network call to `diff`, and its comment records have numeric ids while thread ids are strings).
+- CLI D2: rustfmt applied only to `perusal-cli` and `perusal-session` (as in C2).
