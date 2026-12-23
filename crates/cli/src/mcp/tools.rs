@@ -59,9 +59,6 @@ pub enum Kind {
     Command,
     /// `comment import`, with the findings passed inline instead of as a file.
     Import,
-    /// Answered here from the session layer: the CLI command is not built yet.
-    FilterCheck,
-    PresetList,
 }
 
 #[derive(Debug)]
@@ -69,7 +66,7 @@ pub struct Spec {
     pub name: &'static str,
     pub group: Group,
     pub kind: Kind,
-    /// The command under `perusal-cli`; empty for the tools answered here.
+    /// The command under `perusal-cli`.
     pub path: &'static [&'static str],
     /// Argument ids of that command the tool offers.
     pub args: &'static [&'static str],
@@ -250,16 +247,15 @@ pub const TOOLS: &[Spec] = &[
     },
     Spec {
         name: "filter_check",
-        kind: Kind::FilterCheck,
+        path: &["filter", "check"],
+        args: &["expr", "sort"],
         globals: &[],
-        note: "Check a filter and sort expression before using it.",
         ..BASE
     },
     Spec {
         name: "preset_list",
-        kind: Kind::PresetList,
-        globals: &[],
-        note: "List the saved filter and sort presets, global and per project.",
+        path: &["preset", "list"],
+        args: &["project", "global"],
         ..BASE
     },
     Spec {
@@ -451,37 +447,21 @@ fn findings_schema() -> Value {
 pub fn describe(root: &Command, spec: &Spec) -> (String, Value) {
     let mut props = Map::new();
     let mut required: Vec<&str> = spec.required.to_vec();
-    let mut about = String::new();
-    match spec.kind {
-        Kind::FilterCheck => {
-            props.insert(
-                "filter".into(),
-                json!({"type": "string", "description": "Filter expression, e.g. '!viewed && additions > 50'"}),
-            );
-            props.insert(
-                "sort".into(),
-                json!({"type": "string", "description": "Sort tiers, e.g. 'changed desc, path asc'"}),
-            );
+    let cmd = command_at(root, spec.path).expect("every tool names a real command");
+    let about = match spec.about {
+        "" => cmd.get_about().map(|s| s.to_string()).unwrap_or_default(),
+        a => a.to_string(),
+    };
+    if spec.kind == Kind::Import {
+        props.insert("findings".into(), findings_schema());
+        required.push("findings");
+    }
+    for id in spec.args {
+        let a = arg(cmd, id).unwrap_or_else(|| panic!("{}: no argument {id}", spec.name));
+        if a.is_required_set() && !required.contains(id) {
+            required.push(id);
         }
-        Kind::PresetList => {}
-        Kind::Command | Kind::Import => {
-            let cmd = command_at(root, spec.path).expect("every tool names a real command");
-            about = match spec.about {
-                "" => cmd.get_about().map(|s| s.to_string()).unwrap_or_default(),
-                a => a.to_string(),
-            };
-            if spec.kind == Kind::Import {
-                props.insert("findings".into(), findings_schema());
-                required.push("findings");
-            }
-            for id in spec.args {
-                let a = arg(cmd, id).unwrap_or_else(|| panic!("{}: no argument {id}", spec.name));
-                if a.is_required_set() && !required.contains(id) {
-                    required.push(id);
-                }
-                props.insert((*id).to_string(), property(a));
-            }
-        }
+        props.insert((*id).to_string(), property(a));
     }
     for name in spec.globals {
         let a = arg(root, global_id(name)).expect("a global option");

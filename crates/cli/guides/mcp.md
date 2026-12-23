@@ -37,6 +37,7 @@ A normal review: `review_open`, `files_summary`, `files_list`, `diff`, `comment_
 Differences from the command line:
 
 * A review opened with `review_open` is the default for the later calls of that server session. `review` names another one.
+* `filter_check` takes one expression in `expr`; with `sort: true` it is checked as a sort.
 * Lists return 100 rows and `diff` and `cat` 500 lines unless `limit` or `max_lines` says otherwise; `page.next_offset` and the
   `truncated` warning say there is more.
 * `comment_add` and `comment_import` tag drafts as AI unless `ai` is false. `comment_import` takes the findings inline.

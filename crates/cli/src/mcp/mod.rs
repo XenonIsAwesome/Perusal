@@ -143,8 +143,6 @@ impl Server {
         let mut args = args;
         args.retain(|_, v| !v.is_null());
         Some(match spec.kind {
-            tools::Kind::FilterCheck => filter_check(&args),
-            tools::Kind::PresetList => preset_list(),
             tools::Kind::Command | tools::Kind::Import => {
                 if let Some(bad) = legacy_files(spec, &args) {
                     return Some(failure(&command, &bad));
@@ -271,58 +269,6 @@ fn failure(command: &str, e: &CliError) -> Value {
     let (mut o, out, _) = buffered(opts, command);
     o.fail(e);
     serde_json::from_str(out.text().trim()).unwrap_or(Value::Null)
-}
-
-/// The envelope of a tool answered here.
-fn success(command: &str, data: Value) -> Value {
-    let opts = Options {
-        format: Format::Json,
-        ..Options::default()
-    };
-    let (mut o, out, _) = buffered(opts, command);
-    o.doc(data, "");
-    if let Err(e) = o.finish() {
-        return failure(command, &e);
-    }
-    serde_json::from_str(out.text().trim()).unwrap_or(Value::Null)
-}
-
-fn filter_check(args: &Map<String, Value>) -> Value {
-    let text = |k: &str| args.get(k).and_then(Value::as_str).unwrap_or("");
-    let (filter, sort) = (text("filter"), text("sort"));
-    match perusal_session::select::validate(&[], filter, sort) {
-        Ok(()) => success(
-            "filter check",
-            json!({"valid": true, "filter": filter, "sort": sort}),
-        ),
-        Err(e) => failure(
-            "filter check",
-            &crate::opened::session_err(e).hint("perusal-cli guide filter"),
-        ),
-    }
-}
-
-fn preset_list() -> Value {
-    let presets = match perusal_session::try_load_presets() {
-        Ok(p) => p,
-        Err(e) => return failure("preset list", &crate::opened::session_err(e)),
-    };
-    let scopes = std::iter::once((None, &presets.global))
-        .chain(presets.projects.iter().map(|(k, s)| (Some(k), s)));
-    let mut rows = vec![];
-    for (project, scope) in scopes {
-        for (name, p) in &scope.presets {
-            rows.push(json!({
-                "name": name,
-                "scope": if project.is_some() { "project" } else { "global" },
-                "project": project,
-                "default": scope.default.as_deref() == Some(name.as_str()),
-                "filter": p.filter,
-                "sort": p.sort,
-            }));
-        }
-    }
-    success("preset list", Value::Array(rows))
 }
 
 #[derive(Clone)]

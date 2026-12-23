@@ -237,6 +237,5 @@
 - CLI C4: MCP SDK is `rmcp` (stdio and server features only). Reason: it is the Model Context Protocol organisation's own Rust SDK, maintained, Apache-2.0, and handles the protocol versions so we do not.
 - CLI C4: tool input schemas are read from the CLI's clap definitions (the CLI has no argument structs, so no `schemars`), filtered by a per-tool allowlist. Reason: one definition of each argument, and a new CLI flag (a posting one, say) is never offered to an agent by accident.
 - CLI C4: a tool call runs the same command function in process with `--json` rather than a second adapter over `perusal-session`. Reason: identical envelopes, error codes and behaviour; the command modules are themselves thin over the session layer. No subprocess.
-- CLI C4: `filter_check` and `preset_list` call `perusal-session` directly. Reason: the `filter` and `preset` commands are not built yet.
 - CLI C4: no tool posts, deletes all drafts at once, or writes a path the caller chose; `submit_dry_run` always passes `--dry-run`. `--allow-post` is accepted and adds nothing until the posting tools (E1).
 - CLI C4: rustfmt applied only to `perusal-cli` (as in C2).

@@ -984,20 +984,22 @@
   },
   {
     "name": "filter_check",
-    "description": "Check a filter and sort expression before using it.",
+    "description": "Parse a filter and say what is wrong and where (exit 2 when invalid)",
     "inputSchema": {
       "type": "object",
       "properties": {
-        "filter": {
+        "expr": {
           "type": "string",
-          "description": "Filter expression, e.g. '!viewed && additions > 50'"
+          "description": "The filter expression, quoted"
         },
         "sort": {
-          "type": "string",
-          "description": "Sort tiers, e.g. 'changed desc, path asc'"
+          "type": "boolean",
+          "description": "Treat EXPR as a sort (comma separated tiers)"
         }
       },
-      "required": [],
+      "required": [
+        "expr"
+      ],
       "additionalProperties": false
     },
     "annotations": {
@@ -1008,10 +1010,27 @@
   },
   {
     "name": "preset_list",
-    "description": "List the saved filter and sort presets, global and per project.",
+    "description": "List the presets of both scopes with the defaults marked",
     "inputSchema": {
       "type": "object",
-      "properties": {},
+      "properties": {
+        "project": {
+          "type": "boolean",
+          "description": "Only this project's presets"
+        },
+        "global": {
+          "type": "boolean",
+          "description": "Only the global presets"
+        },
+        "review": {
+          "type": "string",
+          "description": "Review to work on: URL, owner/repo#N, path:branch, :branch, '.', #ID or @last"
+        },
+        "repo": {
+          "type": "string",
+          "description": "Git repository for local targets (default: where the server runs)"
+        }
+      },
       "required": [],
       "additionalProperties": false
     },

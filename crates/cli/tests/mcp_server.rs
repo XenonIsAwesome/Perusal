@@ -282,7 +282,7 @@ fn errors_keep_the_cli_codes() {
         (&json!("invalid_input"), &json!(2))
     );
     assert!(e["message"].as_str().unwrap().contains("bogus"));
-    let e = c.err("filter_check", json!({"filter": "additions >"}));
+    let e = c.err("filter_check", json!({"expr": "additions >"}));
     assert_eq!(e["code"], "invalid_input");
     let e = c.err("comment_delete", json!({"ids": [42]}));
     assert_eq!(e["code"], "not_found");
@@ -311,10 +311,7 @@ fn errors_keep_the_cli_codes() {
 
     let presets = c.ok("preset_list", json!({}));
     assert!(presets["data"].is_array());
-    c.ok(
-        "filter_check",
-        json!({"filter": "!viewed", "sort": "path desc"}),
-    );
+    c.ok("filter_check", json!({"expr": "path desc", "sort": true}));
     c.ok("guide", json!({"subject": "mcp"}));
 
     let unknown = c.request("tools/call", json!({"name": "submit", "arguments": {}}));
