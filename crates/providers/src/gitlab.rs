@@ -63,14 +63,22 @@ impl Provider for GitLab {
             author_avatar: s("/author/avatar_url"), assignees: people(&v["assignees"], "username"), reviewers: people(&v["reviewers"], "username") })
     }
     async fn threads(&self, r: &MrRef) -> Result<Vec<Thread>> {
-        let v: Vec<Value> = check(self.req(reqwest::Method::GET, &format!("{}/discussions", Self::mr(r))).send().await).await?.json().await.map_err(|e| Error::Offline(e.to_string()))?;
+        let mut v: Vec<Value> = vec![];
+        for page in 1..=MAX_PAGES {
+            let p: Vec<Value> = check(self.req(reqwest::Method::GET, &format!("{}/discussions?per_page={PAGE}&page={page}", Self::mr(r))).send().await).await?.json().await.map_err(|e| Error::Offline(e.to_string()))?;
+            let full = p.len() >= PAGE;
+            v.extend(p);
+            if !full { break; }
+        }
         Ok(v.iter().filter_map(|d| {
             // system notes ("added 1 commit", "approved this merge request") are not conversation
             let notes: Vec<Value> = d["notes"].as_array().cloned().unwrap_or_default().into_iter().filter(|n| n["system"].as_bool() != Some(true)).collect();
             if notes.is_empty() { return None; }
             let first = notes.first().cloned().unwrap_or(Value::Null);
             Some(Thread { id: d["id"].as_str().unwrap_or("").into(), path: first.pointer("/position/new_path").and_then(|x| x.as_str()).map(String::from),
-                line: first.pointer("/position/new_line").and_then(|x| x.as_u64()).map(|l| l as u32), resolved: thread_resolved(&notes),
+                line: first.pointer("/position/new_line").and_then(|x| x.as_u64()).map(|l| l as u32),
+                old_line: first.pointer("/position/old_line").and_then(|x| x.as_u64()).map(|l| l as u32).filter(|_| first.pointer("/position/new_line").is_none_or(Value::is_null)),
+                resolvable: notes.iter().any(|n| n["resolvable"].as_bool() != Some(false)), resolved: thread_resolved(&notes),
                 comments: notes.iter().map(|n| (n["author"]["username"].as_str().unwrap_or("").into(), n["body"].as_str().unwrap_or("").into())).collect(),
                 avatars: notes.iter().map(|n| n["author"]["avatar_url"].as_str().unwrap_or("").into()).collect(),
                 comment_ids: notes.iter().map(|n| n["id"].to_string()).collect(), node_id: None })
@@ -129,6 +137,19 @@ impl Provider for GitLab {
     async fn list_open(&self, project: &str) -> Result<Vec<(u64, String)>> {
         let v: Vec<Value> = check(self.req(reqwest::Method::GET, &format!("/projects/{}/merge_requests?state=opened", utf8_percent_encode(project, NON_ALPHANUMERIC))).send().await).await?.json().await.map_err(|e| Error::Offline(e.to_string()))?;
         Ok(v.iter().map(|p| (p["iid"].as_u64().unwrap_or(0), p["title"].as_str().unwrap_or("").to_string())).collect())
+    }
+    /// A new discussion, published at once (draft notes would also publish the drafts the user left in the web page).
+    async fn post_comment(&self, r: &MrRef, head_sha: &str, c: &NewComment) -> Result<()> {
+        let body = match c {
+            NewComment::General(b) => json!({"body": b}),
+            NewComment::Inline(c) => {
+                let mr: Value = check(self.req(reqwest::Method::GET, &Self::mr(r)).send().await).await?.json().await.map_err(|e| Error::Offline(e.to_string()))?;
+                let refs = |k: &str| mr.pointer(&format!("/diff_refs/{k}")).and_then(|x| x.as_str()).map(String::from);
+                let note = gitlab_position(c, &refs("base_sha"), head_sha, &refs("start_sha"));
+                json!({"body": note["note"], "position": note["position"]})
+            }
+        };
+        check(self.req(reqwest::Method::POST, &format!("{}/discussions", Self::mr(r))).json(&body).send().await).await.map(|_| ())
     }
     async fn reply(&self, r: &MrRef, thread: &str, body: &str) -> Result<()> {
         check(self.req(reqwest::Method::POST, &format!("{}/discussions/{thread}/notes", Self::mr(r))).json(&json!({"body": body})).send().await).await.map(|_| ())

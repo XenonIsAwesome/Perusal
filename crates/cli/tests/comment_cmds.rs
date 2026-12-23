@@ -756,19 +756,6 @@ fn the_old_draft_and_export_commands_still_work_through_the_new_code() {
 }
 
 #[test]
-fn publish_and_relocate_are_registered_but_not_built() {
-    let e = env();
-    for sub in ["publish", "relocate"] {
-        let (code, v) = e.json(&["comment", sub, "1"]);
-        assert_eq!(
-            (code, v["error"]["code"].as_str()),
-            (1, Some("not_implemented")),
-            "{sub}"
-        );
-    }
-}
-
-#[test]
 fn a_saved_review_is_reachable_by_number_and_a_remote_one_must_be_opened_first() {
     let e = env();
     e.ok(&["comment", "add", "--path", "a.txt", "--line", "10", "x"]);

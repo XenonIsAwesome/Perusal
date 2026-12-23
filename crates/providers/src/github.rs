@@ -14,6 +14,21 @@ impl GitHub {
 }
 
 impl GitHub {
+    /// Every item of a list endpoint (`path` without paging parameters).
+    async fn pages(&self, path: &str) -> Result<Vec<Value>> {
+        let mut out = vec![];
+        for page in 1..=MAX_PAGES {
+            let v: Vec<Value> = check(self.req(reqwest::Method::GET, &format!("{path}?per_page={PAGE}&page={page}")).send().await).await?.json().await.map_err(|e| Error::Offline(e.to_string()))?;
+            let full = v.len() >= PAGE;
+            out.extend(v);
+            if !full { break; }
+        }
+        Ok(out)
+    }
+    /// The REST path of one comment. Ids of conversation (issue) comments carry an `i` prefix, review comments are bare numbers.
+    fn comment_path(r: &MrRef, comment: &str) -> String {
+        match comment.strip_prefix('i') { Some(id) => format!("/repos/{}/issues/comments/{id}", r.project), None => format!("/repos/{}/pulls/comments/{comment}", r.project) }
+    }
     /// Every pull request in the repositories you can push to (the ones you can review with effect), newest activity first.
     /// Capped at the 40 most recently pushed repositories with 30 pull requests each; repositories are queried concurrently
     /// and one failing repository is skipped.
@@ -110,22 +125,21 @@ impl Provider for GitHub {
             author_avatar: s("/user/avatar_url"), assignees: people(&v["assignees"], "login"), reviewers: people(&v["requested_reviewers"], "login") })
     }
     async fn threads(&self, r: &MrRef) -> Result<Vec<Thread>> {
-        let v: Vec<Value> = check(self.req(reqwest::Method::GET, &format!("/repos/{}/pulls/{}/comments", r.project, r.number)).send().await).await?.json().await.map_err(|e| Error::Offline(e.to_string()))?;
+        let v = self.pages(&format!("/repos/{}/pulls/{}/comments", r.project, r.number)).await?;
         let mut out: Vec<Thread> = Vec::new();
         for c in v {
             let root = c["in_reply_to_id"].as_u64().map(|x| x.to_string()).unwrap_or(c["id"].to_string());
             let who = c["user"]["login"].as_str().unwrap_or("").to_string(); let body = c["body"].as_str().unwrap_or("").to_string(); let av = c["user"]["avatar_url"].as_str().unwrap_or("").to_string();
             let cid = c["id"].to_string();
             if let Some(t) = out.iter_mut().find(|t| t.id == root) { t.comments.push((who, body)); t.avatars.push(av); t.comment_ids.push(cid); }
-            else { out.push(Thread { id: root, path: c["path"].as_str().map(String::from), line: c["line"].as_u64().map(|l| l as u32), resolved: false, comments: vec![(who, body)], avatars: vec![av], comment_ids: vec![cid], node_id: None }); }
+            else { let line = c["line"].as_u64().map(|l| l as u32);
+                out.push(Thread { id: root, path: c["path"].as_str().map(String::from), line, old_line: line.filter(|_| c["side"] == "LEFT"), resolvable: true, resolved: false, comments: vec![(who, body)], avatars: vec![av], comment_ids: vec![cid], node_id: None }); }
         }
         // the REST API does not say which review threads are resolved nor gives their GraphQL ids; ask GraphQL (best effort)
         for (root, (node, done)) in self.graphql_threads(r).await { if let Some(t) = out.iter_mut().find(|t| t.id == root) { t.node_id = node; t.resolved = done; } }
         // general conversation on the pull request (issue comments); optional, so a failure here keeps the inline threads
-        if let Ok(resp) = check(self.req(reqwest::Method::GET, &format!("/repos/{}/issues/{}/comments?per_page=100", r.project, r.number)).send().await).await {
-            if let Ok(list) = resp.json::<Vec<Value>>().await {
-                for c in list { out.push(Thread { id: format!("i{}", c["id"]), path: None, line: None, resolved: false, comments: vec![(c["user"]["login"].as_str().unwrap_or("").to_string(), c["body"].as_str().unwrap_or("").to_string())], avatars: vec![c["user"]["avatar_url"].as_str().unwrap_or("").to_string()], comment_ids: vec![], node_id: None }); }
-            }
+        if let Ok(list) = self.pages(&format!("/repos/{}/issues/{}/comments", r.project, r.number)).await {
+                for c in list { out.push(Thread { id: format!("i{}", c["id"]), path: None, line: None, old_line: None, resolvable: false, resolved: false, comments: vec![(c["user"]["login"].as_str().unwrap_or("").to_string(), c["body"].as_str().unwrap_or("").to_string())], avatars: vec![c["user"]["avatar_url"].as_str().unwrap_or("").to_string()], comment_ids: vec![format!("i{}", c["id"])], node_id: None }); }
         }
         Ok(out)
     }
@@ -176,7 +190,21 @@ impl Provider for GitHub {
         let v: Vec<Value> = check(self.req(reqwest::Method::GET, &format!("/repos/{project}/pulls?state=open")).send().await).await?.json().await.map_err(|e| Error::Offline(e.to_string()))?;
         Ok(v.iter().map(|p| (p["number"].as_u64().unwrap_or(0), p["title"].as_str().unwrap_or("").to_string())).collect())
     }
+    async fn post_comment(&self, r: &MrRef, head_sha: &str, c: &NewComment) -> Result<()> {
+        let (path, body) = match c {
+            NewComment::General(b) => (format!("/repos/{}/issues/{}/comments", r.project, r.number), json!({"body": b})),
+            NewComment::Inline(c) => {
+                let side = if c.old_side { "LEFT" } else { "RIGHT" };
+                let mut v = json!({"commit_id": head_sha, "path": c.path, "line": c.end_line, "side": side, "body": c.body});
+                if c.start_line != c.end_line { v["start_line"] = json!(c.start_line); v["start_side"] = json!(side); }
+                (format!("/repos/{}/pulls/{}/comments", r.project, r.number), v)
+            }
+        };
+        check(self.req(reqwest::Method::POST, &path).json(&body).send().await).await.map(|_| ())
+    }
     async fn reply(&self, r: &MrRef, thread: &str, body: &str) -> Result<()> {
+        // the conversation tab has no nesting: a reply to it is a new conversation comment
+        if thread.starts_with('i') { return self.post_comment(r, "", &NewComment::General(body.into())).await; }
         check(self.req(reqwest::Method::POST, &format!("/repos/{}/pulls/{}/comments/{thread}/replies", r.project, r.number)).json(&json!({"body": body})).send().await).await.map(|_| ())
     }
     async fn resolve(&self, _r: &MrRef, thread: &str, resolved: bool) -> Result<()> {
@@ -184,18 +212,20 @@ impl Provider for GitHub {
         let gql = if self.api.ends_with("/api/v3") { self.api.replace("/api/v3", "/api/graphql") } else { format!("{}/graphql", self.api) };
         let m = if resolved { "resolveReviewThread" } else { "unresolveReviewThread" };
         let q = json!({"query": format!("mutation($t:ID!){{{m}(input:{{threadId:$t}}){{thread{{id}}}}}}"), "variables": {"t": thread}});
-        check(self.http.post(&gql).bearer_auth(&self.token).json(&q).send().await).await.map(|_| ())
+        let v: Value = check(self.http.post(&gql).bearer_auth(&self.token).json(&q).send().await).await?.json().await.map_err(|e| Error::Offline(e.to_string()))?;
+        // GraphQL reports failures inside a 200 answer
+        match v.pointer("/errors/0/message").and_then(|x| x.as_str()) { Some(m) => Err(Error::Http(200, m.chars().take(300).collect())), None => Ok(()) }
     }
     async fn react(&self, r: &MrRef, _thread: &str, comment: &str, emoji: &str) -> Result<()> {
-        check(self.req(reqwest::Method::POST, &format!("/repos/{}/pulls/comments/{comment}/reactions", r.project)).json(&json!({"content": emoji})).send().await).await.map(|_| ())
+        check(self.req(reqwest::Method::POST, &format!("{}/reactions", Self::comment_path(r, comment))).json(&json!({"content": emoji})).send().await).await.map(|_| ())
     }
     async fn my_reactions(&self, r: &MrRef, comments: &[String], emoji: &str) -> Result<Vec<String>> {
         let me = self.current_user().await?;
         let mut set = tokio::task::JoinSet::new();
         for c in comments.iter().take(100) {
-            let (g, project, c, emoji, me) = (GitHub { http: self.http.clone(), api: self.api.clone(), token: self.token.clone() }, r.project.clone(), c.clone(), emoji.to_string(), me.clone());
+            let (g, url, c, emoji, me) = (GitHub { http: self.http.clone(), api: self.api.clone(), token: self.token.clone() }, format!("{}/reactions?per_page=100", Self::comment_path(r, c)), c.clone(), emoji.to_string(), me.clone());
             set.spawn(async move {
-                let list: Vec<Value> = check(g.req(reqwest::Method::GET, &format!("/repos/{project}/pulls/comments/{c}/reactions?per_page=100")).send().await).await?.json().await.map_err(|e| Error::Offline(e.to_string()))?;
+                let list: Vec<Value> = check(g.req(reqwest::Method::GET, &url).send().await).await?.json().await.map_err(|e| Error::Offline(e.to_string()))?;
                 Ok::<_, Error>(list.iter().any(|x| x["content"].as_str() == Some(emoji.as_str()) && x.pointer("/user/login").and_then(|l| l.as_str()) == Some(me.as_str())).then_some(c))
             });
         }
@@ -205,16 +235,16 @@ impl Provider for GitHub {
     }
     async fn unreact(&self, r: &MrRef, _thread: &str, comment: &str, emoji: &str) -> Result<()> {
         let me = self.current_user().await?;
-        let list: Vec<Value> = check(self.req(reqwest::Method::GET, &format!("/repos/{}/pulls/comments/{comment}/reactions?per_page=100", r.project)).send().await).await?.json().await.map_err(|e| Error::Offline(e.to_string()))?;
+        let list: Vec<Value> = check(self.req(reqwest::Method::GET, &format!("{}/reactions?per_page=100", Self::comment_path(r, comment))).send().await).await?.json().await.map_err(|e| Error::Offline(e.to_string()))?;
         let mine = list.iter().find(|x| x["content"].as_str() == Some(emoji) && x.pointer("/user/login").and_then(|l| l.as_str()) == Some(me.as_str())).and_then(|x| x["id"].as_u64());
         let Some(id) = mine else { return Err(Error::Http(404, "you have not reacted with that".into())) };
-        check(self.req(reqwest::Method::DELETE, &format!("/repos/{}/pulls/comments/{comment}/reactions/{id}", r.project)).send().await).await.map(|_| ())
+        check(self.req(reqwest::Method::DELETE, &format!("{}/reactions/{id}", Self::comment_path(r, comment))).send().await).await.map(|_| ())
     }
     async fn edit_comment(&self, r: &MrRef, _thread: &str, comment: &str, body: &str) -> Result<()> {
-        check(self.req(reqwest::Method::PATCH, &format!("/repos/{}/pulls/comments/{comment}", r.project)).json(&json!({"body": body})).send().await).await.map(|_| ())
+        check(self.req(reqwest::Method::PATCH, &Self::comment_path(r, comment)).json(&json!({"body": body})).send().await).await.map(|_| ())
     }
     async fn delete_comment(&self, r: &MrRef, _thread: &str, comment: &str) -> Result<()> {
-        check(self.req(reqwest::Method::DELETE, &format!("/repos/{}/pulls/comments/{comment}", r.project)).send().await).await.map(|_| ())
+        check(self.req(reqwest::Method::DELETE, &Self::comment_path(r, comment)).send().await).await.map(|_| ())
     }
     async fn find_for_branch(&self, project: &str, branch: &str) -> Result<Option<u64>> {
         let owner = project.split('/').next().unwrap_or("");

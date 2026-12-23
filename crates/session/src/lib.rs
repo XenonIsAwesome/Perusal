@@ -22,6 +22,7 @@ pub mod select;
 pub mod submit;
 pub mod summary;
 mod system;
+pub mod threads;
 
 pub use drafts::{
     glob_match, parse_import, parse_lines, with_suggestion, DiffIndex, ImportError, Placement,

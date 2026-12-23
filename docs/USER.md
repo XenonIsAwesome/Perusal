@@ -210,3 +210,7 @@ Push a tag like `v1.2.3` to build and publish: `.deb`, `.rpm`, AppImage, Flatpak
 ### Reviewing a pull or merge request from the command line
 
 `perusal-cli review open <URL>` opens a request (once, with network and a signed-in host); `files`, `batch`, `viewed`, `diff` and the rest then work on it offline, and the desktop app shows the same review. The review stays pinned to the head it was opened at: `review check` says whether the host has new commits, was force-pushed, merged or closed, and `review update` moves the pin (drafts follow their lines, viewed marks stay on files that did not change; `--dry-run` shows what would happen first). `mr list` lists what waits for you, `mr show`, `mr find`, `mr url` and `mr open` look at one request, and `mr request-review` asks people to review it. See `perusal-cli guide reviews`.
+
+### Discussion on the host from the command line
+
+`thread list` and `thread show <ID>` (with the code around the line) read the conversation on the request. `thread reply`, `resolve`, `unresolve`, `react`, `unreact`, `edit` and `delete` answer it, and `comment publish <ID>` posts one local draft as a single comment. All of these are public at once, not part of the pending review: they ask on a terminal, need `--yes` without one (exit status 7), and `--dry-run` shows what would be posted and as whom. You can edit and delete only your own comments. `comment relocate <ID> --lines A-B` gives a draft that lost its place a new one. See `perusal-cli guide threads`.

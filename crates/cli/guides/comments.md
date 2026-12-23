@@ -45,7 +45,8 @@ Use --dry-run to validate a file and see how many drafts it would add.
     comment delete --ai --yes                              # remove every AI draft
 
 --stale lists drafts whose lines no longer exist (after `review update`).
-Give one a new place with `comment relocate 7 --lines 15-17`.
+Give one a new place with `comment relocate 7 --lines 15-17` (--path for another file, --old for base-side lines).
+The new lines must be part of the diff.
 Deleting by number never asks. `--ai` and `--all` ask first: without a terminal they exit 7 unless you add --yes.
 
 ## Hand over
@@ -55,7 +56,10 @@ Deleting by number never asks. `--ai` and `--all` ask first: without a terminal 
 
 ## Leaving the machine
 
-Nothing above posts. `submit` (guide submit) sends the whole review. `comment publish 7` posts one draft now.
+Nothing above posts. `submit` (guide submit) sends the whole review.
+`comment publish 7` posts that draft now as a single comment and removes the draft. It is public at once: it asks first,
+exits 7 without a terminal unless you add --yes, and --dry-run shows what it would post and as whom.
+It refuses stale drafts, lines outside the diff, and a request whose head has moved (run `review update`).
 
 ## Do and don't
 

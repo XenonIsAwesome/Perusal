@@ -162,6 +162,11 @@ impl Store {
         Ok(self.drafts(review)?.into_iter().find(|d| d.file.as_deref() == file && d.start_line == lines.map(|l| l.0) && d.end_line == lines.map(|l| l.1) && d.body == body && (d.old_side == old_side || file.is_none())).map(|d| d.id))
     }
     /// Marks a draft as having lost (or regained) its place.
+    /// Gives a draft of `review` a new anchor and clears its stale flag; false when there is no such draft.
+    pub fn relocate_draft(&self, review: i64, id: i64, file: &str, lines: (u32, u32), old_side: bool) -> Result<bool> {
+        let n = self.conn.execute("UPDATE drafts SET file=?3,start_line=?4,end_line=?5,old_side=?6,stale=0 WHERE id=?1 AND review=?2", params![id, review, file, lines.0, lines.1, old_side])?;
+        if n > 0 { self.log(review, &format!("draft~ {id}"))?; } Ok(n > 0)
+    }
     pub fn set_draft_stale(&self, id: i64, stale: bool) -> Result<()> { self.conn.execute("UPDATE drafts SET stale=?2 WHERE id=?1", params![id, stale])?; Ok(()) }
     /// Markdown export of the drafts, grouped by file.
     pub fn export_markdown(&self, review: i64) -> Result<String> {
@@ -254,6 +259,15 @@ mod tests {
         s.add_draft(r, None, None, "more", false).unwrap(); assert!(s.unfinished(r).unwrap()); // new work reopens it
         s.set_state(r, "submitted").unwrap(); s.set_viewed(r, "a", false).unwrap(); assert!(!s.unfinished(r).unwrap()); // un-viewing keeps a submitted review closed
         s.discard(r).unwrap(); assert!(s.ui(r).unwrap().is_none());
+    }
+    #[test] fn relocating_a_draft_clears_stale() {
+        let s = Store::memory().unwrap();
+        let r = s.open_review("k", "T", "h", 3).unwrap();
+        let d = s.add_draft(r, Some("a"), Some((2, 2)), "x", false).unwrap();
+        assert!(s.relocate_draft(r, d, "b", (5, 7), true).unwrap());
+        let got = &s.drafts(r).unwrap()[0];
+        assert_eq!((got.file.as_deref(), got.start_line, got.end_line, got.old_side, got.stale), (Some("b"), Some(5), Some(7), true, false));
+        assert!(!s.relocate_draft(r + 1, d, "b", (5, 7), false).unwrap()); // another review's draft
     }
     #[test] fn remembers_position() {
         let s = Store::memory().unwrap();
