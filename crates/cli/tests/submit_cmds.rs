@@ -362,7 +362,7 @@ fn the_summary_comes_from_an_argument_stdin_or_a_file() {
 }
 
 #[test]
-fn a_remote_request_is_not_built_yet_and_says_so() {
+fn a_remote_request_must_be_opened_before_it_can_be_submitted() {
     let e = env();
     let (code, v) = e.json(&[
         "-r",
@@ -370,10 +370,10 @@ fn a_remote_request_is_not_built_yet_and_says_so() {
         "submit",
         "--verdict",
         "approve",
+        "--yes",
     ]);
-    assert_eq!(code, 1, "{v}");
-    assert_eq!(v["error"]["code"], "not_implemented");
-    assert!(v["error"]["message"].as_str().unwrap().contains("remote"));
+    assert_eq!(code, 3, "{v}");
+    assert_eq!(v["error"]["code"], "not_found");
     // it did not even create a review
     let s = Store::open(&e.db.display().to_string()).unwrap();
     assert!(s.recent_rows().unwrap().is_empty());

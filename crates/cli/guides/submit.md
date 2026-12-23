@@ -1,21 +1,13 @@
 # guide: submit
 
-`submit` finishes a review. On a remote pull or merge request it will be one atomic post: GitHub in a single
-review call, GitLab as draft notes followed by a bulk publish (the drafts are removed again if that fails, so
-nothing is half posted). That is coming with remote support: today `submit` on a remote request exits 1 with
-`not_implemented` and changes nothing.
-
-A local branch review works now. `submit` writes the Markdown export (to stdout, or to --out FILE) and marks
-the review `submitted`. It is the same text the desktop app writes for "Finish review" on a local review.
-Nothing leaves the machine, so it asks for no confirmation and `--yes` has no effect on it.
+`submit` finishes a review. A local branch writes the Markdown export; a pull or merge request is posted to
+its host as you. Look before you post: `--dry-run` runs the preflight and changes nothing.
 
     perusal-cli submit --verdict comment --summary 'Two fixes needed in engine.rs.' --dry-run --json
-    perusal-cli submit --verdict comment --summary-file summary.md --out review.md
+    perusal-cli submit --verdict comment --summary-file summary.md --yes
     perusal-cli submit --verdict approve --summary 'LGTM.' --keep-drafts
 
---summary TEXT is the review summary (`-` reads stdin), or give --summary-file FILE. On a local review the
-Markdown holds the drafts only, exactly like the desktop export, so the summary is checked and echoed in the
-JSON (`data.summary`) but is not written into the file.
+--summary TEXT is the review summary (`-` reads stdin), or give --summary-file FILE.
 
 ## Verdicts
 
@@ -25,54 +17,88 @@ JSON (`data.summary`) but is not written into the file.
     request-changes  GitHub only      needs a summary
 ```
 
-The default is `comment`. A verdict that breaks its rule exits 2 (`invalid_input`) before anything is written,
-for `--dry-run` too. GitHub refuses approve and request-changes on your own pull request: use comment.
-The GitLab approval call and the GitHub rule belong to the remote path (coming with remote support); a local
-review accepts all three verdicts.
+The default is `comment`. A verdict that breaks its rule exits 2 (`invalid_input`) before anything is written
+or sent, for `--dry-run` too; so does request-changes on GitLab. GitHub refuses approve and request-changes
+on your own pull request (exit 6, `host_refused`): use comment. A local review accepts all three verdicts.
+
+## Remote: what is posted
+
+The pull or merge request must have been opened first (`review open <URL>`).
+
+```text no-parse
+    GitHub   one review call with the summary, the verdict and every inline comment. A comment without a
+             file is its own conversation comment, posted right after the review.
+    GitLab   draft notes (inline, summary, general), then one bulk publish. If a note or the publish
+             fails, the notes already created are removed again, so nothing is half posted.
+```
+
+A comment on a line outside the diff, on a whole file, or whose lines changed since you wrote it (stale)
+cannot go inline: it is added to the summary as `**file:line**: text`.
 
 ## Preflight (always runs; --dry-run stops after it)
 
 ```text no-parse
-    head_current   the pinned head is still the host's head. Otherwise exit 6: run `review update`.
-                   A local branch review follows its branch, so this is reported as n/a.
-    drafts         how many go inline, how many are general, how many are folded into the summary
-                   because their line is not part of the diff.
+    head_current   the pinned head is still the host's head. Otherwise exit 6 (`head_moved`): run
+                   `review update`. A local branch review follows its branch: n/a.
+    token          a token for the host with write access, else exit 4 (`auth login HOST`). Remote only.
+    own_pr         whether the request is yours (see the GitHub rule above). Remote only.
+    drafts         how many go inline, how many are general, how many are folded into the summary.
     progress       warns "N of M files viewed" when files are not viewed. Never blocks.
 ```
 
-`--dry-run --json` returns the counts without changing anything:
+`--dry-run --json` returns the counts, the target (`data.to`, `data.target`) and who it would be posted as
+(`data.as`), without changing anything:
 
     perusal-cli submit --verdict request-changes --summary 'Please fix the deadlock.' --dry-run --json
 
 `data.preflight.drafts` has `total`, `inline`, `general`, `folded` and `ai`; `data.payload` repeats the counts
 that would be sent; `data.preflight.progress` has `viewed` and `files`. `warnings` lists `outside_diff` when
-some comments sit outside the diff and `progress` when files are unviewed. A comment on a line outside the
-diff is kept: a host would fold it into the summary, the local export keeps it in place under its file and line.
+some comments are folded and `progress` when files are unviewed.
+
+## Confirmation
+
+A remote post asks `This posts to <host/project !n> as <user>. Continue? [y/N]` on a terminal. Without a
+terminal it exits 7 (`needs_confirmation`) unless `--yes` (or PERUSAL_YES=1) is given. A local export never
+leaves the machine, so it asks nothing and `--yes` has no effect on it.
+
+## Local branch reviews
+
+    perusal-cli submit --verdict comment --summary-file summary.md --out review.md
+
+The export goes to stdout, or to --out FILE (local reviews only). It is the same text the desktop app writes
+for "Finish review" on a local review: the drafts only, so the summary is checked and echoed in the JSON
+(`data.summary`) but not written into the file.
 
 ## After submitting
 
-The drafts are deleted (--keep-drafts keeps them) and the review becomes `submitted`. The export is written
-first: if it cannot be written (a bad --out path, a full disk) the drafts and the review state are untouched.
-New work reopens the review: a new draft or a new viewed mark makes it `open` again, and the next `submit`
-exports whatever drafts exist then.
+The drafts that were posted or exported are deleted (--keep-drafts keeps them) and the review becomes
+`submitted`. A local export is written first: if it cannot be written, nothing changes. A post the host
+refuses changes nothing. New work reopens the review: a new draft or a new viewed mark makes it `open` again.
+
+If the connection drops during a post, look at the request (`thread list`) before you submit again.
 
 Leaving a review alone is the same as "Keep for later" in the desktop quit prompt: nothing is lost, the
-drafts stay, and `review list --unfinished` still shows it. `--dry-run`, a refused verdict and a failed write
-all leave it that way. To throw a review away instead, use `review discard`.
+drafts stay, and `review list --unfinished` still shows it. To throw a review away instead, use
+`review discard`.
 
     perusal-cli review list --unfinished
 
-## GitLab approval refused (coming with remote support)
+## When only part was posted
 
-GitLab publishes the comments before the approval call. If it then refuses the approval, the error
-(code approval_refused, exit 6) will say the comments are already posted. Do not submit again: it would post
-them twice. Delete your local drafts instead.
+GitLab publishes the comments before the approval call. If it then refuses the approval, the error is
+`approval_refused` (exit 6): **the comments are already posted. Do not submit again**, it would post them
+twice. The posted drafts are deleted and the review is marked submitted. If you used --keep-drafts, delete
+them now (`comment delete --all`).
+
+On GitHub, a general comment that fails after the review was accepted gives `host_refused` (exit 6) with
+the same rule: do not submit again. The posted drafts are deleted; post the remaining ones with
+`comment publish`.
 
 ## Agents
 
-Run with --dry-run --json, show the result to the user, and run it for real only when they say so. Do not
-add --yes on your own: a remote post needs it without a terminal, and only the user decides that. Never
-choose approve on your own; the verdict is the user's call. Stop at the dry run when unsure.
+Run with --dry-run --json, show the result to the user, and run it for real only when they say so, then with
+--yes. Do not add --yes on your own: only the user decides to post. Never choose approve on your own; the
+verdict is the user's call. After `approval_refused`, do not retry. Stop at the dry run when unsure.
 
 ## Next
 

@@ -41,6 +41,8 @@ pub fn confirm_with(
 fn prompt_subject(prompt: &str) -> String {
     let mut c = prompt.chars();
     match c.next() {
+        // a prompt that is already a sentence ("This posts to ...") needs no "would"
+        Some(_) if prompt.starts_with("This ") => format!("t{}", &prompt[1..]),
         Some(f) => format!("this would {}{}", f.to_ascii_lowercase(), c.as_str()),
         None => "this needs confirmation".into(),
     }
@@ -90,6 +92,23 @@ mod tests {
         assert!(asked.is_empty(), "must not prompt without a terminal");
         assert!(
             e.message.contains("this would post this review") && e.hint.unwrap().contains("--yes")
+        );
+    }
+
+    #[test]
+    fn a_sentence_prompt_reads_well_without_a_terminal() {
+        let e = confirm_with(
+            "This posts to h/o/r #1 as me. Continue",
+            false,
+            false,
+            &mut "".as_bytes(),
+            &mut Vec::new(),
+        )
+        .unwrap_err();
+        assert!(
+            e.message.starts_with("this posts to h/o/r #1"),
+            "{}",
+            e.message
         );
     }
 }

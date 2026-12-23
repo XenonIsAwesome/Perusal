@@ -150,6 +150,9 @@ impl std::error::Error for Error {}
 /// Prefix of the error body when GitLab refused the approval itself, after the review's comments were already published.
 pub(crate) const APPROVAL_STEP: &str = "approval step: ";
 
+/// Whether a failed `submit` failed at GitLab's approval call, after the review's comments were already published.
+pub fn is_approval_step(e: &Error) -> bool { matches!(e, Error::Http(_, b) if b.starts_with(APPROVAL_STEP)) }
+
 /// The host's reasons as separate lowercase strings: GitHub's `message` and each `errors` entry, GitLab's `message` / `error`; the raw text otherwise.
 fn host_reasons(body: &str) -> Vec<String> {
     let Ok(v) = serde_json::from_str::<serde_json::Value>(body) else { return vec![body.trim().to_lowercase()] };
