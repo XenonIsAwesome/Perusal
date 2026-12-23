@@ -574,7 +574,8 @@ pub fn argv(
 ) -> Result<Vec<String>, Refusal> {
     let cmd = command_at(root, spec.path).expect("every tool names a real command");
     let mut options: Vec<String> = vec![];
-    let mut positional: Vec<String> = vec![];
+    // by clap index: the allowlist's order is not the command line's (`search` takes QUERY before PATH)
+    let mut positional: Vec<(usize, String)> = vec![];
     let names = spec.globals.iter().chain(spec.args);
     for name in names {
         let default = spec.defaults.iter().find(|d| d.0 == *name).map(|d| d.1);
@@ -607,7 +608,8 @@ pub fn argv(
                 ));
             }
         } else if a.is_positional() {
-            positional.extend(values);
+            let at = a.get_index().expect("a built positional has an index");
+            positional.extend(values.into_iter().map(|v| (at, v)));
         } else {
             let long = a.get_long().expect("an option has a long name");
             if a.get_value_delimiter().is_some() {
@@ -621,11 +623,12 @@ pub fn argv(
     out.extend(spec.fixed.iter().map(|s| s.to_string()));
     out.extend(options);
     if let Some(f) = file {
-        positional.push(f.display().to_string());
+        positional.push((usize::MAX, f.display().to_string()));
     }
     if !positional.is_empty() {
         out.push("--".into());
-        out.extend(positional);
+        positional.sort_by_key(|p| p.0);
+        out.extend(positional.into_iter().map(|p| p.1));
     }
     Ok(out)
 }
@@ -704,6 +707,19 @@ mod tests {
         assert_eq!(v, ["submit", "--dry-run", "--verdict=approve"]);
         let v = argv(&root, find("files_list").unwrap(), &obj(json!({})), None).unwrap();
         assert_eq!(v, ["files", "--limit=100"]);
+    }
+
+    #[test]
+    fn positionals_follow_the_commands_order() {
+        let root = tree();
+        let v = argv(
+            &root,
+            find("search").unwrap(),
+            &obj(json!({"query": "todo", "paths": ["a.rs", "b.rs"]})),
+            None,
+        )
+        .unwrap();
+        assert_eq!(v, ["search", "--limit=100", "--", "todo", "a.rs", "b.rs"]);
     }
 
     #[test]

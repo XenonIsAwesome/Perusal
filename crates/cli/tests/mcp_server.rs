@@ -178,6 +178,10 @@ fn a_full_local_review_over_stdio() {
         .iter()
         .any(|r| r["commentable"] == true));
 
+    let found = c.ok("search", json!({"query": ".", "paths": [path]}));
+    let found = found["data"].as_array().unwrap();
+    assert!(!found.is_empty() && found.iter().all(|m| m["path"] == path.as_str()));
+
     c.ok(
         "comment_add",
         json!({"path": path, "line": 1, "body": "--yes looks like a flag but is text"}),
