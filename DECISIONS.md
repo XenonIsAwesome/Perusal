@@ -224,3 +224,9 @@
 - CLI D2: `thread edit|delete` without `--comment` means your last comment in the thread; `react` without it means the first. Someone else's comment is refused (exit 2) before anything is sent.
 - CLI D2: `diff --with-comments` still shows only local drafts; interleaving host threads is a follow-up (it would add a network call to `diff`, and its comment records have numeric ids while thread ids are strings).
 - CLI D2: rustfmt applied only to `perusal-cli` and `perusal-session` (as in C2).
+- CLI B5: the lexer keeps token offsets; `filter::parse` returns a `ParseError` (kind, 1-based character column, length, suggestions) and `compile` keeps its old strings. Over no files, or a `top` column with NaN, aggregates no longer panic (no other semantic change).
+- CLI B5: `filter check` puts `{code, column, length, message, suggestions}` in `error.item`, so the envelope's `error.code` stays `invalid_input`. `check ""` is an error, while `test`/`preset save` treat an empty filter or sort as "none", as the app does.
+- CLI B5: `preset` writes to the global scope unless `--project`; a default must be a preset of its own scope (the app only looks there); `delete` asks or needs `--yes`; a `presets.toml` that does not parse is never overwritten; the name `default` is reserved.
+- CLI B5: `complete_at` (operators and positions) is separate from `suggest`, so the desktop app's autocomplete does not change.
+- CLI B5: the filter guide's field table is committed and a test compares it with `filter::field_table_markdown()` (`UPDATE_GOLDEN=1` rewrites it). No wizard chooser for presets: the wizard (B2) is not merged.
+- CLI B5: rustfmt applied only to `perusal-cli` (as in C2); `perusal-filter` keeps its existing hand style.
