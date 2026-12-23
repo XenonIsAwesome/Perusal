@@ -234,6 +234,16 @@
 - CLI D3: new error code `approval_refused` (exit 6). GitLab marks every failure of the approve call, network and rate limit too, as that step, because the comments are already published and nothing about it is safe to retry. An approval with nothing to publish skips the bulk publish (it would publish drafts left in the web page) and a refusal then says nothing was posted.
 - CLI D3: stale drafts are folded into the summary like lines outside the diff: posting them inline could point at unrelated code.
 - CLI D3: the token check refuses only scopes the host reports and that cannot write (GitHub `public_repo` is accepted; fine-grained tokens report none). The head is checked again after the confirmation.
+- CLI C3: the AI logic is `perusal_session::ai`; `run_gen` (the app's Generate with AI) goes through it, so it now also retries once on an invalid answer. The CLI only parses and prints.
+- CLI C3: an agent that exits non-zero is now a failure even when it printed something (desktop too). Reason: half an error message must not become a review.
+- CLI C3: agents run in their own process group and Stop, timeout and Ctrl+C kill the group, so helpers an agent started die with it.
+- CLI C3: "inside an AI snapshot" is `PERUSAL_AI_SNAPSHOT` in the environment (set for every agent we launch) or a `.perusal-snapshot` file in the folder or a parent; every `ai` command refuses with exit 8.
+- CLI C3: the settings hold one model and effort, for the configured agent; `--agent` naming another one uses that agent's own defaults.
+- CLI C3: `ai review --replace` does not ask: it removes only AI drafts, after the new ones are saved, and `--dry-run` shows it. An unusable answer changes nothing.
+- CLI C3: no OpenCode read-only flag was added because none is documented for `opencode run`; it works on the throwaway snapshot like the others.
+- CLI C3: `rustfmt` applied only to files this ticket owns (as in C2).
+- CLI C3: claude is launched with `--setting-sources user --strict-mcp-config` (desktop too). Reason: it runs inside the branch under review, whose `.claude/settings.json` hooks ran otherwise. The branch's CLAUDE.md is no longer loaded either. Custom commands, gemini, codex and opencode are launched as before and are not verified against this.
+- CLI C3: `ai ask --commit ... --as-draft` anchors lines only when the file is the same at that commit and at the pinned head (base with `--old`); otherwise the draft is on the file, with a warning.
 - CLI C4: MCP SDK is `rmcp` (stdio and server features only). Reason: it is the Model Context Protocol organisation's own Rust SDK, maintained, Apache-2.0, and handles the protocol versions so we do not.
 - CLI C4: tool input schemas are read from the CLI's clap definitions (the CLI has no argument structs, so no `schemars`), filtered by a per-tool allowlist. Reason: one definition of each argument, and a new CLI flag (a posting one, say) is never offered to an agent by accident.
 - CLI C4: a tool call runs the same command function in process with `--json` rather than a second adapter over `perusal-session`. Reason: identical envelopes, error codes and behaviour; the command modules are themselves thin over the session layer. No subprocess.

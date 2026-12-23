@@ -12,6 +12,17 @@ impl PromptKind {
         match self { PromptKind::Chat => "chat.md", PromptKind::Review => "review.md", PromptKind::GenerateFilter => "generate-filter.md",
             PromptKind::GenerateSort => "generate-sort.md", PromptKind::GenerateGroupRule => "generate-group-rule.md" }
     }
+    /// The name used on the command line: the file name without `.md`.
+    pub fn name(self) -> &'static str { self.file().trim_end_matches(".md") }
+    pub fn parse(s: &str) -> Option<PromptKind> { PromptKind::ALL.into_iter().find(|k| k.name() == s || k.file() == s) }
+    /// The `{{placeholders}}` this template can use.
+    pub fn fields(self) -> &'static [&'static str] {
+        match self {
+            PromptKind::Chat => &["selection", "selection_file", "selection_start", "selection_end", "selection_code", "history", "question"],
+            PromptKind::Review => &["context", "overview", "threads", "drafts", "mr_url", "changed_files", "patch"],
+            PromptKind::GenerateFilter | PromptKind::GenerateSort | PromptKind::GenerateGroupRule => &["request", "reference"],
+        }
+    }
     pub fn default_template(self) -> &'static str {
         match self {
             PromptKind::Chat => include_str!("../prompts/chat.md"), PromptKind::Review => include_str!("../prompts/review.md"),
@@ -83,6 +94,13 @@ mod tests {
         std::fs::write(d.join("chat.md"), "  \n").unwrap();
         assert_eq!(p.template(PromptKind::Chat), PromptKind::Chat.default_template());
         let _ = std::fs::remove_dir_all(&d);
+    }
+    #[test] fn names_parse_back_and_templates_use_only_their_fields() {
+        for k in PromptKind::ALL {
+            assert_eq!(PromptKind::parse(k.name()), Some(k));
+            let none: Vec<(&str, String)> = k.fields().iter().map(|f| (*f, String::new())).collect();
+            assert!(!fill(k.default_template(), &none).contains("{{ ") && !k.default_template().split("{{").skip(1).any(|p| p.split_once("}}").is_some_and(|(n, _)| n.chars().all(|c| c.is_ascii_lowercase() || c == '_') && !k.fields().contains(&n))), "{}", k.name());
+        }
     }
     #[test] fn every_documented_field_is_in_agents_md_and_used() {
         for f in ["selection", "history", "question", "overview", "threads", "drafts", "changed_files", "patch", "request", "reference"] { assert!(PROMPTS_AGENTS_MD.contains(&format!("{{{{{f}}}}}")), "{f}"); }

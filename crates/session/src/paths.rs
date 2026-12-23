@@ -36,7 +36,11 @@ pub fn presets_path() -> PathBuf {
 }
 /// Where the read-only code snapshot for agents lives, per review and head.
 pub fn snapshot_dir(review: i64, rev: &str) -> PathBuf {
-    data_dir().join("snapshots").join(format!(
+    snapshot_dir_in(&data_dir(), review, rev)
+}
+/// [`snapshot_dir`] under an explicit data folder (`--home`).
+pub fn snapshot_dir_in(data: &std::path::Path, review: i64, rev: &str) -> PathBuf {
+    data.join("snapshots").join(format!(
         "{review}-{}",
         rev[..rev.len().min(12)].replace('/', "_")
     ))

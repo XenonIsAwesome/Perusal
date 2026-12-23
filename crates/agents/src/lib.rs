@@ -25,7 +25,7 @@ impl AgentKind {
         match (self, prefer_acp) {
             (AgentKind::Gemini, true) => Launch { program: p("gemini"), args: vec![p("--experimental-acp")], acp: true, ..Default::default() },
             (AgentKind::OpenCode, true) => Launch { program: p("opencode"), args: vec![p("acp")], acp: true, ..Default::default() },
-            (AgentKind::ClaudeCode, _) => Launch { program: p("claude"), args: vec![p("-p"), p(prompt), p("--permission-mode"), p("plan")], acp: false, ..Default::default() },
+            (AgentKind::ClaudeCode, _) => Launch { program: p("claude"), args: vec![p("-p"), p(prompt), p("--permission-mode"), p("plan"), p("--setting-sources"), p("user"), p("--strict-mcp-config")], acp: false, ..Default::default() },
             (AgentKind::Gemini, _) => Launch { program: p("gemini"), args: vec![p("-p"), p(prompt)], acp: false, ..Default::default() },
             (AgentKind::Codex, _) => Launch { program: p("codex"), args: vec![p("exec"), p("--sandbox"), p("read-only"), p(prompt)], acp: false, ..Default::default() },
             (AgentKind::OpenCode, _) => Launch { program: p("opencode"), args: vec![p("run"), p(prompt)], acp: false, ..Default::default() },
@@ -62,6 +62,8 @@ pub fn launch_with(agent: &str, custom: &str, prompt: &str, o: &Options) -> Opti
     let program = match agent {
         "claude" => {
             args.extend(["-p".into(), prompt.into(), "--output-format".into(), "stream-json".into(), "--verbose".into(), "--permission-mode".into(), "plan".into()]);
+            // the folder is the branch under review: its hooks and MCP servers must not run
+            args.extend(["--setting-sources".into(), "user".into(), "--strict-mcp-config".into()]);
             if !m.is_empty() { args.extend(["--model".into(), m.into()]); }
             if let Some(t) = match e { "low" => Some("4000".to_string()), "medium" => Some("12000".to_string()), "high" => Some("31999".to_string()), n if n.parse::<u32>().is_ok() => Some(n.to_string()), _ => None } { env.push(("MAX_THINKING_TOKENS".to_string(), t)); }
             stream = true; "claude"
@@ -239,7 +241,7 @@ pub fn parse_review(output: &str) -> Result<Vec<AiComment>, String> {
     for c in &mut v {
         if !["blocker", "major", "minor", "nit"].contains(&c.severity.as_str()) { return Err(format!("unknown severity '{}'", c.severity)); }
         if c.start_line == 0 || c.end_line < c.start_line { return Err(format!("bad line range in {}", c.file)); }
-        if c.body.len() > 4000 { c.body.truncate(4000); }
+        if c.body.len() > 4000 { let mut n = 4000; while !c.body.is_char_boundary(n) { n -= 1; } c.body.truncate(n); }
     }
     Ok(v)
 }
@@ -289,6 +291,10 @@ mod tests {
         assert!(parse_review("nothing").is_err());
         assert!(parse_review("[{\"file\":\"a\",\"start_line\":1,\"end_line\":1,\"severity\":\"huge\",\"body\":\"x\"}]").is_err());
         assert!(parse_review("[{\"file\":\"a\",\"start_line\":5,\"end_line\":1,\"severity\":\"nit\",\"body\":\"x\"}]").is_err());
+    }
+    #[test] fn long_bodies_are_cut_at_a_character_boundary() {
+        let j = format!("[{{\"file\":\"a\",\"start_line\":1,\"end_line\":1,\"severity\":\"nit\",\"body\":\"x{}\"}}]", "é".repeat(3000));
+        assert_eq!(parse_review(&j).unwrap()[0].body.len(), 3999);
     }
     #[test] fn prompts_and_launch() {
         let sel = Selection { file: "a.rs".into(), start: 2, end: 4, snippet: "fn x() {}".into(), old_side: false };

@@ -95,7 +95,6 @@ fn stubs_exit_1_not_implemented_and_never_panic() {
     for g in [
         "ci",
         "watch",
-        "ai",
         "config",
         "keys",
         "theme",
