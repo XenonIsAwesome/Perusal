@@ -286,13 +286,6 @@ fn mcp_install_prints_a_prompt_and_changes_nothing() {
 }
 
 #[test]
-fn the_mcp_server_itself_says_not_implemented() {
-    let (code, out, _) = invoke(&["mcp", "--json"]);
-    assert_eq!(code, 1);
-    assert!(out.contains("not_implemented"));
-}
-
-#[test]
 fn dev_gen_and_bench_are_the_new_homes_and_the_old_names_still_work() {
     let d = tempfile::tempdir().unwrap();
     let repo = d.path().join("r");

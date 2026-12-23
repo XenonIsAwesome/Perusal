@@ -10,4 +10,9 @@ It needs no environment variables and no token. The user signs in with `perusal-
 3. {POSTING_STEP}
 4. Tell the user to reload this session so the tools load. Then call `review_list` once to prove it works.
 5. Read the resource perusal://skill for how to use the tools.
+
+Tools after the reload:
+read: {READ_TOOLS}
+draft: {DRAFT_TOOLS}
+No tool posts to a host. Commands that wait or stream (`perusal-cli ci wait`, `perusal-cli watch`, `perusal-cli ai`) stay in the CLI.
 {TIP}

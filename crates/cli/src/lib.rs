@@ -14,6 +14,7 @@ pub mod docs;
 pub mod error;
 pub mod globals;
 pub mod legacy;
+pub mod mcp;
 pub mod meta;
 pub mod opened;
 pub mod output;
