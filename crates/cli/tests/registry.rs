@@ -96,8 +96,6 @@ fn stubs_exit_1_not_implemented_and_never_panic() {
         "ci",
         "watch",
         "ai",
-        "filter",
-        "preset",
         "config",
         "keys",
         "theme",

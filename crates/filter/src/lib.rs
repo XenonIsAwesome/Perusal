@@ -17,36 +17,72 @@ enum Tok { Num(f64), Str(String), Re(String), Id(String), Op(&'static str), LP, 
 
 const OPS: [&str; 17] = ["&&", "||", "==", "!=", "<=", ">=", "<", ">", "+", "-", "*", "/", "%", "!", "~", "=", "?"];
 
-fn lex(src: &str) -> Result<Vec<Tok>, String> {
+/// What kind of mistake a [`ParseError`] is (a stable name for tools).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ErrorKind { Empty, BadNumber, UnterminatedString, UnterminatedRegex, UnexpectedChar, InvalidRegex, UnknownField, UnknownFunction, ArgumentCount, UnexpectedEnd, UnexpectedToken, ExpectedParen, TooDeep }
+
+impl ErrorKind {
+    pub fn code(self) -> &'static str {
+        match self {
+            ErrorKind::Empty => "empty_expression", ErrorKind::BadNumber => "bad_number", ErrorKind::UnterminatedString => "unterminated_string",
+            ErrorKind::UnterminatedRegex => "unterminated_regex", ErrorKind::UnexpectedChar => "unexpected_character", ErrorKind::InvalidRegex => "invalid_regex",
+            ErrorKind::UnknownField => "unknown_field", ErrorKind::UnknownFunction => "unknown_function", ErrorKind::ArgumentCount => "argument_count",
+            ErrorKind::UnexpectedEnd => "unexpected_end", ErrorKind::UnexpectedToken => "unexpected_token", ErrorKind::ExpectedParen => "expected_paren",
+            ErrorKind::TooDeep => "too_deep",
+        }
+    }
+}
+
+/// A parse error and where it is. There are no lines: `column` is the 1-based character column in the expression and `length`
+/// the number of characters that are wrong (at least 1; an error at the end points one column past it).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ParseError { pub kind: ErrorKind, pub message: String, pub column: usize, pub length: usize, /// close field, function or operator names, best first
+    pub suggestions: Vec<String> }
+
+impl std::fmt::Display for ParseError {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result { f.write_str(&self.message) }
+}
+impl std::error::Error for ParseError {}
+
+fn error(kind: ErrorKind, start: usize, length: usize, message: impl Into<String>) -> ParseError {
+    ParseError { kind, message: message.into(), column: start + 1, length: length.max(1), suggestions: Vec::new() }
+}
+
+/// Where a token is: the offset of its first character and its length, both in characters.
+type Span = (usize, usize);
+
+fn lex(src: &str) -> Result<(Vec<Tok>, Vec<Span>), ParseError> {
     let c: Vec<char> = src.chars().collect();
-    let (mut i, mut out) = (0, Vec::new());
+    let (mut i, mut out, mut spans) = (0, Vec::new(), Vec::new());
     while i < c.len() {
         let ch = c[i];
         if ch.is_whitespace() { i += 1; continue; }
+        let start = i;
         if ch.is_ascii_digit() {
             let s = i; while i < c.len() && (c[i].is_ascii_digit() || c[i] == '.') { i += 1; }
-            out.push(Tok::Num(c[s..i].iter().collect::<String>().parse().map_err(|_| format!("bad number at {s}"))?));
+            out.push(Tok::Num(c[s..i].iter().collect::<String>().parse().map_err(|_| error(ErrorKind::BadNumber, s, i - s, format!("bad number at {s}")))?));
         } else if ch.is_alphabetic() || ch == '_' {
             let s = i; while i < c.len() && (c[i].is_alphanumeric() || c[i] == '_') { i += 1; }
             out.push(Tok::Id(c[s..i].iter().collect()));
         } else if ch == '"' {
             i += 1; let s = i; while i < c.len() && c[i] != '"' { i += 1; }
-            if i >= c.len() { return Err(format!("unterminated string at {}", s - 1)); }
+            if i >= c.len() { return Err(error(ErrorKind::UnterminatedString, s - 1, c.len() - (s - 1), format!("unterminated string at {}", s - 1))); }
             out.push(Tok::Str(c[s..i].iter().collect())); i += 1;
         } else if ch == '/' && matches!(out.last(), Some(Tok::Op("~")) ) {
             i += 1; let s = i; while i < c.len() && c[i] != '/' { if c[i] == '\\' { i += 1; } i += 1; }
-            if i >= c.len() { return Err(format!("unterminated regex at {}", s - 1)); }
+            if i >= c.len() { return Err(error(ErrorKind::UnterminatedRegex, s - 1, c.len() - (s - 1), format!("unterminated regex at {}", s - 1))); }
             out.push(Tok::Re(c[s..i].iter().collect())); i += 1;
         } else if ch == '(' { out.push(Tok::LP); i += 1; }
         else if ch == ')' { out.push(Tok::RP); i += 1; }
         else if ch == ',' { out.push(Tok::Comma); i += 1; }
         else {
             let rest: String = c[i..].iter().take(2).collect();
-            let op = OPS.iter().find(|o| rest.starts_with(**o)).ok_or_else(|| format!("unexpected '{ch}' at {i}"))?;
+            let op = OPS.iter().find(|o| rest.starts_with(**o)).ok_or_else(|| error(ErrorKind::UnexpectedChar, i, 1, format!("unexpected '{ch}' at {i}")))?;
             out.push(Tok::Op(if *op == "=" { "==" } else { op })); i += op.len();
         }
+        spans.push((start, i - start));
     }
-    Ok(out)
+    Ok((out, spans))
 }
 
 #[derive(Debug, Clone)]
@@ -61,18 +97,24 @@ pub const FIELDS: [&str; 25] = ["name", "path", "extension", "ext", "language", 
     "net", "ratio", "hunks", "size", "viewed", "comments", "unresolved", "ai", "noisy", "added", "removed", "changed", "whitespace", "meaningful", "content"];
 pub const FUNCS: [&str; 7] = ["avg", "sum", "max", "min", "count", "top", "bottom"];
 
-struct Parser { t: Vec<Tok>, p: usize, aggs: usize, depth: usize }
+struct Parser { t: Vec<Tok>, spans: Vec<Span>, /// length of the source in characters
+    end: usize, p: usize, aggs: usize, depth: usize }
 const MAX_DEPTH: usize = 64;
 
 impl Parser {
+    /// An error on token `i`, or just past the end of the source when there is no such token.
+    fn at(&self, i: usize, kind: ErrorKind, message: impl Into<String>) -> ParseError {
+        let (start, length) = self.spans.get(i).copied().unwrap_or((self.end, 1));
+        error(kind, start, length, message)
+    }
     fn peek_op(&self) -> Option<&'static str> { if let Some(Tok::Op(o)) = self.t.get(self.p) { Some(o) } else { None } }
-    fn bin(&mut self, level: usize) -> Result<Expr, String> {
-        if level == 0 { self.depth += 1; if self.depth > MAX_DEPTH { return Err("expression nested too deeply".into()); } }
+    fn bin(&mut self, level: usize) -> Result<Expr, ParseError> {
+        if level == 0 { self.depth += 1; if self.depth > MAX_DEPTH { return Err(self.at(self.p, ErrorKind::TooDeep, "expression nested too deeply")); } }
         let r = self.bin_inner(level);
         if level == 0 { self.depth -= 1; }
         r
     }
-    fn bin_inner(&mut self, level: usize) -> Result<Expr, String> {
+    fn bin_inner(&mut self, level: usize) -> Result<Expr, ParseError> {
         const LV: [&[&str]; 5] = [&["||"], &["&&"], &["==", "!=", "<", ">", "<=", ">=", "~"], &["+", "-"], &["*", "/", "%"]];
         if level == LV.len() { return self.unary(); }
         let mut l = self.bin(level + 1)?;
@@ -84,26 +126,27 @@ impl Parser {
         }
         Ok(l)
     }
-    fn unary(&mut self) -> Result<Expr, String> {
+    fn unary(&mut self) -> Result<Expr, ParseError> {
         match self.peek_op() {
             Some(o @ ("!" | "-")) => {
-                self.p += 1; self.depth += 1; if self.depth > MAX_DEPTH { return Err("expression nested too deeply".into()); }
+                self.p += 1; self.depth += 1; if self.depth > MAX_DEPTH { return Err(self.at(self.p, ErrorKind::TooDeep, "expression nested too deeply")); }
                 let r = self.unary(); self.depth -= 1; Ok(Expr::Un(o, Box::new(r?)))
             }
             _ => self.atom(),
         }
     }
-    fn atom(&mut self) -> Result<Expr, String> {
-        let tok = self.t.get(self.p).cloned().ok_or("unexpected end of expression")?;
+    fn atom(&mut self) -> Result<Expr, ParseError> {
+        let here = self.p;
+        let tok = self.t.get(here).cloned().ok_or_else(|| self.at(here, ErrorKind::UnexpectedEnd, "unexpected end of expression"))?;
         self.p += 1;
         match tok {
             Tok::Num(n) => Ok(Expr::Num(n)),
             Tok::Str(s) => Ok(Expr::Str(s)),
-            Tok::Re(r) => Regex::new(&r).map(Expr::Re).map_err(|e| format!("invalid regex: {e}")),
+            Tok::Re(r) => Regex::new(&r).map(Expr::Re).map_err(|e| self.at(here, ErrorKind::InvalidRegex, format!("invalid regex: {e}"))),
             Tok::LP => { let e = self.bin(0)?; self.expect_rp()?; Ok(e) }
             Tok::Id(id) => {
                 if matches!(self.t.get(self.p), Some(Tok::LP)) {
-                    if !FUNCS.contains(&id.as_str()) { return Err(format!("unknown function '{id}' (try: {})", FUNCS.join(", "))); }
+                    if !FUNCS.contains(&id.as_str()) { return Err(self.at(here, ErrorKind::UnknownFunction, format!("unknown function '{id}' (try: {})", FUNCS.join(", ")))); }
                     self.p += 1;
                     let mut args = Vec::new();
                     if !matches!(self.t.get(self.p), Some(Tok::RP)) {
@@ -111,24 +154,29 @@ impl Parser {
                     }
                     self.expect_rp()?;
                     let need = if id == "top" || id == "bottom" { 2 } else { 1 };
-                    if args.len() != need { return Err(format!("{id}() takes {need} argument(s)")); }
+                    if args.len() != need {
+                        let mut e = self.at(here, ErrorKind::ArgumentCount, format!("{id}() takes {need} argument(s)"));
+                        let (last, len) = self.spans[self.p - 1];
+                        e.length = last + len + 1 - e.column;
+                        return Err(e);
+                    }
                     self.aggs += 1;
                     Ok(Expr::Agg(self.aggs - 1, id, args))
                 } else {
                     match id.as_str() {
                         "true" => Ok(Expr::Num(1.0)), "false" => Ok(Expr::Num(0.0)),
                         _ => FIELDS.iter().find(|f| **f == id).map(|f| Expr::Field(f))
-                            .ok_or_else(|| format!("unknown field '{id}'")),
+                            .ok_or_else(|| self.at(here, ErrorKind::UnknownField, format!("unknown field '{id}'"))),
                     }
                 }
             }
-            Tok::RP => Err("unexpected ')'".into()),
-            Tok::Comma => Err("unexpected ','".into()),
-            Tok::Op(o) => Err(format!("unexpected operator '{o}'")),
+            Tok::RP => Err(self.at(here, ErrorKind::UnexpectedToken, "unexpected ')'")),
+            Tok::Comma => Err(self.at(here, ErrorKind::UnexpectedToken, "unexpected ','")),
+            Tok::Op(o) => Err(self.at(here, ErrorKind::UnexpectedToken, format!("unexpected operator '{o}'"))),
         }
     }
-    fn expect_rp(&mut self) -> Result<(), String> {
-        if matches!(self.t.get(self.p), Some(Tok::RP)) { self.p += 1; Ok(()) } else { Err("expected ')'".into()) }
+    fn expect_rp(&mut self) -> Result<(), ParseError> {
+        if matches!(self.t.get(self.p), Some(Tok::RP)) { self.p += 1; Ok(()) } else { Err(self.at(self.p, ErrorKind::ExpectedParen, "expected ')'")) }
     }
 }
 
@@ -158,13 +206,79 @@ fn field(name: &str, f: &FileStat) -> Val {
 #[derive(Debug, Clone)]
 pub struct Compiled { expr: Expr, n_aggs: usize }
 
-pub fn compile(src: &str) -> Result<Compiled, String> {
-    let t = lex(src)?;
-    if t.is_empty() { return Err("empty expression".into()); }
-    let mut p = Parser { t, p: 0, aggs: 0, depth: 0 };
+pub fn compile(src: &str) -> Result<Compiled, String> { parse(src).map_err(|e| e.message) }
+
+/// Like [`compile`], but the error says where it is and what would fit there.
+pub fn parse(src: &str) -> Result<Compiled, ParseError> {
+    parse_at(src).map_err(|mut e| { e.suggestions = suggestions_for(src, &e); e })
+}
+
+fn parse_at(src: &str) -> Result<Compiled, ParseError> {
+    let (t, spans) = lex(src)?;
+    if t.is_empty() { return Err(error(ErrorKind::Empty, 0, 1, "empty expression")); }
+    let mut p = Parser { t, spans, end: src.chars().count(), p: 0, aggs: 0, depth: 0 };
     let expr = p.bin(0)?;
-    if p.p < p.t.len() { return Err(format!("unexpected token at position {}", p.p)); }
+    if p.p < p.t.len() { return Err(p.at(p.p, ErrorKind::UnexpectedToken, format!("unexpected token at position {}", p.p))); }
     Ok(Compiled { expr, n_aggs: p.aggs })
+}
+
+/// Checks a filter the way [`filter`] reads it: an empty one is valid (it keeps every file).
+pub fn check_filter(src: &str) -> Result<(), ParseError> {
+    if src.trim().is_empty() { return Ok(()); }
+    parse(src).map(|_| ())
+}
+
+/// Checks a sort the way [`sort`] reads it; the column of an error counts from the start of the whole sort expression.
+pub fn check_sort(src: &str) -> Result<(), ParseError> {
+    if src.trim().is_empty() { return Ok(()); }
+    let mut offset = 0;
+    for part in split_top(src) {
+        let lead = part.chars().count() - part.trim_start().chars().count();
+        parse(tier(&part).0).map_err(|mut e| { e.column += offset + lead; e })?;
+        offset += part.chars().count() + 1;
+    }
+    Ok(())
+}
+
+/// One sort tier without its direction: ("additions", true) for " additions desc ".
+fn tier(part: &str) -> (&str, bool) {
+    let p = part.trim();
+    if let Some(x) = p.strip_suffix(" desc") { (x, true) } else if let Some(x) = p.strip_suffix(" asc") { (x, false) } else { (p, false) }
+}
+
+/// Names that would fit where the error is: close field or function names, or what completes the text before it.
+fn suggestions_for(src: &str, e: &ParseError) -> Vec<String> {
+    let word: String = src.chars().skip(e.column - 1).take_while(|c| c.is_alphanumeric() || *c == '_').collect::<String>().to_lowercase();
+    let close = |names: &[&str]| -> Vec<String> {
+        let mut v: Vec<(usize, &str)> = names.iter().filter_map(|n| {
+            let d = edit_distance(&word, n);
+            (d <= 2 && d < word.len() || word.len() >= 3 && n.contains(word.as_str())).then_some((d, *n))
+        }).collect();
+        v.sort();
+        v.into_iter().take(5).map(|(_, n)| n.to_string()).collect()
+    };
+    match e.kind {
+        ErrorKind::UnknownField => close(&FIELDS),
+        ErrorKind::UnknownFunction => close(&FUNCS),
+        ErrorKind::ExpectedParen => vec![")".into()],
+        ErrorKind::UnexpectedEnd => complete_at(&format!("{} ", src.chars().take(e.column - 1).collect::<String>())).0.into_iter().take(8).map(|s| s.insert).collect(),
+        _ => Vec::new(),
+    }
+}
+
+fn edit_distance(a: &str, b: &str) -> usize {
+    let b: Vec<char> = b.chars().collect();
+    let mut row: Vec<usize> = (0..=b.len()).collect();
+    for (i, x) in a.chars().enumerate() {
+        let mut prev = row[0];
+        row[0] = i + 1;
+        for (j, y) in b.iter().enumerate() {
+            let next = (prev + usize::from(x != *y)).min(row[j] + 1).min(row[j + 1] + 1);
+            prev = row[j + 1];
+            row[j + 1] = next;
+        }
+    }
+    row[b.len()]
 }
 
 enum AggVal { Scalar(f64), Threshold(f64, bool) }
@@ -227,10 +341,10 @@ impl Compiled {
                 "min" => AggVal::Scalar(col.iter().cloned().fold(f64::MAX, f64::min)),
                 "count" => AggVal::Scalar(files.iter().filter(|f| eval(col_expr, f, &vals).truthy()).count() as f64),
                 _ => {
-                    let k = eval(&args[0], &files[0], &vals).num().max(0.0) as usize;
+                    let k = files.first().map_or(0.0, |f| eval(&args[0], f, &vals).num()).max(0.0) as usize;
                     let mut s = col.clone();
                     let top = name == "top";
-                    s.sort_by(|a, b| if top { b.partial_cmp(a).unwrap() } else { a.partial_cmp(b).unwrap() });
+                    s.sort_by(|a, b| if top { b.total_cmp(a) } else { a.total_cmp(b) });
                     AggVal::Threshold(if k == 0 || s.is_empty() { if top { f64::INFINITY } else { f64::NEG_INFINITY } } else { s[(k - 1).min(s.len() - 1)] }, top)
                 }
             };
@@ -240,7 +354,7 @@ impl Compiled {
 }
 
 /// True when the expression reads file text (the `content` field), so the caller loads it before filtering or sorting.
-pub fn uses_content(src: &str) -> bool { lex(src).map(|t| t.iter().any(|t| matches!(t, Tok::Id(i) if i == "content"))).unwrap_or(false) }
+pub fn uses_content(src: &str) -> bool { lex(src).map(|(t, _)| t.iter().any(|t| matches!(t, Tok::Id(i) if i == "content"))).unwrap_or(false) }
 
 /// Returns indexes of files matching the filter, in original order.
 pub fn filter(files: &[FileStat], src: &str) -> Result<Vec<usize>, String> {
@@ -255,8 +369,7 @@ pub fn sort(files: &[FileStat], idx: &mut [usize], src: &str) -> Result<(), Stri
     if src.trim().is_empty() { return Ok(()); }
     let mut keys = Vec::new();
     for part in split_top(src) {
-        let p = part.trim();
-        let (e, desc) = if let Some(x) = p.strip_suffix(" desc") { (x, true) } else if let Some(x) = p.strip_suffix(" asc") { (x, false) } else { (p, false) };
+        let (e, desc) = tier(&part);
         let c = compile(e)?; let a = c.prepare(files); keys.push((c, a, desc));
     }
     idx.sort_by(|&a, &b| {
@@ -316,6 +429,28 @@ fn field_doc(f: &str) -> &'static str {
         _ => "",
     }
 }
+/// The value type of a field: `number`, `string` or `boolean`.
+pub fn field_type(f: &str) -> &'static str {
+    match field(f, &FileStat::new("a", perusal_diff::Status::Added, 0, 0)) { Val::Num(_) => "number", Val::Str(_) => "string", Val::Bool(_) => "boolean" }
+}
+
+/// Every field as (name, type, description), in the order of [`FIELDS`].
+pub fn field_table() -> Vec<(&'static str, &'static str, &'static str)> {
+    FIELDS.iter().map(|f| (*f, field_type(f), field_doc(f))).collect()
+}
+
+/// Every aggregate function as (name, description), in the order of [`FUNCS`].
+pub fn function_table() -> Vec<(&'static str, &'static str)> {
+    FUNCS.iter().map(|f| (*f, func_doc(f))).collect()
+}
+
+/// The field table as Markdown (embedded in the CLI's filter guide).
+pub fn field_table_markdown() -> String {
+    let mut s = String::from("| Field | Type | Description |\n| --- | --- | --- |\n");
+    for (n, t, d) in field_table() { s.push_str(&format!("| `{n}` | {t} | {} |\n", d.replace('|', "\\|"))); }
+    s
+}
+
 fn func_doc(f: &str) -> &'static str {
     match f { "avg" => "average over all files", "sum" => "total over all files", "max" => "largest value", "min" => "smallest value", "count" => "how many files match", "top" => "top(n, expr): the n largest", "bottom" => "bottom(n, expr): the n smallest", _ => "" }
 }
@@ -349,6 +484,37 @@ pub fn suggest(before: &str) -> (Vec<Suggestion>, usize) {
     if out.is_empty() { for f in FIELDS.iter().filter(|f| f.contains(&lower) && **f != lower) { out.push(Suggestion { label: f.to_string(), detail: field_doc(f), insert: f.to_string(), kind: "field" }); } }
     out.truncate(8);
     (out, wl)
+}
+
+const OP_DOCS: [(&str, &str); 14] = [("&&", "and"), ("||", "or"), ("==", "equal"), ("!=", "not equal"), ("<", "less than"), ("<=", "at most"), (">", "greater than"), (">=", "at least"),
+    ("~", "matches /regex/ or \"substring\""), ("+", "add"), ("-", "subtract"), ("*", "multiply"), ("/", "divide"), ("%", "remainder")];
+
+/// [`suggest`] plus operators: after a finished term it offers the operators (also completing a half typed one), and after an
+/// operator, `(` or `,` it offers fields and functions. Returns the suggestions and how many characters before the caret they replace.
+pub fn complete_at(before: &str) -> (Vec<Suggestion>, usize) {
+    let (s, n) = suggest(before);
+    if !s.is_empty() { return (s, n); }
+    let op = |(o, d): &(&'static str, &'static str)| Suggestion { label: o.to_string(), detail: d, insert: o.to_string(), kind: "operator" };
+    let symbols: String = before.chars().rev().take_while(|c| "&|=<>".contains(*c)).collect::<Vec<_>>().into_iter().rev().collect();
+    if !symbols.is_empty() {
+        let longer: Vec<Suggestion> = OP_DOCS.iter().filter(|(o, _)| o.starts_with(&symbols) && *o != symbols).map(op).collect();
+        if !longer.is_empty() { return (longer, symbols.len()); }
+    }
+    let t = before.trim_end();
+    let Ok((tokens, _)) = lex(t) else { return (Vec::new(), 0) };
+    match tokens.last() {
+        None | Some(Tok::Op(_) | Tok::LP | Tok::Comma) => {
+            let fields = FIELDS.iter().map(|f| Suggestion { label: f.to_string(), detail: field_doc(f), insert: f.to_string(), kind: "field" });
+            let funcs = FUNCS.iter().map(|f| Suggestion { label: format!("{f}()"), detail: func_doc(f), insert: format!("{f}("), kind: "function" });
+            (fields.chain(funcs).collect(), 0)
+        }
+        // a term is finished: a field, literal or `)` followed by a space (or a `)` / literal that cannot grow)
+        Some(last) if before.ends_with(char::is_whitespace) || matches!(last, Tok::RP | Tok::Str(_) | Tok::Re(_)) => {
+            if matches!(last, Tok::Id(i) if FUNCS.contains(&i.as_str())) { return (Vec::new(), 0); }
+            (OP_DOCS.iter().map(op).collect(), 0)
+        }
+        _ => (Vec::new(), 0),
+    }
 }
 
 /// Suggestions for the sort field: expressions as in the filter, then `asc`/`desc` after a finished term.
@@ -421,6 +587,63 @@ mod tests {
         assert!(filter(&files(), "bogus > 1").unwrap_err().contains("unknown field"));
         assert!(filter(&files(), "(additions").is_err()); assert!(filter(&files(), "name ~ /[/").is_err());
         assert!(filter(&files(), "foo(1)").unwrap_err().contains("unknown function"));
+    }
+    #[test] fn error_positions() {
+        let at = |s: &str| { let e = parse(s).unwrap_err(); (e.kind.code(), e.column, e.length) };
+        assert_eq!(at("bogus >"), ("unknown_field", 1, 5));
+        assert_eq!(at("additions >"), ("unexpected_end", 12, 1));
+        assert_eq!(at("viewed && nmae ~ /x/"), ("unknown_field", 11, 4));
+        assert_eq!(at("foo(1)"), ("unknown_function", 1, 3));
+        assert_eq!(at("1 + avg(1, 2) > 0"), ("argument_count", 5, 9));
+        assert_eq!(at("name ~ /[/"), ("invalid_regex", 8, 3));
+        assert_eq!(at("name == \"abc"), ("unterminated_string", 9, 4));
+        assert_eq!(at("name ~ /abc"), ("unterminated_regex", 8, 4));
+        assert_eq!(at("1.2.3 > 0"), ("bad_number", 1, 5));
+        assert_eq!(at("é > @"), ("unexpected_character", 5, 1), "columns count characters, not bytes");
+        assert_eq!(at("(additions"), ("expected_paren", 11, 1));
+        assert_eq!(at("viewed viewed"), ("unexpected_token", 8, 6));
+        assert_eq!(at("viewed && )"), ("unexpected_token", 11, 1));
+        assert_eq!(at(""), ("empty_expression", 1, 1));
+        assert_eq!(at(&"(".repeat(70)).0, "too_deep");
+    }
+    #[test] fn error_text_is_unchanged() {
+        for (s, m) in [("bogus > 1", "unknown field 'bogus'"), ("viewed viewed", "unexpected token at position 1"), ("name == \"a", "unterminated string at 8"), ("", "empty expression")] {
+            assert_eq!(compile(s).unwrap_err(), m, "{s}");
+        }
+    }
+    #[test] fn error_suggestions() {
+        assert_eq!(parse("additons > 1").unwrap_err().suggestions[0], "additions");
+        assert_eq!(parse("tpo(1, 2)").unwrap_err().suggestions[0], "top");
+        assert!(parse("bogus > 1").unwrap_err().suggestions.is_empty());
+        assert!(parse("additions >").unwrap_err().suggestions.contains(&"name".to_string()));
+    }
+    #[test] fn sort_errors_count_from_the_start_of_the_sort() {
+        let e = check_sort("name asc,  bogus desc").unwrap_err();
+        assert_eq!((e.column, e.length, e.message.as_str()), (12, 5, "unknown field 'bogus'"));
+        assert_eq!(check_sort("name,").unwrap_err().column, 6);
+        assert!(check_sort("top(2, additions) desc, name").is_ok() && check_sort("").is_ok() && check_filter(" ").is_ok());
+    }
+    #[test] fn aggregates_over_no_files_or_nan_do_not_panic() {
+        let mut none: Vec<usize> = vec![];
+        assert!(sort(&[], &mut none, "top(2, additions) desc").is_ok());
+        assert!(filter(&[], "bottom(1, additions)").unwrap().is_empty());
+        assert!(filter(&files(), "top(2, (additions - additions) / (deletions - deletions))").is_ok());
+    }
+    #[test] fn field_types() {
+        assert_eq!((field_type("additions"), field_type("path"), field_type("viewed"), field_type("content")), ("number", "string", "boolean", "string"));
+        assert_eq!(field_table().len(), FIELDS.len());
+        assert!(field_table().iter().all(|r| !r.2.is_empty()) && function_table().iter().all(|r| !r.1.is_empty()));
+    }
+    #[test] fn completes_operators() {
+        let ops = |s: &str| complete_at(s).0.into_iter().map(|x| x.insert).collect::<Vec<_>>();
+        assert!(ops("additions ").contains(&">=".to_string()));
+        assert_eq!(ops("additions >"), vec![">="]);
+        assert_eq!(ops("viewed &"), vec!["&&"]);
+        assert!(ops("viewed && ").contains(&"noisy".to_string()));
+        assert!(ops("(").contains(&"avg(".to_string()));
+        assert!(ops("name ~ /x/").contains(&"&&".to_string()));
+        assert!(ops("additions > 5").is_empty());
+        assert_eq!(ops("add"), vec!["additions", "added"]);
     }
     #[test] fn autocomplete() { assert!(complete("x && add").contains(&"additions")); }
     #[test] fn never_panics_on_garbage() {
