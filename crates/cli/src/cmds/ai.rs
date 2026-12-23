@@ -396,14 +396,14 @@ fn ask(ctx: &mut Ctx, m: &ArgMatches) -> CliResult {
         o.store.add_message(l.id, "user", &question).map_err(db)?;
         o.store.add_message(l.id, "agent", &answer).map_err(db)?;
         if as_draft {
-            let (file, range, old) = match &asked.selection {
-                Some(s) => (
-                    Some(s.file.as_str()),
-                    lines.map(|_| (s.start, s.end)),
-                    s.old_side,
-                ),
-                None => (None, None, false),
-            };
+            let (file, range) = (asked.draft_file.as_deref(), asked.draft_lines);
+            let old = file.is_some() && about.old_side;
+            if lines.is_some() && range.is_none() {
+                ctx.out.warn(
+                    "lines_not_anchored",
+                    "the file changed after that commit, so the draft is not anchored on lines",
+                );
+            }
             draft = Some(
                 o.store
                     .add_draft_side(l.id, file, range, &answer, true, old)

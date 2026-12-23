@@ -13,7 +13,7 @@ use perusal_app::settings::{Settings, AGENTS};
 use perusal_core::store::{Draft, NewDraft, Store};
 use std::collections::HashSet;
 use std::path::{Path, PathBuf};
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::time::Duration;
 
 pub use perusal_agents::run::AgentEvent;
@@ -172,9 +172,24 @@ pub fn prepare_snapshot(data_dir: &Path, review: i64, repo: &Path, rev: &str) ->
     let dest = crate::snapshot_dir_in(data_dir, review, &sha);
     if !dest.join(MARKER).exists() {
         perusal_gitops::export_tree(repo, &sha, &dest)?;
-        std::fs::write(dest.join(MARKER), "1").map_err(|e| Error::Internal(e.to_string()))?;
+        write_marker(&dest).map_err(|e| Error::Internal(e.to_string()))?;
     }
     Ok(dest)
+}
+
+/// Writes the marker as a new file: the branch may ship a symlink of that name, which a plain write would follow.
+fn write_marker(dir: &Path) -> std::io::Result<()> {
+    use std::io::Write;
+    let path = dir.join(MARKER);
+    match std::fs::remove_file(&path) {
+        Err(e) if e.kind() != std::io::ErrorKind::NotFound => return Err(e),
+        _ => {}
+    }
+    std::fs::OpenOptions::new()
+        .write(true)
+        .create_new(true)
+        .open(path)?
+        .write_all(b"1")
 }
 
 // ---- agents and models ----
@@ -271,6 +286,10 @@ pub struct Asked {
     pub selection: Option<Selection>,
     /// Added to the question in the prompt (not to the saved chat): the commit the question is about.
     pub context: String,
+    /// Where an `--as-draft` answer goes: the file (none when the reviewed code never had it), and the lines only
+    /// when they mean the same there.
+    pub draft_file: Option<String>,
+    pub draft_lines: Option<(u32, u32)>,
 }
 
 /// Reads the selected code (or the commit) at the reviewed head, or at `about.commit`, which must be a commit of the review.
@@ -331,6 +350,20 @@ pub fn resolve_about(repo: &Path, base: &str, rev: &str, about: &About) -> Resul
         .copied()
         .collect::<Vec<_>>()
         .join("\n");
+    // a draft is anchored on the reviewed head (or the base): a commit's line numbers only hold there if the file
+    // is the same
+    let pinned = if about.old_side { base } else { rev };
+    let now = match &commit {
+        None => Some(text.clone()),
+        Some(_) => perusal_gitops::show(repo, pinned, path),
+    };
+    let in_review = now.is_some()
+        || perusal_gitops::show(repo, base, path).is_some()
+        || perusal_gitops::show(repo, rev, path).is_some();
+    asked.draft_file = in_review.then(|| path.clone());
+    asked.draft_lines = about
+        .lines
+        .filter(|_| now.as_deref() == Some(text.as_str()));
     if let Some(c) = &commit {
         asked.context = format!("\n\nThe selection is from commit {c}.");
     }
@@ -523,10 +556,15 @@ pub fn generate(
     };
     let first = crate::prompts().generate(kind, request.trim(), &reference);
     // an empty folder of our own: this needs no code, and the marker keeps the agent from calling back
-    let dir = std::env::temp_dir().join(format!("perusal-gen-{}", std::process::id()));
+    static RUN: AtomicU64 = AtomicU64::new(0);
+    let dir = std::env::temp_dir().join(format!(
+        "perusal-gen-{}-{}",
+        std::process::id(),
+        RUN.fetch_add(1, Ordering::Relaxed)
+    ));
     let io = |e: std::io::Error| AiError::Failed(e.to_string());
     std::fs::create_dir_all(&dir).map_err(io)?;
-    std::fs::write(dir.join(MARKER), "1").map_err(io)?;
+    write_marker(&dir).map_err(io)?;
     let mut prompt = first.clone();
     let mut result = Err(String::new());
     for _ in 0..2 {

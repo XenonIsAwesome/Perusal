@@ -242,3 +242,5 @@
 - CLI C3: `ai review --replace` does not ask: it removes only AI drafts, after the new ones are saved, and `--dry-run` shows it. An unusable answer changes nothing.
 - CLI C3: no OpenCode read-only flag was added because none is documented for `opencode run`; it works on the throwaway snapshot like the others.
 - CLI C3: `rustfmt` applied only to files this ticket owns (as in C2).
+- CLI C3: claude is launched with `--setting-sources user --strict-mcp-config` (desktop too). Reason: it runs inside the branch under review, whose `.claude/settings.json` hooks ran otherwise. The branch's CLAUDE.md is no longer loaded either. Custom commands, gemini, codex and opencode are launched as before and are not verified against this.
+- CLI C3: `ai ask --commit ... --as-draft` anchors lines only when the file is the same at that commit and at the pinned head (base with `--old`); otherwise the draft is on the file, with a warning.

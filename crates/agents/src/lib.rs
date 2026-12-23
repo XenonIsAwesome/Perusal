@@ -25,7 +25,7 @@ impl AgentKind {
         match (self, prefer_acp) {
             (AgentKind::Gemini, true) => Launch { program: p("gemini"), args: vec![p("--experimental-acp")], acp: true, ..Default::default() },
             (AgentKind::OpenCode, true) => Launch { program: p("opencode"), args: vec![p("acp")], acp: true, ..Default::default() },
-            (AgentKind::ClaudeCode, _) => Launch { program: p("claude"), args: vec![p("-p"), p(prompt), p("--permission-mode"), p("plan")], acp: false, ..Default::default() },
+            (AgentKind::ClaudeCode, _) => Launch { program: p("claude"), args: vec![p("-p"), p(prompt), p("--permission-mode"), p("plan"), p("--setting-sources"), p("user"), p("--strict-mcp-config")], acp: false, ..Default::default() },
             (AgentKind::Gemini, _) => Launch { program: p("gemini"), args: vec![p("-p"), p(prompt)], acp: false, ..Default::default() },
             (AgentKind::Codex, _) => Launch { program: p("codex"), args: vec![p("exec"), p("--sandbox"), p("read-only"), p(prompt)], acp: false, ..Default::default() },
             (AgentKind::OpenCode, _) => Launch { program: p("opencode"), args: vec![p("run"), p(prompt)], acp: false, ..Default::default() },
@@ -62,6 +62,8 @@ pub fn launch_with(agent: &str, custom: &str, prompt: &str, o: &Options) -> Opti
     let program = match agent {
         "claude" => {
             args.extend(["-p".into(), prompt.into(), "--output-format".into(), "stream-json".into(), "--verbose".into(), "--permission-mode".into(), "plan".into()]);
+            // the folder is the branch under review: its hooks and MCP servers must not run
+            args.extend(["--setting-sources".into(), "user".into(), "--strict-mcp-config".into()]);
             if !m.is_empty() { args.extend(["--model".into(), m.into()]); }
             if let Some(t) = match e { "low" => Some("4000".to_string()), "medium" => Some("12000".to_string()), "high" => Some("31999".to_string()), n if n.parse::<u32>().is_ok() => Some(n.to_string()), _ => None } { env.push(("MAX_THINKING_TOKENS".to_string(), t)); }
             stream = true; "claude"
