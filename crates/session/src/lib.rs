@@ -37,7 +37,7 @@ pub use drafts::{
 };
 pub use error::{Error, ErrorKind, Result};
 pub use gen::run_gen;
-pub use model::{project_of, project_presets, Model, Moved};
+pub use model::{project_of, project_presets, toggle_presets_menu, Model, Moved};
 pub use observe::{set_observer, Observer};
 pub use paths::*;
 pub use remote::*;

@@ -265,3 +265,8 @@ pub fn project_presets(m: &Model) -> (perusal_core::presets::Presets, String) {
     }
     (presets, project)
 }
+
+/// Opens or closes a review's presets menu.
+pub fn toggle_presets_menu(_m: &Model, open: &mut bool, _presets: &mut perusal_core::presets::Presets) {
+    *open = !*open;
+}
