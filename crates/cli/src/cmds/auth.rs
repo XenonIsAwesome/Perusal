@@ -21,8 +21,7 @@ use std::io::Read;
 
 /// Exit 4 with a hint to sign in: `message` says what is wrong, `host` is what to sign in to.
 pub fn auth_required(host: &str, message: impl Into<String>) -> CliError {
-    CliError::new(Code::AuthRequired, message)
-        .hint(format!("perusal-cli auth login {host} --token-stdin"))
+    CliError::new(Code::AuthRequired, message).hint(accounts::login_hint(host))
 }
 
 /// Exit 4 for a token that works but is too narrow. The hint points at the page that creates a token with the right scopes.
@@ -32,7 +31,8 @@ pub fn weak_token(host: &str, kind: &str, have: &[String]) -> CliError {
         accounts::weak_token(host, kind, have).to_string(),
     )
     .hint(format!(
-        "perusal-cli auth token-page {host}, then perusal-cli auth login {host} --token-stdin"
+        "perusal-cli auth token-page {host}, then {}",
+        accounts::login_hint(host)
     ))
 }
 
@@ -302,7 +302,7 @@ fn import(ctx: &mut Ctx, m: &ArgMatches) -> CliResult {
                 )
             },
         )
-        .hint("perusal-cli auth login <host> --token-stdin"));
+        .hint(accounts::login_hint("<host>")));
     }
     let mut rows: Vec<Row> = vec![];
     let (mut saved, mut refused) = (0, 0);
