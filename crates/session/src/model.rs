@@ -265,3 +265,15 @@ pub fn project_presets(m: &Model) -> (perusal_core::presets::Presets, String) {
     }
     (presets, project)
 }
+
+/// Opens or closes a review's presets menu. Opening reads the presets again: the CLI or another window may have saved some.
+pub fn toggle_presets_menu(
+    m: &Model,
+    open: &mut bool,
+    presets: &mut perusal_core::presets::Presets,
+) {
+    *open = !*open;
+    if *open {
+        *presets = project_presets(m).0;
+    }
+}

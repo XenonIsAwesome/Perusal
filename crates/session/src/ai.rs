@@ -165,13 +165,24 @@ pub fn inside_snapshot(dirs: &[PathBuf]) -> Option<PathBuf> {
 
 /// The read-only copy of the code at `rev` that the agent works in; reused when it is already complete.
 pub fn prepare_snapshot(data_dir: &Path, review: i64, repo: &Path, rev: &str) -> Result<PathBuf> {
+    Ok(snapshot_for_run(data_dir, review, repo, rev)?.0)
+}
+
+/// [`prepare_snapshot`] plus the commit it was made from, to build the prompt's patch against. The folder is named after the
+/// commit, never the branch, so a branch that moved gets a new copy.
+pub fn snapshot_for_run(
+    data_dir: &Path,
+    review: i64,
+    repo: &Path,
+    rev: &str,
+) -> Result<(PathBuf, String)> {
     let sha = perusal_gitops::git(
         repo,
         &["rev-parse", "--verify", &format!("{rev}^{{commit}}")],
     )?;
     let dest = crate::snapshot_dir_in(data_dir, review, &sha);
     export_snapshot(repo, &sha, &dest)?;
-    Ok(dest)
+    Ok((dest, sha))
 }
 
 /// Exports the tree at `rev` into `dest` and marks it, unless it is already marked. The CLI and the desktop app both use this.
@@ -766,6 +777,44 @@ mod tests {
         export_snapshot(&repo, "HEAD", &dest).unwrap();
         assert_eq!(std::fs::read_to_string(&victim).unwrap(), "keep me");
         assert!(dest.join(MARKER).symlink_metadata().unwrap().is_file());
+    }
+
+    /// PER-52: a local branch review names the branch, so a copy made before new commits must not be reused.
+    #[cfg(unix)]
+    #[test]
+    fn a_branch_that_moved_gets_a_new_snapshot() {
+        let d = tempfile::tempdir().unwrap();
+        let (repo, data) = (d.path().join("repo"), d.path().join("data"));
+        let victim = d.path().join("victim");
+        std::fs::create_dir(&repo).unwrap();
+        std::fs::write(&victim, "keep me").unwrap();
+        let git = |args: &[&str]| {
+            let id = ["-c", "user.name=t", "-c", "user.email=t@t"];
+            perusal_gitops::git(&repo, &[&id[..], args].concat()).unwrap()
+        };
+        let commit = |text: &str| {
+            std::fs::write(repo.join("a.txt"), text).unwrap();
+            git(&["add", "-A"]);
+            git(&["commit", "-qm", text]);
+        };
+        git(&["init", "-q", "-b", "main"]);
+        std::os::unix::fs::symlink(&victim, repo.join(MARKER)).unwrap();
+        // longer than the 12 characters a snapshot folder keeps of the revision, and not ASCII there
+        let branch = "feature/ab-é-long-name";
+        git(&["checkout", "-qb", branch]);
+        for branch in ["main", branch] {
+            git(&["checkout", "-q", "-B", branch]);
+            commit(&format!("old {branch}"));
+            let (first, _) = snapshot_for_run(&data, 1, &repo, branch).unwrap();
+            commit(&format!("new {branch}"));
+            let (second, pinned) = snapshot_for_run(&data, 1, &repo, branch).unwrap();
+            let read = |dir: &Path| std::fs::read_to_string(dir.join("a.txt")).unwrap();
+            assert_eq!(read(&second), format!("new {branch}"));
+            assert_eq!(read(&first), format!("old {branch}"));
+            assert_eq!(pinned, git(&["rev-parse", "HEAD"]).trim());
+            assert!(second.join(MARKER).symlink_metadata().unwrap().is_file());
+        }
+        assert_eq!(std::fs::read_to_string(&victim).unwrap(), "keep me");
     }
 
     #[test]

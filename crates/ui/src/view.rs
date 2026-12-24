@@ -790,8 +790,7 @@ impl View {
         let task = cx.background_executor().spawn(async move {
             let push = |e: AgentEvent| events.lock().unwrap().push(e);
             push(AgentEvent::Activity("Preparing a read-only copy of the code".into()));
-            let dest = model::snapshot_dir(review, &rev);
-            perusal_session::ai::export_snapshot(&repo, &rev, &dest).map_err(|e| RunError::Failed(e.to_string()))?;
+            let (dest, rev) = perusal_session::ai::snapshot_for_run(&model::data_dir(), review, &repo, &rev).map_err(|e| RunError::Failed(e.to_string()))?;
             let prompt = if is_review { push(AgentEvent::Activity("Collecting the patch".into())); let patch = perusal_gitops::patch(&repo, &base, &rev).map_err(RunError::Failed)?; prompts.review(&rctx, &changed, &patch) } else { prompt_chat };
             let l = launch_with(&agent, &custom, &prompt, &opts).ok_or_else(|| RunError::Failed("no agent configured".into()))?;
             push(AgentEvent::Activity(format!("Starting {}", l.program)));
@@ -1292,7 +1291,7 @@ impl View {
         let err = self.error.clone();
         div().flex().flex_col().w_full().px_4().py_2().bg(p.bg).border_b_1().border_color(p.border).gap_1()
             .child(div().relative().w_full().flex().items_center().gap_2().child(fbox).when(!self.settings.hidden("gen_filter"), |d| d.child(ai_filter)).when(!self.settings.hidden("whitespace"), |d| d.child(ws_btn)).when(!self.settings.hidden("sort"), |d| d.child(sort_btn))
-                .when(!self.settings.hidden("presets"), |d| d.child(icon_btn("presets", ic::BOOKMARK, "Filter and sort presets", if self.presets_open { Btn::Secondary } else { Btn::Ghost }, &p).on_click(cx.listener(|this, _, _, cx| { this.presets_open = !this.presets_open; this.sug.clear(); cx.stop_propagation(); cx.notify(); }))))
+                .when(!self.settings.hidden("presets"), |d| d.child(icon_btn("presets", ic::BOOKMARK, "Filter and sort presets", if self.presets_open { Btn::Secondary } else { Btn::Ghost }, &p).on_click(cx.listener(|this, _, _, cx| { model::toggle_presets_menu(&this.m, &mut this.presets_open, &mut this.presets); this.sug.clear(); cx.stop_propagation(); cx.notify(); }))))
                 .children(dropdown).children(presets_menu).children(sort_pop).children(filter_pop))
             .children((self.tree && !self.m.vm.sort.is_empty()).then(|| div().flex().items_center().gap_2().text_xs().text_color(p.warn).child(icon(ic::WARNING, 14.0, p.warn)).child("Sorting does not apply while files are shown as a directory tree. Switch to the flat list to use it.")))
             .children(err.map(|e| div().flex().items_center().gap_1().text_xs().text_color(p.danger).child(div().min_w_0().truncate().child(e.clone())).child(kit::copy_btn("filter-err-copy", e, &p))))
