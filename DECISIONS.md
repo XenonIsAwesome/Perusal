@@ -257,3 +257,11 @@
 - CLI D1: `watch` keeps what it last saw in `cli_watch_state.json` next to the database, so a restarted watch or `--once` reports what happened in between; the first watch of a request is silent. Force-push is told apart through the host's compare / merge-base API, not a clone.
 - CLI D1: `watch` also emits `reopened` (the app detects it); `ci_passed` is covered by `ci_changed`; `--until ci_failed` also matches a canceled run.
 - CLI D1: rustfmt applied only to `perusal-cli` and `perusal-session` (as in C2).
+- CLI B2: `inquire` for prompts (type-to-filter, multi-select, validators, autocomplete, Ctrl+C reported as an error; draws on stderr) behind the `Prompter` trait; `dialoguer` leaves Ctrl+C to the caller.
+- CLI B2: "common options" are the optional positionals and the first four options in declaration order; everything else is the checklist, so no command needs wizard metadata.
+- CLI B2: choosers are keyed by `value_name` (`group.VALUE_NAME` for one group, the argument id as a last fallback for `--preset <NAME>`), so other command groups need no edits. Every chooser list also takes a typed value.
+- CLI B2: the history records only commands run through the wizard (not direct or agent calls), in a 0600 file, because arguments can hold comment text.
+- CLI B2: the wizard's yes adds `--yes` only when the destination and the signed-in user could both be shown; otherwise the command asks again. Deletions (`needs_yes`) keep their own question.
+- CLI B2: a greyed verdict covers what is known without the network (GitLab has no request-changes); GitHub's own-request refusal is left to `submit`'s preflight.
+- CLI B2: live checks use `inquire`'s suggestion line under the input, plus a check on Enter.
+- CLI B2: rustfmt applied only to the files of this ticket (`cargo fmt --all` would rewrite about 60 files that are not rustfmt-clean on the base branch).

@@ -5,6 +5,7 @@ use crate::error::{CliError, Code};
 use crate::globals::{self, ColorMode, Globals};
 use crate::legacy;
 use crate::output::{Format, Options, Output};
+use crate::wizard;
 use clap::{ArgMatches, Command};
 use std::ffi::OsString;
 use std::io::Write;
@@ -97,7 +98,20 @@ fn options(g: &Globals, tty: Tty, env_format: Format) -> Options {
 }
 
 /// Runs the CLI with `args` (including the program name) and returns the exit status.
-pub fn run(args: Vec<OsString>, io: Io) -> i32 {
+pub fn run(args: Vec<OsString>, mut io: Io) -> i32 {
+    if !wizard::requested(&args) {
+        return run_command(args, io);
+    }
+    let mut terminal = wizard::prompt::Terminal {
+        color: want_color(ColorMode::Auto, io.tty.stderr),
+    };
+    match wizard::run(&args, &mut io.out, &mut io.err, io.tty, &mut terminal) {
+        wizard::Outcome::Exit(code) => code,
+        wizard::Outcome::Run(argv) => run_command(argv, io),
+    }
+}
+
+fn run_command(args: Vec<OsString>, io: Io) -> i32 {
     let Io { out, err, tty } = io;
     let env_format = globals::format_from_env(std::env::var("PERUSAL_FORMAT").ok().as_deref());
     let matches = match root().try_get_matches_from(&args) {
@@ -112,13 +126,8 @@ pub fn run(args: Vec<OsString>, io: Io) -> i32 {
         out,
         err,
     );
-    if g.wizard {
-        // Declared here, implemented by the wizard ticket: it walks this same command tree.
-        let e = if tty.stdin && tty.stdout {
-            CliError::not_implemented("--wizard")
-        } else {
-            CliError::needs_terminal("--wizard")
-        };
+    if g.print {
+        let e = CliError::invalid_input("--print only goes with --wizard");
         output.fail(&e);
         return e.exit();
     }

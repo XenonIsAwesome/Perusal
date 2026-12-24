@@ -2,7 +2,7 @@
 //!
 //! Layout: [`app`] is the process entry, [`cmds`] holds one module per command group (see its docs for how to add one),
 //! [`output`] is the single printing layer, [`error`] the typed errors and exit codes, [`target`] the review resolver,
-//! [`globals`] the options every command accepts, and [`legacy`] the hidden aliases of the first CLI.
+//! [`globals`] the options every command accepts, [`wizard`] the `--wizard` form of any command, and [`legacy`] the hidden aliases of the first CLI.
 //! This file also keeps the synthetic merge-request generator used for tests and benchmarks.
 use std::{fs, io, path::Path, process::Command};
 
@@ -23,6 +23,7 @@ pub mod repo;
 pub mod select;
 pub mod state;
 pub mod target;
+pub mod wizard;
 
 /// Creates a git repo at `dir` with a `main` commit and a `feature` branch
 /// changing `files` files with about `total_lines` changed lines in total.
