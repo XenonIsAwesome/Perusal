@@ -772,7 +772,7 @@ impl View {
             let push = |e: AgentEvent| events.lock().unwrap().push(e);
             push(AgentEvent::Activity("Preparing a read-only copy of the code".into()));
             let dest = model::snapshot_dir(review, &rev);
-            if !dest.join(".perusal-snapshot").exists() { perusal_gitops::export_tree(&repo, &rev, &dest).map_err(RunError::Failed)?; let _ = std::fs::write(dest.join(".perusal-snapshot"), "1"); }
+            perusal_session::ai::export_snapshot(&repo, &rev, &dest).map_err(|e| RunError::Failed(e.to_string()))?;
             let prompt = if is_review { push(AgentEvent::Activity("Collecting the patch".into())); let patch = perusal_gitops::patch(&repo, &base, &rev).map_err(RunError::Failed)?; prompts.review(&rctx, &changed, &patch) } else { prompt_chat };
             let l = launch_with(&agent, &custom, &prompt, &opts).ok_or_else(|| RunError::Failed("no agent configured".into()))?;
             push(AgentEvent::Activity(format!("Starting {}", l.program)));
