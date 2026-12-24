@@ -32,6 +32,8 @@ check runs or commit statuses, `unreadable` names them and a `ci_incomplete` war
 
 Blocks until everything has finished. Progress goes to stderr, so stdout stays clean. A push during the wait is followed: the
 newest head is what counts. No checks at all is not success (right after a push the host has none yet): it keeps waiting.
+Success is confirmed by a second look up to 10s later, because a host can add checks after the first ones pass. A check the host
+creates later than that is not waited for.
 
 Exit codes: `0` success · `10` `ci_failed` (failed or canceled) · `11` `timeout` (default 60m) · `4` not signed in, or the
 checks passed but the token could not read all of them · `5` offline, or rate limited (`error.retry_after` in seconds).

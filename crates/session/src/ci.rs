@@ -11,6 +11,8 @@ use std::time::{Duration, Instant};
 const CALL_LIMIT: Duration = Duration::from_secs(60);
 /// Consecutive "offline" polls a long wait rides out before giving up.
 pub const OFFLINE_RETRIES: u32 = 3;
+/// Longest pause before a success is confirmed by a second look.
+const CONFIRM_AFTER: Duration = Duration::from_secs(10);
 
 /// The state words of `ci` and `watch`: none, pending, running, success, failed, canceled.
 pub fn state_word(c: &Ci) -> &'static str {
@@ -182,7 +184,15 @@ pub struct WaitOptions {
     pub timeout: Duration,
 }
 
-/// Polls until CI finishes or `timeout` passes. `on_change` is called for the first status and whenever the head, the state or the
+/// Whether `now` repeats a success seen by the previous poll. Hosts can create checks (jobs behind `needs:`, external statuses)
+/// after the earlier ones finish, so one green look is not enough.
+fn confirmed(prev: Option<&Status>, now: &Status) -> bool {
+    prev.is_some_and(|p| {
+        verdict(p) == verdict(now) && p.head == now.head && p.jobs.len() == now.jobs.len()
+    })
+}
+
+/// Polls until CI finishes or `timeout` passes. A success counts once two polls in a row agree on it. `on_change` is called for the first status and whenever the head, the state or the
 /// number of finished jobs changes.
 pub fn wait<E: From<Error>>(
     mr: &MrRef,
@@ -196,6 +206,7 @@ pub fn wait<E: From<Error>>(
     loop {
         let left = o.timeout.saturating_sub(start.elapsed());
         let limit = left.clamp(Duration::from_secs(5), CALL_LIMIT);
+        let mut confirming = false;
         match host.status_within(limit) {
             Ok(s) => {
                 offline = 0;
@@ -208,8 +219,14 @@ pub fn wait<E: From<Error>>(
                 if changed {
                     on_change(&s)?;
                 }
-                if let Some(v) = verdict(&s) {
-                    return Ok((v, s));
+                match verdict(&s) {
+                    Some(Outcome::Success | Outcome::Incomplete)
+                        if !confirmed(last.as_ref(), &s) =>
+                    {
+                        confirming = true
+                    }
+                    Some(v) => return Ok((v, s)),
+                    None => {}
                 }
                 last = Some(s);
             }
@@ -240,7 +257,12 @@ pub fn wait<E: From<Error>>(
             };
             poll_interval(st, true, true).expect("a focused window always polls")
         });
-        std::thread::sleep(cadence.min(left));
+        let pause = if confirming {
+            o.interval.map_or(CONFIRM_AFTER, |i| i.min(CONFIRM_AFTER))
+        } else {
+            cadence
+        };
+        std::thread::sleep(pause.min(left));
     }
 }
 

@@ -535,3 +535,38 @@ async fn watch_and_ci_need_the_network_and_a_known_event() {
         .await
         .fails(2, "nonsense");
 }
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_check_that_appears_after_the_others_passed_still_gates() {
+    let w = World::github().await;
+    let build = || run_of("build", "completed", "success");
+    sequence(
+        &w.server,
+        &checks_path(&w.head),
+        vec![
+            runs(vec![build()]),
+            runs(vec![build(), run_of("deploy-test", "completed", "failure")]),
+        ],
+    )
+    .await;
+    w.run(&WAIT).await.fails(10, "checks failed");
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn gitlab_merged_results_pipelines_of_an_older_head_do_not_count() {
+    let w = World::gitlab().await;
+    let pipe = json!({"id": 9, "project_id": 3, "status": "success", "sha": "mergecommit", "ref": "refs/merge-requests/7/merge"});
+    let commit = "/projects/3/repository/commits/mergecommit";
+    for (parent, state) in [("0000000", "none"), (w.head.as_str(), "success")] {
+        w.server.reset().await;
+        sequence(&w.server, GLB, vec![mr(&w.head, "opened", pipe.clone())]).await;
+        sequence(
+            &w.server,
+            commit,
+            vec![ok(json!({"parent_ids": ["target", parent]}))],
+        )
+        .await;
+        let d = w.run(&["ci", "status", GL, "--json"]).await.ok().data();
+        assert_eq!(d["state"], state, "{d}");
+    }
+}
