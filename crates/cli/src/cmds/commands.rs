@@ -2,7 +2,7 @@
 //!
 //! Schema 1 (inside the usual `--json` envelope, under `data`): `schema`, `name`, `version`, `global_options[{long, short?, value?, env?}]`,
 //! `exit_codes{"0": "ok", ...}` and `commands[{path, summary, args[{name, required, accepts_stdin}], options[{long, short?, value?}],
-//! posts_to_host, needs_yes_without_tty, guide, exit_codes[]}]`. Only additive changes happen within one schema number.
+//! posts_to_host, needs_yes_without_tty, human_only, guide, exit_codes[]}]`. An option only a person can use also has `human_only: true`. Only additive changes happen within one schema number.
 //! The metadata comes from `crate::meta` (groups set it on their clap commands).
 use crate::ctx::Ctx;
 use crate::error::{Code, CliResult};
@@ -26,6 +26,7 @@ pub fn run(ctx: &mut Ctx, _m: &ArgMatches) -> CliResult {
         let path = c["path"].as_array().map(|p| p.iter().filter_map(Value::as_str).collect::<Vec<_>>().join(" ")).unwrap_or_default();
         let mut flags = vec![];
         if c["posts_to_host"] == true { flags.push("posts"); } else if c["needs_yes_without_tty"] == true { flags.push("needs --yes"); }
+        if c["human_only"] == true { flags.push("people only"); }
         let mut r = Map::new();
         r.insert("command".into(), json!(path));
         r.insert("flags".into(), json!(flags.join(", ")));
@@ -52,6 +53,7 @@ fn option_json(a: &Arg, with_env: bool) -> Value {
     if let Some(s) = a.get_short() { o.insert("short".into(), json!(format!("-{s}"))); }
     if takes_value(a) { o.insert("value".into(), json!(value_name(a))); }
     if with_env { if let Some(e) = a.get_env() { o.insert("env".into(), json!(e.to_string_lossy())); } }
+    if a.is_human_only() { o.insert("human_only".into(), json!(true)); }
     Value::Object(o)
 }
 
@@ -92,6 +94,7 @@ fn entry(cmd: &Command, path: &[String], guide: Option<&str>) -> Value {
         "options": options,
         "posts_to_host": meta.posts_to_host,
         "needs_yes_without_tty": meta.needs_yes_without_tty,
+        "human_only": meta.human_only,
         "guide": guide,
         "exit_codes": exit_codes(&meta),
     })

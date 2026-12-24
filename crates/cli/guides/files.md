@@ -96,6 +96,16 @@ disabled. The rules live in the settings file the desktop app uses. `rules remov
 With nothing named, `viewed mark` and `viewed unmark` act on the current batch. `viewed progress` prints viewed over total, also
 without the noisy files. `--sync` is accepted and only warns for a local branch, which has no host to tell.
 
+## Walking by hand
+
+    perusal-cli walk
+    perusal-cli walk --unviewed --pager less
+
+`walk` is for people: it shows the current batch's diff (your drafts under their lines) and asks what next. Enter or `n`
+next, `b` back, `v` mark the batch viewed (again to unmark), `c` comment, `d` show again, `q` quit. Next never marks a batch
+viewed. It walks the saved view in the saved order and keeps the same position as `batch next`. `--dry-run` saves nothing.
+Without a terminal it exits 2 (`needs_terminal`): agents use `batch next` and `diff`.
+
 ## An agent's loop
 
     perusal-cli review open . --json

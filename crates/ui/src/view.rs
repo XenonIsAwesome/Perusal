@@ -212,6 +212,21 @@ impl View {
         if ws { self.m.vm.hide_whitespace = self.settings.hide_whitespace; let _ = self.m.vm.refresh(); }
         if regroup { let keep = self.current_file(); let _ = self.m.vm.refresh(); if let Some(fi) = keep { self.m.vm.select_file(fi); } }
     }
+    /// Reads the review's saved state again after another process changed it (drafts, viewed marks, groups, chat, title, saved view).
+    pub fn reread_store(&mut self, cx: &mut Context<Self>) {
+        let before = self.m.vm.current_batch().to_vec();
+        let id = self.m.vm.review;
+        if !matches!(self.focus, Some(Fid::Filter | Fid::Sort)) {
+            if let Ok(Some((f, s))) = self.m.store.ui(id) {
+                if (f.as_str(), s.as_str()) != (self.m.vm.filter.as_str(), self.m.vm.sort.as_str()) { let _ = self.m.vm.set_filter(&f); let _ = self.m.vm.set_sort(&s); self.filter.f.set(&f); self.sort.f.set(&s); }
+            }
+        }
+        self.m.vm.reread(&self.m.store);
+        if self.ai_job.is_none() { self.chat = self.m.store.messages(id).unwrap_or_default(); }
+        if !matches!(self.focus, Some(Fid::Rename)) { if let Ok(t) = self.m.store.review_title(id) { if !t.is_empty() { self.rename.f.set(&t); self.m.title = t; } } }
+        if self.m.vm.current_batch() != before.as_slice() { self.clear_selection(); self.nav_changed = true; }
+        self.shown = None; cx.notify();
+    }
     fn reload(&mut self) {
         self.shown = None; self.nav_changed = true; self.clear_selection();
         if self.tree { for fi in self.m.vm.current_batch().to_vec() { tree::expand_to(&mut self.collapsed, &self.m.vm.files[fi].path); } }

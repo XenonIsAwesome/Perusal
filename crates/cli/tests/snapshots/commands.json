@@ -62,7 +62,8 @@
         "long": "--dry-run"
       },
       {
-        "long": "--wizard"
+        "long": "--wizard",
+        "human_only": true
       },
       {
         "long": "--print"
@@ -132,6 +133,7 @@
         ],
         "posts_to_host": false,
         "needs_yes_without_tty": false,
+        "human_only": false,
         "guide": "reviews",
         "exit_codes": [
           0,
@@ -172,6 +174,7 @@
         ],
         "posts_to_host": false,
         "needs_yes_without_tty": false,
+        "human_only": false,
         "guide": "reviews",
         "exit_codes": [
           0,
@@ -199,6 +202,7 @@
         ],
         "posts_to_host": false,
         "needs_yes_without_tty": false,
+        "human_only": false,
         "guide": "reviews",
         "exit_codes": [
           0,
@@ -226,6 +230,7 @@
         ],
         "posts_to_host": false,
         "needs_yes_without_tty": false,
+        "human_only": false,
         "guide": "reviews",
         "exit_codes": [
           0,
@@ -254,6 +259,7 @@
         ],
         "posts_to_host": false,
         "needs_yes_without_tty": false,
+        "human_only": false,
         "guide": "reviews",
         "exit_codes": [
           0,
@@ -281,6 +287,7 @@
         ],
         "posts_to_host": false,
         "needs_yes_without_tty": false,
+        "human_only": false,
         "guide": "reviews",
         "exit_codes": [
           0,
@@ -304,6 +311,7 @@
         "options": [],
         "posts_to_host": false,
         "needs_yes_without_tty": false,
+        "human_only": false,
         "guide": "reviews",
         "exit_codes": [
           0,
@@ -325,6 +333,7 @@
         ],
         "posts_to_host": false,
         "needs_yes_without_tty": false,
+        "human_only": false,
         "guide": "reviews",
         "exit_codes": [
           0,
@@ -342,6 +351,7 @@
         "options": [],
         "posts_to_host": false,
         "needs_yes_without_tty": false,
+        "human_only": false,
         "guide": "reviews",
         "exit_codes": [
           0,
@@ -375,6 +385,7 @@
         ],
         "posts_to_host": false,
         "needs_yes_without_tty": false,
+        "human_only": false,
         "guide": "reviews",
         "exit_codes": [
           0,
@@ -398,6 +409,7 @@
         "options": [],
         "posts_to_host": false,
         "needs_yes_without_tty": false,
+        "human_only": false,
         "guide": "reviews",
         "exit_codes": [
           0,
@@ -415,6 +427,7 @@
         "options": [],
         "posts_to_host": false,
         "needs_yes_without_tty": false,
+        "human_only": false,
         "guide": "reviews",
         "exit_codes": [
           0,
@@ -432,6 +445,7 @@
         "options": [],
         "posts_to_host": false,
         "needs_yes_without_tty": false,
+        "human_only": false,
         "guide": "reviews",
         "exit_codes": [
           0,
@@ -459,6 +473,7 @@
         ],
         "posts_to_host": false,
         "needs_yes_without_tty": true,
+        "human_only": false,
         "guide": "reviews",
         "exit_codes": [
           0,
@@ -482,6 +497,7 @@
         ],
         "posts_to_host": false,
         "needs_yes_without_tty": true,
+        "human_only": false,
         "guide": "reviews",
         "exit_codes": [
           0,
@@ -499,6 +515,7 @@
         "options": [],
         "posts_to_host": false,
         "needs_yes_without_tty": false,
+        "human_only": false,
         "guide": "reviews",
         "exit_codes": [
           0,
@@ -555,6 +572,7 @@
         ],
         "posts_to_host": false,
         "needs_yes_without_tty": false,
+        "human_only": false,
         "guide": "reviews",
         "exit_codes": [
           0,
@@ -582,6 +600,7 @@
         ],
         "posts_to_host": false,
         "needs_yes_without_tty": false,
+        "human_only": false,
         "guide": "reviews",
         "exit_codes": [
           0,
@@ -604,6 +623,7 @@
         ],
         "posts_to_host": false,
         "needs_yes_without_tty": false,
+        "human_only": false,
         "guide": "reviews",
         "exit_codes": [
           0,
@@ -632,6 +652,7 @@
         ],
         "posts_to_host": true,
         "needs_yes_without_tty": true,
+        "human_only": false,
         "guide": "reviews",
         "exit_codes": [
           0,
@@ -666,6 +687,7 @@
         ],
         "posts_to_host": false,
         "needs_yes_without_tty": false,
+        "human_only": false,
         "guide": "reviews",
         "exit_codes": [
           0,
@@ -693,6 +715,7 @@
         ],
         "posts_to_host": false,
         "needs_yes_without_tty": false,
+        "human_only": false,
         "guide": "reviews",
         "exit_codes": [
           0,
@@ -763,6 +786,7 @@
         ],
         "posts_to_host": false,
         "needs_yes_without_tty": false,
+        "human_only": false,
         "guide": "files",
         "exit_codes": [
           0,
@@ -797,6 +821,7 @@
         ],
         "posts_to_host": false,
         "needs_yes_without_tty": false,
+        "human_only": false,
         "guide": "files",
         "exit_codes": [
           0,
@@ -819,6 +844,7 @@
         ],
         "posts_to_host": false,
         "needs_yes_without_tty": false,
+        "human_only": false,
         "guide": "files",
         "exit_codes": [
           0,
@@ -842,6 +868,7 @@
         "options": [],
         "posts_to_host": false,
         "needs_yes_without_tty": false,
+        "human_only": false,
         "guide": "files",
         "exit_codes": [
           0,
@@ -866,6 +893,7 @@
         ],
         "posts_to_host": false,
         "needs_yes_without_tty": false,
+        "human_only": false,
         "guide": "files",
         "exit_codes": [
           0,
@@ -883,6 +911,7 @@
         "options": [],
         "posts_to_host": false,
         "needs_yes_without_tty": false,
+        "human_only": false,
         "guide": "files",
         "exit_codes": [
           0,
@@ -906,6 +935,7 @@
         "options": [],
         "posts_to_host": false,
         "needs_yes_without_tty": false,
+        "human_only": false,
         "guide": "files",
         "exit_codes": [
           0,
@@ -933,6 +963,7 @@
         ],
         "posts_to_host": false,
         "needs_yes_without_tty": false,
+        "human_only": false,
         "guide": "files",
         "exit_codes": [
           0,
@@ -950,6 +981,7 @@
         "options": [],
         "posts_to_host": false,
         "needs_yes_without_tty": false,
+        "human_only": false,
         "guide": "files",
         "exit_codes": [
           0,
@@ -982,6 +1014,7 @@
         ],
         "posts_to_host": false,
         "needs_yes_without_tty": false,
+        "human_only": false,
         "guide": "files",
         "exit_codes": [
           0,
@@ -1005,6 +1038,7 @@
         "options": [],
         "posts_to_host": false,
         "needs_yes_without_tty": true,
+        "human_only": false,
         "guide": "files",
         "exit_codes": [
           0,
@@ -1029,6 +1063,7 @@
         "options": [],
         "posts_to_host": false,
         "needs_yes_without_tty": false,
+        "human_only": false,
         "guide": "files",
         "exit_codes": [
           0,
@@ -1052,6 +1087,7 @@
         "options": [],
         "posts_to_host": false,
         "needs_yes_without_tty": false,
+        "human_only": false,
         "guide": "files",
         "exit_codes": [
           0,
@@ -1075,6 +1111,7 @@
         "options": [],
         "posts_to_host": false,
         "needs_yes_without_tty": false,
+        "human_only": false,
         "guide": "files",
         "exit_codes": [
           0,
@@ -1140,6 +1177,7 @@
         ],
         "posts_to_host": false,
         "needs_yes_without_tty": false,
+        "human_only": false,
         "guide": "files",
         "exit_codes": [
           0,
@@ -1205,6 +1243,7 @@
         ],
         "posts_to_host": false,
         "needs_yes_without_tty": false,
+        "human_only": false,
         "guide": "files",
         "exit_codes": [
           0,
@@ -1267,6 +1306,7 @@
         ],
         "posts_to_host": false,
         "needs_yes_without_tty": false,
+        "human_only": false,
         "guide": "files",
         "exit_codes": [
           0,
@@ -1288,6 +1328,7 @@
         ],
         "posts_to_host": false,
         "needs_yes_without_tty": false,
+        "human_only": false,
         "guide": "files",
         "exit_codes": [
           0,
@@ -1379,6 +1420,7 @@
         ],
         "posts_to_host": false,
         "needs_yes_without_tty": false,
+        "human_only": false,
         "guide": "diff",
         "exit_codes": [
           0,
@@ -1418,6 +1460,7 @@
         ],
         "posts_to_host": false,
         "needs_yes_without_tty": false,
+        "human_only": false,
         "guide": "diff",
         "exit_codes": [
           0,
@@ -1506,6 +1549,7 @@
         ],
         "posts_to_host": false,
         "needs_yes_without_tty": false,
+        "human_only": false,
         "guide": "diff",
         "exit_codes": [
           0,
@@ -1528,6 +1572,7 @@
         ],
         "posts_to_host": false,
         "needs_yes_without_tty": false,
+        "human_only": false,
         "guide": "diff",
         "exit_codes": [
           0,
@@ -1551,6 +1596,7 @@
         "options": [],
         "posts_to_host": false,
         "needs_yes_without_tty": false,
+        "human_only": false,
         "guide": "diff",
         "exit_codes": [
           0,
@@ -1578,6 +1624,7 @@
         ],
         "posts_to_host": false,
         "needs_yes_without_tty": false,
+        "human_only": false,
         "guide": "diff",
         "exit_codes": [
           0,
@@ -1631,6 +1678,7 @@
         ],
         "posts_to_host": false,
         "needs_yes_without_tty": false,
+        "human_only": false,
         "guide": "comments",
         "exit_codes": [
           0,
@@ -1665,6 +1713,7 @@
         ],
         "posts_to_host": false,
         "needs_yes_without_tty": false,
+        "human_only": false,
         "guide": "comments",
         "exit_codes": [
           0,
@@ -1688,6 +1737,7 @@
         "options": [],
         "posts_to_host": false,
         "needs_yes_without_tty": false,
+        "human_only": false,
         "guide": "comments",
         "exit_codes": [
           0,
@@ -1721,6 +1771,7 @@
         ],
         "posts_to_host": false,
         "needs_yes_without_tty": false,
+        "human_only": false,
         "guide": "comments",
         "exit_codes": [
           0,
@@ -1751,6 +1802,7 @@
         ],
         "posts_to_host": false,
         "needs_yes_without_tty": true,
+        "human_only": false,
         "guide": "comments",
         "exit_codes": [
           0,
@@ -1775,6 +1827,7 @@
         "options": [],
         "posts_to_host": true,
         "needs_yes_without_tty": true,
+        "human_only": false,
         "guide": "comments",
         "exit_codes": [
           0,
@@ -1818,6 +1871,7 @@
         ],
         "posts_to_host": false,
         "needs_yes_without_tty": false,
+        "human_only": false,
         "guide": "comments",
         "exit_codes": [
           0,
@@ -1848,6 +1902,7 @@
         ],
         "posts_to_host": false,
         "needs_yes_without_tty": false,
+        "human_only": false,
         "guide": "comments",
         "exit_codes": [
           0,
@@ -1874,6 +1929,7 @@
         ],
         "posts_to_host": false,
         "needs_yes_without_tty": false,
+        "human_only": false,
         "guide": "comments",
         "exit_codes": [
           0,
@@ -1913,6 +1969,7 @@
         ],
         "posts_to_host": false,
         "needs_yes_without_tty": false,
+        "human_only": false,
         "guide": "threads",
         "exit_codes": [
           0,
@@ -1936,6 +1993,7 @@
         "options": [],
         "posts_to_host": false,
         "needs_yes_without_tty": false,
+        "human_only": false,
         "guide": "threads",
         "exit_codes": [
           0,
@@ -1972,6 +2030,7 @@
         ],
         "posts_to_host": true,
         "needs_yes_without_tty": true,
+        "human_only": false,
         "guide": "threads",
         "exit_codes": [
           0,
@@ -1999,6 +2058,7 @@
         "options": [],
         "posts_to_host": true,
         "needs_yes_without_tty": true,
+        "human_only": false,
         "guide": "threads",
         "exit_codes": [
           0,
@@ -2026,6 +2086,7 @@
         "options": [],
         "posts_to_host": true,
         "needs_yes_without_tty": true,
+        "human_only": false,
         "guide": "threads",
         "exit_codes": [
           0,
@@ -2062,6 +2123,7 @@
         ],
         "posts_to_host": true,
         "needs_yes_without_tty": true,
+        "human_only": false,
         "guide": "threads",
         "exit_codes": [
           0,
@@ -2098,6 +2160,7 @@
         ],
         "posts_to_host": true,
         "needs_yes_without_tty": true,
+        "human_only": false,
         "guide": "threads",
         "exit_codes": [
           0,
@@ -2139,6 +2202,7 @@
         ],
         "posts_to_host": true,
         "needs_yes_without_tty": true,
+        "human_only": false,
         "guide": "threads",
         "exit_codes": [
           0,
@@ -2171,6 +2235,7 @@
         ],
         "posts_to_host": true,
         "needs_yes_without_tty": true,
+        "human_only": false,
         "guide": "threads",
         "exit_codes": [
           0,
@@ -2211,6 +2276,7 @@
         ],
         "posts_to_host": true,
         "needs_yes_without_tty": true,
+        "human_only": false,
         "guide": "submit",
         "exit_codes": [
           0,
@@ -2238,6 +2304,7 @@
         "options": [],
         "posts_to_host": false,
         "needs_yes_without_tty": false,
+        "human_only": false,
         "guide": "ci",
         "exit_codes": [
           0,
@@ -2273,6 +2340,7 @@
         ],
         "posts_to_host": false,
         "needs_yes_without_tty": false,
+        "human_only": false,
         "guide": "ci",
         "exit_codes": [
           0,
@@ -2312,6 +2380,7 @@
         ],
         "posts_to_host": false,
         "needs_yes_without_tty": false,
+        "human_only": false,
         "guide": "ci",
         "exit_codes": [
           0,
@@ -2333,6 +2402,7 @@
         "options": [],
         "posts_to_host": false,
         "needs_yes_without_tty": false,
+        "human_only": false,
         "guide": "ai",
         "exit_codes": [
           0,
@@ -2356,6 +2426,7 @@
         "options": [],
         "posts_to_host": false,
         "needs_yes_without_tty": false,
+        "human_only": false,
         "guide": "ai",
         "exit_codes": [
           0,
@@ -2420,6 +2491,7 @@
         ],
         "posts_to_host": false,
         "needs_yes_without_tty": false,
+        "human_only": false,
         "guide": "ai",
         "exit_codes": [
           0,
@@ -2478,6 +2550,7 @@
         ],
         "posts_to_host": false,
         "needs_yes_without_tty": false,
+        "human_only": false,
         "guide": "ai",
         "exit_codes": [
           0,
@@ -2529,6 +2602,7 @@
         ],
         "posts_to_host": false,
         "needs_yes_without_tty": false,
+        "human_only": false,
         "guide": "ai",
         "exit_codes": [
           0,
@@ -2547,6 +2621,7 @@
         "options": [],
         "posts_to_host": false,
         "needs_yes_without_tty": false,
+        "human_only": false,
         "guide": "ai",
         "exit_codes": [
           0,
@@ -2565,6 +2640,7 @@
         "options": [],
         "posts_to_host": false,
         "needs_yes_without_tty": false,
+        "human_only": false,
         "guide": "ai",
         "exit_codes": [
           0,
@@ -2587,6 +2663,7 @@
         ],
         "posts_to_host": false,
         "needs_yes_without_tty": false,
+        "human_only": false,
         "guide": "ai",
         "exit_codes": [
           0,
@@ -2611,6 +2688,7 @@
         "options": [],
         "posts_to_host": false,
         "needs_yes_without_tty": false,
+        "human_only": false,
         "guide": "ai",
         "exit_codes": [
           0,
@@ -2645,6 +2723,7 @@
         ],
         "posts_to_host": false,
         "needs_yes_without_tty": false,
+        "human_only": false,
         "guide": "ai",
         "exit_codes": [
           0,
@@ -2669,6 +2748,7 @@
         "options": [],
         "posts_to_host": false,
         "needs_yes_without_tty": false,
+        "human_only": false,
         "guide": "ai",
         "exit_codes": [
           0,
@@ -2692,6 +2772,7 @@
         "options": [],
         "posts_to_host": false,
         "needs_yes_without_tty": false,
+        "human_only": false,
         "guide": "auth",
         "exit_codes": [
           0,
@@ -2736,6 +2817,7 @@
         ],
         "posts_to_host": false,
         "needs_yes_without_tty": false,
+        "human_only": false,
         "guide": "auth",
         "exit_codes": [
           0,
@@ -2761,6 +2843,7 @@
         ],
         "posts_to_host": false,
         "needs_yes_without_tty": false,
+        "human_only": false,
         "guide": "auth",
         "exit_codes": [
           0,
@@ -2784,6 +2867,7 @@
         "options": [],
         "posts_to_host": false,
         "needs_yes_without_tty": true,
+        "human_only": false,
         "guide": "auth",
         "exit_codes": [
           0,
@@ -2816,6 +2900,7 @@
         ],
         "posts_to_host": false,
         "needs_yes_without_tty": false,
+        "human_only": false,
         "guide": "auth",
         "exit_codes": [
           0,
@@ -2833,6 +2918,7 @@
         "options": [],
         "posts_to_host": false,
         "needs_yes_without_tty": false,
+        "human_only": false,
         "guide": "auth",
         "exit_codes": [
           0,
@@ -2861,6 +2947,7 @@
         ],
         "posts_to_host": false,
         "needs_yes_without_tty": false,
+        "human_only": false,
         "guide": "auth",
         "exit_codes": [
           0,
@@ -2884,6 +2971,7 @@
         "options": [],
         "posts_to_host": false,
         "needs_yes_without_tty": true,
+        "human_only": false,
         "guide": "auth",
         "exit_codes": [
           0,
@@ -2912,6 +3000,7 @@
         ],
         "posts_to_host": false,
         "needs_yes_without_tty": false,
+        "human_only": false,
         "guide": "filter",
         "exit_codes": [
           0,
@@ -2940,6 +3029,7 @@
         ],
         "posts_to_host": false,
         "needs_yes_without_tty": false,
+        "human_only": false,
         "guide": "filter",
         "exit_codes": [
           0,
@@ -2957,6 +3047,7 @@
         "options": [],
         "posts_to_host": false,
         "needs_yes_without_tty": false,
+        "human_only": false,
         "guide": "filter",
         "exit_codes": [
           0,
@@ -2974,6 +3065,7 @@
         "options": [],
         "posts_to_host": false,
         "needs_yes_without_tty": false,
+        "human_only": false,
         "guide": "filter",
         "exit_codes": [
           0,
@@ -2991,6 +3083,7 @@
         "options": [],
         "posts_to_host": false,
         "needs_yes_without_tty": false,
+        "human_only": false,
         "guide": "filter",
         "exit_codes": [
           0,
@@ -3018,6 +3111,7 @@
         ],
         "posts_to_host": false,
         "needs_yes_without_tty": false,
+        "human_only": false,
         "guide": "filter",
         "exit_codes": [
           0,
@@ -3042,6 +3136,7 @@
         ],
         "posts_to_host": false,
         "needs_yes_without_tty": false,
+        "human_only": false,
         "guide": "filter",
         "exit_codes": [
           0,
@@ -3072,6 +3167,7 @@
         ],
         "posts_to_host": false,
         "needs_yes_without_tty": false,
+        "human_only": false,
         "guide": "filter",
         "exit_codes": [
           0,
@@ -3110,6 +3206,7 @@
         ],
         "posts_to_host": false,
         "needs_yes_without_tty": false,
+        "human_only": false,
         "guide": "filter",
         "exit_codes": [
           0,
@@ -3140,6 +3237,7 @@
         ],
         "posts_to_host": false,
         "needs_yes_without_tty": true,
+        "human_only": false,
         "guide": "filter",
         "exit_codes": [
           0,
@@ -3174,6 +3272,7 @@
         ],
         "posts_to_host": false,
         "needs_yes_without_tty": false,
+        "human_only": false,
         "guide": "filter",
         "exit_codes": [
           0,
@@ -3204,6 +3303,7 @@
         ],
         "posts_to_host": false,
         "needs_yes_without_tty": false,
+        "human_only": false,
         "guide": "filter",
         "exit_codes": [
           0,
@@ -3221,6 +3321,7 @@
         "options": [],
         "posts_to_host": false,
         "needs_yes_without_tty": false,
+        "human_only": false,
         "guide": "filter",
         "exit_codes": [
           0,
@@ -3237,6 +3338,7 @@
         "options": [],
         "posts_to_host": false,
         "needs_yes_without_tty": false,
+        "human_only": false,
         "guide": null,
         "exit_codes": [
           0,
@@ -3253,6 +3355,7 @@
         "options": [],
         "posts_to_host": false,
         "needs_yes_without_tty": false,
+        "human_only": false,
         "guide": null,
         "exit_codes": [
           0,
@@ -3269,6 +3372,7 @@
         "options": [],
         "posts_to_host": false,
         "needs_yes_without_tty": false,
+        "human_only": false,
         "guide": null,
         "exit_codes": [
           0,
@@ -3285,6 +3389,7 @@
         "options": [],
         "posts_to_host": false,
         "needs_yes_without_tty": false,
+        "human_only": false,
         "guide": null,
         "exit_codes": [
           0,
@@ -3301,6 +3406,7 @@
         "options": [],
         "posts_to_host": false,
         "needs_yes_without_tty": false,
+        "human_only": false,
         "guide": null,
         "exit_codes": [
           0,
@@ -3310,14 +3416,58 @@
       },
       {
         "path": [
-          "gui"
+          "gui",
+          "open"
         ],
-        "summary": "Hand a review over to the desktop app",
+        "summary": "Open a review in the desktop app: a running window gets it, otherwise the app starts",
+        "args": [
+          {
+            "name": "TARGET",
+            "required": false,
+            "accepts_stdin": false
+          }
+        ],
+        "options": [],
+        "posts_to_host": false,
+        "needs_yes_without_tty": false,
+        "human_only": false,
+        "guide": "admin",
+        "exit_codes": [
+          0,
+          1,
+          2
+        ]
+      },
+      {
+        "path": [
+          "gui",
+          "refresh"
+        ],
+        "summary": "Tell a running app to re-read the database, so CLI changes show without reopening",
         "args": [],
         "options": [],
         "posts_to_host": false,
         "needs_yes_without_tty": false,
-        "guide": null,
+        "human_only": false,
+        "guide": "admin",
+        "exit_codes": [
+          0,
+          1,
+          2
+        ]
+      },
+      {
+        "path": [
+          "gui",
+          "register"
+        ],
+        "summary": "Register the desktop app as the perusal:// link handler (Linux)",
+        "args": [],
+        "options": [],
+        "posts_to_host": false,
+        "needs_yes_without_tty": false,
+        "human_only": false,
+        "guide": "admin",
         "exit_codes": [
           0,
           1,
@@ -3340,6 +3490,7 @@
         ],
         "posts_to_host": false,
         "needs_yes_without_tty": false,
+        "human_only": false,
         "guide": "auth",
         "exit_codes": [
           0,
@@ -3349,14 +3500,16 @@
       },
       {
         "path": [
-          "cache"
+          "cache",
+          "list"
         ],
-        "summary": "Clone caches and AI snapshots",
+        "summary": "Clone caches and AI snapshots with their sizes and the reviews that use them",
         "args": [],
         "options": [],
         "posts_to_host": false,
         "needs_yes_without_tty": false,
-        "guide": null,
+        "human_only": false,
+        "guide": "admin",
         "exit_codes": [
           0,
           1,
@@ -3365,18 +3518,99 @@
       },
       {
         "path": [
-          "db"
+          "cache",
+          "prune"
         ],
-        "summary": "Inspect and compact the database",
+        "summary": "Remove the caches and snapshots no saved review uses",
+        "args": [],
+        "options": [
+          {
+            "long": "--older-than",
+            "value": "DUR"
+          }
+        ],
+        "posts_to_host": false,
+        "needs_yes_without_tty": true,
+        "human_only": false,
+        "guide": "admin",
+        "exit_codes": [
+          0,
+          1,
+          2,
+          7
+        ]
+      },
+      {
+        "path": [
+          "cache",
+          "path"
+        ],
+        "summary": "Print the cache and snapshot folders",
         "args": [],
         "options": [],
         "posts_to_host": false,
         "needs_yes_without_tty": false,
-        "guide": null,
+        "human_only": false,
+        "guide": "admin",
         "exit_codes": [
           0,
           1,
           2
+        ]
+      },
+      {
+        "path": [
+          "db",
+          "path"
+        ],
+        "summary": "Print the database in use",
+        "args": [],
+        "options": [],
+        "posts_to_host": false,
+        "needs_yes_without_tty": false,
+        "human_only": false,
+        "guide": "admin",
+        "exit_codes": [
+          0,
+          1,
+          2
+        ]
+      },
+      {
+        "path": [
+          "db",
+          "stats"
+        ],
+        "summary": "Row counts and size of the database",
+        "args": [],
+        "options": [],
+        "posts_to_host": false,
+        "needs_yes_without_tty": false,
+        "human_only": false,
+        "guide": "admin",
+        "exit_codes": [
+          0,
+          1,
+          2
+        ]
+      },
+      {
+        "path": [
+          "db",
+          "vacuum"
+        ],
+        "summary": "Compact the database (close the desktop app first)",
+        "args": [],
+        "options": [],
+        "posts_to_host": false,
+        "needs_yes_without_tty": true,
+        "human_only": false,
+        "guide": "admin",
+        "exit_codes": [
+          0,
+          1,
+          2,
+          7
         ]
       },
       {
@@ -3404,6 +3638,7 @@
         ],
         "posts_to_host": false,
         "needs_yes_without_tty": false,
+        "human_only": false,
         "guide": null,
         "exit_codes": [
           0,
@@ -3430,6 +3665,7 @@
         ],
         "posts_to_host": false,
         "needs_yes_without_tty": false,
+        "human_only": false,
         "guide": null,
         "exit_codes": [
           0,
@@ -3453,6 +3689,7 @@
         ],
         "posts_to_host": false,
         "needs_yes_without_tty": false,
+        "human_only": false,
         "guide": "mcp",
         "exit_codes": [
           0,
@@ -3477,6 +3714,7 @@
         ],
         "posts_to_host": false,
         "needs_yes_without_tty": false,
+        "human_only": false,
         "guide": "mcp",
         "exit_codes": [
           0,
@@ -3505,6 +3743,7 @@
         ],
         "posts_to_host": false,
         "needs_yes_without_tty": false,
+        "human_only": false,
         "guide": "mcp",
         "exit_codes": [
           0,
@@ -3529,6 +3768,7 @@
         ],
         "posts_to_host": false,
         "needs_yes_without_tty": false,
+        "human_only": false,
         "guide": "basics",
         "exit_codes": [
           0,
@@ -3555,6 +3795,7 @@
         ],
         "posts_to_host": false,
         "needs_yes_without_tty": false,
+        "human_only": false,
         "guide": "basics",
         "exit_codes": [
           0,
@@ -3578,6 +3819,7 @@
         "options": [],
         "posts_to_host": false,
         "needs_yes_without_tty": false,
+        "human_only": false,
         "guide": "basics",
         "exit_codes": [
           0,
@@ -3594,6 +3836,7 @@
         "options": [],
         "posts_to_host": false,
         "needs_yes_without_tty": false,
+        "human_only": false,
         "guide": "basics",
         "exit_codes": [
           0,
@@ -3605,12 +3848,19 @@
         "path": [
           "completions"
         ],
-        "summary": "Shell completions",
-        "args": [],
+        "summary": "Print the shell completion script (source it, or save it where the shell looks)",
+        "args": [
+          {
+            "name": "SHELL",
+            "required": true,
+            "accepts_stdin": false
+          }
+        ],
         "options": [],
         "posts_to_host": false,
         "needs_yes_without_tty": false,
-        "guide": null,
+        "human_only": false,
+        "guide": "admin",
         "exit_codes": [
           0,
           1,
@@ -3626,6 +3876,7 @@
         "options": [],
         "posts_to_host": false,
         "needs_yes_without_tty": false,
+        "human_only": false,
         "guide": "admin",
         "exit_codes": [
           0,
@@ -3637,16 +3888,26 @@
         "path": [
           "walk"
         ],
-        "summary": "A guided review in the terminal",
+        "summary": "Review batch by batch in the terminal: diff, next, back, viewed, comment (people only)",
         "args": [],
-        "options": [],
+        "options": [
+          {
+            "long": "--unviewed"
+          },
+          {
+            "long": "--pager",
+            "value": "CMD"
+          }
+        ],
         "posts_to_host": false,
         "needs_yes_without_tty": false,
-        "guide": null,
+        "human_only": true,
+        "guide": "files",
         "exit_codes": [
           0,
           1,
-          2
+          2,
+          3
         ]
       }
     ]

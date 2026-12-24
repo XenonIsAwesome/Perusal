@@ -265,3 +265,10 @@
 - CLI B2: a greyed verdict covers what is known without the network (GitLab has no request-changes); GitHub's own-request refusal is left to `submit`'s preflight.
 - CLI B2: live checks use `inquire`'s suggestion line under the input, plus a check on Enter.
 - CLI B2: rustfmt applied only to the files of this ticket (`cargo fmt --all` would rewrite about 60 files that are not rustfmt-clean on the base branch).
+- CLI C5: the app socket gained `perusal:local` and `perusal:refresh` messages beside links, so `gui open` of a local branch reaches the running window instead of starting a second app. Web links cannot send them.
+- CLI C5: `gui refresh` with no app running succeeds (`running: false`); it re-reads the database only and never moves a review.
+- CLI C5: `cache prune` removes only what no saved review uses, asks first, and refuses when the database file is missing (it could not tell what is used).
+- CLI C5: `db vacuum` refuses (`invalid_input`, no new error code) while the app answers its socket or SQLite is locked.
+- CLI C5: completions use `clap_complete`'s dynamic engine (the script calls `perusal-cli` back), so TARGET and PATH offer saved reviews and changed files.
+- CLI C5: `walk` reuses the wizard's `Prompter`; Enter is next and next never marks viewed, like the app.
+- CLI C5: rustfmt applied only to this ticket's changes (as in B2).

@@ -11,6 +11,7 @@
 //! * `needs_yes()`: asks for a yes without posting (deleting local data). `posts_to_host()` already includes this.
 //! * `guide("subject")`: the guide to read first. A subcommand inherits the guide of its group unless it sets its own.
 //! * `exit_codes(&[..])`: the exit codes this command can end with (default: 0, 1, 2, plus 4-7 when it posts).
+//! * `human_only()`: on a command or an option, it asks questions of a person at a terminal; agents must not use it.
 //! * `accepts_stdin()` on a positional argument: it takes `-` to read standard input.
 use clap::builder::{ArgExt, CommandExt};
 use clap::{Arg, Command};
@@ -22,8 +23,14 @@ pub struct CommandMeta {
     pub needs_yes_without_tty: bool,
     pub guide: Option<&'static str>,
     pub exit_codes: Option<&'static [i32]>,
+    pub human_only: bool,
 }
 impl CommandExt for CommandMeta {}
+
+/// Marks an option only a person can use.
+#[derive(Debug, Clone, Copy)]
+pub struct HumanOnly;
+impl ArgExt for HumanOnly {}
 
 /// Marks a positional argument that reads standard input when given as `-`.
 #[derive(Debug, Clone, Copy)]
@@ -35,6 +42,7 @@ pub trait CommandMetaExt: Sized {
     fn needs_yes(self) -> Self;
     fn guide(self, subject: &'static str) -> Self;
     fn exit_codes(self, codes: &'static [i32]) -> Self;
+    fn human_only(self) -> Self;
     /// The metadata set on this command (the default when none was set).
     fn meta(&self) -> CommandMeta;
 }
@@ -61,6 +69,9 @@ impl CommandMetaExt for Command {
     fn exit_codes(self, codes: &'static [i32]) -> Self {
         update(self, |m| m.exit_codes = Some(codes))
     }
+    fn human_only(self) -> Self {
+        update(self, |m| m.human_only = true)
+    }
     fn meta(&self) -> CommandMeta {
         self.get::<CommandMeta>().cloned().unwrap_or_default()
     }
@@ -69,6 +80,8 @@ impl CommandMetaExt for Command {
 pub trait ArgMeta: Sized {
     fn accepts_stdin(self) -> Self;
     fn reads_stdin(&self) -> bool;
+    fn human_only(self) -> Self;
+    fn is_human_only(&self) -> bool;
 }
 
 impl ArgMeta for Arg {
@@ -77,6 +90,12 @@ impl ArgMeta for Arg {
     }
     fn reads_stdin(&self) -> bool {
         self.get::<AcceptsStdin>().is_some()
+    }
+    fn human_only(self) -> Self {
+        self.add(HumanOnly)
+    }
+    fn is_human_only(&self) -> bool {
+        self.get::<HumanOnly>().is_some()
     }
 }
 

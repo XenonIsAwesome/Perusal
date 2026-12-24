@@ -95,6 +95,17 @@ impl ReviewVm {
             f.comments = mine.len() as u32 + rc; f.unresolved = ru; f.ai_flagged = mine.iter().any(|d| d.ai);
         }
     }
+    /// Reads what another process may have changed in the database (viewed marks, manual groups, comment counts), keeping the file
+    /// the cursor is on.
+    pub fn reread(&mut self, store: &Store) {
+        let keep = self.current_batch().first().map(|&i| self.files[i].path.clone());
+        let viewed = store.viewed(self.review).unwrap_or_default();
+        for f in &mut self.files { f.viewed = viewed.contains(&f.path); }
+        self.sync_review_state(store);
+        if let Ok(g) = store.load_groups(self.review) { self.set_manual_paths(g); }
+        let _ = self.refresh();
+        if let Some(p) = keep { self.select_path(&p); }
+    }
     /// Makes `members` one batch (needs at least two). Files already in another manual group leave it.
     pub fn group_files_manually(&mut self, members: Vec<usize>) {
         if members.len() < 2 { return; }
@@ -177,6 +188,15 @@ mod tests {
         vm.set_filter("additions > 8").unwrap(); assert_eq!(vm.batch_count(), 3);
         assert!(vm.set_filter("nope >").is_err()); assert_eq!(vm.filter, "additions > 8");
         vm.sort = "additions desc".into(); vm.refresh().unwrap(); assert_eq!(vm.files[vm.current_batch()[0]].path, "Cargo.lock");
+    }
+    #[test] fn reread_picks_up_what_another_process_wrote() {
+        let (s, mut vm) = setup(); vm.select_file(3); let path = vm.files[3].path.clone(); let other = vm.files[1].path.clone();
+        s.set_viewed(vm.review, &other, true).unwrap();
+        s.add_draft(vm.review, Some(&other), Some((1, 1)), "from the CLI", false).unwrap();
+        s.save_groups(vm.review, &[vec![vm.files[0].path.clone(), vm.files[2].path.clone()]]).unwrap();
+        vm.reread(&s);
+        assert!(vm.files[1].viewed && vm.files[1].comments == 1 && vm.is_manually_grouped(2));
+        assert_eq!(vm.files[vm.current_batch()[0]].path, path, "the cursor stays on its file");
     }
     #[test] fn manual_groups_by_path_roundtrip() {
         let (_s, mut vm) = setup(); vm.group_files_manually(vec![2, 4]); let saved = vm.manual_paths(); assert_eq!(saved.len(), 1);
