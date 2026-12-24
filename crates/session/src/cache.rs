@@ -57,20 +57,19 @@ impl Owner {
         .ok()
     }
 
-    /// Whether the snapshot `<review>-<rev>` is this review at its current head. The app names a local review's snapshot after the
-    /// branch, the CLI after the commit.
+    /// Whether the snapshot `<review>-<commit>` is this review at its current head. A local review's pinned head is only the
+    /// branch name, and a folder named after the branch (older versions of the app made those) is never used again.
     fn owns_snapshot(&self, name: &str) -> bool {
         let Some((id, rev)) = name.split_once('-') else {
             return false;
         };
-        let short = |s: &str| s[..floor_boundary(s, 12)].replace('/', "_");
+        let short = |s: &str| s[..floor_boundary(s, 12)].to_string();
         id.parse() == Ok(self.id)
-            && (short(&self.head) == rev
-                || self
-                    .key
-                    .rsplit_once('#')
-                    .is_some_and(|(_, branch)| short(branch) == rev)
-                || self.local_tip().is_some_and(|sha| short(&sha) == rev))
+            && if self.key.starts_with("local:") {
+                self.local_tip().is_some_and(|sha| short(&sha) == rev)
+            } else {
+                short(&self.head) == rev
+            }
     }
 }
 
@@ -209,6 +208,7 @@ mod tests {
         put(&clone_root(&d), "github.com__o__gone", 30);
         put(&snapshot_root(&d), "1-abcdefabcdef", 5);
         put(&snapshot_root(&d), "1-000000000000", 7);
+        // named after the branch by an older app: it may hold old code, so it is never reused
         put(&snapshot_root(&d), "2-feature_long", 1);
         let owners = [
             Owner {
@@ -235,11 +235,14 @@ mod tests {
             .map(|e| e.name)
             .collect();
         gone.sort();
-        assert_eq!(gone, ["1-000000000000", "github.com__o__gone"]);
+        assert_eq!(
+            gone,
+            ["1-000000000000", "2-feature_long", "github.com__o__gone"]
+        );
         for e in unused(all, now, None) {
             remove(&e).unwrap();
         }
-        assert_eq!(list(&d, &owners).len(), 3);
+        assert_eq!(list(&d, &owners).len(), 2);
         let _ = std::fs::remove_dir_all(&d);
     }
 

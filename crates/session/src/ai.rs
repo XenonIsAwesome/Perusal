@@ -165,25 +165,24 @@ pub fn inside_snapshot(dirs: &[PathBuf]) -> Option<PathBuf> {
 
 /// The read-only copy of the code at `rev` that the agent works in; reused when it is already complete.
 pub fn prepare_snapshot(data_dir: &Path, review: i64, repo: &Path, rev: &str) -> Result<PathBuf> {
-    let sha = perusal_gitops::git(
-        repo,
-        &["rev-parse", "--verify", &format!("{rev}^{{commit}}")],
-    )?;
-    let dest = crate::snapshot_dir_in(data_dir, review, &sha);
-    export_snapshot(repo, &sha, &dest)?;
-    Ok(dest)
+    Ok(snapshot_for_run(data_dir, review, repo, rev)?.0)
 }
 
-/// The copy the desktop app's agent works in, and the revision to build the prompt's patch against.
+/// [`prepare_snapshot`] plus the commit it was made from, to build the prompt's patch against. The folder is named after the
+/// commit, never the branch, so a branch that moved gets a new copy.
 pub fn snapshot_for_run(
     data_dir: &Path,
     review: i64,
     repo: &Path,
     rev: &str,
 ) -> Result<(PathBuf, String)> {
-    let dest = crate::snapshot_dir_in(data_dir, review, rev);
-    export_snapshot(repo, rev, &dest)?;
-    Ok((dest, rev.to_string()))
+    let sha = perusal_gitops::git(
+        repo,
+        &["rev-parse", "--verify", &format!("{rev}^{{commit}}")],
+    )?;
+    let dest = crate::snapshot_dir_in(data_dir, review, &sha);
+    export_snapshot(repo, &sha, &dest)?;
+    Ok((dest, sha))
 }
 
 /// Exports the tree at `rev` into `dest` and marks it, unless it is already marked. The CLI and the desktop app both use this.
