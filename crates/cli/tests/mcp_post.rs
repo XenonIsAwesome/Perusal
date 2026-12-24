@@ -298,6 +298,10 @@ async fn every_posting_tool_is_gated_and_the_host_reads_work() {
     }
     assert!(posts(&w).await.is_empty(), "{:?}", posts(&w).await);
 
+    let e = c.err("comment_publish", json!({"id": [draft]}));
+    assert_eq!(e["preview"]["comments"][0]["side"], "new", "{e}");
+    assert_eq!(e["preview"]["head"], w.head.as_str(), "{e}");
+
     c.ok(
         "thread_reply",
         json!({"id": id, "body": "Done.", "confirm": true}),

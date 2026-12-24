@@ -105,7 +105,12 @@ impl Server {
                 args.insert("review".into(), json!(format!("#{id}")));
             }
         }
+        let head = v["review"]["head"].take();
         let mut data = v["data"].take();
+        // a review moved to other commits is another post, even with the same drafts
+        if head.is_string() {
+            data["head"] = head;
+        }
         if let Some(d) = data.as_object_mut() {
             d.remove("dry_run");
             d.remove("submitted");
@@ -117,6 +122,18 @@ impl Server {
                 let mut list = pick(args, &["review", "repo"]);
                 list.extend(["comment".into(), "list".into()]);
                 data["comments"] = run(list)?["data"].take();
+            }
+            // the whole draft rows: the command's own preview does not say which side of the diff a comment is on
+            "comment_publish" => {
+                let mut list = pick(args, &["review", "repo"]);
+                list.extend(["comment".into(), "list".into()]);
+                let mut drafts = run(list)?["data"].take();
+                if let (Some(rows), Some(posted)) =
+                    (drafts.as_array_mut(), data["comments"].as_array())
+                {
+                    rows.retain(|r| posted.iter().any(|p| p["id"] == r["id"]));
+                }
+                data["comments"] = drafts;
             }
             "mr_request_review" => {
                 let mut show = pick(args, &["review", "repo"]);
