@@ -316,4 +316,8 @@ fn project_presets_saved_under_a_symlinked_path_are_still_found() {
     let key = perusal_core::presets::normalize_remote(&project);
     assert!(presets.projects[&key].presets.contains_key("mine"));
     assert_eq!(presets.projects.len(), 1);
+    // written back, so the CLI (which never sees the symlink) finds them
+    assert!(s::load_presets().projects[&key]
+        .presets
+        .contains_key("mine"));
 }

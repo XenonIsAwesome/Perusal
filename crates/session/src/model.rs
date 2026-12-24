@@ -251,13 +251,17 @@ pub fn project_of(m: &Model) -> String {
 }
 
 /// The saved presets and the review's project key. Presets the app saved under the path as typed (a symlink, for a repository
-/// without an origin) are moved to the canonical key; the next save writes that down.
+/// without an origin) are moved to the canonical key and written back, so the CLI sees them too.
 pub fn project_presets(m: &Model) -> (perusal_core::presets::Presets, String) {
     let mut presets = crate::load_presets();
     let project = project_of(m);
     // only absolute paths: a relative one such as `.` could have meant any repository
-    if m.repo.is_absolute() && Path::new(&project).is_absolute() {
-        presets.adopt_project(&m.repo.display().to_string(), &project);
+    // (a file that did not load gives no presets, so nothing is moved and it is not overwritten)
+    if m.repo.is_absolute()
+        && Path::new(&project).is_absolute()
+        && presets.adopt_project(&m.repo.display().to_string(), &project)
+    {
+        crate::save_presets(&presets);
     }
     (presets, project)
 }

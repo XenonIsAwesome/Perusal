@@ -60,10 +60,13 @@ impl Presets {
         }
     }
     /// Moves the project presets saved under `old` to `new`, e.g. from a symlinked path to the canonical one.
-    pub fn adopt_project(&mut self, old: &str, new: &str) {
+    /// True when there was something to move.
+    pub fn adopt_project(&mut self, old: &str, new: &str) -> bool {
         let (old_key, new_key) = (normalize_remote(old), normalize_remote(new));
-        if old_key == new_key { return; }
-        if let Some(scope) = self.projects.remove(&old_key) { self.projects.entry(new_key).or_default().absorb(scope, &old_key); }
+        if old_key == new_key { return false; }
+        let Some(scope) = self.projects.remove(&old_key) else { return false };
+        self.projects.entry(new_key).or_default().absorb(scope, &old_key);
+        true
     }
     pub fn to_toml(&self) -> String { toml::to_string_pretty(self).unwrap_or_default() }
     /// Project default if set, else global default.

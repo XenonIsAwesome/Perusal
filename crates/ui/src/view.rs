@@ -204,7 +204,7 @@ impl View {
         if diff_changed { self.diff_mode = s.diff_mode; }
         self.settings.left_width = self.left_w; self.settings.right_width = self.right_w;
         let ws = s.hide_whitespace != self.settings.hide_whitespace;
-        self.presets = model::load_presets();
+        self.presets = model::project_presets(&self.m).0;
         if panes_changed.0 { self.batch_panes = s.batch_view == BatchView::Panes; }
         // a changed preset replaces a hand-made layout, otherwise the setting would seem to do nothing
         if panes_changed.1 { self.arrangement = s.pane_arrangement; self.layout = Layout::new(self.panes.len(), s.pane_arrangement); }
