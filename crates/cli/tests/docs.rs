@@ -145,7 +145,7 @@ fn the_checks_themselves_catch_a_bad_line() {
         "--dir needs --install"
     );
     assert_eq!(
-        parses(&root, &argv("perusal-cli notify x --not-an-option-yet")),
+        parses(&root, &argv("perusal-cli walk x --not-an-option-yet")),
         Ok(Parsed::NotBuiltYet),
         "a stub tolerates unknown options"
     );

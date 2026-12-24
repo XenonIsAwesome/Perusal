@@ -257,3 +257,9 @@
 - CLI D1: `watch` keeps what it last saw in `cli_watch_state.json` next to the database, so a restarted watch or `--once` reports what happened in between; the first watch of a request is silent. Force-push is told apart through the host's compare / merge-base API, not a clone.
 - CLI D1: `watch` also emits `reopened` (the app detects it); `ci_passed` is covered by `ci_changed`; `--until ci_failed` also matches a canceled run.
 - CLI D1: rustfmt applied only to `perusal-cli` and `perusal-session` (as in C2).
+- CLI B8: the settings keys, validation, keymap and theme rules are in `perusal_session::{config, keys, themes}`; a test keeps the key list equal to the fields of `Settings`. A value out of range is refused (exit 2) instead of clamped as the loader would, and a `settings.toml` or `keymap.toml` that does not load is never overwritten. Reason: saving over it would erase the user's settings.
+- CLI B8: `config reset` keeps `hosts`, `oauth_client_ids`, `onboarded` and `ai_egg_seen`, and leaves keymap.toml and presets alone. Reason: the design keeps hosts, and resetting preferences should not sign anyone out or rerun onboarding.
+- CLI B8: only `config reset` asks for confirmation; `set`/`unset` of `hosts` or `group_rules` do not (both have `--dry-run`). Reason: the ticket asks it of reset only, and the value is named on the command line.
+- CLI B8: a key is GUI-only unless the CLI's behaviour changes with it (`group_related`, `group_rules`, `hide_whitespace`, `files_tree`, the agent keys, `hosts`, `oauth_client_ids`).
+- CLI B8: `keys set` takes the spelling the window produces (`Ctrl+Shift+p`), refuses `next_tab` (handled by the window) and any Ctrl combination of a zoom key, and treats `n` and `N` as different keys, as the app does.
+- CLI B8: added `controls reset` (in the design, not in the ticket). rustfmt applied only to `perusal-cli` and `perusal-session` (as in C2).
