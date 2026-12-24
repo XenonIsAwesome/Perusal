@@ -59,8 +59,11 @@ perusal-cli mcp install           # prints a prompt an agent follows to register
 
 The skill and the guides are embedded in the binary (`crates/cli/skill/SKILL.md`, `crates/cli/guides/*.md`), so they always match the commands you can run. A guide is a placeholder until its commands exist.
 
+### Settings from the terminal
 
-### MCP server (for agents)
+`perusal-cli config list|get|set|unset|path|reset` reads and changes every setting of the app (window-only ones are marked `gui_only`), `keys list|set|reset` the keymap, `theme list|check|path|docs|use` the themes, `controls list|hide|show|reset` the hidden buttons and `notify list|set|test` the desktop notifications. Values are validated before saving (exit 2). The app reads these files when it starts, so restart it to see a change, and close it first: a running app writes its own copy back when you change something in it. `perusal-cli guide config` has the details.
+
+## MCP server (for agents)
 
 ```
 perusal-cli mcp                   # an MCP server on stdio; only the protocol goes to stdout, logs go to stderr

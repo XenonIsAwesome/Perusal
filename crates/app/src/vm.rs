@@ -95,10 +95,14 @@ impl ReviewVm {
             f.comments = mine.len() as u32 + rc; f.unresolved = ru; f.ai_flagged = mine.iter().any(|d| d.ai);
         }
     }
-    /// Reads what another process may have changed in the database (viewed marks, manual groups, comment counts), keeping the file
-    /// the cursor is on.
-    pub fn reread(&mut self, store: &Store) {
+    /// Reads what another process may have changed in the database (viewed marks, manual groups, comment counts and, with
+    /// `saved_view`, the filter and sort), keeping the file the cursor is on.
+    pub fn reread(&mut self, store: &Store, saved_view: bool) {
         let keep = self.current_batch().first().map(|&i| self.files[i].path.clone());
+        if let (true, Ok(Some((f, s)))) = (saved_view, store.ui(self.review)) {
+            if f != self.filter { let _ = self.set_filter(&f); }
+            if s != self.sort { let _ = self.set_sort(&s); }
+        }
         let viewed = store.viewed(self.review).unwrap_or_default();
         for f in &mut self.files { f.viewed = viewed.contains(&f.path); }
         self.sync_review_state(store);
@@ -194,9 +198,12 @@ mod tests {
         s.set_viewed(vm.review, &other, true).unwrap();
         s.add_draft(vm.review, Some(&other), Some((1, 1)), "from the CLI", false).unwrap();
         s.save_groups(vm.review, &[vec![vm.files[0].path.clone(), vm.files[2].path.clone()]]).unwrap();
-        vm.reread(&s);
+        vm.reread(&s, true);
         assert!(vm.files[1].viewed && vm.files[1].comments == 1 && vm.is_manually_grouped(2));
         assert_eq!(vm.files[vm.current_batch()[0]].path, path, "the cursor stays on its file");
+        s.set_ui(vm.review, "", "name desc").unwrap();
+        vm.reread(&s, true);
+        assert_eq!((vm.sort.as_str(), vm.files[vm.current_batch()[0]].path.as_str()), ("name desc", path.as_str()));
     }
     #[test] fn manual_groups_by_path_roundtrip() {
         let (_s, mut vm) = setup(); vm.group_files_manually(vec![2, 4]); let saved = vm.manual_paths(); assert_eq!(saved.len(), 1);

@@ -61,7 +61,7 @@ fn every_global_option_is_accepted_on_any_command() {
             "--{long} is not a global option"
         );
     }
-    let (code, _, err) = invoke(&[
+    let (code, out, err) = invoke(&[
         "-r",
         "#1",
         "-C",
@@ -86,21 +86,10 @@ fn every_global_option_is_accepted_on_any_command() {
         "/x/y",
         "--home",
         "/x",
-        "config",
+        "walk",
     ]);
-    assert_eq!(code, 1, "{err}"); // parsed fine, then the stub says not implemented
-}
-
-#[test]
-fn stubs_exit_1_not_implemented_and_never_panic() {
-    for g in ["config", "keys", "theme", "controls", "notify"] {
-        let (code, out, err) = invoke(&[g, "sub", "arg", "--json"]);
-        assert_eq!(code, 1, "{g}");
-        let d: serde_json::Value =
-            serde_json::from_str(&out).unwrap_or_else(|e| panic!("{g}: {e}: {out} {err}"));
-        assert_eq!(d["error"]["code"], "not_implemented", "{g}");
-        assert_eq!(d["command"], g);
-    }
+    assert_eq!(code, 2, "{err}"); // parsed fine, then `walk` asks for a terminal
+    assert!(out.contains("needs_terminal"), "{out}{err}");
 }
 
 #[test]

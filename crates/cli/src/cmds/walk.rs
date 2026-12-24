@@ -10,7 +10,7 @@ use crate::wizard::prompt::{Item, Prompter, Stop, Terminal, TextPrompt};
 use clap::{Arg, ArgAction, ArgMatches, Command};
 use perusal_session::grouping::{self, Move};
 use perusal_session::local::OpenOptions;
-use perusal_session::reading::{self, DiffOptions, DraftNote, ScopeKind};
+use perusal_session::reading::{self, DiffOptions, DraftNote, Scope, ScopeKind};
 use perusal_session::{DiffIndex, Placement};
 use std::io::Write;
 use std::sync::Arc;
@@ -198,12 +198,17 @@ fn db(e: impl std::fmt::Display) -> CliError {
     CliError::internal(format!("database: {e}"))
 }
 
+/// The revisions on screen: the whole review, or the saved commit scope.
+fn saved_scope(op: &Opened) -> CliResult<Scope> {
+    let l = &op.local;
+    let saved = op.store.position(l.id).map_err(db)?.and_then(|(_, r)| r);
+    reading::resolve_scope(&l.repo, &l.base, &l.rev, None, None, saved).map_err(session_err)
+}
+
 /// Prints the current batch and its diff.
 fn screen(ctx: &mut Ctx, op: &Opened, o: &WalkOptions) -> CliResult {
     let l = &op.local;
-    let saved = op.store.position(l.id).map_err(db)?.and_then(|(_, r)| r);
-    let scope =
-        reading::resolve_scope(&l.repo, &l.base, &l.rev, None, None, saved).map_err(session_err)?;
+    let scope = saved_scope(op)?;
     let whole = scope.kind == ScopeKind::Review;
     let opts = DiffOptions {
         context: Some(3),
@@ -349,6 +354,19 @@ fn comment(ctx: &mut Ctx, op: &Opened, prompter: &mut dyn Prompter) -> Result<St
                     .map_err(|e| Asked::Cli(CliError::invalid_input(e)))?,
             );
             old = prompter.confirm("On the old (removed) side?", "", false)?;
+        }
+        // drafts are anchored to the review's head, the numbers on screen to the scoped commit
+        let scope = saved_scope(op).map_err(Asked::Cli)?;
+        if let (true, Some(range), Some(p)) = (scope.kind != ScopeKind::Review, lines, &path) {
+            let mapped = (!old)
+                .then(|| reading::lines_at_head(&l.repo, &scope.head, &l.rev, p, range))
+                .flatten();
+            if mapped.is_none() {
+                return Ok("not saved: those lines are not in the review's head (a later commit changed them). \
+                           Clear the scope with `perusal-cli commits scope --clear` and comment there"
+                    .into());
+            }
+            lines = mapped;
         }
     }
     let body = prompter.text(TextPrompt {

@@ -394,3 +394,38 @@ fn walk_dry_run_saves_nothing() {
     assert!(store.viewed(id).unwrap().is_empty() && store.drafts(id).unwrap().is_empty());
     assert!(store.position(id).unwrap().is_none());
 }
+
+#[test]
+fn walk_in_a_commit_scope_anchors_comments_to_the_review_head() {
+    let home = tempfile::tempdir().unwrap();
+    let repo = home.path().join("repo");
+    std::fs::create_dir(&repo).unwrap();
+    let text = |v: &[&str]| v.iter().map(|l| format!("{l}\n")).collect::<String>();
+    let commit = |lines: &[&str], msg: &str| {
+        std::fs::write(repo.join("f.txt"), text(lines)).unwrap();
+        git(&repo, &["add", "-A"]);
+        git(&repo, &["commit", "-qm", msg]);
+    };
+    git(&repo, &["init", "-q", "-b", "main"]);
+    commit(&["a", "b", "c"], "base");
+    git(&repo, &["checkout", "-qb", "feature"]);
+    commit(&["a", "B", "c"], "one");
+    commit(&["x", "y", "a", "B", "C"], "two");
+    let w = World { home, repo };
+    let id = w.open_review();
+    let target = format!("{}:feature", w.repo.display());
+    w.ok(&["-r", &target, "commits", "scope", "feature~1"]);
+    // line 2 of the first commit is line 4 at the head; line 3 (`c`) was changed later
+    let out = walk(
+        &w,
+        &["c", "f.txt", "2", "n", "moved", "c", "f.txt", "3", "n", "q"],
+        WalkOptions::default(),
+    );
+    assert!(out.contains("not saved"), "{out}");
+    let drafts = Store::open(&w.db().display().to_string())
+        .unwrap()
+        .drafts(id)
+        .unwrap();
+    assert_eq!(drafts.len(), 1);
+    assert_eq!(drafts[0].start_line, Some(4));
+}

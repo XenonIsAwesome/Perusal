@@ -47,7 +47,7 @@ pub fn ensure_theme_docs() -> PathBuf {
     let _ = std::fs::create_dir_all(&d);
     let f = d.join("AGENTS.md");
     if !f.exists() {
-        let _ = std::fs::write(&f, include_str!("../../app/themes/AGENTS.md"));
+        let _ = std::fs::write(&f, crate::themes::DOCS);
     }
     d
 }
@@ -116,27 +116,44 @@ pub fn register_link_handler_for(exe: &std::path::Path) -> Result<PathBuf> {
 pub fn desktop_notify(title: &str, body: &str) {
     let (t, b) = (title.to_string(), body.to_string());
     std::thread::spawn(move || {
-        let _ = if cfg!(target_os = "macos") {
-            std::process::Command::new("osascript")
-                .args([
-                    "-e",
-                    &format!(
-                        "display notification {:?} with title {:?}",
-                        b,
-                        format!("Perusal: {t}")
-                    ),
-                ])
-                .output()
-        } else if cfg!(target_os = "windows") {
-            Ok(std::process::Output {
-                status: Default::default(),
-                stdout: vec![],
-                stderr: vec![],
-            })
-        } else {
-            std::process::Command::new("notify-send")
-                .args(["--app-name=Perusal", &format!("Perusal: {t}"), &b])
-                .output()
-        };
+        let _ = send_notification(&t, &b);
     });
+}
+
+/// Sends one desktop notification and waits, so a short-lived process can say whether it worked.
+pub fn send_notification(title: &str, body: &str) -> Result<()> {
+    if cfg!(target_os = "windows") {
+        return Err(Error::NotFound(
+            "desktop notifications are not supported on this platform".into(),
+        ));
+    }
+    let mut cmd = if cfg!(target_os = "macos") {
+        let mut c = std::process::Command::new("osascript");
+        c.args([
+            "-e",
+            &format!(
+                "display notification {:?} with title {:?}",
+                body,
+                format!("Perusal: {title}")
+            ),
+        ]);
+        c
+    } else {
+        let mut c = std::process::Command::new("notify-send");
+        c.args(["--app-name=Perusal", &format!("Perusal: {title}"), body]);
+        c
+    };
+    let prog = cmd.get_program().to_string_lossy().into_owned();
+    let out = cmd
+        .stdin(std::process::Stdio::null())
+        .output()
+        .map_err(|e| Error::NotFound(format!("cannot start {prog}: {e}")))?;
+    if out.status.success() {
+        Ok(())
+    } else {
+        Err(Error::Internal(format!(
+            "{prog} failed: {}",
+            String::from_utf8_lossy(&out.stderr).trim()
+        )))
+    }
 }

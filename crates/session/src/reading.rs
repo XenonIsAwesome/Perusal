@@ -43,6 +43,18 @@ impl ScopeKind {
     }
 }
 
+/// Where a line range read at `from` (a scoped commit) sits at `head`; `None` when a later commit changed either end.
+pub fn lines_at_head(
+    repo: &Path,
+    from: &str,
+    head: &str,
+    path: &str,
+    lines: (u32, u32),
+) -> Option<(u32, u32)> {
+    let show = |rev| perusal_gitops::show(repo, rev, path).unwrap_or_default();
+    perusal_diff::text::reanchor(&show(from), &show(head), lines)
+}
+
 /// The two revisions a diff compares, and where they came from.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Scope {

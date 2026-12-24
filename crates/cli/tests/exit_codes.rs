@@ -15,30 +15,13 @@ fn json(out: &[u8]) -> Value {
 }
 
 #[test]
-fn a_command_that_is_not_built_yet_exits_1_with_a_typed_error() {
-    let h = tempfile::tempdir().unwrap();
-    let o = cli(h.path())
-        .args(["config"])
-        .assert()
-        .code(1)
-        .get_output()
-        .clone();
-    let err = String::from_utf8_lossy(&o.stderr);
-    assert!(
-        err.starts_with("error[not_implemented] `config` is not implemented yet"),
-        "{err}"
-    );
-    assert!(o.stdout.is_empty());
-}
-
-#[test]
 fn json_errors_are_an_envelope_on_stdout() {
     let h = tempfile::tempdir().unwrap();
-    for args in [vec!["config", "--json"], vec!["--json", "config"]] {
+    for args in [vec!["walk", "--json"], vec!["--json", "walk"]] {
         let o = cli(h.path())
             .args(args)
             .assert()
-            .code(1)
+            .code(2)
             .get_output()
             .clone();
         let d = json(&o.stdout);
@@ -51,18 +34,18 @@ fn json_errors_are_an_envelope_on_stdout() {
             ),
             (
                 false.into(),
-                "config".into(),
-                "not_implemented".into(),
-                1.into()
+                "walk".into(),
+                "needs_terminal".into(),
+                2.into()
             )
         );
     }
     // PERUSAL_FORMAT=json is the same as --json
     let o = cli(h.path())
         .env("PERUSAL_FORMAT", "json")
-        .args(["config"])
+        .args(["walk"])
         .assert()
-        .code(1)
+        .code(2)
         .get_output()
         .clone();
     assert_eq!(json(&o.stdout)["schema"], 1);
