@@ -2221,18 +2221,65 @@
       },
       {
         "path": [
-          "ci"
+          "ci",
+          "status"
         ],
-        "summary": "CI status of the request, and waiting for it",
-        "args": [],
+        "summary": "The state of the pipeline or checks of the request's head, its jobs and the page address",
+        "args": [
+          {
+            "name": "TARGET",
+            "required": false,
+            "accepts_stdin": false
+          }
+        ],
         "options": [],
         "posts_to_host": false,
         "needs_yes_without_tty": false,
-        "guide": null,
+        "guide": "ci",
         "exit_codes": [
           0,
           1,
-          2
+          2,
+          3,
+          4,
+          5
+        ]
+      },
+      {
+        "path": [
+          "ci",
+          "wait"
+        ],
+        "summary": "Block until CI finishes: exit 0 success, 10 failed or canceled, 11 timed out",
+        "args": [
+          {
+            "name": "TARGET",
+            "required": false,
+            "accepts_stdin": false
+          }
+        ],
+        "options": [
+          {
+            "long": "--interval",
+            "value": "S"
+          },
+          {
+            "long": "--timeout",
+            "value": "S"
+          }
+        ],
+        "posts_to_host": false,
+        "needs_yes_without_tty": false,
+        "guide": "ci",
+        "exit_codes": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5,
+          10,
+          11
         ]
       },
       {
@@ -2240,15 +2287,37 @@
           "watch"
         ],
         "summary": "Poll a request and print one event per change",
-        "args": [],
-        "options": [],
+        "args": [
+          {
+            "name": "TARGET",
+            "required": false,
+            "accepts_stdin": false
+          }
+        ],
+        "options": [
+          {
+            "long": "--interval",
+            "value": "S"
+          },
+          {
+            "long": "--until",
+            "value": "EVENT"
+          },
+          {
+            "long": "--once"
+          }
+        ],
         "posts_to_host": false,
         "needs_yes_without_tty": false,
-        "guide": null,
+        "guide": "ci",
         "exit_codes": [
           0,
           1,
-          2
+          2,
+          3,
+          4,
+          5,
+          10
         ]
       },
       {

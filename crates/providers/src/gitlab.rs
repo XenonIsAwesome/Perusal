@@ -54,6 +54,39 @@ pub fn gitlab_position(c: &InlineComment, base_sha: &Option<String>, head: &str,
     json!({"note": c.body, "position": pos})
 }
 
+fn status_state(s: &str) -> Ci {
+    match s {
+        "running" | "canceling" => Ci::Running,
+        "pending" | "created" | "waiting_for_resource" | "waiting_for_callback" | "preparing" | "scheduled" => Ci::Pending,
+        "success" => Ci::Passed,
+        "failed" => Ci::Failed,
+        _ => Ci::Canceled,
+    }
+}
+fn pipeline_state(p: &Value) -> Ci { p["status"].as_str().map(status_state).unwrap_or(Ci::None) }
+
+impl GitLab {
+    /// The pipeline of the merge request's head. Right after a push `head_pipeline` can still be the previous head's: that one does
+    /// not count. Merged-results and merge-train pipelines run on a commit of their own, so their `sha` differs by design; a
+    /// merged-results commit counts only when the head is one of its parents. A stale train pipeline is canceled by GitLab itself.
+    async fn head_pipeline<'a>(&self, r: &MrRef, mr: &'a Value) -> Result<Option<&'a Value>> {
+        let Some(p) = mr.get("head_pipeline").filter(|p| p.is_object()) else { return Ok(None) };
+        let (Some(sha), Some(head)) = (p["sha"].as_str(), mr["sha"].as_str()) else { return Ok(Some(p)) };
+        let name = p["ref"].as_str().unwrap_or("");
+        if sha == head || name.ends_with("/train") { return Ok(Some(p)); }
+        if !name.ends_with("/merge") { return Ok(None); }
+        let project = p["project_id"].as_u64().map(|x| x.to_string()).unwrap_or_else(|| utf8_percent_encode(&r.project, NON_ALPHANUMERIC).to_string());
+        match check(self.req(reqwest::Method::GET, &format!("/projects/{project}/repository/commits/{sha}")).send().await).await {
+            Ok(resp) => {
+                let c: Value = resp.json().await.map_err(|e| Error::Offline(e.to_string()))?;
+                Ok(c["parent_ids"].as_array().is_some_and(|x| x.iter().any(|i| i.as_str() == Some(head))).then_some(p))
+            }
+            Err(Error::Http(403 | 404, _)) => Ok(None),
+            Err(e) => Err(e),
+        }
+    }
+}
+
 #[async_trait::async_trait]
 impl Provider for GitLab {
     async fn mr_info(&self, r: &MrRef) -> Result<MrInfo> {
@@ -122,9 +155,40 @@ impl Provider for GitLab {
     }
     async fn ci(&self, r: &MrRef, _sha: &str) -> Result<Ci> {
         let v: Value = check(self.req(reqwest::Method::GET, &Self::mr(r)).send().await).await?.json().await.map_err(|e| Error::Offline(e.to_string()))?;
-        Ok(match v.pointer("/head_pipeline/status").and_then(|x| x.as_str()) {
-            None => Ci::None, Some("running") => Ci::Running, Some("pending" | "created" | "waiting_for_resource" | "preparing" | "scheduled") => Ci::Pending,
-            Some("success") => Ci::Passed, Some("failed") => Ci::Failed, Some(_) => Ci::Canceled })
+        Ok(self.head_pipeline(r, &v).await?.map(pipeline_state).unwrap_or(Ci::None))
+    }
+    async fn ci_report(&self, r: &MrRef, _sha: &str) -> Result<CiReport> {
+        let v: Value = check(self.req(reqwest::Method::GET, &Self::mr(r)).send().await).await?.json().await.map_err(|e| Error::Offline(e.to_string()))?;
+        let Some(p) = self.head_pipeline(r, &v).await? else { return Ok(CiReport { state: Ci::None, finished: true, jobs: vec![], url: None, unreadable: vec![] }) };
+        let state = pipeline_state(p);
+        let mut jobs = vec![];
+        if let Some(id) = p["id"].as_u64() {
+            // a fork's pipeline lives in the fork
+            let project = p["project_id"].as_u64().map(|x| x.to_string()).unwrap_or_else(|| utf8_percent_encode(&r.project, NON_ALPHANUMERIC).to_string());
+            for page in 1..=MAX_PAGES {
+                let resp = check(self.req(reqwest::Method::GET, &format!("/projects/{project}/pipelines/{id}/jobs?per_page={PAGE}&page={page}")).send().await).await;
+                // the pipeline state is authoritative, so a job list the token may not see is not an error
+                let list: Vec<Value> = match resp { Ok(x) => x.json().await.map_err(|e| Error::Offline(e.to_string()))?, Err(Error::Http(403 | 404, _)) => vec![], Err(e) => return Err(e) };
+                let full = list.len() >= PAGE;
+                jobs.extend(list.iter().map(|j| {
+                    let s = |k: &str| j[k].as_str().unwrap_or("").to_string();
+                    let detail = s("status");
+                    let state = match detail.as_str() { "skipped" | "manual" => Ci::None, x => status_state(x) };
+                    Job { name: s("name"), state, detail, group: s("stage"), url: s("web_url") }
+                }));
+                if !full { break; }
+            }
+        }
+        let finished = !matches!(state, Ci::Running | Ci::Pending);
+        Ok(CiReport { state, finished, jobs, url: p["web_url"].as_str().map(String::from), unreadable: vec![] })
+    }
+    async fn is_ancestor(&self, r: &MrRef, old: &str, new: &str) -> Result<bool> {
+        let path = format!("/projects/{}/repository/merge_base?refs%5B%5D={old}&refs%5B%5D={new}", utf8_percent_encode(&r.project, NON_ALPHANUMERIC));
+        match check(self.req(reqwest::Method::GET, &path).send().await).await {
+            Ok(resp) => { let v: Value = resp.json().await.map_err(|e| Error::Offline(e.to_string()))?; Ok(v["id"].as_str() == Some(old)) }
+            Err(Error::Http(400 | 404, _)) => Ok(false),
+            Err(e) => Err(e),
+        }
     }
     async fn request_review(&self, r: &MrRef, users: &[String]) -> Result<()> {
         let mut ids = Vec::new();

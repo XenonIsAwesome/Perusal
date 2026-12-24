@@ -5,6 +5,7 @@
 //! to an exit code or a toast. Front ends that want side information (avatars) install an [`Observer`].
 pub mod accounts;
 pub mod ai;
+pub mod ci;
 pub mod doctor;
 mod drafts;
 mod error;
@@ -24,6 +25,7 @@ pub mod submit;
 pub mod summary;
 mod system;
 pub mod threads;
+pub mod watch;
 
 pub use drafts::{
     glob_match, parse_import, parse_lines, with_suggestion, DiffIndex, ImportError, Placement,

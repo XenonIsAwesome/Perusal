@@ -14,6 +14,44 @@ impl GitHub {
 }
 
 impl GitHub {
+    /// Every item of a list endpoint that wraps it in an object under `key`.
+    async fn wrapped_pages(&self, path: &str, key: &str) -> Result<Vec<Value>> {
+        let mut out = vec![];
+        for page in 1..=MAX_PAGES {
+            let v: Value = check(self.req(reqwest::Method::GET, &format!("{path}?per_page={PAGE}&page={page}")).send().await).await?.json().await.map_err(|e| Error::Offline(e.to_string()))?;
+            let items = v[key].as_array().cloned().unwrap_or_default();
+            let full = items.len() >= PAGE;
+            out.extend(items);
+            if !full { break; }
+        }
+        Ok(out)
+    }
+    async fn check_runs(&self, r: &MrRef, sha: &str) -> Result<Vec<Job>> {
+        let runs = self.wrapped_pages(&format!("/repos/{}/commits/{sha}/check-runs", r.project), "check_runs").await?;
+        Ok(runs.iter().map(|x| {
+            let s = |k: &str| x[k].as_str().unwrap_or("").to_string();
+            let (status, conclusion) = (s("status"), s("conclusion"));
+            let state = match (status.as_str(), conclusion.as_str()) {
+                (_, "failure" | "timed_out" | "action_required" | "startup_failure") => Ci::Failed,
+                ("in_progress", _) => Ci::Running,
+                ("queued" | "pending" | "waiting" | "requested", _) => Ci::Pending,
+                (_, "cancelled" | "stale") => Ci::Canceled,
+                (_, "skipped") => Ci::None,
+                _ => Ci::Passed,
+            };
+            Job { name: s("name"), state, detail: if conclusion.is_empty() { status } else { conclusion }, group: "check".into(), url: s("html_url") }
+        }).collect())
+    }
+    /// The latest commit status of each context.
+    async fn statuses(&self, r: &MrRef, sha: &str) -> Result<Vec<Job>> {
+        let list = self.wrapped_pages(&format!("/repos/{}/commits/{sha}/status", r.project), "statuses").await?;
+        Ok(list.iter().map(|x| {
+            let s = |k: &str| x[k].as_str().unwrap_or("").to_string();
+            let detail = s("state");
+            let state = match detail.as_str() { "success" => Ci::Passed, "pending" => Ci::Pending, _ => Ci::Failed };
+            Job { name: s("context"), state, detail, group: "status".into(), url: s("target_url") }
+        }).collect())
+    }
     /// Every item of a list endpoint (`path` without paging parameters).
     async fn pages(&self, path: &str) -> Result<Vec<Value>> {
         let mut out = vec![];
@@ -160,17 +198,28 @@ impl Provider for GitHub {
         }
         Ok(())
     }
-    async fn ci(&self, r: &MrRef, sha: &str) -> Result<Ci> {
-        let v: Value = check(self.req(reqwest::Method::GET, &format!("/repos/{}/commits/{sha}/check-runs", r.project)).send().await).await?.json().await.map_err(|e| Error::Offline(e.to_string()))?;
-        let runs = v["check_runs"].as_array().cloned().unwrap_or_default();
-        if runs.is_empty() { return Ok(Ci::None); }
-        let st = |x: &Value| (x["status"].as_str().unwrap_or("").to_string(), x["conclusion"].as_str().unwrap_or("").to_string());
-        let all: Vec<_> = runs.iter().map(st).collect();
-        if all.iter().any(|(_, c)| c == "failure" || c == "timed_out" || c == "action_required") { return Ok(Ci::Failed); }
-        if all.iter().any(|(s, _)| s == "in_progress") { return Ok(Ci::Running); }
-        if all.iter().any(|(s, _)| s == "queued" || s == "pending") { return Ok(Ci::Pending); }
-        if all.iter().all(|(_, c)| c == "cancelled" || c == "skipped") { return Ok(Ci::Canceled); }
-        Ok(Ci::Passed)
+    async fn ci(&self, r: &MrRef, sha: &str) -> Result<Ci> { Ok(self.ci_report(r, sha).await?.state) }
+    async fn ci_report(&self, r: &MrRef, sha: &str) -> Result<CiReport> {
+        let mut unreadable = vec![];
+        let mut jobs = vec![];
+        let mut refused = None;
+        match self.check_runs(r, sha).await { Ok(v) => jobs = v, Err(e @ Error::Http(403, _)) => { unreadable.push("check runs"); refused = Some(e) } Err(e) => return Err(e) }
+        match self.statuses(r, sha).await {
+            Ok(v) => jobs.extend(v),
+            Err(Error::Http(404, _)) => {}
+            Err(e @ Error::Http(403, _)) => { if refused.is_some() { return Err(e); } unreadable.push("commit statuses") }
+            Err(e) => return Err(e),
+        }
+        let state = aggregate(&jobs);
+        let finished = !jobs.iter().any(|j| matches!(j.state, Ci::Running | Ci::Pending));
+        Ok(CiReport { state, finished, jobs, url: None, unreadable })
+    }
+    async fn is_ancestor(&self, r: &MrRef, old: &str, new: &str) -> Result<bool> {
+        match check(self.req(reqwest::Method::GET, &format!("/repos/{}/compare/{old}...{new}?per_page=1", r.project)).send().await).await {
+            Ok(resp) => { let v: Value = resp.json().await.map_err(|e| Error::Offline(e.to_string()))?; Ok(matches!(v["status"].as_str(), Some("ahead" | "identical"))) }
+            Err(Error::Http(404 | 422, _)) => Ok(false),
+            Err(e) => Err(e),
+        }
     }
     async fn request_review(&self, r: &MrRef, users: &[String]) -> Result<()> {
         check(self.req(reqwest::Method::POST, &format!("/repos/{}/pulls/{}/requested_reviewers", r.project, r.number)).json(&json!({"reviewers": users})).send().await).await.map(|_| ())

@@ -250,3 +250,10 @@
 - CLI C4: no tool posts, deletes all drafts at once, or writes a path the caller chose; `submit_dry_run` always passes `--dry-run`. `--allow-post` is accepted and adds nothing until the posting tools (E1).
 - CLI C4: rustfmt applied only to `perusal-cli` (as in C2).
 - PER-44: the desktop app and the CLI make and mark agent snapshots through one function (`perusal_session::ai::export_snapshot`), which never writes through a symlinked `.perusal-snapshot`. A marker that cannot be written now fails the desktop AI run instead of being ignored.
+- CLI D1: GitHub CI is check runs plus commit statuses, in the desktop app too (its icon now reflects statuses). Any cancelled check makes the state canceled (it was only when all were), and only skipped checks count as success (was canceled). Reason: a gate must not pass with a cancelled job.
+- CLI D1: `ci wait` waits for every job, and keeps waiting while there are no checks (exit 11 at the timeout). A success with a refused source (403 on check runs or statuses) is exit 4. Reason: never a false green.
+- CLI D1: `ci wait` needs two polls in a row to agree on success (second one after at most 10 s); checks a host creates later than that are not waited for. A GitLab merged-results pipeline counts only if the head is a parent of its commit; merge-train pipelines are trusted (GitLab cancels them on a push).
+- CLI D1: state words are those of the ticket (`success`, not the design's and `mr show`'s `passed`).
+- CLI D1: `watch` keeps what it last saw in `cli_watch_state.json` next to the database, so a restarted watch or `--once` reports what happened in between; the first watch of a request is silent. Force-push is told apart through the host's compare / merge-base API, not a clone.
+- CLI D1: `watch` also emits `reopened` (the app detects it); `ci_passed` is covered by `ci_changed`; `--until ci_failed` also matches a canceled run.
+- CLI D1: rustfmt applied only to `perusal-cli` and `perusal-session` (as in C2).
