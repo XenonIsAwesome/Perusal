@@ -50,11 +50,9 @@ pub fn session_err(e: SessionError) -> CliError {
     match e {
         SessionError::InvalidInput(m) => CliError::invalid_input(m),
         SessionError::NotFound(m) => CliError::not_found(m),
-        SessionError::AuthRequired { host, why } => CliError::new(
-            Code::AuthRequired,
-            format!("not signed in to {host}: {why}"),
-        )
-        .hint(format!("perusal-cli auth login {host}")),
+        SessionError::AuthRequired { host, why } => {
+            crate::cmds::auth::auth_required(&host, format!("not signed in to {host}: {why}"))
+        }
         SessionError::Offline(m) => CliError::new(Code::Offline, m),
         SessionError::RateLimited {
             retry_after,
@@ -617,5 +615,22 @@ mod tests {
         assert_eq!(c(SessionError::Offline("x".into())), 5);
         assert_eq!(c(SessionError::HeadMoved("x".into())), 6);
         assert_eq!(c(SessionError::Internal("x".into())), 1);
+    }
+
+    #[test]
+    fn an_auth_error_hints_the_same_login_as_the_auth_commands() {
+        let e = session_err(SessionError::AuthRequired {
+            host: "github.com".into(),
+            why: "the host rejected the token".into(),
+        });
+        assert_eq!(e.code, Code::AuthRequired);
+        assert_eq!(
+            e.hint.as_deref(),
+            Some("perusal-cli auth login github.com --token-stdin")
+        );
+        assert_eq!(
+            e.hint,
+            crate::cmds::auth::auth_required("github.com", "x").hint
+        );
     }
 }

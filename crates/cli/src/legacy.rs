@@ -232,7 +232,7 @@ pub fn mr(ctx: &mut Ctx, url: &str, api: Option<&str>, token: &str) -> CliResult
 fn host_error(e: perusal_providers::Error, host: &str) -> CliError {
     let mut e = CliError::from(e);
     if e.code == crate::error::Code::AuthRequired {
-        e.hint = Some(format!("perusal-cli auth login {host} --token-stdin"));
+        e.hint = Some(perusal_session::accounts::login_hint(host));
     }
     e
 }

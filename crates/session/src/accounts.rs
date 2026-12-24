@@ -63,6 +63,11 @@ pub fn resolve_token(host: &str) -> Option<(String, TokenSource)> {
     env_token().map(|t| (t, TokenSource::Env))
 }
 
+/// The command that signs in to `host`, for every "sign in first" hint. The token is piped in, never an argument.
+pub fn login_hint(host: &str) -> String {
+    format!("perusal-cli auth login {host} --token-stdin")
+}
+
 /// The error every command returns when it needs a token and there is none (exit 4, hint `auth login`).
 pub fn no_token(host: &str) -> Error {
     Error::AuthRequired {

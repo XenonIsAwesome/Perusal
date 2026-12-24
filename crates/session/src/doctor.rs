@@ -335,8 +335,7 @@ pub fn host_reachable(host: &str, kind: &str) -> Check {
 pub fn token_valid(host: &str, kind: &str) -> Check {
     let id = format!("token:{host}");
     let Some((token, src)) = accounts::resolve_token(host) else {
-        return Check::new(id, Status::Skipped, "not signed in")
-            .fix(format!("perusal-cli auth login {host} --token-stdin"));
+        return Check::new(id, Status::Skipped, "not signed in").fix(accounts::login_hint(host));
     };
     let src = match src {
         TokenSource::Keychain => "keychain",
@@ -364,7 +363,7 @@ pub fn token_valid(host: &str, kind: &str) -> Check {
             Status::Fail,
             format!("the token from {src} was rejected"),
         )
-        .fix(format!("perusal-cli auth login {host} --token-stdin")),
+        .fix(accounts::login_hint(host)),
         Err(e) => Check::new(id, Status::Warn, format!("could not verify: {e}")),
     }
 }

@@ -146,7 +146,7 @@ fn list(ctx: &mut Ctx, m: &ArgMatches) -> CliResult {
         ctx.out.warn("role_fallback", &format!("{h} cannot say reliably which pull requests wait for your review, so this lists every pull request you can review (--role any)"));
     }
     for h in &out.signed_out {
-        ctx.out.warn("signed_out", &format!("{h} was skipped: no token saved (perusal-cli auth login {h})"));
+        ctx.out.warn("signed_out", &format!("{h} was skipped: no token saved ({})", perusal_session::accounts::login_hint(h)));
     }
     for (h, e) in &out.failed {
         ctx.out.warn("host_failed", &format!("{h}: {e}"));
