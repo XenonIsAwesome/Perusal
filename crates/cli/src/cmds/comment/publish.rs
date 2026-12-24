@@ -119,7 +119,7 @@ fn indent(body: &str) -> String {
     body.lines().map(|l| format!("      {l}")).collect::<Vec<_>>().join("\n")
 }
 
-/// The diff to validate a new anchor against (the one `open` built, or the request's cache when `--home` moved it).
+/// The diff to validate a new anchor against: the one `open` built, else one read from the request's cache.
 fn diff_of(ctx: &mut Ctx, o: &mut Opened) -> CliResult<DiffIndex> {
     if let Some(d) = o.diff.take() {
         return Ok(d);
