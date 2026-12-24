@@ -611,4 +611,18 @@ mod tests {
         assert_eq!(c(SessionError::HeadMoved("x".into())), 6);
         assert_eq!(c(SessionError::Internal("x".into())), 1);
     }
+
+    #[test]
+    fn an_auth_error_hints_the_same_login_as_the_auth_commands() {
+        let e = session_err(SessionError::AuthRequired {
+            host: "github.com".into(),
+            why: "the host rejected the token".into(),
+        });
+        assert_eq!(e.code, Code::AuthRequired);
+        assert_eq!(
+            e.hint.as_deref(),
+            Some("perusal-cli auth login github.com --token-stdin")
+        );
+        assert_eq!(e.hint, crate::cmds::auth::auth_required("github.com", "x").hint);
+    }
 }
