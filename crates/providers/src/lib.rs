@@ -97,6 +97,35 @@ pub struct RemoteMr { pub url: String, pub title: String, pub project: String, p
 #[derive(Debug, Clone, PartialEq)]
 pub enum Ci { None, Pending, Running, Passed, Failed, Canceled }
 
+/// One check run, commit status or pipeline job.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Job { pub name: String,
+    /// `Ci::None` for a job that was skipped, or waits to be started by hand.
+    pub state: Ci,
+    /// The host's own word (`timed_out`, `skipped`, `manual`, ...).
+    pub detail: String,
+    /// GitLab: the stage. GitHub: `check` or `status`.
+    pub group: String,
+    pub url: String }
+
+/// The pipeline (GitLab) or the check runs and commit statuses (GitHub) of one head.
+#[derive(Debug, Clone, PartialEq)]
+pub struct CiReport { pub state: Ci,
+    /// Nothing is running or waiting to run any more.
+    pub finished: bool,
+    pub jobs: Vec<Job>,
+    /// The host's page for this run, when it gave one (GitLab pipelines).
+    pub url: Option<String>,
+    /// What the token was not allowed to read, so `state` may be missing results.
+    pub unreadable: Vec<&'static str> }
+
+/// The overall state of GitHub's jobs: a failure wins, then anything unfinished, then a cancellation.
+pub(crate) fn aggregate(jobs: &[Job]) -> Ci {
+    if jobs.is_empty() { return Ci::None; }
+    for c in [Ci::Failed, Ci::Running, Ci::Pending, Ci::Canceled] { if jobs.iter().any(|j| j.state == c) { return c; } }
+    Ci::Passed
+}
+
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub enum Verdict { Approve, RequestChanges, Comment }
 
@@ -232,6 +261,10 @@ pub trait Provider: Send + Sync {
     /// Posts everything or nothing.
     async fn submit(&self, r: &MrRef, s: &Submission) -> Result<()>;
     async fn ci(&self, r: &MrRef, head_sha: &str) -> Result<Ci>;
+    /// `ci` with the job list.
+    async fn ci_report(&self, r: &MrRef, head_sha: &str) -> Result<CiReport>;
+    /// Whether commit `old` is in the history of `new` (false after a force-push, or when the host no longer has `old`).
+    async fn is_ancestor(&self, r: &MrRef, old: &str, new: &str) -> Result<bool>;
     async fn request_review(&self, r: &MrRef, users: &[String]) -> Result<()>;
     /// Sync a viewed mark to the host; hosts without support return `Unsupported` and the mark stays local.
     async fn set_viewed(&self, r: &MrRef, path: &str, viewed: bool) -> Result<()>;
@@ -266,10 +299,21 @@ pub(crate) async fn check(resp: std::result::Result<reqwest::Response, reqwest::
     match c {
         200..=299 => Ok(resp),
         401 => Err(Error::Unauthorized),
-        429 => Err(Error::RateLimited(resp.headers().get("retry-after").and_then(|v| v.to_str().ok()).and_then(|v| v.parse().ok()))),
-        403 if resp.headers().get("x-ratelimit-remaining").map(|v| v == "0").unwrap_or(false) => Err(Error::RateLimited(None)),
+        429 => Err(Error::RateLimited(retry_after(resp.headers()))),
+        // GitHub answers 403 for both limits: the primary one with nothing remaining, the secondary one with `retry-after`
+        403 if resp.headers().contains_key("retry-after") || resp.headers().get("x-ratelimit-remaining").map(|v| v == "0").unwrap_or(false) => Err(Error::RateLimited(retry_after(resp.headers()))),
         _ => Err(Error::Http(c, resp.text().await.unwrap_or_default().chars().take(300).collect())),
     }
+}
+
+/// Seconds to wait: `retry-after`, else the time left until the limit resets.
+fn retry_after(h: &reqwest::header::HeaderMap) -> Option<u64> {
+    let num = |k: &str| h.get(k).and_then(|v| v.to_str().ok()).and_then(|v| v.parse::<u64>().ok());
+    num("retry-after").or_else(|| {
+        let reset = num("x-ratelimit-reset").or_else(|| num("ratelimit-reset"))?;
+        let now = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).ok()?.as_secs();
+        Some(reset.saturating_sub(now).max(1))
+    })
 }
 
 #[cfg(test)]

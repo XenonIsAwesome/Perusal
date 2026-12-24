@@ -70,6 +70,15 @@ claude mcp add perusal -- perusal-cli mcp
 
 It uses the same database as the app, so drafts an agent writes show up there. The tools cover opening and reading a review and writing local drafts, ending at a dry run of submit; no tool posts to a host (`--allow-post` adds nothing yet). Waiting and streaming commands stay on the command line. `perusal-cli guide mcp` lists the tools, resources and prompts.
 
+### Checks and watching (`ci`, `watch`)
+```
+perusal-cli ci status github.com/o/r#5            # none, pending, running, success, failed or canceled, the jobs and the page
+perusal-cli ci wait --timeout 30m                 # script gate: exit 0 success, 10 failed or canceled, 11 timeout
+perusal-cli watch --until new_commits --jsonl     # one line per change: commits, force-push, checks, threads, merge, close
+```
+
+On GitHub the state covers check runs and commit statuses (also the desktop app's icon). `watch` polls every `PERUSAL_POLL_SECS` (else 30 s) and remembers what it saw, so `--once` from a script reports what changed since last time. A rate limit ends either command with exit 5 and `retry_after`. `perusal-cli guide ci` has the details.
+
 ### Reading code (`diff`, `cat`, `search`, `commits`)
 ```
 perusal-cli diff src/lib.rs --context 5            # unified diff; --format split, --full, --ignore-ws, --words
