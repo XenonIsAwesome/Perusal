@@ -825,3 +825,33 @@ fn json_snapshots() {
         &stable(&e.json(&["comment", "delete", "--all"]).1),
     );
 }
+
+/// PER-39: `--home` must find the clone cache of a remote review just as `PERUSAL_HOME` does.
+#[tokio::test]
+async fn home_flag_and_env_agree_on_commentable_for_a_remote_review() {
+    let w = common::remote::World::github().await;
+    let add = |line: &'static str| {
+        [
+            "--json", "comment", "add", "--path", "a.txt", "--line", line, "x",
+        ]
+    };
+    for flag in [true, false] {
+        let data_dir = tempfile::tempdir().unwrap();
+        let dir = data_dir.path().display().to_string();
+        let (pre, env): (Vec<&str>, Vec<(&str, &std::path::Path)>) = if flag {
+            (vec!["--home", &dir], vec![])
+        } else {
+            (vec![], vec![("PERUSAL_HOME", data_dir.path())])
+        };
+        let open = [&pre[..], &["review", "open", common::remote::GH]].concat();
+        w.run_env(&open, &env).await.ok();
+        for (line, expected) in [("10", true), ("25", false)] {
+            let args = [&pre[..], &add(line)].concat();
+            let d = w.run_env(&args, &env).await.ok().data();
+            assert_eq!(
+                d["commentable"], expected,
+                "line {line}, --home: {flag}: {d}"
+            );
+        }
+    }
+}
