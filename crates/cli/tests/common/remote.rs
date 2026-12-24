@@ -196,6 +196,15 @@ impl World {
     }
 
     pub async fn run(&self, args: &[&str]) -> Out {
+        self.run_env(args, &[]).await
+    }
+
+    /// [`World::run`] with extra environment variables.
+    pub async fn run_env(&self, args: &[&str], env: &[(&str, &Path)]) -> Out {
+        let env: Vec<(String, PathBuf)> = env
+            .iter()
+            .map(|(k, v)| (k.to_string(), v.to_path_buf()))
+            .collect();
         let home = self.h.path().to_path_buf();
         let git_base = format!("file://{}", self.git_base.display());
         let api = self.server.uri();
@@ -205,7 +214,8 @@ impl World {
             c.env("PERUSAL_API_BASE", api)
                 .env("PERUSAL_GIT_BASE", git_base)
                 .env("PERUSAL_NO_KEYRING", "1")
-                .env("PERUSAL_TOKEN", "t");
+                .env("PERUSAL_TOKEN", "t")
+                .envs(env);
             let o = c.args(args).output().unwrap();
             Out {
                 code: o.status.code().unwrap_or(-1),
