@@ -170,25 +170,17 @@ pub fn prepare_snapshot(data_dir: &Path, review: i64, repo: &Path, rev: &str) ->
         &["rev-parse", "--verify", &format!("{rev}^{{commit}}")],
     )?;
     let dest = crate::snapshot_dir_in(data_dir, review, &sha);
-    if !dest.join(MARKER).exists() {
-        perusal_gitops::export_tree(repo, &sha, &dest)?;
-        write_marker(&dest).map_err(|e| Error::Internal(e.to_string()))?;
-    }
+    export_snapshot(repo, &sha, &dest)?;
     Ok(dest)
 }
 
-/// Exports the tree at `rev` into `dest` and marks it, unless it is already marked.
+/// Exports the tree at `rev` into `dest` and marks it, unless it is already marked. The CLI and the desktop app both use this.
 pub fn export_snapshot(repo: &Path, rev: &str, dest: &Path) -> Result<()> {
     if !dest.join(MARKER).exists() {
         perusal_gitops::export_tree(repo, rev, dest)?;
-        mark_desktop(dest);
+        write_marker(dest).map_err(|e| Error::Internal(e.to_string()))?;
     }
     Ok(())
-}
-
-/// The desktop app's marker write.
-fn mark_desktop(dir: &Path) {
-    let _ = std::fs::write(dir.join(MARKER), "1");
 }
 
 /// Writes the marker as a new file: the branch may ship a symlink of that name, which a plain write would follow.
@@ -748,7 +740,7 @@ mod tests {
         let victim = d.path().join("victim");
         std::fs::write(&victim, "keep me").unwrap();
         std::os::unix::fs::symlink(&victim, d.path().join(MARKER)).unwrap();
-        mark_desktop(d.path());
+        write_marker(d.path()).unwrap();
         assert_eq!(std::fs::read_to_string(&victim).unwrap(), "keep me");
         assert!(d.path().join(MARKER).symlink_metadata().unwrap().is_file());
     }
