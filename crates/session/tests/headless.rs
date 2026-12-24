@@ -233,3 +233,91 @@ fn project_of_a_local_repo_without_origin_is_its_path() {
     let m = s::Model::open_local(&dir, "feature", None).unwrap();
     assert_eq!(s::project_of(&m), dir.display().to_string());
 }
+
+/// The app saves a project preset, the CLI looks it up (and the other way round) through the shared presets.toml.
+fn assert_preset_crosses(app_project: &str, cli_project: &str) {
+    use perusal_core::presets::{normalize_remote, Preset};
+    for (saver, loader) in [(app_project, cli_project), (cli_project, app_project)] {
+        let preset = Preset {
+            filter: "!viewed".into(),
+            sort: "name".into(),
+        };
+        let mut p = perusal_core::presets::Presets::default();
+        p.save(Some(saver), "mine", preset.clone());
+        s::try_save_presets(&p).unwrap();
+        let loaded = s::try_load_presets().unwrap();
+        let found = loaded
+            .projects
+            .get(&normalize_remote(loader))
+            .and_then(|scope| scope.presets.get("mine"));
+        assert_eq!(
+            found,
+            Some(&preset),
+            "saved as {saver}, looked up as {loader}"
+        );
+    }
+}
+
+#[test]
+fn project_preset_of_a_remote_request_crosses_between_app_and_cli() {
+    let _g = ENV.lock().unwrap_or_else(|e| e.into_inner());
+    let root = sandbox("preset-remote");
+    let dir = repo(&root);
+    for url in [
+        "https://github.com/Octo/Repo/pull/12",
+        "https://git.acme.dev/g/sub/p/-/merge_requests/9",
+    ] {
+        // what `Model::open_remote` sets on the model, without a host to talk to
+        let mr = perusal_providers::parse_mr_url(url).unwrap();
+        let mut m = s::Model::open_local(&dir, "feature", None).unwrap();
+        m.remote = Some(s::canonical(&mr));
+        m.mr = Some(mr.clone());
+        assert_preset_crosses(&s::project_of(&m), &s::remote_review::project_of(&mr));
+    }
+}
+
+#[test]
+fn project_preset_of_a_repo_without_origin_crosses_however_the_path_is_spelled() {
+    let _g = ENV.lock().unwrap_or_else(|e| e.into_inner());
+    let root = sandbox("preset-local");
+    let dir = repo(&root).canonicalize().unwrap();
+    let link = root.join("link");
+    std::os::unix::fs::symlink(&dir, &link).unwrap();
+    let up = "../".repeat(std::env::current_dir().unwrap().components().count() - 1);
+    let relative = PathBuf::from(up).join(dir.strip_prefix("/").unwrap());
+    assert!(relative.is_relative() && relative.is_dir());
+    // the CLI works on the canonical path of the repository it is in
+    let cli = s::local::project_of_repo(&dir);
+    for spelling in [relative, link] {
+        let m = s::Model::open_local(&spelling, "feature", None).unwrap();
+        assert_preset_crosses(&s::project_of(&m), &cli);
+        // and the CLI given that same spelling (`-r <path>:<branch>`) agrees
+        assert_eq!(s::local::project_of_repo(&spelling), cli);
+    }
+}
+
+#[test]
+fn project_presets_saved_under_a_symlinked_path_are_still_found() {
+    let _g = ENV.lock().unwrap_or_else(|e| e.into_inner());
+    let root = sandbox("preset-legacy");
+    let dir = repo(&root).canonicalize().unwrap();
+    let link = root.join("link");
+    std::os::unix::fs::symlink(&dir, &link).unwrap();
+    let mut old = perusal_core::presets::Presets::default();
+    old.save(
+        Some(&link.display().to_string()),
+        "mine",
+        Default::default(),
+    );
+    s::try_save_presets(&old).unwrap();
+    let m = s::Model::open_local(&link, "feature", None).unwrap();
+    let (presets, project) = s::project_presets(&m);
+    assert_eq!(project, dir.display().to_string());
+    let key = perusal_core::presets::normalize_remote(&project);
+    assert!(presets.projects[&key].presets.contains_key("mine"));
+    assert_eq!(presets.projects.len(), 1);
+    // written back, so the CLI (which never sees the symlink) finds them
+    assert!(s::load_presets().projects[&key]
+        .presets
+        .contains_key("mine"));
+}

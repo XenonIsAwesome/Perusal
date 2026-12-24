@@ -20,8 +20,54 @@ pub fn normalize_remote(url: &str) -> String {
     u.trim_end_matches('/').trim_end_matches(".git").to_lowercase()
 }
 
+/// `host/o/r/pull/12` or `host/g/p/-/merge_requests/9` -> (`host/o/r`, `#12`). `None` for anything else, paths included.
+fn request_key(key: &str) -> Option<(&str, String)> {
+    if key.starts_with('/') { return None; }
+    let (head, n) = key.rsplit_once('/')?;
+    let number: u64 = n.parse().ok()?;
+    if let Some(repo) = head.strip_suffix("/pull") { return Some((repo, format!("#{number}"))); }
+    head.strip_suffix("/-/merge_requests").map(|repo| (repo, format!("!{number}")))
+}
+
+impl Scope {
+    /// Takes over `from` without losing a preset: a name already taken by a different preset gets `(tag)` appended.
+    /// An existing default wins.
+    fn absorb(&mut self, from: Scope, tag: &str) {
+        for (name, preset) in from.presets {
+            let mut new_name = name.clone();
+            while self.presets.get(&new_name).is_some_and(|p| *p != preset) { new_name = format!("{new_name} ({tag})"); }
+            if self.default.is_none() && from.default.as_ref() == Some(&name) { self.default = Some(new_name.clone()); }
+            self.presets.insert(new_name, preset);
+        }
+    }
+}
+
 impl Presets {
-    pub fn from_toml(s: &str) -> Result<Self, String> { toml::from_str(s).map_err(|e| e.to_string()) }
+    pub fn from_toml(s: &str) -> Result<Self, String> {
+        let mut p: Self = toml::from_str(s).map_err(|e| e.to_string())?;
+        p.fold_request_keys();
+        Ok(p)
+    }
+    /// The app used to key a request's project presets by the request's URL; move those to the repository's key.
+    fn fold_request_keys(&mut self) {
+        let mut old: Vec<(String, String, String)> = self.projects.keys()
+            .filter_map(|k| request_key(k).map(|(repo, tag)| (k.clone(), repo.to_string(), tag)))
+            .collect();
+        // the highest number first, so its default is the one the repository gets
+        old.sort_by_key(|(_, _, tag)| std::cmp::Reverse(tag[1..].parse::<u64>().unwrap_or(0)));
+        for (key, repo, tag) in old {
+            if let Some(scope) = self.projects.remove(&key) { self.projects.entry(repo).or_default().absorb(scope, &tag); }
+        }
+    }
+    /// Moves the project presets saved under `old` to `new`, e.g. from a symlinked path to the canonical one.
+    /// True when there was something to move.
+    pub fn adopt_project(&mut self, old: &str, new: &str) -> bool {
+        let (old_key, new_key) = (normalize_remote(old), normalize_remote(new));
+        if old_key == new_key { return false; }
+        let Some(scope) = self.projects.remove(&old_key) else { return false };
+        self.projects.entry(new_key).or_default().absorb(scope, &old_key);
+        true
+    }
     pub fn to_toml(&self) -> String { toml::to_string_pretty(self).unwrap_or_default() }
     /// Project default if set, else global default.
     pub fn effective_default(&self, remote: &str) -> Option<&Preset> {
@@ -57,5 +103,25 @@ mod tests {
         let again = Presets::from_toml(&p.to_toml()).unwrap();
         assert_eq!(again.effective_default("https://h/a/b").unwrap().sort, "name");
         assert_eq!(again.effective_default("https://other/a/b").unwrap().filter, "!viewed");
+    }
+    #[test] fn presets_saved_per_request_move_to_the_repository() {
+        let pr = |f: &str| Preset { filter: f.into(), sort: String::new() };
+        let mut old = Presets::default();
+        for (project, name, filter) in [
+            ("https://h/o/r", "mine", "repo"),
+            ("https://h/o/r/pull/9", "mine", "nine"),
+            ("https://h/o/r/pull/12", "mine", "twelve"),
+            ("https://h/o/r/pull/12", "other", "noisy"),
+            ("https://h/g/s/p/-/merge_requests/3", "mr", "viewed"),
+            ("/home/u/pull/7", "local", "path"),
+        ] { old.save(Some(project), name, pr(filter)); }
+        old.set_default(Some("https://h/o/r/pull/9"), Some("mine"));
+        old.set_default(Some("https://h/o/r/pull/12"), Some("other"));
+        let p = Presets::from_toml(&old.to_toml()).unwrap();
+        assert_eq!(p.projects.keys().collect::<Vec<_>>(), ["/home/u/pull/7", "h/g/s/p", "h/o/r"]);
+        let r = &p.projects["h/o/r"];
+        assert_eq!((&r.presets["mine"], &r.presets["mine (#12)"], &r.presets["mine (#9)"]), (&pr("repo"), &pr("twelve"), &pr("nine")));
+        assert_eq!(p.effective_default("https://h/o/r").unwrap().filter, "noisy");
+        assert_eq!(p.projects["h/g/s/p"].presets["mr"], pr("viewed"));
     }
 }

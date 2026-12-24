@@ -74,10 +74,15 @@ pub fn is_remote_key(key: &str) -> bool {
     key.starts_with("remote:")
 }
 
-/// The project a repository belongs to for per-project presets: its origin remote, else its path.
+/// The project a repository belongs to for per-project presets: its origin remote, else its canonical path (so a relative or
+/// symlinked spelling names the same project). The desktop app and the CLI both key presets with this.
 pub fn project_of_repo(repo: &Path) -> String {
-    perusal_gitops::git(repo, &["remote", "get-url", "origin"])
-        .unwrap_or_else(|_| repo.display().to_string())
+    perusal_gitops::git(repo, &["remote", "get-url", "origin"]).unwrap_or_else(|_| {
+        repo.canonicalize()
+            .unwrap_or_else(|_| repo.into())
+            .display()
+            .to_string()
+    })
 }
 
 pub fn find_review(store: &Store, key: &str) -> Result<Option<RecentRow>> {

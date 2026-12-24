@@ -279,4 +279,5 @@
 - CLI C5: completions use `clap_complete`'s dynamic engine (the script calls `perusal-cli` back), so TARGET and PATH offer saved reviews and changed files.
 - CLI C5: `walk` reuses the wizard's `Prompter`; Enter is next and next never marks viewed, like the app.
 - CLI C5: rustfmt applied only to this ticket's changes (as in B2).
+- PER-41, PER-43: project presets are keyed by the repository for requests and by the canonical path for a repository without an origin, in the app and the CLI. Old request-URL entries in `presets.toml` are folded into the repository when the file is read (clashing names become `name (#12)`, the repository's default wins, else the newest request's); old symlink-path entries move over (and are written back) when the app opens that path. Old relative-path entries stay where they are, because `.` could have meant any repository.
 - PER-39: `DiffIndex::for_key` takes the data folder from the caller, like the rest of the session layer, so `--home` finds a remote review's clone cache as `PERUSAL_HOME` does.
