@@ -31,10 +31,33 @@ pub(super) fn relocate_command() -> Command {
         .about("Give a draft a new anchor, e.g. after `review update` left it stale (local)")
         .guide("comments")
         .arg(draft_id())
-        .arg(Arg::new("path").long("path").value_name("PATH").help("New file (default: the draft's)"))
-        .arg(Arg::new("line").long("line").value_name("N").value_parser(clap::value_parser!(u32).range(1..)).conflicts_with("lines").help("New line"))
-        .arg(Arg::new("lines").long("lines").value_name("A-B").required_unless_present("line").help("New range, e.g. 15-17"))
-        .arg(Arg::new("old").long("old").action(ArgAction::SetTrue).help("The lines are old-side (a removed line)"))
+        .arg(
+            Arg::new("path")
+                .long("path")
+                .value_name("PATH")
+                .help("New file (default: the draft's)"),
+        )
+        .arg(
+            Arg::new("line")
+                .long("line")
+                .value_name("N")
+                .value_parser(clap::value_parser!(u32).range(1..))
+                .conflicts_with("lines")
+                .help("New line"),
+        )
+        .arg(
+            Arg::new("lines")
+                .long("lines")
+                .value_name("A-B")
+                .required_unless_present("line")
+                .help("New range, e.g. 15-17"),
+        )
+        .arg(
+            Arg::new("old")
+                .long("old")
+                .action(ArgAction::SetTrue)
+                .help("The lines are old-side (a removed line)"),
+        )
 }
 
 pub(super) fn publish(ctx: &mut Ctx, m: &ArgMatches) -> CliResult {
@@ -46,12 +69,17 @@ pub(super) fn publish(ctx: &mut Ctx, m: &ArgMatches) -> CliResult {
     }
     let mr = opened::resolve_mr(ctx, None)?;
     let o = open(ctx)?;
-    let drafts = ids.iter().map(|&i| find(&o, i)).collect::<CliResult<Vec<_>>>()?;
+    let drafts = ids
+        .iter()
+        .map(|&i| find(&o, i))
+        .collect::<CliResult<Vec<_>>>()?;
     ctx.require_network("comment publish")?;
     let head = o.store.pinned_head(o.id).map_err(db)?;
     let (repo, base) = threads::review_code(&ctx.data_dir(), &mr, &head).ok_or_else(|| {
-        CliError::not_found("the code of this request is not in the cache")
-            .hint(format!("perusal-cli review open {}", perusal_session::canonical(&mr)))
+        CliError::not_found("the code of this request is not in the cache").hint(format!(
+            "perusal-cli review open {}",
+            perusal_session::canonical(&mr)
+        ))
     })?;
     // every draft is checked before the first one is posted
     let comments = drafts
@@ -110,13 +138,19 @@ pub(super) fn publish(ctx: &mut Ctx, m: &ArgMatches) -> CliResult {
     }
     ctx.out.doc(
         json!({"posted": done, "to": url, "as": me}),
-        format!("{} posted {what} to {url} as {me}\n", ctx.out.style().green("✓")),
+        format!(
+            "{} posted {what} to {url} as {me}\n",
+            ctx.out.style().green("✓")
+        ),
     );
     Ok(())
 }
 
 fn indent(body: &str) -> String {
-    body.lines().map(|l| format!("      {l}")).collect::<Vec<_>>().join("\n")
+    body.lines()
+        .map(|l| format!("      {l}"))
+        .collect::<Vec<_>>()
+        .join("\n")
 }
 
 /// The diff to validate a new anchor against: the one `open` built, else one read from the request's cache.
@@ -129,8 +163,13 @@ fn diff_of(ctx: &mut Ctx, o: &mut Opened) -> CliResult<DiffIndex> {
     threads::review_code(&ctx.data_dir(), &mr, &head)
         .map(|(repo, base)| DiffIndex::new(&repo, &base, &head))
         .ok_or_else(|| {
-            CliError::not_found("the code of this review is not on this machine, so the lines cannot be checked")
-                .hint(format!("perusal-cli review open {}", perusal_session::canonical(&mr)))
+            CliError::not_found(
+                "the code of this review is not on this machine, so the lines cannot be checked",
+            )
+            .hint(format!(
+                "perusal-cli review open {}",
+                perusal_session::canonical(&mr)
+            ))
         })
 }
 
@@ -143,11 +182,16 @@ pub(super) fn relocate(ctx: &mut Ctx, m: &ArgMatches) -> CliResult {
         (None, None) => unreachable!("clap requires one"),
     };
     let old = m.get_flag("old");
-    let path = m.get_one::<String>("path").map(|p| clean_path(p)).transpose()?;
+    let path = m
+        .get_one::<String>("path")
+        .map(|p| clean_path(p))
+        .transpose()?;
     let mut o = open(ctx)?;
     let d = find(&o, id)?;
     let path = path.or_else(|| d.file.clone()).ok_or_else(|| {
-        CliError::invalid_input(format!("draft #{id} is a general comment; name the file with --path"))
+        CliError::invalid_input(format!(
+            "draft #{id} is a general comment; name the file with --path"
+        ))
     })?;
     if old && d.body.contains("```suggestion") {
         return Err(CliError::invalid_input(
@@ -166,13 +210,19 @@ pub(super) fn relocate(ctx: &mut Ctx, m: &ArgMatches) -> CliResult {
     }
     let data = json!({"id": id, "path": path, "start_line": lines.0, "end_line": lines.1, "side": if old { "old" } else { "new" }, "relocated": !ctx.g.dry_run});
     if ctx.g.dry_run {
-        ctx.out.doc(data, format!("dry run: would move draft #{id} to {what}\n"));
+        ctx.out
+            .doc(data, format!("dry run: would move draft #{id} to {what}\n"));
         return Ok(());
     }
-    o.store.relocate_draft(o.id, id, &path, lines, old).map_err(db)?;
+    o.store
+        .relocate_draft(o.id, id, &path, lines, old)
+        .map_err(db)?;
     ctx.out.doc(
         data,
-        format!("{} draft #{id} is now on {what}\n", ctx.out.style().green("✓")),
+        format!(
+            "{} draft #{id} is now on {what}\n",
+            ctx.out.style().green("✓")
+        ),
     );
     Ok(())
 }
