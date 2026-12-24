@@ -31,6 +31,8 @@ pub struct Globals {
     pub yes: bool,
     pub dry_run: bool,
     pub wizard: bool,
+    /// `--print`: only with `--wizard`.
+    pub print: bool,
     pub offline: bool,
     pub db: Option<PathBuf>,
     pub home: Option<PathBuf>,
@@ -64,6 +66,7 @@ pub fn add(cmd: Command) -> Command {
         .arg(flag("yes", "yes", "Answer yes to the confirmation of a command that posts or deletes (also PERUSAL_YES=1)").env("PERUSAL_YES").value_parser(clap::builder::BoolishValueParser::new()))
         .arg(flag("dry_run", "dry-run", "On any write: print what would change and change nothing"))
         .arg(flag("wizard", "wizard", "Build this command interactively (needs a terminal)"))
+        .arg(flag("print", "print", "With --wizard: print the command and exit"))
         .arg(flag("offline", "offline", "Never touch the network (also PERUSAL_OFFLINE=1)").env("PERUSAL_OFFLINE").value_parser(clap::builder::BoolishValueParser::new()))
         .arg(Arg::new("db").long("db").value_name("PATH").value_parser(clap::value_parser!(PathBuf)).env("PERUSAL_DB").global(true).help_heading(HEADING)
             .help("Database file (default: the desktop app's, so both see the same reviews)"))
@@ -98,6 +101,7 @@ impl Globals {
             yes: get("yes"),
             dry_run: get("dry_run"),
             wizard: get("wizard"),
+            print: get("print"),
             offline: get("offline"),
             db: m.get_one::<PathBuf>("db").cloned(),
             home: m.get_one::<PathBuf>("home").cloned(),

@@ -52,7 +52,8 @@ fn every_global_option_is_accepted_on_any_command() {
     let cmd = root();
     for long in [
         "review", "repo", "json", "jsonl", "fields", "limit", "offset", "count", "quiet",
-        "verbose", "color", "no-pager", "yes", "dry-run", "wizard", "offline", "db", "home",
+        "verbose", "color", "no-pager", "yes", "dry-run", "wizard", "print", "offline", "db",
+        "home",
     ] {
         assert!(
             cmd.get_arguments()
@@ -114,27 +115,10 @@ fn stubs_exit_1_not_implemented_and_never_panic() {
 }
 
 #[test]
-fn the_wizard_is_declared_and_refuses_without_a_terminal() {
+fn the_wizard_refuses_without_a_terminal() {
     let (code, out, _) = invoke(&["files", "--wizard", "--json"]);
     assert_eq!(code, 2);
     assert!(out.contains("needs_terminal"));
-    // with a terminal it is still the wizard ticket's job
-    let io = Io {
-        out: Box::new(SharedBuf::default()),
-        err: Box::new(SharedBuf::default()),
-        tty: Tty {
-            stdin: true,
-            stdout: true,
-            stderr: true,
-        },
-    };
-    assert_eq!(
-        run(
-            vec!["perusal-cli".into(), "files".into(), "--wizard".into()],
-            io
-        ),
-        1
-    );
 }
 
 #[test]

@@ -65,6 +65,9 @@
         "long": "--wizard"
       },
       {
+        "long": "--print"
+      },
+      {
         "long": "--offline",
         "env": "PERUSAL_OFFLINE"
       },
