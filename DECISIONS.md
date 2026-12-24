@@ -249,3 +249,4 @@
 - CLI C4: a tool call runs the same command function in process with `--json` rather than a second adapter over `perusal-session`. Reason: identical envelopes, error codes and behaviour; the command modules are themselves thin over the session layer. No subprocess.
 - CLI C4: no tool posts, deletes all drafts at once, or writes a path the caller chose; `submit_dry_run` always passes `--dry-run`. `--allow-post` is accepted and adds nothing until the posting tools (E1).
 - CLI C4: rustfmt applied only to `perusal-cli` (as in C2).
+- PER-44: the desktop app and the CLI make and mark agent snapshots through one function (`perusal_session::ai::export_snapshot`), which never writes through a symlinked `.perusal-snapshot`. A marker that cannot be written now fails the desktop AI run instead of being ignored.

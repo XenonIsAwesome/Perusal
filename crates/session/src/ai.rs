@@ -170,11 +170,17 @@ pub fn prepare_snapshot(data_dir: &Path, review: i64, repo: &Path, rev: &str) ->
         &["rev-parse", "--verify", &format!("{rev}^{{commit}}")],
     )?;
     let dest = crate::snapshot_dir_in(data_dir, review, &sha);
-    if !dest.join(MARKER).exists() {
-        perusal_gitops::export_tree(repo, &sha, &dest)?;
-        write_marker(&dest).map_err(|e| Error::Internal(e.to_string()))?;
-    }
+    export_snapshot(repo, &sha, &dest)?;
     Ok(dest)
+}
+
+/// Exports the tree at `rev` into `dest` and marks it, unless it is already marked. The CLI and the desktop app both use this.
+pub fn export_snapshot(repo: &Path, rev: &str, dest: &Path) -> Result<()> {
+    if !dest.join(MARKER).exists() {
+        perusal_gitops::export_tree(repo, rev, dest)?;
+        write_marker(dest).map_err(|e| Error::Internal(e.to_string()))?;
+    }
+    Ok(())
 }
 
 /// Writes the marker as a new file: the branch may ship a symlink of that name, which a plain write would follow.
@@ -725,6 +731,41 @@ mod tests {
         );
         std::fs::write(d.path().join(MARKER), "1").unwrap();
         assert!(inside_snapshot(&[inner]).is_some());
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn marking_a_snapshot_does_not_write_through_a_symlink() {
+        let d = tempfile::tempdir().unwrap();
+        let victim = d.path().join("victim");
+        std::fs::write(&victim, "keep me").unwrap();
+        std::os::unix::fs::symlink(&victim, d.path().join(MARKER)).unwrap();
+        write_marker(d.path()).unwrap();
+        assert_eq!(std::fs::read_to_string(&victim).unwrap(), "keep me");
+        assert!(d.path().join(MARKER).symlink_metadata().unwrap().is_file());
+    }
+
+    /// The whole export. It only bites where `tar` recreates a link that leads outside the folder.
+    #[cfg(unix)]
+    #[test]
+    fn a_marker_symlink_in_the_exported_tree_is_not_written_through() {
+        let d = tempfile::tempdir().unwrap();
+        let (repo, dest) = (d.path().join("repo"), d.path().join("copy"));
+        let victim = d.path().join("victim");
+        std::fs::create_dir(&repo).unwrap();
+        std::fs::write(&victim, "keep me").unwrap();
+        std::os::unix::fs::symlink(&victim, repo.join(MARKER)).unwrap();
+        for args in [
+            &["init", "-q"][..],
+            &["add", "-A"],
+            &["commit", "-qm", "symlink"],
+        ] {
+            let id = ["-c", "user.name=t", "-c", "user.email=t@t"];
+            perusal_gitops::git(&repo, &[&id[..], args].concat()).unwrap();
+        }
+        export_snapshot(&repo, "HEAD", &dest).unwrap();
+        assert_eq!(std::fs::read_to_string(&victim).unwrap(), "keep me");
+        assert!(dest.join(MARKER).symlink_metadata().unwrap().is_file());
     }
 
     #[test]
