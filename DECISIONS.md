@@ -278,3 +278,4 @@
 - CLI C5: completions use `clap_complete`'s dynamic engine (the script calls `perusal-cli` back), so TARGET and PATH offer saved reviews and changed files.
 - CLI C5: `walk` reuses the wizard's `Prompter`; Enter is next and next never marks viewed, like the app.
 - CLI C5: rustfmt applied only to this ticket's changes (as in B2).
+- PER-39: `DiffIndex::for_key` takes the data folder from the caller, like the rest of the session layer, so `--home` finds a remote review's clone cache as `PERUSAL_HOME` does.
