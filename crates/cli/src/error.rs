@@ -200,7 +200,7 @@ impl From<perusal_providers::Error> for CliError {
         match e {
             E::Unauthorized | E::Http(401 | 403, _) => {
                 CliError::new(Code::AuthRequired, e.to_string())
-                    .hint("perusal-cli auth login <host> --token-stdin")
+                    .hint(perusal_session::accounts::login_hint("<host>"))
             }
             E::RateLimited(s) => CliError::new(Code::RateLimited, e.to_string()).retry_after(s),
             E::Offline(_) => CliError::new(Code::Offline, e.to_string()),

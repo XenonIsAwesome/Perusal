@@ -50,11 +50,9 @@ pub fn session_err(e: SessionError) -> CliError {
     match e {
         SessionError::InvalidInput(m) => CliError::invalid_input(m),
         SessionError::NotFound(m) => CliError::not_found(m),
-        SessionError::AuthRequired { host, why } => CliError::new(
-            Code::AuthRequired,
-            format!("not signed in to {host}: {why}"),
-        )
-        .hint(format!("perusal-cli auth login {host}")),
+        SessionError::AuthRequired { host, why } => {
+            crate::cmds::auth::auth_required(&host, format!("not signed in to {host}: {why}"))
+        }
         SessionError::Offline(m) => CliError::new(Code::Offline, m),
         SessionError::RateLimited {
             retry_after,
@@ -623,6 +621,9 @@ mod tests {
             e.hint.as_deref(),
             Some("perusal-cli auth login github.com --token-stdin")
         );
-        assert_eq!(e.hint, crate::cmds::auth::auth_required("github.com", "x").hint);
+        assert_eq!(
+            e.hint,
+            crate::cmds::auth::auth_required("github.com", "x").hint
+        );
     }
 }

@@ -22,7 +22,7 @@ so the user sees your work there.
    the user asked for that exact action.
 5. Your findings go in with `comment import --ai`. They land as drafts tagged AI that the user accepts,
    edits or deletes.
-6. Tokens never go on the command line. On exit 4, tell the user to run `perusal-cli auth login <host>`.
+6. Tokens never go on the command line. On exit 4, tell the user to run `perusal-cli auth login <host> --token-stdin`.
 7. Exit codes: 0 ok, 2 bad input, 3 not found, 4 sign in needed, 5 network (wait `error.retry_after`),
    6 conflict (the head moved: `review update`), 7 needs `--yes`, 8 agent problem.
 8. `perusal-cli ai ...` starts another agent. Run it only when the user asked for it.

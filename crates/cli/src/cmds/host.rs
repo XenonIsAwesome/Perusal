@@ -102,8 +102,7 @@ fn add(ctx: &mut Ctx, m: &ArgMatches) -> CliResult {
         return Ok(());
     }
     let new = accounts::add_host(&host, kind).map_err(from_session)?;
-    ctx.out
-        .hint(&format!("perusal-cli auth login {host} --token-stdin"));
+    ctx.out.hint(&perusal_session::accounts::login_hint(&host));
     ctx.out.doc(
         json!({"host": host, "kind": kind, "added": new}),
         format!(

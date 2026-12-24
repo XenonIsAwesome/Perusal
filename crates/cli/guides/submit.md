@@ -40,7 +40,7 @@ cannot go inline: it is added to the summary as `**file:line**: text`.
 ```text no-parse
     head_current   the pinned head is still the host's head. Otherwise exit 6 (`head_moved`): run
                    `review update`. A local branch review follows its branch: n/a.
-    token          a token for the host with write access, else exit 4 (`auth login HOST`). Remote only.
+    token          a token for the host with write access, else exit 4 (`auth login HOST --token-stdin`). Remote only.
     own_pr         whether the request is yours (see the GitHub rule above). Remote only.
     drafts         how many go inline, how many are general, how many are folded into the summary.
     progress       warns "N of M files viewed" when files are not viewed. Never blocks.

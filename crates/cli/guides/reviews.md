@@ -147,7 +147,7 @@ the user asked for that deletion. `review expire` applies the retention rule now
 
     exit 2  no review selected, a bad target, a bad filter, a local branch where a request is needed
     exit 3  the repository, branch, base, commit or saved review does not exist; `mr find` found no request
-    exit 4  no token for the host, or the host rejected it (`auth login HOST`)
+    exit 4  no token for the host, or the host rejected it (`auth login HOST --token-stdin`)
     exit 5  `offline` (also `--offline` when the network is needed) or `rate_limited`; both are retryable, JSON has `retry_after`
     exit 6  `review check --strict` found the review behind the host (`head_moved`); the host refused (`host_refused`)
     exit 7  discard, expire or request-review without a terminal and without --yes
