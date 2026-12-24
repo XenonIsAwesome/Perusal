@@ -367,6 +367,7 @@ fn draft_run(ctx: &mut Ctx, m: &ArgMatches) -> CliResult {
     let (store, id, _) = open_local(ctx, &repo_dir, &branch, None)?;
     let key = repo::local_key(&repo_dir, &branch);
     let diff = perusal_session::DiffIndex::for_key(
+        &ctx.data_dir(),
         &key,
         &branch,
         perusal_session::local::saved_base(&ctx.data_dir(), &key).as_deref(),
