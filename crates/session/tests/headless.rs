@@ -250,7 +250,11 @@ fn assert_preset_crosses(app_project: &str, cli_project: &str) {
             .projects
             .get(&normalize_remote(loader))
             .and_then(|scope| scope.presets.get("mine"));
-        assert_eq!(found, Some(&preset), "saved as {saver}, looked up as {loader}");
+        assert_eq!(
+            found,
+            Some(&preset),
+            "saved as {saver}, looked up as {loader}"
+        );
     }
 }
 
@@ -290,4 +294,26 @@ fn project_preset_of_a_repo_without_origin_crosses_however_the_path_is_spelled()
         // and the CLI given that same spelling (`-r <path>:<branch>`) agrees
         assert_eq!(s::local::project_of_repo(&spelling), cli);
     }
+}
+
+#[test]
+fn project_presets_saved_under_a_symlinked_path_are_still_found() {
+    let _g = ENV.lock().unwrap_or_else(|e| e.into_inner());
+    let root = sandbox("preset-legacy");
+    let dir = repo(&root).canonicalize().unwrap();
+    let link = root.join("link");
+    std::os::unix::fs::symlink(&dir, &link).unwrap();
+    let mut old = perusal_core::presets::Presets::default();
+    old.save(
+        Some(&link.display().to_string()),
+        "mine",
+        Default::default(),
+    );
+    s::try_save_presets(&old).unwrap();
+    let m = s::Model::open_local(&link, "feature", None).unwrap();
+    let (presets, project) = s::project_presets(&m);
+    assert_eq!(project, dir.display().to_string());
+    let key = perusal_core::presets::normalize_remote(&project);
+    assert!(presets.projects[&key].presets.contains_key("mine"));
+    assert_eq!(presets.projects.len(), 1);
 }

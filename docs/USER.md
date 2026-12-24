@@ -115,7 +115,7 @@ Examples: `additions > avg(additions)`, `name ~ /test/ && !viewed`, `top(10, add
 Sort: any expressions, comma separated, each optionally `asc` or `desc`.
 
 ## Presets, keys, themes
-Presets are TOML (global and per project, keyed by normalized remote URL); a project default auto-applies.
+Presets are TOML (global and per project, keyed by normalized remote URL, or by the canonical path for a repository without an origin remote); a project default auto-applies. A request's presets belong to its repository, and `perusal-cli` shares them.
 Keymap overrides go in `keymap.toml` under `[keys]`. Themes: see `crates/app/themes/AGENTS.md`; check with `perusal theme check`.
 
 ## Hosts and tokens

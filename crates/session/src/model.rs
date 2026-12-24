@@ -241,11 +241,23 @@ impl Model {
     }
 }
 
-/// The project a review belongs to for per-project presets: the MR's repository, or a local repo's origin remote.
+/// The project a review belongs to for per-project presets: the MR's repository, or what [`crate::local::project_of_repo`] says
+/// about a local one. The same keys as the CLI's.
 pub fn project_of(m: &Model) -> String {
-    if let Some(u) = &m.remote {
-        return u.clone();
+    match &m.mr {
+        Some(mr) => crate::remote_review::project_of(mr),
+        None => crate::local::project_of_repo(&m.repo),
     }
-    perusal_gitops::git(&m.repo, &["remote", "get-url", "origin"])
-        .unwrap_or_else(|_| m.repo.display().to_string())
+}
+
+/// The saved presets and the review's project key. Presets the app saved under the path as typed (a symlink, for a repository
+/// without an origin) are moved to the canonical key; the next save writes that down.
+pub fn project_presets(m: &Model) -> (perusal_core::presets::Presets, String) {
+    let mut presets = crate::load_presets();
+    let project = project_of(m);
+    // only absolute paths: a relative one such as `.` could have meant any repository
+    if m.repo.is_absolute() && Path::new(&project).is_absolute() {
+        presets.adopt_project(&m.repo.display().to_string(), &project);
+    }
+    (presets, project)
 }

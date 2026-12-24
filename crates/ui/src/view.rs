@@ -148,7 +148,7 @@ impl View {
     pub fn new(mut m: Model, settings: Settings, fonts: Fonts) -> Self {
         let theme = theme::load(&settings.theme, Some(&model::themes_dir()));
         m.vm.dir_order = settings.files_tree; m.vm.grouping = settings.group_related; m.vm.rules = settings.group_rules.clone(); m.vm.mark_on_next = false; m.vm.hide_whitespace = settings.hide_whitespace;
-        let presets = model::load_presets(); let project = model::project_of(&m);
+        let (presets, project) = model::project_presets(&m);
         let (mut f0, mut s0) = (String::new(), String::new());
         if let Some(d) = presets.effective_default(&project) { f0 = d.filter.clone(); s0 = d.sort.clone(); let _ = m.vm.set_filter(&f0); let _ = m.vm.set_sort(&s0); }
         // what the user last typed in this review wins over the preset default (even when they cleared it)
