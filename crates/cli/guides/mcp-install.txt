@@ -13,6 +13,6 @@ It needs no environment variables and no token. The user signs in with `perusal-
 
 Tools after the reload:
 read: {READ_TOOLS}
-draft: {DRAFT_TOOLS}
-No tool posts to a host. Commands that wait or stream (`perusal-cli ci wait`, `perusal-cli watch`, `perusal-cli ai`) stay in the CLI.
+draft: {DRAFT_TOOLS}{EXTRA_TOOLS}
+{POSTS} Commands that wait or stream (`perusal-cli ci wait`, `perusal-cli watch`, `perusal-cli ai`) stay in the CLI.
 {TIP}

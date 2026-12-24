@@ -3374,6 +3374,9 @@
         "options": [
           {
             "long": "--allow-post"
+          },
+          {
+            "long": "--allow-ai"
           }
         ],
         "posts_to_host": false,
@@ -3392,7 +3395,14 @@
         ],
         "summary": "List the tools the server offers: name, group and description",
         "args": [],
-        "options": [],
+        "options": [
+          {
+            "long": "--allow-post"
+          },
+          {
+            "long": "--allow-ai"
+          }
+        ],
         "posts_to_host": false,
         "needs_yes_without_tty": false,
         "guide": "mcp",
@@ -3416,6 +3426,9 @@
           },
           {
             "long": "--allow-post"
+          },
+          {
+            "long": "--allow-ai"
           }
         ],
         "posts_to_host": false,

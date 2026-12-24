@@ -1,117 +1,9 @@
 //! `perusal-cli mcp`, driven by a JSON-RPC client over its stdio, on a repository made by `dev gen`.
 mod common;
+use common::mcp::Client;
 use common::{assert_snapshot, cli, gen_repo};
 use serde_json::{json, Value};
-use std::io::{BufRead, BufReader, Write};
-use std::path::{Path, PathBuf};
-use std::process::{Child, ChildStdin, ChildStdout, Command, Stdio};
-
-struct Client {
-    child: Child,
-    stdin: Option<ChildStdin>,
-    stdout: BufReader<ChildStdout>,
-    id: u64,
-}
-
-impl Client {
-    fn start(home: &Path, cwd: &Path, args: &[&str]) -> Client {
-        let mut c = Command::new(assert_cmd::cargo::cargo_bin("perusal-cli"));
-        for (k, _) in std::env::vars() {
-            if k.starts_with("PERUSAL_") || k.starts_with("XDG_") {
-                c.env_remove(k);
-            }
-        }
-        let mut child = c
-            .env("HOME", home)
-            .env("PERUSAL_DB", home.join("shared.sqlite"))
-            .current_dir(cwd)
-            .arg("mcp")
-            .args(args)
-            .stdin(Stdio::piped())
-            .stdout(Stdio::piped())
-            .stderr(Stdio::null())
-            .spawn()
-            .unwrap();
-        let stdin = child.stdin.take();
-        let stdout = BufReader::new(child.stdout.take().unwrap());
-        Client {
-            child,
-            stdin,
-            stdout,
-            id: 0,
-        }
-    }
-
-    fn send(&mut self, v: Value) {
-        let s = self.stdin.as_mut().unwrap();
-        writeln!(s, "{v}").unwrap();
-        s.flush().unwrap();
-    }
-
-    /// Sends a request and returns the whole response message.
-    fn request(&mut self, method: &str, params: Value) -> Value {
-        self.id += 1;
-        let id = self.id;
-        self.send(json!({"jsonrpc": "2.0", "id": id, "method": method, "params": params}));
-        loop {
-            let mut line = String::new();
-            assert!(
-                self.stdout.read_line(&mut line).unwrap() > 0,
-                "the server closed stdout during {method}"
-            );
-            // nothing but the protocol may be on stdout
-            let v: Value = serde_json::from_str(&line)
-                .unwrap_or_else(|e| panic!("not JSON-RPC ({e}): {line}"));
-            assert_eq!(v["jsonrpc"], "2.0", "{line}");
-            if v["id"] == id {
-                return v;
-            }
-        }
-    }
-
-    fn initialize(&mut self) -> Value {
-        let r = self.request(
-            "initialize",
-            json!({"protocolVersion": "2025-06-18", "capabilities": {}, "clientInfo": {"name": "test", "version": "0"}}),
-        );
-        self.send(json!({"jsonrpc": "2.0", "method": "notifications/initialized"}));
-        r["result"].clone()
-    }
-
-    fn call(&mut self, name: &str, arguments: Value) -> Value {
-        let r = self.request("tools/call", json!({"name": name, "arguments": arguments}));
-        assert!(r["error"].is_null(), "{name}: {r}");
-        r["result"].clone()
-    }
-
-    /// The envelope of a call that must succeed.
-    fn ok(&mut self, name: &str, arguments: Value) -> Value {
-        let r = self.call(name, arguments);
-        assert_ne!(r["isError"], true, "{name}: {r}");
-        let v = r["structuredContent"].clone();
-        assert_eq!(v["ok"], true, "{name}: {v}");
-        // text content carries the same document for clients that read only text
-        let text: Value = serde_json::from_str(r["content"][0]["text"].as_str().unwrap()).unwrap();
-        assert_eq!(text, v);
-        v
-    }
-
-    /// The `error` object of a call that must fail.
-    fn err(&mut self, name: &str, arguments: Value) -> Value {
-        let r = self.call(name, arguments);
-        assert_eq!(r["isError"], true, "{name}: {r}");
-        r["structuredContent"]["error"].clone()
-    }
-
-    /// Closing stdin ends the server with status 0 and no further output.
-    fn close(mut self) {
-        drop(self.stdin.take());
-        let mut rest = String::new();
-        std::io::Read::read_to_string(&mut self.stdout, &mut rest).unwrap();
-        assert_eq!(rest, "");
-        assert!(self.child.wait().unwrap().success());
-    }
-}
+use std::path::PathBuf;
 
 fn env(files: usize) -> (tempfile::TempDir, PathBuf) {
     let h = tempfile::tempdir().unwrap();
@@ -314,7 +206,7 @@ fn errors_keep_the_cli_codes() {
     c.ok("filter_check", json!({"expr": "path desc", "sort": true}));
     c.ok("guide", json!({"subject": "mcp"}));
 
-    let unknown = c.request("tools/call", json!({"name": "submit", "arguments": {}}));
+    let unknown = c.request("tools/call", json!({"name": "nope", "arguments": {}}));
     assert!(unknown["error"]["message"]
         .as_str()
         .unwrap()

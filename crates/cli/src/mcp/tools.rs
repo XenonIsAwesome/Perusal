@@ -9,11 +9,14 @@ use clap::{Arg, ArgAction, Command};
 use serde_json::{json, Map, Value};
 use std::any::TypeId;
 
-/// `read`: inspect a review. `draft`: write local drafts and dry runs. Posting is a later group, off by default.
+/// `read`: inspect a review. `draft`: write local drafts and dry runs. `post`: act as the user on a host, plus the reads that
+/// only make sense there (`--allow-post`). `ai`: run the user's own agent CLI (`--allow-ai`).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Group {
     Read,
     Draft,
+    Post,
+    Ai,
 }
 
 impl Group {
@@ -21,6 +24,8 @@ impl Group {
         match self {
             Group::Read => "read",
             Group::Draft => "draft",
+            Group::Post => "post",
+            Group::Ai => "ai",
         }
     }
 }
@@ -52,6 +57,19 @@ const REMOVES: Hints = Hints {
     open_world: false,
 };
 
+/// A read that asks a host.
+const HOST_READS: Hints = Hints {
+    read_only: true,
+    destructive: false,
+    open_world: true,
+};
+/// Posts, edits or deletes on a host, as the user.
+const POSTS: Hints = Hints {
+    read_only: false,
+    destructive: true,
+    open_world: true,
+};
+
 /// How a tool call is carried out.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Kind {
@@ -59,6 +77,12 @@ pub enum Kind {
     Command,
     /// `comment import`, with the findings passed inline instead of as a file.
     Import,
+    /// A command that posts: needs `confirm: true` and, where the client can ask, the user's yes (`super::post`).
+    Post,
+    /// `mr show` cut down to the CI state (`ci` has no command of its own yet).
+    Ci,
+    /// An `ai` command: slow, so it does not hold up the other tools while the agent runs.
+    Ai,
 }
 
 #[derive(Debug)]
@@ -329,6 +353,197 @@ pub const TOOLS: &[Spec] = &[
         hints: Hints { open_world: true, ..READS },
         ..BASE
     },
+    // ---- post group (--allow-post) ----
+    Spec {
+        name: "submit",
+        group: Group::Post,
+        kind: Kind::Post,
+        path: &["submit"],
+        args: &["verdict", "summary", "keep_drafts"],
+        about: "Send the whole review to its host (a local branch: write the Markdown export), then delete the drafts",
+        hints: POSTS,
+        ..BASE
+    },
+    Spec {
+        name: "comment_publish",
+        group: Group::Post,
+        kind: Kind::Post,
+        path: &["comment", "publish"],
+        args: &["id"],
+        required: &["id"],
+        hints: POSTS,
+        ..BASE
+    },
+    Spec {
+        name: "thread_reply",
+        group: Group::Post,
+        kind: Kind::Post,
+        path: &["thread", "reply"],
+        args: &["id", "body", "resolve"],
+        required: &["body"],
+        hints: POSTS,
+        ..BASE
+    },
+    Spec {
+        name: "thread_resolve",
+        group: Group::Post,
+        kind: Kind::Post,
+        path: &["thread", "resolve"],
+        args: &["id"],
+        hints: POSTS,
+        ..BASE
+    },
+    Spec {
+        name: "thread_unresolve",
+        group: Group::Post,
+        kind: Kind::Post,
+        path: &["thread", "unresolve"],
+        args: &["id"],
+        hints: POSTS,
+        ..BASE
+    },
+    Spec {
+        name: "thread_react",
+        group: Group::Post,
+        kind: Kind::Post,
+        path: &["thread", "react"],
+        args: &["id", "comment", "emoji"],
+        hints: POSTS,
+        ..BASE
+    },
+    Spec {
+        name: "thread_edit",
+        group: Group::Post,
+        kind: Kind::Post,
+        path: &["thread", "edit"],
+        args: &["id", "body", "comment"],
+        required: &["body"],
+        hints: POSTS,
+        ..BASE
+    },
+    Spec {
+        name: "thread_delete",
+        group: Group::Post,
+        kind: Kind::Post,
+        path: &["thread", "delete"],
+        args: &["id", "comment"],
+        hints: POSTS,
+        ..BASE
+    },
+    Spec {
+        name: "mr_request_review",
+        group: Group::Post,
+        kind: Kind::Post,
+        path: &["mr", "request-review"],
+        args: &["users", "target"],
+        hints: POSTS,
+        ..BASE
+    },
+    Spec {
+        name: "mr_list",
+        group: Group::Post,
+        path: &["mr", "list"],
+        args: &["scope", "role", "state", "host", "author", "assignee", "label", "query", "draft"],
+        globals: &["limit", "offset", "fields", "count"],
+        defaults: PAGED,
+        hints: HOST_READS,
+        ..BASE
+    },
+    Spec {
+        name: "mr_show",
+        group: Group::Post,
+        path: &["mr", "show"],
+        args: &["target", "description"],
+        hints: HOST_READS,
+        ..BASE
+    },
+    Spec {
+        name: "ci_status",
+        group: Group::Post,
+        kind: Kind::Ci,
+        path: &["mr", "show"],
+        args: &["target"],
+        about: "CI state of the pull or merge request (the head it ran on and the request's address)",
+        hints: HOST_READS,
+        ..BASE
+    },
+    Spec {
+        name: "review_check",
+        group: Group::Post,
+        path: &["review", "check"],
+        args: &["target", "strict"],
+        hints: HOST_READS,
+        ..BASE
+    },
+    Spec {
+        name: "review_update",
+        group: Group::Post,
+        path: &["review", "update"],
+        args: &["target", "to"],
+        globals: &["review", "repo", "dry_run"],
+        hints: Hints { open_world: true, ..ADDS },
+        ..BASE
+    },
+    Spec {
+        name: "review_refresh",
+        group: Group::Post,
+        path: &["review", "refresh"],
+        args: &["target", "all"],
+        globals: &["review", "repo", "dry_run"],
+        hints: Hints { open_world: true, ..ADDS },
+        ..BASE
+    },
+    Spec {
+        name: "auth_status",
+        group: Group::Post,
+        path: &["auth", "status"],
+        args: &["host"],
+        globals: &[],
+        note: "Never returns a token.",
+        hints: HOST_READS,
+        ..BASE
+    },
+    Spec {
+        name: "thread_list",
+        group: Group::Post,
+        path: &["thread", "list"],
+        args: &["state", "unresolved", "path", "author", "mine", "general"],
+        globals: PAGE,
+        defaults: PAGED,
+        hints: HOST_READS,
+        ..BASE
+    },
+    Spec {
+        name: "thread_show",
+        group: Group::Post,
+        path: &["thread", "show"],
+        args: &["id"],
+        hints: HOST_READS,
+        ..BASE
+    },
+    // ---- ai group (--allow-ai) ----
+    Spec {
+        name: "ai_ask",
+        group: Group::Ai,
+        kind: Kind::Ai,
+        path: &["ai", "ask"],
+        args: &["question", "path", "lines", "old", "commit", "as_draft", "agent", "model", "effort", "timeout"],
+        globals: &["review", "repo", "dry_run"],
+        note: "Runs the user's own agent CLI read-only and can take minutes; the answer comes back at once when it is done (streaming is CLI-only). Nothing is posted.",
+        hints: Hints { open_world: true, ..ADDS },
+        ..BASE
+    },
+    Spec {
+        name: "ai_review",
+        group: Group::Ai,
+        kind: Kind::Ai,
+        path: &["ai", "review"],
+        args: &["path", "filter", "replace", "min_severity", "dedupe", "agent", "model", "effort", "timeout"],
+        globals: &["review", "repo", "dry_run"],
+        note: "Runs the user's own agent CLI read-only and can take many minutes (streaming is CLI-only). Findings become local drafts; nothing is posted.",
+        hints: Hints { open_world: true, ..REMOVES },
+        ..BASE
+    },
 ];
 
 pub fn find(name: &str) -> Option<&'static Spec> {
@@ -479,6 +694,13 @@ pub fn describe(root: &Command, spec: &Spec) -> (String, Value) {
                 Default_::Number(n) => json!(n),
             };
         }
+    }
+    if spec.kind == Kind::Post {
+        props.insert(
+            "confirm".into(),
+            json!({"type": "boolean", "description": "Must be true. Set it only when the user asked for exactly this action; without it the call returns what would be posted and posts nothing"}),
+        );
+        required.push("confirm");
     }
     required.sort_unstable();
     required.dedup();
@@ -635,6 +857,7 @@ mod tests {
 
     #[test]
     fn nothing_that_posts_or_writes_a_chosen_path_is_offered() {
+        // `publish` posts, so its `id` is a plain number; nothing else gets a path or a confirmation flag
         for t in TOOLS {
             for a in t.args {
                 assert!(
@@ -645,6 +868,32 @@ mod tests {
             }
         }
         assert!(find("submit_dry_run").unwrap().fixed.contains(&"--dry-run"));
+    }
+
+    #[test]
+    fn every_command_that_posts_is_behind_the_gate_or_a_dry_run() {
+        use crate::meta::CommandMetaExt;
+        let root = tree();
+        for t in TOOLS {
+            let posts = command_at(&root, t.path).unwrap().meta().posts_to_host;
+            if posts {
+                assert!(
+                    t.kind == Kind::Post || t.fixed.contains(&"--dry-run"),
+                    "{} posts without the gate",
+                    t.name
+                );
+            }
+            assert_eq!(
+                t.kind == Kind::Post,
+                posts && t.fixed.is_empty(),
+                "{}",
+                t.name
+            );
+            if t.kind == Kind::Post {
+                assert_eq!(t.group, Group::Post, "{}", t.name);
+                assert!(t.hints.destructive && t.hints.open_world, "{}", t.name);
+            }
+        }
     }
 
     #[test]

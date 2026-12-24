@@ -5,7 +5,9 @@
 //! own, which in turn are `perusal-session`'s. Nothing is spawned and nothing is quoted. Only the protocol goes to stdout;
 //! logs go to stderr.
 //!
-//! [`tools`] is the curated tool list and its schemas, [`prompts`] the recipes. Posting tools are a later group.
+//! [`tools`] is the curated tool list and its schemas, [`prompts`] the recipes, [`post`] the gate in front of posting.
+//! The `post` group exists only with `--allow-post` and the `ai` group only with `--allow-ai`.
+pub mod post;
 pub mod prompts;
 pub mod tools;
 
@@ -18,20 +20,45 @@ use crate::output::{buffered, Format, Options, SharedBuf};
 use rmcp::model::{
     CallToolRequestParams, CallToolResponse, CallToolResult, GetPromptRequestParams,
     GetPromptResponse, Implementation, ListPromptsResult, ListResourceTemplatesResult,
-    ListResourcesResult, ListToolsResult, PaginatedRequestParams, ReadResourceRequestParams,
-    ReadResourceResponse, ReadResourceResult, Resource, ResourceContents, ResourceTemplate,
-    ServerCapabilities, ServerConfig, Tool, ToolAnnotations,
+    ListResourcesResult, ListToolsResult, PaginatedRequestParams, ProtocolVersion,
+    ReadResourceRequestParams, ReadResourceResponse, ReadResourceResult, Resource,
+    ResourceContents, ResourceTemplate, ServerCapabilities, ServerConfig, Tool, ToolAnnotations,
 };
 use rmcp::service::{RequestContext, RoleServer, ServiceExt};
 use rmcp::{ErrorData, ServerHandler};
 use serde_json::{json, Map, Value};
+use std::borrow::Cow;
 use std::ffi::OsString;
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex};
 
+/// Which optional tool groups the user turned on.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct Allow {
+    pub post: bool,
+    pub ai: bool,
+}
+
+impl Allow {
+    pub fn has(self, group: tools::Group) -> bool {
+        match group {
+            tools::Group::Post => self.post,
+            tools::Group::Ai => self.ai,
+            tools::Group::Read | tools::Group::Draft => true,
+        }
+    }
+}
+
+/// What a tool call came to: an envelope, or a post that still needs the user.
+pub enum Outcome {
+    Done(Value),
+    Post(Box<post::Pending>),
+}
+
 /// The server's state: the options it was started with and what this session remembers.
 pub struct Server {
+    allow: Allow,
     /// Server-wide global options passed on to every command (`--db`, `--home`, `-C`, `--offline`, `--dry-run`).
     base: Vec<String>,
     /// `-r` given to the server: the default review.
@@ -44,7 +71,7 @@ pub struct Server {
 }
 
 impl Server {
-    pub fn new(g: &Globals) -> Server {
+    pub fn new(g: &Globals, allow: Allow) -> Server {
         let mut base = vec![];
         if let Some(p) = &g.db {
             base.push(format!("--db={}", p.display()));
@@ -59,6 +86,7 @@ impl Server {
             base.push("--dry-run".into());
         }
         Server {
+            allow,
             base,
             default_review: g.review.clone().filter(|_| !g.review_from_env),
             default_repo: g.repo_dir.clone(),
@@ -72,6 +100,7 @@ impl Server {
     pub fn tools(&self) -> Vec<Tool> {
         tools::TOOLS
             .iter()
+            .filter(|t| self.allow.has(t.group))
             .map(|t| {
                 let (description, schema) = tools::describe(&self.tree, t);
                 let schema = schema.as_object().cloned().unwrap_or_default();
@@ -131,37 +160,69 @@ impl Server {
         }
     }
 
-    /// One tool call: the envelope, whose `ok` says whether it worked. `None` when there is no such tool.
-    pub fn call(&self, name: &str, args: Map<String, Value>) -> Option<Value> {
+    /// One tool call. `None` when there is no such tool.
+    pub fn call(&self, name: &str, args: Map<String, Value>) -> Option<Outcome> {
         let spec = tools::find(name)?;
+        let command = spec.path.join(" ");
+        if !self.allow.has(spec.group) {
+            return Some(Outcome::Done(post::not_allowed(spec)));
+        }
         let mut session = self.session.lock().unwrap_or_else(|e| e.into_inner());
         let (_, schema) = tools::describe(&self.tree, spec);
-        let command = spec.path.join(" ");
-        if let Err(m) = tools::check(spec, &schema, &args) {
-            return Some(failure(&command, &CliError::invalid_input(m)));
-        }
         let mut args = args;
+        // only `confirm: true` confirms; anything else that claims the user already agreed is ignored
+        let confirmed = spec.kind == tools::Kind::Post && post::take_confirmation(&mut args);
+        if spec.kind == tools::Kind::Post {
+            args.insert("confirm".into(), json!(true));
+        }
+        if let Err(m) = tools::check(spec, &schema, &args) {
+            return Some(Outcome::Done(failure(
+                &command,
+                &CliError::invalid_input(m),
+            )));
+        }
+        args.remove("confirm");
         args.retain(|_, v| !v.is_null());
-        Some(match spec.kind {
+        Some(Outcome::Done(match spec.kind {
+            tools::Kind::Post => {
+                self.with_review(spec, &mut args, *session);
+                return Some(self.prepare(spec, args, confirmed));
+            }
+            tools::Kind::Ci => {
+                self.with_review(spec, &mut args, *session);
+                match tools::argv(&self.tree, spec, &args, None) {
+                    Ok(argv) => post::ci_of(self.run_cli(argv)),
+                    Err(m) => failure(&command, &CliError::invalid_input(m)),
+                }
+            }
+            tools::Kind::Ai => {
+                self.with_review(spec, &mut args, *session);
+                // an agent runs for minutes: the other tools must not wait for it
+                drop(session);
+                match tools::argv(&self.tree, spec, &args, None) {
+                    Ok(argv) => self.run_cli(argv),
+                    Err(m) => failure(&command, &CliError::invalid_input(m)),
+                }
+            }
             tools::Kind::Command | tools::Kind::Import => {
                 if let Some(bad) = legacy_files(spec, &args) {
-                    return Some(failure(&command, &bad));
+                    return Some(Outcome::Done(failure(&command, &bad)));
                 }
                 // `review current` reads only the CLI's state file, which another terminal may have changed since
                 if spec.name == "review_current" {
                     if let Some(id) = *session {
-                        return Some(self.run_cli(vec![
+                        return Some(Outcome::Done(self.run_cli(vec![
                             format!("--review=#{id}"),
                             "review".into(),
                             "show".into(),
-                        ]));
+                        ])));
                     }
                 }
                 self.with_review(spec, &mut args, *session);
                 let file = match spec.kind {
                     tools::Kind::Import => match self.write_findings(&args["findings"]) {
                         Ok(f) => Some(f),
-                        Err(e) => return Some(failure(&command, &e)),
+                        Err(e) => return Some(Outcome::Done(failure(&command, &e))),
                     },
                     _ => None,
                 };
@@ -184,7 +245,7 @@ impl Server {
                 }
                 envelope
             }
-        })
+        }))
     }
 
     /// `comment import` reads a file, so the inline findings go to a private temporary one.
@@ -248,6 +309,33 @@ impl Server {
     }
 }
 
+/// The protocol is read from a duplicate of standard input, not through `std::io::stdin`. A command run in process (a post
+/// asks for its confirmation) locks `std::io::stdin`, which a reader waiting for the next message would hold forever.
+fn protocol_input() -> CliResult<tokio::fs::File> {
+    use std::os::fd::AsFd;
+    let fd = std::io::stdin().as_fd().try_clone_to_owned()?;
+    Ok(tokio::fs::File::from_std(std::fs::File::from(fd)))
+}
+
+/// An `ai` run listens for Ctrl+C and SIGTERM to stop its agent, and that listener outlives the run, so the signals would no
+/// longer end the server by themselves. Give a running agent a moment to be stopped, then exit.
+fn exit_on_signal() {
+    use tokio::signal::unix::{signal, SignalKind};
+    for kind in [
+        SignalKind::interrupt(),
+        SignalKind::terminate(),
+        SignalKind::hangup(),
+    ] {
+        if let Ok(mut s) = signal(kind) {
+            tokio::spawn(async move {
+                s.recv().await;
+                tokio::time::sleep(std::time::Duration::from_secs(2)).await;
+                std::process::exit(130);
+            });
+        }
+    }
+}
+
 /// The first CLI's `files <REPO> <BRANCH>` form still exists; a tool call must not slip into it.
 fn legacy_files(spec: &tools::Spec, args: &Map<String, Value>) -> Option<CliError> {
     if spec.name != "files_list" {
@@ -275,6 +363,20 @@ fn failure(command: &str, e: &CliError) -> Value {
 struct Handler(Arc<Server>);
 
 impl Handler {
+    /// The rest of a post: the user's yes (when the client can ask for one), then the post itself.
+    async fn post(
+        &self,
+        pending: post::Pending,
+        context: &RequestContext<RoleServer>,
+    ) -> Result<Value, ErrorData> {
+        if let Err(refusal) = post::ask_user(context, &pending).await {
+            return Ok(refusal);
+        }
+        self.blocking(move |s| s.publish(pending)).await
+    }
+}
+
+impl Handler {
     /// Commands block (git, the database, the hosts), so they run off the protocol's threads.
     async fn blocking<T: Send + 'static>(
         &self,
@@ -297,7 +399,17 @@ impl ServerHandler for Handler {
                 .build(),
         )
         .with_server_info(Implementation::new("perusal", env!("CARGO_PKG_VERSION")))
-        .with_instructions(prompts::INSTRUCTIONS)
+        .with_instructions(prompts::instructions(self.0.allow))
+    }
+
+    /// Protocol 2026-07-28 forbids a server asking the client anything, and posting needs that question: with `--allow-post`
+    /// only versions that can carry it are negotiated.
+    fn supported_protocol_versions(&self) -> Cow<'static, [ProtocolVersion]> {
+        Cow::Borrowed(if self.0.allow.post {
+            ProtocolVersion::known_up_to(&ProtocolVersion::V_2025_11_25)
+        } else {
+            ProtocolVersion::KNOWN_VERSIONS
+        })
     }
 
     async fn list_tools(
@@ -311,17 +423,21 @@ impl ServerHandler for Handler {
     async fn call_tool(
         &self,
         request: CallToolRequestParams,
-        _context: RequestContext<RoleServer>,
+        context: RequestContext<RoleServer>,
     ) -> Result<CallToolResponse, ErrorData> {
         let name = request.name.to_string();
         let args = request.arguments.unwrap_or_default();
-        let envelope = self
+        let outcome = self
             .blocking({
                 let name = name.clone();
                 move |s| s.call(&name, args)
             })
             .await?
             .ok_or_else(|| ErrorData::invalid_params(format!("no tool named '{name}'"), None))?;
+        let envelope = match outcome {
+            Outcome::Done(v) => v,
+            Outcome::Post(pending) => self.post(*pending, &context).await?,
+        };
         Ok(if envelope["ok"] == true {
             CallToolResult::structured(envelope)
         } else {
@@ -430,24 +546,28 @@ impl ServerHandler for Handler {
 }
 
 /// Serves MCP on stdin and stdout until the client closes stdin.
-pub fn serve(ctx: &mut Ctx, allow_post: bool) -> CliResult {
+pub fn serve(ctx: &mut Ctx, allow: Allow) -> CliResult {
     // stdout belongs to the protocol: the CLI's own closing envelope must not follow it
     ctx.out.opts.format = Format::Human;
-    if allow_post {
-        eprintln!("perusal mcp: --allow-post accepted, but this version has no posting tools yet: nothing can post");
+    if allow.post {
+        eprintln!("perusal mcp: posting tools are on; each call needs confirm: true, and clients with elicitation ask you");
     }
-    let server = Arc::new(Server::new(&ctx.g));
+    let server = Arc::new(Server::new(&ctx.g, allow));
     eprintln!(
         "perusal mcp {}: {} tools on stdio",
         env!("CARGO_PKG_VERSION"),
-        tools::TOOLS.len()
+        server.tools().len()
     );
     let runtime = tokio::runtime::Builder::new_multi_thread()
         .enable_all()
         .build()
         .map_err(|e| CliError::internal(format!("cannot start the server: {e}")))?;
     runtime.block_on(async move {
-        let running = match Handler(server).serve(rmcp::transport::io::stdio()).await {
+        if allow.ai {
+            exit_on_signal();
+        }
+        let transport = (protocol_input()?, rmcp::transport::io::stdio().1);
+        let running = match Handler(server).serve(transport).await {
             Ok(r) => r,
             // the client closed stdin before initialising: a normal end
             Err(rmcp::service::ServerInitializeError::ConnectionClosed(_)) => return Ok(()),
