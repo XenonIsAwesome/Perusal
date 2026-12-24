@@ -402,7 +402,7 @@ fn gutter(d: &FileDiff) -> usize {
     perusal_diff::digits(top)
 }
 
-fn render(
+pub(crate) fn render(
     files: &[FileDiff],
     scope: &Scope,
     s: &Style,

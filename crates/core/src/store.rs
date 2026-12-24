@@ -235,12 +235,29 @@ impl Store {
             (SELECT COUNT(*) FROM drafts d WHERE d.review=r.id), r.pinned, r.state, COALESCE(r.mr_state,'') FROM reviews r ORDER BY r.pinned DESC, r.last_opened DESC, r.id DESC")?;
         let r = s.query_map([], |r| Ok(RecentRow { id: r.get(0)?, key: r.get(1)?, title: r.get(2)?, viewed: r.get(3)?, total: r.get(4)?, drafts: r.get(5)?, pinned: r.get::<_, i64>(6)? != 0, state: r.get(7)?, mr_state: r.get(8)? }))?.collect(); r
     }
+    /// Row count of every table, by name.
+    pub fn table_counts(&self) -> Result<Vec<(String, i64)>> {
+        let names: Vec<String> = self.conn.prepare("SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%' ORDER BY name")?.query_map([], |r| r.get(0))?.collect::<Result<_>>()?;
+        names.into_iter().map(|n| { let c = self.conn.query_row(&format!("SELECT COUNT(*) FROM \"{}\"", n.replace('"', "\"\"")), [], |r| r.get(0))?; Ok((n, c)) }).collect()
+    }
+    /// Compacts the database and empties the write-ahead log. Waits only briefly for another process's lock, then fails (see [`is_locked`]).
+    pub fn vacuum(&self) -> Result<()> {
+        self.conn.busy_timeout(std::time::Duration::from_millis(500))?;
+        self.conn.execute_batch("VACUUM")?;
+        // TRUNCATE reports a blocked checkpoint in its row, not as an error; the database itself is already compact
+        self.conn.query_row("PRAGMA wal_checkpoint(TRUNCATE)", [], |_| Ok(()))
+    }
     /// Recent-reviews page rows: (id, title, viewed, total, drafts, pinned).
     pub fn recent(&self) -> Result<Vec<(i64, String, u32, u32, u32, bool)>> {
         let mut s = self.conn.prepare("SELECT r.id, r.title, (SELECT COUNT(*) FROM viewed v WHERE v.review=r.id), r.total_files,
             (SELECT COUNT(*) FROM drafts d WHERE d.review=r.id), r.pinned FROM reviews r ORDER BY r.pinned DESC, r.last_opened DESC, r.id DESC")?;
         let r = s.query_map([], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?, r.get(4)?, r.get::<_, i64>(5)? != 0)))?.collect(); r
     }
+}
+
+/// Whether the error means another process holds the database.
+pub fn is_locked(e: &rusqlite::Error) -> bool {
+    matches!(e.sqlite_error_code(), Some(rusqlite::ErrorCode::DatabaseBusy | rusqlite::ErrorCode::DatabaseLocked))
 }
 
 #[cfg(test)]
@@ -358,6 +375,16 @@ mod tests {
         assert_eq!(s.find_draft(a, Some("f"), Some((2, 4)), "uno", true).unwrap(), None, "the side is part of the identity");
         assert_eq!(s.delete_drafts(a, DraftScope::Ai).unwrap(), 1); assert_eq!(s.drafts(a).unwrap().len(), 1);
         assert_eq!(s.delete_drafts(a, DraftScope::All).unwrap(), 1); assert_eq!(s.drafts(b).unwrap().len(), 1);
+    }
+    #[test] fn counts_rows_and_refuses_to_vacuum_a_locked_database() {
+        let d = std::env::temp_dir().join(format!("perusal-vac-{}.sqlite", std::process::id())); let ds = d.to_str().unwrap();
+        for e in ["", "-wal", "-shm"] { let _ = std::fs::remove_file(format!("{ds}{e}")); }
+        let s = Store::open(ds).unwrap(); s.open_review("k", "t", "h", 1).unwrap();
+        assert!(s.table_counts().unwrap().contains(&("reviews".to_string(), 1)));
+        let other = Connection::open(ds).unwrap(); other.execute_batch("BEGIN IMMEDIATE; UPDATE reviews SET title='x'").unwrap();
+        assert!(is_locked(&s.vacuum().unwrap_err()));
+        other.execute_batch("ROLLBACK").unwrap(); s.vacuum().unwrap();
+        drop((s, other)); for e in ["", "-wal", "-shm"] { let _ = std::fs::remove_file(format!("{ds}{e}")); }
     }
     #[test] fn moving_the_head_flags_lost_drafts_stale_and_clears_the_flag_for_moved_ones() {
         let s = Store::memory().unwrap(); let r = s.open_review("k", "t", "h", 1).unwrap();

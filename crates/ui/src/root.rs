@@ -99,8 +99,12 @@ impl Root {
                 cx.background_executor().timer(std::time::Duration::from_millis(250)).await;
                 while let Ok(m) = rx.try_recv() {
                     let alive = this.update(cx, |t, cx| {
-                        match perusal_app::deeplink::url_from_arg(m.trim()) {
-                            Ok(u) => { cx.activate(true); t.active = None; t.url.f.set(&u); t.open_url(u, cx); }
+                        use perusal_app::deeplink::Message;
+                        match Message::parse(&m) {
+                            Ok(Message::Open(u)) => { cx.activate(true); t.active = None; t.url.f.set(&u); t.open_url(u, cx); }
+                            Ok(Message::OpenLocal { repo, branch, base }) => { cx.activate(true); let r = Model::open_local(std::path::Path::new(&repo), &branch, base.as_deref()); t.finish_open(r, cx); }
+                            Ok(Message::Refresh) => t.reread_database(cx),
+                            Ok(Message::Nothing) => {}
                             Err(e) => t.toast(NKind::Error, format!("Ignored a link: {e}"), cx),
                         }
                     });
@@ -108,6 +112,11 @@ impl Root {
                 }
             }
         }).detach();
+    }
+    /// `perusal-cli gui refresh`: another process wrote to the shared database, so every open review and the Recent list read it again.
+    fn reread_database(&mut self, cx: &mut Context<Self>) {
+        for t in &mut self.tabs { t.view.update(cx, |v, cx| v.reread_store(cx)); t.title = t.view.read(cx).tab_title(); }
+        self.refresh_recent(); cx.notify();
     }
     /// Loads the remembered My reviews filters.
     fn restore_mine(&mut self) {

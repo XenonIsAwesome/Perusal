@@ -1,4 +1,5 @@
 //! Global options: declared once on the root command (clap `global(true)`), so they are accepted before or after any subcommand.
+use crate::meta::ArgMeta;
 use clap::{Arg, ArgAction, ArgMatches, Command};
 use std::path::PathBuf;
 
@@ -65,7 +66,7 @@ pub fn add(cmd: Command) -> Command {
         .arg(flag("no_pager", "no-pager", "Never page long output"))
         .arg(flag("yes", "yes", "Answer yes to the confirmation of a command that posts or deletes (also PERUSAL_YES=1)").env("PERUSAL_YES").value_parser(clap::builder::BoolishValueParser::new()))
         .arg(flag("dry_run", "dry-run", "On any write: print what would change and change nothing"))
-        .arg(flag("wizard", "wizard", "Build this command interactively (needs a terminal)"))
+        .arg(flag("wizard", "wizard", "Build this command interactively (needs a terminal)").human_only())
         .arg(flag("print", "print", "With --wizard: print the command and exit"))
         .arg(flag("offline", "offline", "Never touch the network (also PERUSAL_OFFLINE=1)").env("PERUSAL_OFFLINE").value_parser(clap::builder::BoolishValueParser::new()))
         .arg(Arg::new("db").long("db").value_name("PATH").value_parser(clap::value_parser!(PathBuf)).env("PERUSAL_DB").global(true).help_heading(HEADING)

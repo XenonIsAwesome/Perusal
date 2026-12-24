@@ -191,5 +191,6 @@ fn usage_error(
 
 /// `main()`: the real process streams and arguments.
 pub fn main_entry() -> i32 {
+    cmds::completions::answer();
     run(std::env::args_os().collect(), Io::stdio())
 }

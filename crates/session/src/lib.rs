@@ -5,6 +5,7 @@
 //! to an exit code or a toast. Front ends that want side information (avatars) install an [`Observer`].
 pub mod accounts;
 pub mod ai;
+pub mod cache;
 pub mod ci;
 pub mod config;
 pub mod doctor;
