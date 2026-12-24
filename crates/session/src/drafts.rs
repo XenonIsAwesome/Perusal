@@ -240,8 +240,13 @@ impl DiffIndex {
 
     /// The index of a saved review, from its database key and pinned head: a local branch (`local:<repo>#<branch>`) is read from its
     /// repository against `base_ref` (what `review open --base` remembered) or else the default branch; a remote request from the
-    /// clone cache when it exists. `None` when the code is not on this machine.
-    pub fn for_key(key: &str, head: &str, base_ref: Option<&str>) -> Option<DiffIndex> {
+    /// clone cache under `data_dir` (`--home`) when it exists. `None` when the code is not on this machine.
+    pub fn for_key(
+        data_dir: &Path,
+        key: &str,
+        head: &str,
+        base_ref: Option<&str>,
+    ) -> Option<DiffIndex> {
         if let Some((repo, branch)) = crate::local::parse_local_key(key) {
             let head = if head.is_empty() { &branch } else { head };
             let against = match base_ref {
@@ -255,7 +260,7 @@ impl DiffIndex {
         let r = perusal_providers::parse_mr_url(url).ok()?;
         let norm =
             perusal_core::presets::normalize_remote(&format!("https://{}/{}", r.host, r.project));
-        let dir = perusal_gitops::cache_dir(&crate::data_dir().join("cache"), &norm);
+        let dir = perusal_gitops::cache_dir(&data_dir.join("cache"), &norm);
         if !dir.exists() || head.is_empty() {
             return None;
         }
