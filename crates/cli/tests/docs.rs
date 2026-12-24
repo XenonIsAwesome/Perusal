@@ -144,8 +144,11 @@ fn the_checks_themselves_catch_a_bad_line() {
         parses(&root, &argv("perusal-cli skill --dir /x")).is_err(),
         "--dir needs --install"
     );
+    // every group is built now, so the stub case needs one of its own
+    let stubbed = Command::new("perusal-cli")
+        .subcommand(perusal_cli::cmds::stub::command("later", "not built"));
     assert_eq!(
-        parses(&root, &argv("perusal-cli walk x --not-an-option-yet")),
+        parses(&stubbed, &argv("perusal-cli later x --not-an-option-yet")),
         Ok(Parsed::NotBuiltYet),
         "a stub tolerates unknown options"
     );

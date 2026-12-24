@@ -96,7 +96,7 @@ pub struct View {
     b_body: FieldBounds, b_composer: FieldBounds, b_panes: FieldBounds,
     /// Split panes: per-pane lists, the tiling, whether the batch is shown in panes, and the drag in progress.
     panes: Vec<Pane>, layout: Layout, batch_panes: bool, arrangement: Arrangement, pane_drag: Option<PaneDrag>, pane_hover: Option<(usize, Drop)>, pane_from: usize, pane_snapped: bool, fullscreen: bool, wheel_acc: f32, zoom_at: Option<Instant>, zoom_in_at: Option<Instant>, zoom_ticking: bool,
-    error: Option<String>, zoom: f32, composer: Option<Comp>, finish_open: bool, presets_open: bool,
+    error: Option<String>, zoom: f32, composer: Option<Comp>, reread_pending: bool, finish_open: bool, presets_open: bool,
     shown: Option<Vec<usize>>, nav_changed: bool, base: Vec<Row>, rows: Vec<Row>, md_rendered: bool, md_was: bool, md_jump: bool, diff_mode: DiffMode, sym_target: Option<usize>,
     collapsed_c: HashSet<String>, raw_c: HashSet<String>,
     sel: Option<(usize, usize)>, anchor: Option<usize>, dragging: bool, row_y: HashMap<usize, f32>, sel_x: f32, sb_drag: Option<(usize, f32)>, hxs: Vec<f32>, hb_drag: Option<(usize, f32)>, hx_texts: Vec<std::rc::Rc<std::cell::Cell<f32>>>, saved_pos: Option<SavedPos>, gutter: HashMap<usize, (usize, bool, bool)>,
@@ -163,7 +163,7 @@ impl View {
         let (title, mr_state) = (m.title.clone(), m.mr_state.clone());
         let (keys, key_err) = extra::load_keys(settings.vim_keys);
         let mut v = View { liked: HashSet::new(), likes_for: vec![], new_head: None, head_dismissed: false, rev_open: false, rev_in: Input::new(""), me: None, keys, palette_open: false, pal_files: false, pal_in: Input::new(""), pal_idx: 0, help_open: false, refreshing: false, md_srcs: HashMap::new(), md_olds: HashMap::new(), find_open: false, find_in: Input::new(""), find_hits: vec![], find_cur: 0, find_page: Page::Code, ov_scroll: gpui::ScrollHandle::new(), pal: Pal::new(&theme), theme, fonts, focus: None, gen: Input::new(""), sort_open: false, gen_for: None, gen_busy: false, gen_cancel: Arc::new(AtomicBool::new(false)), gen_msg: None, forced: HashSet::new(), collapsed_files: HashSet::new(), sym_path: None, filter: Input::new(&f0), sort: Input::new(&s0), comment: Input::multi(""), ask: Input::new(""), summary: Input::multi(""), preset_name: Input::new(""), rename: Input::new(&title),
-            b_body: new_bounds(), b_composer: new_bounds(), b_panes: new_bounds(), panes: vec![], layout: Layout::new(1, settings.pane_arrangement), batch_panes: settings.batch_view == BatchView::Panes, arrangement: settings.pane_arrangement, pane_drag: None, pane_hover: None, pane_from: 0, pane_snapped: false, fullscreen: false, wheel_acc: 0.0, zoom_at: None, zoom_in_at: None, zoom_ticking: false, error: None, zoom: 1.0, composer: None, finish_open: false, presets_open: false,
+            b_body: new_bounds(), b_composer: new_bounds(), b_panes: new_bounds(), panes: vec![], layout: Layout::new(1, settings.pane_arrangement), batch_panes: settings.batch_view == BatchView::Panes, arrangement: settings.pane_arrangement, pane_drag: None, pane_hover: None, pane_from: 0, pane_snapped: false, fullscreen: false, wheel_acc: 0.0, zoom_at: None, zoom_in_at: None, zoom_ticking: false, error: None, zoom: 1.0, composer: None, reread_pending: false, finish_open: false, presets_open: false,
             shown: None, nav_changed: true, base: vec![], rows: vec![], md_rendered: false, md_was: false, md_jump: false, diff_mode: settings.diff_mode, sym_target: None,
             collapsed_c: HashSet::new(), raw_c: HashSet::new(), sel: None, anchor: None, dragging: false, row_y: HashMap::new(), sel_x: 0.0, sb_drag: None, hxs: vec![], hb_drag: None, hx_texts: vec![], saved_pos: None, gutter: HashMap::new(),
             tree: settings.files_tree, collapsed: HashSet::new(), trows: vec![], multi: BTreeSet::new(), last_clicked: None, sug: vec![], sug_replace: 0, sug_idx: None, sug_for: Fid::Filter,
@@ -211,6 +211,25 @@ impl View {
         self.settings = s; self.shown = None;
         if ws { self.m.vm.hide_whitespace = self.settings.hide_whitespace; let _ = self.m.vm.refresh(); }
         if regroup { let keep = self.current_file(); let _ = self.m.vm.refresh(); if let Some(fi) = keep { self.m.vm.select_file(fi); } }
+    }
+    /// Reads the review's saved state again after another process changed it (drafts, viewed marks, groups, chat, title, saved view).
+    pub fn reread_store(&mut self, cx: &mut Context<Self>) {
+        let id = self.m.vm.review;
+        // an open comment box points at the current file and lines: leave the batches alone until it closes
+        self.reread_pending = self.composer.is_some();
+        if self.reread_pending { self.m.vm.sync_review_state(&self.m.store); }
+        else {
+            let before = self.m.vm.current_batch().to_vec();
+            let typing = matches!(self.focus, Some(Fid::Filter | Fid::Sort));
+            let view = (self.m.vm.filter.clone(), self.m.vm.sort.clone());
+            self.m.vm.reread(&self.m.store, !typing);
+            if view.0 != self.m.vm.filter { self.filter.f.set(&self.m.vm.filter); }
+            if view.1 != self.m.vm.sort { self.sort.f.set(&self.m.vm.sort); }
+            if self.m.vm.current_batch() != before.as_slice() { self.clear_selection(); self.nav_changed = true; }
+        }
+        if self.ai_job.is_none() { self.chat = self.m.store.messages(id).unwrap_or_default(); }
+        if !matches!(self.focus, Some(Fid::Rename)) { if let Ok(t) = self.m.store.review_title(id) { if !t.is_empty() { self.rename.f.set(&t); self.m.title = t; } } }
+        self.shown = None; cx.notify();
     }
     fn reload(&mut self) {
         self.shown = None; self.nav_changed = true; self.clear_selection();
@@ -1028,6 +1047,7 @@ fn ago(i: Instant) -> String { let s = i.elapsed().as_secs(); if s < 60 { format
 
 impl Render for View {
     fn render(&mut self, window: &mut gpui::Window, cx: &mut Context<Self>) -> impl IntoElement {
+        if self.reread_pending && self.composer.is_none() { self.reread_store(cx); }
         if self.settings.follow_os {
             let dark = matches!(window.appearance(), gpui::WindowAppearance::Dark | gpui::WindowAppearance::VibrantDark);
             let want = self.settings.effective_theme(dark).to_string();

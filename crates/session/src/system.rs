@@ -80,17 +80,27 @@ pub fn register_link_handler() -> Result<PathBuf> {
     let exe = perusal_app::desktop::appimage()
         .or_else(|| std::env::current_exe().ok())
         .ok_or_else(|| Error::Internal("cannot tell which program is running".into()))?;
+    register_link_handler_for(&exe)
+}
+
+/// Where [`register_link_handler_for`] writes its desktop entry.
+pub fn link_handler_path() -> Result<PathBuf> {
     let home = std::env::var_os("HOME")
         .map(PathBuf::from)
         .ok_or_else(|| Error::Internal("HOME is not set".into()))?;
-    let path = perusal_app::desktop::entry_path(
+    Ok(perusal_app::desktop::entry_path(
         &home,
         std::env::var_os("XDG_DATA_HOME")
             .map(PathBuf::from)
             .as_deref(),
-    );
+    ))
+}
+
+/// Makes the program at `exe` the `perusal://` handler for the current user (Linux desktops).
+pub fn register_link_handler_for(exe: &std::path::Path) -> Result<PathBuf> {
+    let path = link_handler_path()?;
     std::fs::create_dir_all(path.parent().unwrap()).map_err(|e| Error::Internal(e.to_string()))?;
-    std::fs::write(&path, perusal_app::desktop::entry(&exe, None))
+    std::fs::write(&path, perusal_app::desktop::entry(exe, None))
         .map_err(|e| Error::Internal(e.to_string()))?;
     // best effort: refresh the desktop database and make it the default scheme handler
     let _ = std::process::Command::new("update-desktop-database")

@@ -187,6 +187,13 @@ fn opening_of(ctx: &Ctx, store: &Store, t: &Target) -> CliResult<Opening> {
     }
 }
 
+/// What the target (or `-r`, the current review, the working directory) names, without opening or creating anything.
+pub fn opening(ctx: &mut Ctx, flag: Option<&str>) -> CliResult<Opening> {
+    let r = target::resolve(&sources(ctx, flag))?;
+    let store = ctx.open_store()?;
+    opening_of(ctx, &store, &r.target)
+}
+
 /// The request a target names, for commands that talk to the host (`mr show`, `mr url`, `review check`...). `flag` is an explicit
 /// target (a URL, `#14`...); `None` follows the resolution order. A local branch has no request: the error says how to find it.
 pub fn resolve_mr(ctx: &mut Ctx, flag: Option<&str>) -> CliResult<MrRef> {
