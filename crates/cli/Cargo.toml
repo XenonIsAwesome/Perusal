@@ -27,9 +27,9 @@ perusal-filter.workspace = true
 perusal-app = { path = "../app" }
 perusal-session = { path = "../session" }
 perusal-providers = { path = "../providers" }
-tokio = { version = "1", features = ["rt-multi-thread", "macros", "signal"] }
+tokio = { version = "1", features = ["rt-multi-thread", "macros", "signal", "fs"] }
 # The official Model Context Protocol SDK (perusal-cli mcp); only the server side and the stdio transport
-rmcp = { version = "3.17", default-features = false, features = ["server", "transport-io"] }
+rmcp = { version = "3.17", default-features = false, features = ["server", "transport-io", "elicitation"] }
 reqwest = { version = "0.12", default-features = false, features = ["rustls-tls-native-roots"] }
 
 [dev-dependencies]
