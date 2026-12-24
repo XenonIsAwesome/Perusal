@@ -93,18 +93,7 @@ fn every_global_option_is_accepted_on_any_command() {
 
 #[test]
 fn stubs_exit_1_not_implemented_and_never_panic() {
-    for g in [
-        "config",
-        "keys",
-        "theme",
-        "controls",
-        "notify",
-        "gui",
-        "cache",
-        "db",
-        "completions",
-        "walk",
-    ] {
+    for g in ["gui", "cache", "db", "completions", "walk"] {
         let (code, out, err) = invoke(&[g, "sub", "arg", "--json"]);
         assert_eq!(code, 1, "{g}");
         let d: serde_json::Value =

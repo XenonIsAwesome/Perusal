@@ -3230,14 +3230,23 @@
       },
       {
         "path": [
-          "config"
+          "config",
+          "list"
         ],
-        "summary": "Read and change settings",
+        "summary": "Every setting with its value, default, type and whether only the window uses it",
         "args": [],
-        "options": [],
+        "options": [
+          {
+            "long": "--section",
+            "value": "NAME"
+          },
+          {
+            "long": "--changed"
+          }
+        ],
         "posts_to_host": false,
         "needs_yes_without_tty": false,
-        "guide": null,
+        "guide": "config",
         "exit_codes": [
           0,
           1,
@@ -3246,14 +3255,21 @@
       },
       {
         "path": [
-          "keys"
+          "config",
+          "get"
         ],
-        "summary": "Show and rebind keyboard shortcuts",
-        "args": [],
+        "summary": "Print one value",
+        "args": [
+          {
+            "name": "KEY",
+            "required": true,
+            "accepts_stdin": false
+          }
+        ],
         "options": [],
         "posts_to_host": false,
         "needs_yes_without_tty": false,
-        "guide": null,
+        "guide": "config",
         "exit_codes": [
           0,
           1,
@@ -3262,14 +3278,26 @@
       },
       {
         "path": [
-          "theme"
+          "config",
+          "set"
         ],
-        "summary": "List, check and choose themes",
-        "args": [],
+        "summary": "Set a value (validated by type before saving)",
+        "args": [
+          {
+            "name": "KEY",
+            "required": true,
+            "accepts_stdin": false
+          },
+          {
+            "name": "VALUE",
+            "required": true,
+            "accepts_stdin": false
+          }
+        ],
         "options": [],
         "posts_to_host": false,
         "needs_yes_without_tty": false,
-        "guide": null,
+        "guide": "config",
         "exit_codes": [
           0,
           1,
@@ -3278,14 +3306,21 @@
       },
       {
         "path": [
-          "controls"
+          "config",
+          "unset"
         ],
-        "summary": "Hide and show review-screen buttons",
-        "args": [],
+        "summary": "Put one setting back to its default",
+        "args": [
+          {
+            "name": "KEY",
+            "required": true,
+            "accepts_stdin": false
+          }
+        ],
         "options": [],
         "posts_to_host": false,
         "needs_yes_without_tty": false,
-        "guide": null,
+        "guide": "config",
         "exit_codes": [
           0,
           1,
@@ -3294,14 +3329,344 @@
       },
       {
         "path": [
-          "notify"
+          "config",
+          "path"
         ],
-        "summary": "Choose which events send desktop notifications",
+        "summary": "Print the settings file, keymap, themes, prompts, data folder and database",
         "args": [],
         "options": [],
         "posts_to_host": false,
         "needs_yes_without_tty": false,
-        "guide": null,
+        "guide": "config",
+        "exit_codes": [
+          0,
+          1,
+          2
+        ]
+      },
+      {
+        "path": [
+          "config",
+          "reset"
+        ],
+        "summary": "Reset every setting; hosts, tokens and reviews are kept",
+        "args": [],
+        "options": [],
+        "posts_to_host": false,
+        "needs_yes_without_tty": true,
+        "guide": "config",
+        "exit_codes": [
+          0,
+          1,
+          2,
+          7
+        ]
+      },
+      {
+        "path": [
+          "keys",
+          "list"
+        ],
+        "summary": "Actions with their key, default and whether you changed it",
+        "args": [],
+        "options": [],
+        "posts_to_host": false,
+        "needs_yes_without_tty": false,
+        "guide": "config",
+        "exit_codes": [
+          0,
+          1,
+          2
+        ]
+      },
+      {
+        "path": [
+          "keys",
+          "set"
+        ],
+        "summary": "Bind a key to an action; reserved and taken keys are refused",
+        "args": [
+          {
+            "name": "ACTION",
+            "required": true,
+            "accepts_stdin": false
+          },
+          {
+            "name": "KEY",
+            "required": true,
+            "accepts_stdin": false
+          }
+        ],
+        "options": [],
+        "posts_to_host": false,
+        "needs_yes_without_tty": false,
+        "guide": "config",
+        "exit_codes": [
+          0,
+          1,
+          2
+        ]
+      },
+      {
+        "path": [
+          "keys",
+          "reset"
+        ],
+        "summary": "Put one action, or all of them, back on the default key",
+        "args": [
+          {
+            "name": "ACTION",
+            "required": false,
+            "accepts_stdin": false
+          }
+        ],
+        "options": [],
+        "posts_to_host": false,
+        "needs_yes_without_tty": false,
+        "guide": "config",
+        "exit_codes": [
+          0,
+          1,
+          2
+        ]
+      },
+      {
+        "path": [
+          "theme",
+          "list"
+        ],
+        "summary": "Built-in and custom themes, and whether each file is valid",
+        "args": [],
+        "options": [],
+        "posts_to_host": false,
+        "needs_yes_without_tty": false,
+        "guide": "config",
+        "exit_codes": [
+          0,
+          1,
+          2
+        ]
+      },
+      {
+        "path": [
+          "theme",
+          "check"
+        ],
+        "summary": "Validate a theme file; every message says what to change (exit 2 when invalid)",
+        "args": [
+          {
+            "name": "FILE",
+            "required": true,
+            "accepts_stdin": false
+          }
+        ],
+        "options": [],
+        "posts_to_host": false,
+        "needs_yes_without_tty": false,
+        "guide": "config",
+        "exit_codes": [
+          0,
+          1,
+          2
+        ]
+      },
+      {
+        "path": [
+          "theme",
+          "path"
+        ],
+        "summary": "Print the themes folder",
+        "args": [],
+        "options": [],
+        "posts_to_host": false,
+        "needs_yes_without_tty": false,
+        "guide": "config",
+        "exit_codes": [
+          0,
+          1,
+          2
+        ]
+      },
+      {
+        "path": [
+          "theme",
+          "docs"
+        ],
+        "summary": "Write (if missing) and print the AGENTS.md that explains how to make a theme",
+        "args": [],
+        "options": [],
+        "posts_to_host": false,
+        "needs_yes_without_tty": false,
+        "guide": "config",
+        "exit_codes": [
+          0,
+          1,
+          2
+        ]
+      },
+      {
+        "path": [
+          "theme",
+          "use"
+        ],
+        "summary": "Choose the theme",
+        "args": [
+          {
+            "name": "NAME",
+            "required": true,
+            "accepts_stdin": false
+          }
+        ],
+        "options": [],
+        "posts_to_host": false,
+        "needs_yes_without_tty": false,
+        "guide": "config",
+        "exit_codes": [
+          0,
+          1,
+          2
+        ]
+      },
+      {
+        "path": [
+          "controls",
+          "list"
+        ],
+        "summary": "Buttons that can be hidden, with their zone and whether they are hidden",
+        "args": [],
+        "options": [
+          {
+            "long": "--ai"
+          }
+        ],
+        "posts_to_host": false,
+        "needs_yes_without_tty": false,
+        "guide": "config",
+        "exit_codes": [
+          0,
+          1,
+          2
+        ]
+      },
+      {
+        "path": [
+          "controls",
+          "hide"
+        ],
+        "summary": "Hide buttons (Settings and Home cannot be hidden)",
+        "args": [
+          {
+            "name": "ID",
+            "required": true,
+            "accepts_stdin": false
+          }
+        ],
+        "options": [],
+        "posts_to_host": false,
+        "needs_yes_without_tty": false,
+        "guide": "config",
+        "exit_codes": [
+          0,
+          1,
+          2
+        ]
+      },
+      {
+        "path": [
+          "controls",
+          "show"
+        ],
+        "summary": "Show buttons again",
+        "args": [
+          {
+            "name": "ID",
+            "required": true,
+            "accepts_stdin": false
+          }
+        ],
+        "options": [],
+        "posts_to_host": false,
+        "needs_yes_without_tty": false,
+        "guide": "config",
+        "exit_codes": [
+          0,
+          1,
+          2
+        ]
+      },
+      {
+        "path": [
+          "controls",
+          "reset"
+        ],
+        "summary": "Show every button",
+        "args": [],
+        "options": [],
+        "posts_to_host": false,
+        "needs_yes_without_tty": false,
+        "guide": "config",
+        "exit_codes": [
+          0,
+          1,
+          2
+        ]
+      },
+      {
+        "path": [
+          "notify",
+          "list"
+        ],
+        "summary": "Events and whether each one notifies",
+        "args": [],
+        "options": [],
+        "posts_to_host": false,
+        "needs_yes_without_tty": false,
+        "guide": "config",
+        "exit_codes": [
+          0,
+          1,
+          2
+        ]
+      },
+      {
+        "path": [
+          "notify",
+          "set"
+        ],
+        "summary": "Turn one event on or off; the event `all` is the master switch",
+        "args": [
+          {
+            "name": "EVENT",
+            "required": true,
+            "accepts_stdin": false
+          },
+          {
+            "name": "on|off",
+            "required": true,
+            "accepts_stdin": false
+          }
+        ],
+        "options": [],
+        "posts_to_host": false,
+        "needs_yes_without_tty": false,
+        "guide": "config",
+        "exit_codes": [
+          0,
+          1,
+          2
+        ]
+      },
+      {
+        "path": [
+          "notify",
+          "test"
+        ],
+        "summary": "Send a test notification",
+        "args": [],
+        "options": [],
+        "posts_to_host": false,
+        "needs_yes_without_tty": false,
+        "guide": "config",
         "exit_codes": [
           0,
           1,

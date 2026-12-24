@@ -240,7 +240,7 @@ pub fn ungroup_all(vm: &mut ReviewVm, store: &Store, dry_run: bool) -> Result<us
 
 // ---- grouping rules ----
 
-fn rule_id_ok(id: &str) -> bool {
+pub(crate) fn rule_id_ok(id: &str) -> bool {
     !id.is_empty()
         && id.len() <= 40
         && id

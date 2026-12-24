@@ -6,11 +6,13 @@
 pub mod accounts;
 pub mod ai;
 pub mod ci;
+pub mod config;
 pub mod doctor;
 mod drafts;
 mod error;
 mod gen;
 pub mod grouping;
+pub mod keys;
 pub mod local;
 mod model;
 pub mod mr_list;
@@ -24,6 +26,7 @@ pub mod select;
 pub mod submit;
 pub mod summary;
 mod system;
+pub mod themes;
 pub mod threads;
 pub mod watch;
 
