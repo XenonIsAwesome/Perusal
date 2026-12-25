@@ -1,7 +1,7 @@
 name: QA
 
 # The automated QA workflows of qa/catalogue.md (qa/automated), against GitHub and a local GitLab.
-# GitHub is only read; everything that posts goes to the GitLab that lives and dies with the job.
+# GitHub and gitlab.com are only read; everything that posts goes to the GitLab that lives and dies with the job.
 
 on:
   pull_request:
@@ -25,7 +25,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        forge: [github, gitlab]
+        forge: [github, gitlab, gitlab.com]
     steps:
       - name: The GitHub run needs a token
         if: matrix.forge == 'github'
@@ -34,6 +34,16 @@ jobs:
         run: |
           if [ -z "$TOKEN" ]; then
             echo "::error::Add the repository secret PERUSAL_QA_GITHUB_TOKEN (Settings > Secrets and variables > Actions): a fine-grained token of the perusal-corpus owner, 'Public repositories (read-only)', no permissions added. Pull requests from forks get no secrets."
+            exit 1
+          fi
+
+      - name: The gitlab.com run needs a token
+        if: matrix.forge == 'gitlab.com'
+        env:
+          TOKEN: ${{ secrets.PERUSAL_QA_GITLAB_COM_TOKEN }}
+        run: |
+          if [ -z "$TOKEN" ]; then
+            echo "::error::Add the repository secret PERUSAL_QA_GITLAB_COM_TOKEN (Settings > Secrets and variables > Actions): a gitlab.com personal access token of the perusal-corpus owner with read_api only. Pull requests from forks get no secrets."
             exit 1
           fi
 
@@ -91,6 +101,17 @@ jobs:
         run: |
           python3 scripts/gitlab_stack.py run python3 "$GITHUB_WORKSPACE/qa/automated/run.py" run --all \
             --forge gitlab --require-forge --corpus . --snapshots "$GITHUB_WORKSPACE/qa/automated/results/snapshots"
+
+      - name: Run against gitlab.com (read only)
+        if: matrix.forge == 'gitlab.com'
+        env:
+          GITLAB_URL: https://gitlab.com
+          GITLAB_PROJECT: XenonIsAwesome/perusal-corpus
+          GITLAB_TOKEN: ${{ secrets.PERUSAL_QA_GITLAB_COM_TOKEN }}
+          PERUSAL_QA_GITLAB_READONLY: "1"
+        run: |
+          python3 qa/automated/run.py run --all --forge gitlab --require-forge \
+            --corpus perusal-corpus --snapshots qa/automated/results/snapshots
 
       - name: GitLab's logs
         if: failure() && matrix.forge == 'gitlab'

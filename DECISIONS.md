@@ -390,3 +390,4 @@
 - GitHub is read only in CI (`PERUSAL_QA_GITHUB_READONLY=1`): a workflow passes what it ran and stops at its first disposable request; posting is covered by the GitLab run. The token needs no write permission either.
 - The GitHub job fails, naming the secret, when `PERUSAL_QA_GITHUB_TOKEN` is missing, and `--require-forge` fails a run whose forge is not set up: a green check never means "skipped".
 - The workflow's own token is `contents: read` and checkouts keep no credentials.
+- gitlab.com has its own job (matrix entry `gitlab.com`), read only with a `read_api` token. Perusal refuses that token for sign-in and submit preflight (it asks for `api`), so the harness marks those commands `NOT CHECKED` instead of taking a token that can write; the local GitLab job checks them.

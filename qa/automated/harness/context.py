@@ -22,6 +22,8 @@ from .disposable import Disposable
 
 # Settings of the person running the harness that must not leak into a test.
 DROPPED = ("PERUSAL_", "GH_TOKEN", "GITHUB_TOKEN", "GLAB_TOKEN", "WAYLAND_DISPLAY", "DISPLAY", "PAGER")
+# how Perusal refuses a token that can only read (GitLab `read_api`), with exit 4
+NEEDS_WRITE = "lacks the `api` scope"
 
 
 class CheckFailed(Exception):
@@ -119,7 +121,7 @@ class Context:
         """A fresh request of the corpus this test may post on; removed when the test ends."""
         self.check(self.forge is not None, "this test is not registered with forge=True")
         if self.forge.read_only:
-            raise ReadOnly(f"posting to {self.forge.host} is off (PERUSAL_QA_GITHUB_READONLY)")
+            raise ReadOnly(f"posting to {self.forge.host} is off (PERUSAL_QA_{self.forge.name.upper()}_READONLY)")
         made = Disposable(self.forge, self.corpus, os.path.join(self.sandbox, "disposable"))
         self._disposables.append(made)
         return made
@@ -171,6 +173,13 @@ class Context:
                                      cwd or os.path.join(self.sandbox, "cwd"), self.secrets, timeout, inputs, display)
         self.artifacts += [f"{stem}.cast", f"{stem}.txt"]
         shown = display or " ".join(argv)
+        if self.forge and self.forge.read_only and code == 4 and NEEDS_WRITE in text:
+            why = "Perusal refuses a read-only token here"
+            if "auth login" in shown:  # nothing after a sign-in works without it
+                raise ReadOnly(f"{why}: {shown}")
+            with open(f"{stem}.txt", "a") as handle:
+                handle.write(f"NOT CHECKED: {why}; the local forge's run checks this command\n")
+            return text
         wanted = expect_exit if isinstance(expect_exit, tuple) else (expect_exit,)
         self.check(code in wanted, f"{shown}: exit {code}, expected {expect_exit}; see {stem}.txt")
         for pattern in expect:
