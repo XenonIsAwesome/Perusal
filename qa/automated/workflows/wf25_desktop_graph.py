@@ -74,9 +74,11 @@ def graph(ctx):
 
 def avatars(ctx):
     with opened(ctx, 2) as app:
-        ctx.screenshot(app, 2, "thread authors on the overview",
-                       [avatar(479, 313, BG, "the request's author"),
-                        avatar(434, 577, SURFACE, "the author of a comment"), OVERVIEW_TAB])
+        authors = [avatar(479, 313, BG, "the request's author"), OVERVIEW_TAB]
+        if ctx.forge.name == "gitlab":  # #2 on GitHub has no comment of its own on the overview, only on lines
+            authors += [avatar(434, 577, SURFACE, "the author of a comment"),
+                        avatar(434, 577, BG, "inside the comment's card")]
+        ctx.screenshot(app, 2, "thread authors on the overview", authors)
         app.key("o")
         ctx.screenshot(app, 2, "thread authors in the diff",
                        [avatar(463, 494, SURFACE, "the author of a thread on a line"), CODE_TAB])

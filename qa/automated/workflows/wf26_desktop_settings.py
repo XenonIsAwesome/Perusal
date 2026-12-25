@@ -24,6 +24,7 @@ LONG_FILTER = ('additions > 0 && deletions >= 0 && path != "a" && status != "rem
 TEXT = "#e6edf3"
 FILTER_END = (900, 147, 250, 18)
 FILTER_START = (60, 147, 400, 18)
+DIVIDER, PANE_DIVIDER_LOW = "#262b33", (1295, 630, 30, 40)
 CODE_FONT = (998, 720)  # under the UI font, with the default fonts
 
 
@@ -285,6 +286,10 @@ def interface(ctx, app):
     ctx.screenshot(app, 3, "both sidebars resized",
                    [has(FILES_AREA, BG, "the diff reaches further left", least=5000),
                     has(RIGHT_EDGE, SURFACE, "the right panel reaches further left", least=7000)])
+    app.drag((1310, 527), (1310, 650))  # the pane divider between Commits and Drafts
+    ctx.screenshot(app, 3, "the commits pane made taller",
+                   [has(PANE_DIVIDER_LOW, DIVIDER, "the divider moved down", least=90, tolerance=3),
+                    lacks((1295, 515, 30, 25), DIVIDER, "and left where it was", most=0, tolerance=3)])
     app.close()
     ctx.check(config(ctx, "left_width") != "380" and config(ctx, "right_width") != "340",
               "the panel widths were not saved")
