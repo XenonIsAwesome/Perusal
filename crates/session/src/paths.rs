@@ -54,32 +54,13 @@ pub fn db_path() -> String {
         .unwrap_or_else(|_| data_dir().join("perusal.sqlite").display().to_string())
 }
 
-fn write_config(path: PathBuf, text: String) -> Result<()> {
-    std::fs::create_dir_all(config_dir()).map_err(|e| Error::Internal(e.to_string()))?;
-    std::fs::write(&path, text)
-        .map_err(|e| Error::Internal(format!("cannot write {}: {e}", path.display())))
-}
-
-/// The effective keymap (defaults, vim preset, keymap.toml overrides). A broken file falls back to the defaults and says why.
+/// The effective keymap (defaults, vim preset, keymap.toml overrides). A file that does not load gives the defaults and why.
+/// For reading only: `keys::update` is the way to change it.
 pub fn load_keymap(vim: bool) -> (std::collections::BTreeMap<String, String>, Option<String>) {
-    let txt = std::fs::read_to_string(keymap_path()).unwrap_or_default();
-    match perusal_app::keymap::load(&txt, vim) {
+    match crate::keys::load(vim) {
         Ok(m) => (m, None),
-        Err(e) => (
-            perusal_app::keymap::load("", vim)
-                .unwrap_or_else(|_| perusal_app::keymap::default_map()),
-            Some(format!("keymap.toml ignored: {e}")),
-        ),
+        Err(e) => (crate::keys::base(vim), Some(e.to_string())),
     }
-}
-/// Writes the overrides of `map` (keys differing from the defaults) to keymap.toml; no overrides removes the file.
-pub fn save_keymap(map: &std::collections::BTreeMap<String, String>, vim: bool) -> Result<()> {
-    let text = perusal_app::keymap::overrides_toml(map, vim);
-    if text.is_empty() {
-        let _ = std::fs::remove_file(keymap_path());
-        return Ok(());
-    }
-    write_config(keymap_path(), text)
 }
 
 /// Prompt templates with the user's overrides. Creates the folder and missing default files once per run.
@@ -89,14 +70,37 @@ pub fn prompts() -> perusal_agents::Prompts {
     perusal_agents::Prompts::new(prompts_dir())
 }
 
-/// My reviews filters, remembered globally.
+/// My reviews filters, remembered globally. A missing or broken file gives the defaults.
 pub fn load_mine_state() -> perusal_app::mine::Saved {
-    std::fs::read_to_string(config_dir().join("ui_state.toml"))
-        .map(|s| perusal_app::mine::Saved::from_toml(&s))
-        .unwrap_or_default()
+    try_load_mine_state().unwrap_or_default()
 }
-pub fn save_mine_state(s: &perusal_app::mine::Saved) {
-    let _ = write_config(config_dir().join("ui_state.toml"), s.to_toml());
+fn try_load_mine_state() -> Result<perusal_app::mine::Saved> {
+    let path = config_dir().join("ui_state.toml");
+    match std::fs::read_to_string(&path) {
+        Ok(s) => perusal_app::mine::Saved::parse(&s).map_err(|e| {
+            Error::InvalidInput(format!(
+                "{} does not parse ({}), so it was not changed: fix or delete it",
+                path.display(),
+                e.message()
+            ))
+        }),
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(Default::default()),
+        Err(e) => Err(cannot_read(&path, e)),
+    }
+}
+/// The only way ui_state.toml is written: applies the filters that differ between `seen` (what the window showed before) and
+/// `shown` onto what is on disk now. A file that does not parse is an error and is left as it is.
+pub fn save_mine_changes(
+    seen: &perusal_app::mine::Saved,
+    shown: &perusal_app::mine::Saved,
+) -> Result<()> {
+    let _lock = lock_config("ui_state")?;
+    let disk = try_load_mine_state()?;
+    let now = disk.clone().with_changes(seen, shown);
+    if now != disk {
+        write_locked(&config_dir().join("ui_state.toml"), &now.to_toml())?;
+    }
+    Ok(())
 }
 
 /// Settings from settings.toml; a missing or broken file gives the defaults. For reading only: use `try_load_settings` to tell the
@@ -106,31 +110,37 @@ pub fn load_settings() -> Settings {
 }
 /// Settings from settings.toml: a missing file is the defaults, a file that does not load is `invalid_input`.
 pub fn try_load_settings() -> Result<Settings> {
+    read_settings().map(|(_, s)| s)
+}
+/// The text of settings.toml (empty when missing) and the settings in it.
+fn read_settings() -> Result<(String, Settings)> {
     let path = settings_path();
-    match std::fs::read_to_string(&path) {
-        Ok(s) => Settings::parse(&s).map_err(|e| {
-            Error::InvalidInput(format!(
-                "{} does not load ({}), so the app is using the defaults and the file was not changed: fix or delete it",
-                path.display(),
-                e.message()
-            ))
-        }),
-        Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(Settings::from_toml("")),
-        Err(e) => Err(cannot_read(&path, e)),
-    }
+    let text = match std::fs::read_to_string(&path) {
+        Ok(s) => s,
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => String::new(),
+        Err(e) => return Err(cannot_read(&path, e)),
+    };
+    let settings = Settings::parse(&text).map_err(|e| {
+        Error::InvalidInput(format!(
+            "{} does not load ({}), so the app is using the defaults and the file was not changed: fix or delete it",
+            path.display(),
+            e.message()
+        ))
+    })?;
+    Ok((text, settings))
 }
 /// The only way settings.toml is written: reads it again, applies `change` and writes the result, holding a lock so that the
 /// app and the CLI cannot undo each other. Nothing is written when the file does not load, when `change` fails or when it
-/// changes nothing. Returns the settings as they now are and what `change` returned.
+/// changes nothing. Comments and keys this build does not know are kept. Returns the settings as they now are and what `change` returned.
 pub fn update_settings<T>(
     change: impl FnOnce(&mut Settings) -> Result<T>,
 ) -> Result<(Settings, T)> {
     let _lock = lock_config("settings")?;
-    let before = try_load_settings()?;
+    let (text, before) = read_settings()?;
     let mut settings = before.clone();
     let out = change(&mut settings)?;
     if settings != before {
-        write_locked(&settings_path(), &settings.to_toml())?;
+        write_locked(&settings_path(), &settings.to_toml_over(&before, &text))?;
     }
     Ok((settings, out))
 }
@@ -148,7 +158,7 @@ pub fn save_settings_changes(saved: &mut Settings, shown: &mut Settings) -> Resu
 }
 
 /// Holds `<name>.lock` in the config folder until dropped, so that writers of `<name>.toml` take turns.
-fn lock_config(name: &str) -> Result<std::fs::File> {
+pub(crate) fn lock_config(name: &str) -> Result<std::fs::File> {
     let dir = config_dir();
     let failed = |e: std::io::Error| Error::Internal(format!("cannot lock {name}.toml: {e}"));
     std::fs::create_dir_all(&dir).map_err(failed)?;
@@ -159,7 +169,7 @@ fn lock_config(name: &str) -> Result<std::fs::File> {
 fn cannot_read(path: &std::path::Path, e: std::io::Error) -> Error {
     Error::Internal(format!("cannot read {}: {e}", path.display()))
 }
-fn write_locked(path: &std::path::Path, text: &str) -> Result<()> {
+pub(crate) fn write_locked(path: &std::path::Path, text: &str) -> Result<()> {
     replace_file(path, text)
         .map_err(|e| Error::Internal(format!("cannot write {}: {e}", path.display())))
 }

@@ -1,5 +1,6 @@
 //! The keymap as `keys` sees it: the same `keymap.toml` and the same rules as the Keyboard tab of the app.
-use crate::{keymap_path, save_keymap, Error, Result};
+use crate::paths::{lock_config, write_locked};
+use crate::{keymap_path, Error, Result};
 use perusal_app::keymap::{self, ACTIONS, RESERVED};
 use std::collections::BTreeMap;
 
@@ -169,12 +170,50 @@ pub fn restore(map: &mut BTreeMap<String, String>, action: &str, vim: bool) -> R
     Ok(key)
 }
 
-pub fn save(map: &BTreeMap<String, String>, vim: bool) -> Result<()> {
-    save_keymap(map, vim)
+/// Puts `key`, a name the window produced, on `action`.
+pub fn assign(map: &mut BTreeMap<String, String>, action: &str, key: &str) -> Result<()> {
+    check_free(map, action, key)?;
+    map.insert(action.into(), key.into());
+    Ok(())
 }
 
-/// Removes every override (also from a file that does not load).
+/// The only way keys are changed: reads keymap.toml again, applies `change` and writes the overrides (none removes the file),
+/// holding a lock so that the app and the CLI cannot undo each other. A file that does not load is an error and is left as it
+/// is. Returns the keymap as it now is and what `change` returned.
+pub fn update<T>(
+    vim: bool,
+    change: impl FnOnce(&mut BTreeMap<String, String>) -> Result<T>,
+) -> Result<(BTreeMap<String, String>, T)> {
+    let _lock = lock_config("keymap")?;
+    let before = load(vim)?;
+    let mut map = before.clone();
+    let out = change(&mut map)?;
+    if map != before {
+        let text = keymap::overrides_toml(&map, vim);
+        if text.is_empty() {
+            remove()?;
+        } else {
+            write_locked(&keymap_path(), &text)?;
+        }
+    }
+    Ok((map, out))
+}
+
+/// The app's Reset all: removes every override, unless the file does not load. Returns the keymap without overrides.
+pub fn reset(vim: bool) -> Result<BTreeMap<String, String>> {
+    let _lock = lock_config("keymap")?;
+    load(vim)?;
+    remove()?;
+    Ok(base(vim))
+}
+
+/// `perusal-cli keys reset`, asked for by name: removes every override, also from a file that does not load.
 pub fn reset_all() -> Result<()> {
+    let _lock = lock_config("keymap")?;
+    remove()
+}
+
+fn remove() -> Result<()> {
     match std::fs::remove_file(keymap_path()) {
         Ok(()) => Ok(()),
         Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(()),
