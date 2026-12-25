@@ -185,7 +185,7 @@ fn cache_prune_keeps_what_a_review_uses_and_dry_run_deletes_nothing() {
     let used = w
         .data()
         .join("snapshots")
-        .join(format!("{id}-{}", &head[..12]));
+        .join(format!("{id}-{}-v2", &head[..12]));
     let stale = w
         .data()
         .join("snapshots")

@@ -216,7 +216,8 @@ pub fn export_snapshot(repo: &Path, rev: &str, dest: &Path) -> Result<()> {
     made
 }
 
-/// The marker is a real file naming the commit. A tracked file of that name cannot hold the hash of its own commit.
+/// The marker is a real file naming the commit. Only the rename guarantees completeness: a tracked file can hold its commit's
+/// hash (`export-subst`), but it only reaches `dest` through a finished export.
 fn is_complete(dir: &Path, sha: &str) -> bool {
     let marker = dir.join(MARKER);
     marker.symlink_metadata().is_ok_and(|m| m.is_file())
@@ -922,6 +923,28 @@ mod tests {
         std::fs::write(dest.join("seen"), "x").unwrap();
         export_snapshot(&repo, "HEAD", &dest).unwrap();
         assert!(dest.join("seen").exists());
+    }
+
+    /// `export-subst` lets a tracked file hold its own commit's hash, so a folder the older versions half made can look
+    /// complete. Its name is never used again.
+    #[test]
+    fn a_folder_of_an_older_version_is_never_reused() {
+        let d = tempfile::tempdir().unwrap();
+        let (repo, data) = (d.path().join("repo"), d.path().join("data"));
+        std::fs::create_dir(&repo).unwrap();
+        std::fs::write(repo.join("a.txt"), "a").unwrap();
+        for args in [&["init", "-q"][..], &["add", "-A"], &["commit", "-qm", "a"]] {
+            let id = ["-c", "user.name=t", "-c", "user.email=t@t"];
+            perusal_gitops::git(&repo, &[&id[..], args].concat()).unwrap();
+        }
+        let sha = perusal_gitops::git(&repo, &["rev-parse", "HEAD"]).unwrap();
+        let sha = sha.trim();
+        let old = data.join("snapshots").join(format!("1-{}", &sha[..12]));
+        std::fs::create_dir_all(&old).unwrap();
+        std::fs::write(old.join(MARKER), sha).unwrap();
+        let (copy, _) = snapshot_for_run(&data, 1, &repo, "HEAD").unwrap();
+        assert_ne!(copy, old);
+        assert_eq!(std::fs::read_to_string(copy.join("a.txt")).unwrap(), "a");
     }
 
     #[test]

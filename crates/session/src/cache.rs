@@ -1,5 +1,6 @@
 //! The disk space Perusal uses besides the database: partial clones (`cache/`) and the read-only code snapshots agents work in
 //! (`snapshots/`). Both can be rebuilt, so pruning only ever costs a download or an export.
+use crate::paths::SNAPSHOT_SUFFIX;
 use crate::{Error, Result};
 use std::path::{Path, PathBuf};
 use std::time::SystemTime;
@@ -57,10 +58,13 @@ impl Owner {
         .ok()
     }
 
-    /// Whether the snapshot `<review>-<commit>` is this review at its current head. A local review's pinned head is only the
+    /// Whether the snapshot `<review>-<commit>-v2` is this review at its current head. A local review's pinned head is only the
     /// branch name, and a folder named after the branch (older versions of the app made those) is never used again.
     fn owns_snapshot(&self, name: &str) -> bool {
-        let Some((id, rev)) = name.split_once('-') else {
+        let Some((id, rev)) = name
+            .strip_suffix(SNAPSHOT_SUFFIX)
+            .and_then(|n| n.split_once('-'))
+        else {
             return false;
         };
         let short = |s: &str| s[..floor_boundary(s, 12)].to_string();
@@ -206,8 +210,9 @@ mod tests {
         let _ = std::fs::remove_dir_all(&d);
         put(&clone_root(&d), "github.com__o__r", 10);
         put(&clone_root(&d), "github.com__o__gone", 30);
-        put(&snapshot_root(&d), "1-abcdefabcdef", 5);
-        put(&snapshot_root(&d), "1-000000000000", 7);
+        put(&snapshot_root(&d), "1-abcdefabcdef-v2", 5);
+        // made by an older version at the review's current head
+        put(&snapshot_root(&d), "1-abcdefabcdef", 7);
         // named after the branch by an older app: it may hold old code, so it is never reused
         put(&snapshot_root(&d), "2-feature_long", 1);
         let owners = [
@@ -237,7 +242,7 @@ mod tests {
         gone.sort();
         assert_eq!(
             gone,
-            ["1-000000000000", "2-feature_long", "github.com__o__gone"]
+            ["1-abcdefabcdef", "2-feature_long", "github.com__o__gone"]
         );
         for e in unused(all, now, None) {
             remove(&e).unwrap();
