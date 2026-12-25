@@ -30,7 +30,16 @@ impl Default for Saved {
 }
 impl Saved {
     pub fn from_toml(s: &str) -> Saved {
-        toml::from_str(s).unwrap_or_default()
+        Saved::parse(s).unwrap_or_default()
+    }
+    pub fn parse(s: &str) -> Result<Saved, toml::de::Error> {
+        toml::from_str(s)
+    }
+    /// `self` (what is on disk) with each filter that differs between `seen` and `shown` taken from `shown`.
+    pub fn with_changes(mut self, seen: &Saved, shown: &Saved) -> Saved {
+        macro_rules! take { ($($f:ident),*) => { $( if seen.$f != shown.$f { self.$f = shown.$f.clone(); } )* } }
+        take!(remote, state, reviewer, authors, assignees, labels, query);
+        self
     }
     pub fn to_toml(&self) -> String {
         toml::to_string_pretty(self).unwrap_or_default()

@@ -1,5 +1,6 @@
-//! User settings (TOML). Unknown keys are ignored, missing keys take defaults.
+//! User settings (TOML). Unknown keys are ignored on load and kept on save, missing keys take defaults.
 use serde::{Deserialize, Serialize};
+use toml_edit::{Array, ArrayOfTables, DocumentMut, Item, Table, TableLike};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
@@ -145,6 +146,15 @@ impl Settings {
         merge(Some(&b), Some(&m), Some(&o)).and_then(|v| v.try_into::<Settings>().ok()).map(Settings::normalized).unwrap_or_else(|| mine.clone())
     }
     pub fn to_toml(&self) -> String { toml::to_string_pretty(self).unwrap_or_default() }
+    /// `text` (the file `before` was read from) with what changed from `before` to `self` written into it. Comments, unchanged
+    /// settings and anything this build does not know (keys, fields of an entry, hidden button ids) stay as they were written.
+    pub fn to_toml_over(&self, before: &Settings, text: &str) -> String {
+        let value = |s: &Settings| toml::Value::try_from(s).ok();
+        let (Ok(mut doc), Ok(fresh), Some(toml::Value::Table(before)), Some(toml::Value::Table(after))) = (text.parse::<DocumentMut>(), self.to_toml().parse::<DocumentMut>(), value(before), value(self)) else { return self.to_toml() };
+        if doc.as_table().is_empty() && text.trim().is_empty() { return self.to_toml(); }
+        patch_table(doc.as_table_mut(), Some(&before), &after, fresh.as_table());
+        doc.to_string()
+    }
     /// Agent run limit; `None` when the user chose no timeout.
     pub fn agent_timeout(&self) -> Option<std::time::Duration> { (self.agent_timeout_mins > 0).then(|| std::time::Duration::from_secs(self.agent_timeout_mins as u64 * 60)) }
     pub fn agent_label(&self) -> &'static str { AGENTS.iter().find(|(k, _)| *k == self.agent).map(|(_, l)| *l).unwrap_or("Claude Code") }
@@ -168,6 +178,123 @@ impl Settings {
         if hide && crate::controls::is_known(id) { self.hidden_controls.push(id.to_string()); }
     }
     pub fn next_agent(&mut self) { let i = AGENTS.iter().position(|(k, _)| *k == self.agent).unwrap_or(0); self.agent = AGENTS[(i + 1) % AGENTS.len()].0.to_string(); }
+}
+
+/// Writes into `old` the keys that differ between `before` and `after` (`fresh` is `after` as TOML), adds the ones it lacks and
+/// removes the ones `after` no longer has. Keys in neither are not ours and stay.
+fn patch_table(old: &mut dyn TableLike, before: Option<&toml::Table>, after: &toml::Table, fresh: &dyn TableLike) {
+    for (k, new) in fresh.iter() {
+        let Some(a) = after.get(k) else { continue };
+        let b = before.and_then(|b| b.get(k));
+        match old.get_mut(k) {
+            None => { old.insert(k, detached(new)); }
+            Some(item) if b != Some(a) => patch_item(item, b, a, new),
+            Some(_) => {}
+        }
+    }
+    for k in before.into_iter().flat_map(|b| b.keys()).filter(|k| !after.contains_key(*k)) { old.remove(k); }
+}
+
+fn patch_item(old: &mut Item, before: Option<&toml::Value>, after: &toml::Value, fresh: &Item) {
+    match after {
+        toml::Value::Table(a) => if let (Some(o), Some(f)) = (old.as_table_like_mut(), fresh.as_table_like()) { return patch_table(o, before.and_then(|b| b.as_table()), a, f); },
+        toml::Value::Array(a) => {
+            let b = before.and_then(|b| b.as_array()).map(Vec::as_slice).unwrap_or_default();
+            if let Some(o) = old.as_array_of_tables_mut() { return patch_tables(o, b, a, fresh); }
+            if let Some(o) = old.as_array_mut() { return patch_array(o, b, a, fresh); }
+        }
+        _ => {}
+    }
+    match (old.as_value_mut(), fresh.as_value()) {
+        // keep the comment after the value
+        (Some(o), Some(n)) => { let decor = o.decor().clone(); *o = n.clone(); *o.decor_mut() = decor; }
+        _ => *old = detached(fresh),
+    }
+}
+
+/// A copy that does not remember where it stood in the document it came from.
+fn detached(item: &Item) -> Item {
+    let table = |t: &Table| { let mut out = Table::new(); for (k, v) in t.iter() { out.insert(k, detached(v)); } out };
+    match item {
+        Item::Table(t) => Item::Table(table(t)),
+        Item::ArrayOfTables(a) => Item::ArrayOfTables(a.iter().map(table).collect()),
+        other => other.clone(),
+    }
+}
+
+/// What a list entry is known by: a host's `host`, a rule's `id`, a plain string itself.
+fn name_of(v: &toml::Value) -> Option<&str> { v.get("host").or_else(|| v.get("id")).unwrap_or(v).as_str() }
+fn table_name(t: &dyn TableLike) -> Option<&str> { t.get("host").or_else(|| t.get("id")).and_then(Item::as_str) }
+fn value_name(v: &toml_edit::Value) -> Option<&str> { match v.as_inline_table() { Some(t) => table_name(t), None => v.as_str() } }
+fn named<'a>(list: &'a [toml::Value], name: Option<&str>) -> Option<(usize, &'a toml::Value)> { list.iter().enumerate().find(|(_, x)| name.is_some() && name_of(x) == name) }
+/// Where in a list of `names` the new entry `after[i]` goes: after the nearest one before it in `after`.
+fn place(names: &[Option<String>], after: &[toml::Value], i: usize) -> usize {
+    after[..i].iter().rev().find_map(|p| names.iter().position(|n| n.as_deref().is_some() && n.as_deref() == name_of(p))).map_or(0, |p| p + 1)
+}
+
+/// `[[hosts]]` and `[[group_rules]]`: entries are patched, dropped or added one by one.
+fn patch_tables(old: &mut ArrayOfTables, before: &[toml::Value], after: &[toml::Value], fresh: &Item) {
+    let fresh: Vec<&Table> = fresh.as_array_of_tables().map(|a| a.iter().collect()).unwrap_or_default();
+    let mut out: Vec<Table> = vec![];
+    for t in old.iter() {
+        let name = table_name(t);
+        let (b, a) = (named(before, name), named(after, name));
+        if a.is_none() && b.is_some() { continue; }
+        let mut t = t.clone();
+        if let (Some((_, a)), Some(f)) = (a, a.and_then(|(i, _)| fresh.get(i))) {
+            let b = b.map(|(_, b)| b);
+            if b != Some(a) { if let Some(a) = a.as_table() { patch_table(&mut t, b.and_then(|b| b.as_table()), a, *f); } }
+        }
+        out.push(t);
+    }
+    let mut names: Vec<Option<String>> = out.iter().map(|t| table_name(t).map(str::to_string)).collect();
+    for (i, a) in after.iter().enumerate() {
+        if names.iter().any(|n| n.as_deref() == name_of(a)) { continue; }
+        let Some(Item::Table(new)) = fresh.get(i).map(|t| detached(&Item::Table((*t).clone()))) else { continue };
+        let at = place(&names, after, i);
+        out.insert(at, new);
+        names.insert(at, name_of(a).map(str::to_string));
+    }
+    old.clear();
+    out.into_iter().for_each(|t| old.push(t));
+}
+
+/// Removes one value, but not the comments before it: the first of them is usually the end of the previous line.
+fn remove_value(list: &mut Array, i: usize) {
+    let gone = list.remove(i);
+    let Some((comments, _)) = gone.decor().prefix().and_then(|p| p.as_str()).filter(|p| p.contains('#')).and_then(|p| p.rsplit_once('\n')) else { return };
+    match list.get_mut(i) {
+        Some(next) => { let rest = next.decor().prefix().and_then(|p| p.as_str()).unwrap_or_default().to_string(); next.decor_mut().set_prefix(format!("{comments}{rest}")); }
+        None => { let rest = list.trailing().as_str().unwrap_or_default().to_string(); list.set_trailing(format!("{comments}{rest}")); }
+    }
+}
+
+/// Lists written inline, such as `hidden_controls`.
+fn patch_array(old: &mut Array, before: &[toml::Value], after: &[toml::Value], fresh: &Item) {
+    // `fresh` writes a list of tables as `[[..]]`, so it is turned back into inline values
+    let fresh: Vec<toml_edit::Value> = match fresh {
+        Item::ArrayOfTables(a) => a.iter().map(|t| toml_edit::Value::InlineTable(t.clone().into_inline_table())).collect(),
+        other => other.as_array().map(|a| a.iter().cloned().collect()).unwrap_or_default(),
+    };
+    for i in (0..old.len()).rev() {
+        let Some(v) = old.get_mut(i) else { continue };
+        let name = value_name(v).map(str::to_string);
+        let (b, a) = (named(before, name.as_deref()), named(after, name.as_deref()));
+        if a.is_none() && b.is_some() { remove_value(old, i); continue; }
+        let Some((j, a)) = a else { continue };
+        let b = b.map(|(_, b)| b);
+        if b == Some(a) { continue; }
+        if let (Some(o), Some(a), Some(f)) = (v.as_inline_table_mut(), a.as_table(), fresh.get(j).and_then(|f| f.as_inline_table())) { patch_table(o, b.and_then(|b| b.as_table()), a, f); }
+    }
+    let mut names: Vec<Option<String>> = old.iter().map(|v| value_name(v).map(str::to_string)).collect();
+    for (i, a) in after.iter().enumerate() {
+        if names.iter().any(|n| n.as_deref() == name_of(a)) { continue; }
+        let Some(new) = fresh.get(i) else { continue };
+        let at = place(&names, after, i);
+        old.insert(at, new.clone().decorated("", ""));
+        if at > 0 { if let Some(v) = old.get_mut(at) { v.decor_mut().set_prefix(" "); } }
+        names.insert(at, name_of(a).map(str::to_string));
+    }
 }
 
 /// Three-way merge of one value; `None` is "not there".
