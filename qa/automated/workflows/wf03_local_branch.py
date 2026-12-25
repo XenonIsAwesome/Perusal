@@ -45,19 +45,28 @@ def local_branch_review(ctx):
     ctx.check(order == sorted(order), f"not sorted by changed desc, path asc: {order}")
     ctx.check(any(f["viewed"] for f in files), "`viewed mark --batch` marked nothing")
 
-    # step 2: a draft, a new commit, check, reopen, update
+    # step 2: two drafts, a new commit that moves one line and rewrites the other, then reopen
     path = big[0]["path"]
-    cli(2, "add draft", "comment", "add", "--path", path, "--line", "1", "Draft before the branch moves.")
-    cli(2, "mark file viewed", "viewed", "mark", path)
     git(repo, "checkout", "-q", "corpus/pr/multi-commit")
-    with open(os.path.join(repo, path), "a") as handle:
-        handle.write("a new line from the QA run\n")
+    with open(os.path.join(repo, path)) as handle:
+        lines = handle.read().split("\n")
+    cli(2, "add draft", "comment", "add", "--path", path, "--line", "1", "Draft before the branch moves.")
+    cli(2, "add draft on a line that will change", "comment", "add", "--path", path, "--line", "4",
+        "Its line is rewritten.")
+    cli(2, "mark file viewed", "viewed", "mark", path)
+    lines[3] = "rewritten by the QA run"
+    with open(os.path.join(repo, path), "w") as handle:
+        handle.write("\n".join(["new first line", "new second line", *lines]))
     git(repo, "commit", "-qam", "qa: move the branch")
     cli(2, "files warns", "files", expect=[r"(?i)branch.*moved"])
     cli(2, "review check refused", "review", "check", expect_exit=2, expect=[r"local branch has no host"])
     cli(2, "review update refused", "review", "update", expect_exit=2)
     cli(2, "reopen", "review", "open", MULTI)
     cli(2, "drafts follow", "comment", "list", expect=[r"Draft before the branch moves"])
+    after = {d["body"]: d for d in ctx.cli_json("comment", "list", cwd=repo)}
+    moved, lost = after["Draft before the branch moves."], after["Its line is rewritten."]
+    ctx.check(moved["start_line"] == 3 and not moved["stale"], f"the draft did not follow its line: {moved}")
+    ctx.check(lost["stale"], f"the draft on a rewritten line is not marked stale: {lost}")
     again = ctx.cli_json("files", "--all", cwd=repo)
     ctx.check(not next(f for f in again if f["path"] == path)["viewed"], "the changed file kept its viewed mark")
 
@@ -75,8 +84,10 @@ def local_branch_review(ctx):
     merged = {f["path"] for f in ctx.cli_json("files", "--all", cwd=repo)}
     ctx.check(merged == before, f"the merge changed which files the review shows: {merged ^ before}")
 
-    # step 4: the chosen base is remembered
-    cli(4, "reopen without base", "review", "open", GROUPING, expect=[r"corpus/trunk"])
+    # step 4: the chosen base is remembered, also when it is not the one a new review would take
+    git(repo, "branch", "qa-base", "corpus/trunk~1")
+    cli(4, "choose another base", "review", "open", GROUPING, "--base", "qa-base", expect=[r"qa-base"])
+    cli(4, "reopen without base", "review", "open", GROUPING, expect=[r"qa-base"], absent=[r"corpus/trunk"])
 
     # step 5
     cli(5, "review current", "review", "current", expect=[r"corpus/pr/grouping"])

@@ -25,7 +25,11 @@ def open_recent_and_find(ctx):
     ctx.record(2, "open closed", "review", "open", ctx.url(19), expect=[r"(?i)closed"], timeout=300)
     ctx.record(2, "recent merged", "review", "list", "--mr-state", "merged", expect=[r"footer", r"startup log"])
     ctx.record(2, "recent", "review", "list", expect=[r"(?i)open", r"(?i)closed", r"(?i)merged"])
-    ctx.record(2, "refresh all", "review", "refresh", "--all", absent=[r"footer"], timeout=300)
+    # refresh names requests by URL: the merged ones are not among them, an open one is
+    number = ctx.forge.number
+    ctx.record(2, "refresh all", "review", "refresh", "--all",
+               expect=[rf"(pull|merge_requests)/{number(20)}\b"],
+               absent=[rf"(pull|merge_requests)/({number(17)}|{number(18)})\b"], timeout=300)
 
     if ctx.forge.name == "gitlab":  # a self-hosted host is added once (`guide auth`); unknown ones are taken for GitHub
         ctx.record(3, "add the host", "host", "add", ctx.forge.host, "--kind", "gitlab")

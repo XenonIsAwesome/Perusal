@@ -42,6 +42,9 @@ def follow_recipes(ctx, text):
         handle.write("Reviewed by the QA harness.\n")
     lines = [line.strip() for line in text.splitlines() if line.strip().startswith("perusal-cli ")]
     ctx.check(len(lines) > 20, f"only {len(lines)} commands found in `guide recipes`")
+    ctx.cli("review", "open", ctx.url(2), timeout=300)
+    thread = str(next(t for t in ctx.cli_json("thread", "list", "--state", "all") if not t["general"])["id"])
+    ctx.cli("review", "use", ctx.url(1))
     for number, line in enumerate(lines, 1):
         command = line.replace("github.com/o/r#5", shlex.quote(target)).replace("a.txt", shlex.quote(path))
         command = command.replace("./deploy.sh", "echo deployed")
@@ -51,10 +54,14 @@ def follow_recipes(ctx, text):
             reason = "starts the desktop app (WF-20 covers the hand-off)"
         elif re.search(r"--yes\b", command):
             reason = "posts to the host; posting is exercised on a disposable request by WF-11 and WF-12"
-        elif re.search(r"\b1234\b", command):
-            reason = "needs a thread; request #1 has none (WF-11 runs the thread commands on #2)"
         elif "comment relocate 7" in command:
             reason = "needs a stale draft 7 (WF-11 relocates a draft)"
+        if re.search(r"\b1234\b", command) and not reason:  # request #1 has no thread: read and dry-run one of #2
+            command = command.replace("1234", thread) + f" -r {ctx.url(2)}"
+            resolves = re.search(r"thread resolve|--resolve", command)
+            ctx.shell(4, label, command, timeout=300,
+                      expect_exit=6 if resolves and not ctx.forge.resolves_threads() else 0)
+            continue
         if reason:
             ctx.note(4, label, f"{line}\n{reason}")
             continue

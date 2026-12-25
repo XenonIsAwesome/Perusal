@@ -107,6 +107,18 @@ class Outputs(unittest.TestCase):
                 terminal.record(["sleep", "30"], os.path.join(folder, "s"), dict(os.environ), folder, timeout=2)
 
 
+class Reuse(unittest.TestCase):
+    def test_only_a_request_this_user_made_is_posted_on_again(self):
+        from harness.disposable import _ours
+
+        def pr(user="me", ref="corpus/pr/tmp-1", repo="o/corpus"):
+            return {"user": {"login": user}, "head": {"ref": ref, "repo": {"full_name": repo}}}
+
+        self.assertTrue(_ours(pr(), "tmp-1", "me", "o/corpus"))
+        for other in (pr(user="someone"), pr(ref="feature"), pr(repo="someone/corpus"), {"user": None, "head": None}):
+            self.assertFalse(_ours(other, "tmp-1", "me", "o/corpus"), other)
+
+
 class Blocks(unittest.TestCase):
     def make(self, ident, **kwargs):
         sandbox = tempfile.TemporaryDirectory()

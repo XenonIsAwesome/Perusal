@@ -48,12 +48,25 @@ def reading_code(ctx):
     ctx.record(5, "review open commits", "review", "open", ctx.url(8), timeout=300)
     shas = [c["sha"] for c in ctx.cli_json("commits", "list") if c["in_review"]]
     ctx.check(len(shas) > 1, f"no range to take: {shas}")
-    ctx.record(5, "diff one commit", "diff", "--commit", shas[0], "--max-lines", "40", expect=[r"(?m)^@@ "])
-    oldest, newest = shas[-1], shas[0]
-    if subprocess.run(["git", "-C", ctx.cli_json("review", "show")["repo"], "merge-base", "--is-ancestor", oldest,
-                       newest]).returncode:
-        oldest, newest = newest, oldest
-    ctx.record(5, "diff range", "diff", "--range", f"{oldest}..{newest}", "--max-lines", "40", expect=[r"(?m)^@@ "])
+    repo = ctx.cli_json("review", "show")["repo"]
+
+    def names(*args):
+        return set(subprocess.run(["git", "-C", repo, "diff", "--name-only", *args], check=True, capture_output=True,
+                                  text=True).stdout.split())
+
+    def shown(*args):
+        return {f["path"] for f in ctx.cli_json("diff", *args)["files"]}
+
+    whole = shown("--all")
+    # a commit that touches only part of what the request changes, so a scope that is ignored shows up
+    commit = next(sha for sha in shas[1:] if names(f"{sha}^", sha) and names(f"{sha}^", sha) < whole)
+    ctx.record(5, "diff one commit", "diff", "--commit", commit, "--max-lines", "40", expect=[r"(?m)^@@ "])
+    one = shown("--commit", commit)
+    ctx.check(one == names(f"{commit}^", commit),
+              f"the commit scope shows {one}, the commit changes {names(f'{commit}^', commit)}")
+    ctx.record(5, "diff range", "diff", "--range", f"{commit}..{shas[0]}", "--max-lines", "40", expect=[r"(?m)^@@ "])
+    several = shown("--range", f"{commit}..{shas[0]}")
+    ctx.check(one < several <= whole, f"the range shows {several}, one commit {one}, the review {whole}")
 
     # step 6: colour and columns on a terminal
     ctx.record(6, "review open colour", "review", "open", ctx.url(1), timeout=300)

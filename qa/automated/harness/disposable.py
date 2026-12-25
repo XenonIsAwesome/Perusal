@@ -51,9 +51,13 @@ class Disposable:
         listed = self._gh(f"repos/{self.forge.project}/pulls?state=all&per_page=100&sort=created&direction=desc")
         if listed.returncode:
             return False
+        me = self._gh("user", "--jq", ".login")
+        if me.returncode:
+            return False
         for pr in json.loads(listed.stdout):
             found = re.fullmatch(r"qa: disposable request (tmp-\d+)", pr["title"])
-            if not found or pr.get("merged_at"):
+            if not found or pr.get("merged_at") or not _ours(pr, found.group(1), me.stdout.strip(),
+                                                            self.forge.project):
                 continue
             if pr["state"] != "open" and self._gh("-X", "PATCH", f"repos/{self.forge.project}/pulls/{pr['number']}",
                                                   "-f", "state=open").returncode:
@@ -170,6 +174,14 @@ class Disposable:
         self._call("PUT", f"/merge_requests/{self.number}", {"state_event": "close"})
         for branch in self.branches:
             self._call("DELETE", f"/repository/branches/{urllib.parse.quote(branch, safe='')}")
+
+
+def _ours(pr, slug, me, project):
+    """A title anyone can give a request: only one this token's user opened, from this repository's own branch, may be
+    posted on."""
+    head = pr.get("head") or {}
+    return ((pr.get("user") or {}).get("login") == me and head.get("ref") == f"corpus/pr/{slug}"
+            and (head.get("repo") or {}).get("full_name") == project)
 
 
 def _lines(path):

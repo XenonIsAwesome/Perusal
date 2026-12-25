@@ -106,6 +106,24 @@ def threads_on_the_host(ctx):
     ctx.check(not any("Not posted" in b for t in threads(ctx) for b in bodies(t)), "a `no` still posted")
     ctx.record(4, "prompt answered yes", "thread", "reply", thread, f"Answered at the prompt ({mark}).",
                expect=[r"\[y/N\]"], inputs=[(r"\[y/N\]", "y\r")], timeout=120)
+    later = str(ctx.cli_json("comment", "list")[-1]["id"]) if ctx.cli_json("comment", "list") else None
+    ctx.check(later is None, "a draft is left over")
+    ctx.record(4, "draft to publish", "comment", "add", "--path", path, "--line", str(changed), f"Unsent ({mark}).")
+    draft = str(ctx.cli_json("comment", "list")[-1]["id"])
+    # every posting command with no terminal and no --yes
+    for name, command in (("publish", f"comment publish {draft}"), ("reply", f"thread reply {thread} x"),
+                          ("resolve", f"thread resolve {thread}"), ("unresolve", f"thread unresolve {thread}"),
+                          ("react", f"thread react {thread} --emoji rocket"),
+                          ("unreact", f"thread unreact {thread} --emoji rocket"),
+                          ("edit", f"thread edit {thread} x"), ("delete", f"thread delete {thread}")):
+        if not resolvable and name in ("resolve", "unresolve"):
+            continue
+        before = threads(ctx)
+        ctx.shell(4, f"{name} with no terminal", f"perusal-cli {command} < /dev/null", expect_exit=7,
+                  expect=[r"--yes"])
+        ctx.check(threads(ctx) == before, f"{name} without a yes changed the threads")
+    ctx.cli("comment", "delete", draft, "--yes")
+
     for label, args in (("resolve", ["thread", "resolve", thread]), ("unresolve", ["thread", "unresolve", thread]),
                         ("react", ["thread", "react", thread, "--emoji", "rocket"]),
                         ("unreact", ["thread", "unreact", thread, "--emoji", "rocket"]),
