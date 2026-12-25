@@ -44,6 +44,10 @@ impl Saved {
     pub fn to_toml(&self) -> String {
         toml::to_string_pretty(self).unwrap_or_default()
     }
+    /// `text` (the file `before` was read from) with the filters that changed written into it; comments and unknown keys stay.
+    pub fn to_toml_over(&self, before: &Saved, text: &str) -> String {
+        crate::settings::patch_toml(text, before, self).unwrap_or_else(|| self.to_toml())
+    }
     pub fn sel(&self) -> Sel {
         Sel {
             authors: self.authors.iter().cloned().collect(),

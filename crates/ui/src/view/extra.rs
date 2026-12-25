@@ -8,9 +8,7 @@ use std::collections::BTreeMap;
 pub(super) fn load_keys(vim: bool) -> (BTreeMap<String, String>, Option<String>) { model::load_keymap(vim) }
 
 /// Key text for display ("Ctrl+p" -> "Ctrl+P", "Enter" stays).
-pub(super) fn show_key(k: &str) -> String {
-    match k.rsplit_once('+') { Some((pre, last)) if last.chars().count() == 1 && !pre.is_empty() => format!("{pre}+{}", last.to_uppercase()), _ => k.to_string() }
-}
+pub(super) fn show_key(k: &str) -> String { keymap::show(k) }
 
 impl View {
     pub fn tab_title(&self) -> String { self.m.title.clone() }

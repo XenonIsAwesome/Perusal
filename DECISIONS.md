@@ -322,3 +322,7 @@
 - A renamed file is anchored against its old name everywhere (`DiffIndex`, `ai ask --old`, submit and publish; GitLab gets `old_path`). The old name itself is no longer a path of the review.
 - GitLab positions of unchanged lines send both `old_line` and `new_line`, as its API documents; added and removed lines send their own side only. Not tried against a live GitLab.
 - The app's Finish review and Publish now build their submission with `perusal_session::submit::build_submission` instead of their own copy, so stale drafts are folded into the summary there too.
+- PER-69: single characters are case sensitive everywhere (`n` and `N` differ), names and combinations are not, via `keymap::same_key`. Reason: that is how the app already dispatches a press.
+- PER-69: the app and the CLI share `keymap::is_reserved`, which reserves the window's `Ctrl` keys, `F5` and `Esc` whatever other modifiers are held, and a rebind in the window is spelled as the CLI spells it (`Enter`). Reason: the window handles those first, so such a binding never fired.
+- PER-70: `keymap.toml` and `ui_state.toml` are patched with `toml_edit` like `settings.toml` (replaces the "rewritten whole" note under PER-65). Reset all removes only the overrides and deletes the file when nothing else is left; a comment attached to a removed override goes with it.
+- PER-70: also fixed, in settings.toml too: removing a list entry after a commented line could write a file that did not parse.
