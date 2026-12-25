@@ -1213,3 +1213,17 @@ fn a_moved_branch_is_reported_until_review_open_takes_the_new_commits() {
     assert!(!warned(&v), "{v}");
     assert!(e.paths(&["files"]).contains(&"late.txt".to_string()));
 }
+
+#[test]
+fn the_old_command_forms_keep_the_base_the_review_was_opened_with() {
+    let e = env(12);
+    git(&e.repo, &["checkout", "-q", "feature"]);
+    std::fs::write(e.repo.join("only.txt"), "x\n").unwrap();
+    git(&e.repo, &["add", "-A"]);
+    git(&e.repo, &["commit", "-qm", "only"]);
+    e.ok(&["review", "open", &e.target(), "--base", "feature~1", "-q"]);
+    let total = || Store::open(e.db.to_str().unwrap()).unwrap().recent().unwrap()[0].3;
+    assert_eq!(total(), 1);
+    e.ok(&["view", e.repo.to_str().unwrap(), "feature", "only.txt"]);
+    assert_eq!(total(), 1);
+}

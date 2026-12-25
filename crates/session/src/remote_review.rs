@@ -940,6 +940,53 @@ mod tests {
         assert_eq!((d.start_line, d.stale), (Some(2), true));
     }
 
+    /// Drafts on removed lines count lines of the base, so they follow it when the target branch moves; the preview agrees.
+    #[test]
+    fn old_side_drafts_follow_the_target_branch_and_the_preview_counts_them() {
+        use crate::local::tests_support::git;
+        const TEN: &str = "l1\nl2\nl3\nl4\nl5\nl6\nl7\nl8\nl9\nl10\n";
+        let data = tempfile::tempdir().unwrap();
+        let store = Store::memory().unwrap();
+        let mr =
+            perusal_providers::parse_mr_url("https://github.com/o/r/pull/2").expect("a request");
+        let dir = cache_for(data.path(), &mr);
+        std::fs::create_dir_all(&dir).unwrap();
+        git(&dir, &["init", "-q", "-b", "main"]);
+        let commit = |name: &str, text: &str| {
+            std::fs::write(dir.join(name), text).unwrap();
+            git(&dir, &["add", "-A"]);
+            git(&dir, &["commit", "-qm", "c"]);
+            perusal_gitops::git(&dir, &["rev-parse", "HEAD"]).unwrap()
+        };
+        let base = commit("c.txt", TEN);
+        git(&dir, &["update-ref", BASE_REF, &base]);
+        git(&dir, &["checkout", "-qb", "feat"]);
+        let first = commit("c.txt", "gone\n");
+        let key = format!("remote:{}", canonical(&mr));
+        let id = store.open_review(&key, "t", &first, 1).unwrap();
+        // the first `update` records the base the drafts are counted against
+        update(&store, data.path(), id, Some(&first), false, true).unwrap();
+        let old = |line| {
+            store
+                .add_draft_side(id, Some("c.txt"), Some((line, line)), "d", false, true)
+                .unwrap()
+        };
+        let (moves, lost) = (old(5), old(9));
+        git(&dir, &["checkout", "-q", "main"]);
+        let target = commit("c.txt", &format!("top\n{}", TEN.replace("l9\n", "nine\n")));
+        git(&dir, &["update-ref", BASE_REF, &target]);
+        git(&dir, &["checkout", "-q", "feat"]);
+        git(&dir, &["merge", "-q", "--no-edit", "-X", "ours", "main"]);
+        let second = perusal_gitops::git(&dir, &["rev-parse", "HEAD"]).unwrap();
+
+        for dry_run in [true, false] {
+            let r = update(&store, data.path(), id, Some(&second), dry_run, true).unwrap();
+            assert_eq!((r.kept, r.lost), (1, vec![lost]), "dry run: {dry_run}");
+        }
+        let d = store.draft(id, moves).unwrap().unwrap();
+        assert_eq!((d.start_line, d.stale), (Some(6), false));
+    }
+
     #[test]
     fn status_names_are_stable() {
         let names: Vec<_> = [

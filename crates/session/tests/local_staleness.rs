@@ -288,3 +288,47 @@ fn a_new_review_does_not_inherit_a_discarded_reviews_base() {
     let again = Model::open_local(&repo, "feature", None).unwrap();
     assert_eq!(paths(&again), paths(&fresh));
 }
+
+/// `review open` takes the merge-base again like Refresh, so drafts on removed lines move with it, on renamed files too.
+#[test]
+fn review_open_moves_old_side_drafts_along_with_the_base() {
+    let (_d, repo, _) = sample();
+    git(&repo, &["checkout", "-q", "main"]);
+    commit(&repo, &[("c.txt", TEN), ("r.txt", TEN)]);
+    git(&repo, &["checkout", "-q", "feature"]);
+    git(&repo, &["merge", "-q", "--no-edit", "main"]);
+    git(&repo, &["mv", "r.txt", "renamed.txt"]);
+    commit(
+        &repo,
+        &[("c.txt", "gone\n"), ("renamed.txt", &TEN.replace("l1\n", ""))],
+    );
+    let store = Store::memory().unwrap();
+    let repin = OpenOptions {
+        repin: true,
+        ..Default::default()
+    };
+    let open = || local::open_local(&store, data(), &repo, "feature", &repin).unwrap();
+    let l = open();
+    let old = |file, line| {
+        store
+            .add_draft_side(l.id, Some(file), Some((line, line)), "d", false, true)
+            .unwrap()
+    };
+    let (moves, lost, renamed) = (old("c.txt", 5), old("c.txt", 9), old("renamed.txt", 5));
+    git(&repo, &["checkout", "-q", "main"]);
+    let edited = format!("top\n{}", TEN.replace("l9\n", "nine\n"));
+    commit(&repo, &[("c.txt", &edited), ("r.txt", &format!("top\n{TEN}"))]);
+    git(&repo, &["checkout", "-q", "feature"]);
+    git(&repo, &["merge", "-q", "--no-edit", "-X", "ours", "main"]);
+
+    let report = open().moved.unwrap();
+
+    let at = |id| {
+        let d = store.draft(l.id, id).unwrap().unwrap();
+        (d.start_line, d.stale)
+    };
+    assert_eq!(at(moves), (Some(6), false));
+    assert_eq!(at(lost), (Some(9), true));
+    assert_eq!(at(renamed), (Some(6), false));
+    assert_eq!((report.kept, report.lost), (2, vec![lost]));
+}
