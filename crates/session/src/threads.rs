@@ -283,6 +283,7 @@ mod tests {
             line: path.map(|_| 3),
             old_line: None,
             resolvable: path.is_some(),
+            file_level: false,
             resolved,
             comments: authors
                 .iter()

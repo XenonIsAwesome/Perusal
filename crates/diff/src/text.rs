@@ -88,6 +88,21 @@ pub fn old_line_for_new(old: &str, new: &str, new_line: u32) -> u32 {
     next_old
 }
 
+/// The other half of [`old_line_for_new`], for a comment on the old side: the new line of an unchanged line, or for a
+/// removed line the next new line number.
+pub fn new_line_for_old(old: &str, new: &str, old_line: u32) -> u32 {
+    let mut next_new = 1u32;
+    for l in diff_lines(old, new, usize::MAX / 2) {
+        if l.old_no == Some(old_line) {
+            return l.new_no.unwrap_or(next_new);
+        }
+        if let Some(n) = l.new_no {
+            next_new = n + 1;
+        }
+    }
+    next_new
+}
+
 /// Like [`diff_lines`] but lines that differ only in whitespace count as equal (context shows the new text). No word highlights.
 pub fn diff_lines_ws(old: &str, new: &str, context: usize) -> Vec<Line> {
     let (ol, nl): (Vec<&str>, Vec<&str>) = (

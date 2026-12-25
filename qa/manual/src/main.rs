@@ -1,10 +1,11 @@
-use perusal_qa_manual::web;
+use perusal_qa_manual::{setup, web};
 use std::io::Read;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 use tiny_http::{Header, Response, Server};
 
-const USAGE: &str = "usage: cargo run -p perusal-qa-manual -- [--port N] [--catalogue FILE]";
+const USAGE: &str =
+    "usage: cargo run -p perusal-qa-manual -- [--port N] [--catalogue FILE] [--corpus DIR]";
 /// A progress file is a few kilobytes; anything far larger is not one.
 const MAX_BODY: u64 = 4 * 1024 * 1024;
 
@@ -12,11 +13,23 @@ fn main() -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
     // The page's session storage belongs to the address, so the port stays the same between runs.
     let mut port: u16 = 8797;
     let mut catalogue = Path::new(env!("CARGO_MANIFEST_DIR")).join("../catalogue.md");
+    let manifest = Path::new(env!("CARGO_MANIFEST_DIR"));
+    let repo = manifest
+        .ancestors()
+        .nth(2)
+        .unwrap_or(manifest)
+        .to_path_buf();
+    let mut paths = setup::Paths {
+        // next to the Perusal checkout, where `git clone` would put it
+        corpus: repo.parent().unwrap_or(&repo).join("perusal-corpus"),
+        repo,
+    };
     let mut args = std::env::args().skip(1);
     while let Some(arg) = args.next() {
         match (arg.as_str(), args.next()) {
             ("--port", Some(v)) => port = v.parse()?,
             ("--catalogue", Some(v)) => catalogue = PathBuf::from(v),
+            ("--corpus", Some(v)) => paths.corpus = std::path::absolute(v)?,
             _ => return Err(USAGE.into()),
         }
     }
@@ -35,6 +48,7 @@ fn main() -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
             request.url(),
             &body,
             &catalogue,
+            &paths,
             &commit(&catalogue),
         );
         let header = Header::from_bytes("Content-Type", reply.content_type)

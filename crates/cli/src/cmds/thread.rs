@@ -209,6 +209,7 @@ fn find<'a>(all: &'a [Thread], id: &str) -> CliResult<&'a Thread> {
 fn place(t: &Thread) -> String {
     match (&t.path, threads::anchor(t)) {
         (Some(p), Some((l, old))) => format!("{p}:{l}{}", if old { " (old)" } else { "" }),
+        (Some(p), None) if t.file_level => p.clone(),
         (Some(p), None) => format!("{p} (outdated)"),
         (None, _) => "general".into(),
     }
@@ -238,6 +239,7 @@ fn thread_json(t: &Thread) -> Map<String, Value> {
         "resolved": t.resolved,
         "resolvable": t.resolvable,
         "general": t.path.is_none(),
+        "file_level": t.file_level,
         "author": t.comments.first().map(|c| &c.0),
         "comments": comments,
     });

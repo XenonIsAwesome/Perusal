@@ -1,5 +1,5 @@
 //! The typed error of every session function. A front end maps `kind()` to an exit code or a message; the desktop app shows `Display`.
-use perusal_providers::Error as HostError;
+use perusal_providers::{Error as HostError, Published};
 
 /// The coarse class of a failure. `code()` is the stable machine name (the CLI maps it to an exit code).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -53,6 +53,11 @@ pub enum Error {
     HostRefused(String),
     /// GitLab refused the approval after the review's comments were published: submitting again would post them twice.
     ApprovalRefused(String),
+    /// Part of a review is posted and the rest is not: `published` says which part, so its drafts are not sent twice.
+    PartlyPosted {
+        published: Published,
+        message: String,
+    },
     /// Anything else: disk, database, git, agent failures.
     Internal(String),
 }
@@ -68,7 +73,7 @@ impl Error {
             Error::Offline(_) => ErrorKind::Offline,
             Error::RateLimited { .. } => ErrorKind::RateLimited,
             Error::HeadMoved(_) => ErrorKind::HeadMoved,
-            Error::HostRefused(_) => ErrorKind::HostRefused,
+            Error::HostRefused(_) | Error::PartlyPosted { .. } => ErrorKind::HostRefused,
             Error::ApprovalRefused(_) => ErrorKind::ApprovalRefused,
             Error::Internal(_) => ErrorKind::Internal,
         }
@@ -89,6 +94,10 @@ impl Error {
             },
             HostError::Offline(m) => Error::Offline(format!("offline or unreachable: {m}")),
             HostError::Unsupported(w) => Error::HostRefused(HostError::Unsupported(w).to_string()),
+            HostError::Partial { published, cause } => Error::PartlyPosted {
+                published,
+                message: cause,
+            },
             HostError::Http(404, b) => Error::NotFound(format!("http 404: {b}")),
             e @ HostError::Http(401, _) => Error::AuthRequired {
                 host: host.into(),
@@ -111,7 +120,9 @@ impl std::fmt::Display for Error {
             | Error::ApprovalRefused(m)
             | Error::Internal(m) => write!(f, "{m}"),
             Error::AuthRequired { why, .. } => write!(f, "{why}"),
-            Error::RateLimited { message, .. } => write!(f, "{message}"),
+            Error::RateLimited { message, .. } | Error::PartlyPosted { message, .. } => {
+                write!(f, "{message}")
+            }
         }
     }
 }

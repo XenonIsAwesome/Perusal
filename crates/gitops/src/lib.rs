@@ -302,6 +302,11 @@ pub fn patch(dir: &Path, base: &str, head: &str) -> Result<String> {
 /// File content at a revision, if present. Exact bytes as text (no trimming: line diffs depend on the final newline).
 /// The files renamed between `base` and `head`, as `(old name, new name)`.
 pub fn renames(dir: &Path, base: &str, head: &str) -> Vec<(String, String)> {
+    try_renames(dir, base, head).unwrap_or_default()
+}
+
+/// [`renames`], failing when git cannot tell (a partial clone that cannot fetch the files it would compare).
+pub fn try_renames(dir: &Path, base: &str, head: &str) -> Result<Vec<(String, String)>> {
     // `-z`: names come unquoted, whatever characters they hold
     let out = git(
         dir,
@@ -314,15 +319,14 @@ pub fn renames(dir: &Path, base: &str, head: &str) -> Vec<(String, String)> {
             base,
             head,
         ],
-    )
-    .unwrap_or_default();
+    )?;
     let fields: Vec<&str> = out.split('\0').collect();
-    fields
+    Ok(fields
         .as_chunks::<3>()
         .0
         .iter()
         .map(|r| (r[1].to_string(), r[2].to_string()))
-        .collect()
+        .collect())
 }
 
 pub fn show(dir: &Path, rev: &str, path: &str) -> Option<String> {

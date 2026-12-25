@@ -32,7 +32,8 @@ use perusal_core::presets::{Preset, Presets};
 use perusal_diff::text::{diff_lines, language_for_ext, split_pairs, Kind, Line};
 use perusal_diff::Status;
 use perusal_filter::Suggestion;
-use perusal_providers::{Submission, Thread, Verdict};
+use perusal_providers::{Thread, Verdict};
+use perusal_session::submit::Built;
 use std::collections::{BTreeSet, HashMap, HashSet};
 use std::ops::Range;
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -2908,7 +2909,7 @@ impl View {
         let (v, t) = self.m.vm.progress();
         (d.len(), d.iter().filter(|x| x.ai).count(), t - v, t)
     }
-    fn build_submission(&self) -> Submission {
+    fn build_submission(&self) -> Built {
         let drafts = self.m.store.drafts(self.m.vm.review).unwrap_or_default();
         self.submission_of(drafts, self.summary.f.text.trim().to_string(), self.verdict)
     }
@@ -2917,7 +2918,7 @@ impl View {
         drafts: Vec<perusal_core::store::Draft>,
         summary: String,
         verdict: Verdict,
-    ) -> Submission {
+    ) -> Built {
         // the rules are the session layer's, the same the CLI submits by
         perusal_session::submit::build_submission(
             &drafts,
@@ -2925,7 +2926,21 @@ impl View {
             verdict,
             &summary,
         )
-        .submission
+    }
+    /// What to show after a failed submit, with the drafts the host has already deleted.
+    fn submit_failed(&mut self, built: &Built, e: perusal_session::Error) -> String {
+        if perusal_session::submit::summary_is_posted(&e) {
+            self.summary.f.clear();
+        }
+        let e = perusal_session::submit::settle_failure(
+            &self.m.store,
+            self.m.vm.review,
+            built,
+            e,
+            false,
+        );
+        self.resync();
+        e.to_string()
     }
     /// True when comments go straight to the host and Finish review is not shown (remote reviews only).
     /// Name to draw an avatar under: the signed-in user's login for "You", the name itself otherwise.
@@ -2956,10 +2971,11 @@ impl View {
         else {
             return;
         };
-        let sub = self.submission_of(vec![d], String::new(), Verdict::Comment);
+        let built = self.submission_of(vec![d], String::new(), Verdict::Comment);
+        let sub = built.submission.clone();
         let task = cx
             .background_executor()
-            .spawn(async move { model::submit_review(&mr, &sub).map_err(|e| e.to_string()) });
+            .spawn(async move { model::submit_review(&mr, &sub) });
         cx.spawn(async move |this, cx| {
             let r = task.await;
             let _ = this.update(cx, |t, cx| {
@@ -2969,11 +2985,14 @@ impl View {
                         t.note(NKind::Success, "Comment published.", None);
                         t.resync();
                     }
-                    Err(e) => t.note(
-                        NKind::Error,
-                        format!("Could not publish the comment (kept as a draft): {e}"),
-                        None,
-                    ),
+                    Err(e) => {
+                        let e = t.submit_failed(&built, e);
+                        t.note(
+                            NKind::Error,
+                            format!("Could not publish the comment: {e}"),
+                            None,
+                        );
+                    }
                 }
                 t.flush(cx);
                 cx.notify();
@@ -2986,7 +3005,8 @@ impl View {
         if self.submit_busy {
             return;
         }
-        let sub = self.build_submission();
+        let built = self.build_submission();
+        let sub = built.submission.clone();
         if sub.comments.is_empty()
             && sub.general.is_empty()
             && sub.summary.is_empty()
@@ -3003,10 +3023,13 @@ impl View {
         self.submit_msg = None;
         let task = cx
             .background_executor()
-            .spawn(async move { model::submit_review(&mr, &sub).map_err(|e| e.to_string()) });
+            .spawn(async move { model::submit_review(&mr, &sub) });
         cx.spawn(async move |this, cx| {
             let r = task.await;
-            let _ = this.update(cx, |t, cx| t.finish_submit(r, cx));
+            let _ = this.update(cx, |t, cx| {
+                let r = r.map_err(|e| t.submit_failed(&built, e));
+                t.finish_submit(r, cx)
+            });
         })
         .detach();
         cx.notify();

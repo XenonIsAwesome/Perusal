@@ -371,3 +371,9 @@
 - Local-branch workflows run on perusal-corpus rebuilt offline (`corpus.py build`); only workflows that open a request need a forge, chosen with `--forge github|gitlab`.
 - The GitLab side reads what the corpus stack's `run` command sets (`GITLAB_URL`, `GITLAB_TOKEN`, `GITLAB_PROJECT`, `PERUSAL_CA_FILE`) and does not start the stack itself.
 - An HTTPS remote's port is part of the host (`localhost:8929`), an SSH port is not: `mr find` asked the wrong server before.
+
+## QA setup helper and GitLab submit fixes (PER-81)
+- The Setup panel runs nothing: a page that could run commands needs protection against other web pages, and copying a line is enough. Its corpus text is read from the corpus at each request, so it does not go stale here.
+- GitLab's bulk publish is not all or nothing: 19.7 answers 204 and keeps the notes it cannot place, and a failing publish does not undo the notes it made. So `submit` asks what was taken (remaining draft notes after success; new discussion notes after a failure) and returns `Partial`; only those drafts are deleted. A note whose body GitLab rewrites (quick actions) could be missed after a failure.
+- A file git cannot read (partial clone without credentials) makes a comment's place unknown, not "outside the diff".
+

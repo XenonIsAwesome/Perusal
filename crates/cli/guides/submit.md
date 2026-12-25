@@ -28,8 +28,9 @@ The pull or merge request must have been opened first (`review open <URL>`).
 ```text no-parse
     GitHub   one review call with the summary, the verdict and every inline comment. A comment without a
              file is its own conversation comment, posted right after the review.
-    GitLab   draft notes (inline, summary, general), then one bulk publish. If a note or the publish
-             fails, the notes already created are removed again, so nothing is half posted.
+    GitLab   draft notes (inline, summary, general), then one bulk publish. If a note cannot be
+             created, the others are removed again, so nothing is posted. Publishing can take only
+             part (see "When only part was posted").
 ```
 
 A comment on a line outside the diff, on a whole file, or whose lines changed since you wrote it (stale)
@@ -89,6 +90,11 @@ GitLab publishes the comments before the approval call. If it then refuses the a
 `approval_refused` (exit 6): **the comments are already posted. Do not submit again**, it would post them
 twice. The posted drafts are deleted and the review is marked submitted. If you used --keep-drafts, delete
 them now (`comment delete --all`).
+
+GitLab can also publish some notes and not others (a line it cannot place, or a publish that fails half
+way). That is `host_refused` (exit 6) "Part of the review is posted": the posted drafts are deleted, the
+others stay drafts, and the error says whether the summary is out (then do not send it again). If what was
+posted could not be checked, it says so and keeps every draft: look at the request (`thread list`) first.
 
 On GitHub, a general comment that fails after the review was accepted gives `host_refused` (exit 6) with
 the same rule: do not submit again. The posted drafts are deleted; post the remaining ones with

@@ -408,13 +408,17 @@ PER-33, PER-40, PER-45, PER-46 and PER-73 are lint, format and test-code tickets
 2. Add a range comment with `--suggest`, a comment on a deleted and on a renamed file (#4), and a comment on a rendered Markdown block (#23).
 3. Edit and delete a draft; import the exported JSON twice with `--dedupe`; `--ai` tags it.
 4. Comment on a line outside the diff and check `submit --dry-run`.
-5. Repeat `comment add` on a remote review with `--home` pointing elsewhere than `PERUSAL_HOME`.
+5. On the renames request (#4), comment with `--old` and the new name on a removed line and on a range
+   (`--path gateway/routes.go --lines 28-29 --old`), then on an unchanged line far from any change; compare
+   `submit --dry-run`. On the local GitLab (see Setup), submit and look at the comments on the web page.
+6. Repeat `comment add` on a remote review with `--home` pointing elsewhere than `PERUSAL_HOME`.
 
 ### Expected
 
 - Drafts keep their file, lines and side; export matches what the app exports.
 - Import is idempotent with `--dedupe`; old-database drafts still load.
 - A line outside the diff is reported as folded into the summary.
+- What `comment add` says about a line (commentable or not) is what `submit` does with it, renamed files too.
 - `--home` and `PERUSAL_HOME` behave the same.
 
 ## WF-11: Threads on the host: read, reply, resolve, react, publish
@@ -439,11 +443,14 @@ PER-33, PER-40, PER-45, PER-46 and PER-73 are lint, format and test-code tickets
    ```
 3. Publish one draft at once with `comment publish --dry-run` then `--yes`, including a comment on a renamed file and on an unchanged line; `comment relocate` a stale draft.
 4. Try every posting command with no terminal and no `--yes`, and at a terminal read the `[y/N]` prompt.
-5. Repeat the listing and replying against a mock or real GitLab merge request.
+5. Repeat the listing and replying against a mock or real GitLab merge request (the local GitLab, see Setup).
+6. On the web page of a merge request, comment on a whole file (the comment icon in the file header), then
+   `thread list`.
 
 ### Expected
 
 - Resolved threads are marked and collapsed; bot comments cannot be edited or deleted.
+- A comment on a whole file is listed by its path, not as "(outdated)".
 - Nothing is posted without a yes: exit 7; dry run says what, where and as whom.
 - The preview names each comment's side (old, new or general) and matches what is sent.
 - The prompt wording is clear.
@@ -466,7 +473,8 @@ PER-33, PER-40, PER-45, PER-46 and PER-73 are lint, format and test-code tickets
 3. Submit with `--yes` on a request of your own, with `--keep-drafts`, then look at it on the web and in the app.
 4. Pin an old head of #9 with `--head`, then submit.
 5. On a local review, `submit --out review.md`.
-6. Against mock hosts: GitLab bulk publish success, failure (rollback) and refused approval.
+6. Against mock hosts: GitLab bulk publish success, failure (rollback), a publish that takes only part, and
+   refused approval.
 
 ### Expected
 
@@ -474,7 +482,8 @@ PER-33, PER-40, PER-45, PER-46 and PER-73 are lint, format and test-code tickets
 - An empty scopes header is accepted ("the host does not report its scopes"); `read:org` alone is exit 4.
 - GitHub refuses approve and request-changes on your own request with a clear message; a comment review arrives as one review.
 - A moved head is exit 6 and posts nothing.
-- The local export is Markdown; GitLab failures keep the drafts and say what was posted.
+- The local export is Markdown; GitLab failures keep the drafts that were not posted, delete those that
+  were, and say which, so that submitting again posts nothing twice (the desktop app too).
 
 ## WF-13: New commits, force-push and lost drafts
 
@@ -627,12 +636,15 @@ PER-33, PER-40, PER-45, PER-46 and PER-73 are lint, format and test-code tickets
 2. Sign in with the desktop app's Hosts settings and use the token from the CLI, and the other way; repeat with the keychain.
 3. Run `doctor`, make a token file 0644, run `doctor --fix --strict`.
 4. Open $C/pull/1 while signed out.
+5. With the local GitLab (see Setup) and `PERUSAL_CA_FILE` set, sign in from the desktop app's browser sign-in with
+   an OAuth application that has device flow on; then start the app with `PERUSAL_CA_FILE=` and open a github.com request.
 
 ### Expected
 
 - Tokens never appear in argv, output, logs or JSON; a positional token is refused.
 - One sign-in serves both front ends; token files are 0600.
 - A weak or rejected token is exit 4 with the same hint everywhere (`auth login`).
+- The app's device sign-in trusts the private CA; an empty `PERUSAL_CA_FILE` counts as unset.
 - `doctor --fix` repairs folders and permissions.
 
 ## WF-18: Configuration, keys, themes and controls from the CLI
