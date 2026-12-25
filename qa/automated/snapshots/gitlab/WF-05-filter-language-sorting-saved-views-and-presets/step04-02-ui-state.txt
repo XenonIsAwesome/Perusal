@@ -1,0 +1,1 @@
+NOT RUN: ui_state.toml holds only the desktop app's My reviews filters; perusal-cli never writes it, and a saved review view lives in the database

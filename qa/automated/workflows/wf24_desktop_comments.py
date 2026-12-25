@@ -172,11 +172,11 @@ def thread(ctx):
                         lacks((400, 520, 720, 90), CHIP, "the source has no code chips", most=100, tolerance=2)])
         app.click(RAW_X[ctx.forge.name], CARD_Y)
         if not ctx.may_write():
-            ctx.note("WF-24 step 3 (reply, resolve, react) posts to #2; set PERUSAL_QA_GITHUB_WRITES=1")
+            ctx.unchecked("WF-24 step 3 (reply, resolve, react) posts to #2; set PERUSAL_QA_GITHUB_WRITES=1")
             return
-        resolvable = not ctx.forge.graphql_refused()
+        resolvable = ctx.forge.resolves_threads()
         if not resolvable:
-            ctx.note("WF-24 step 3 resolve and resolved state: the host refuses GraphQL to this token (403)")
+            ctx.unchecked("WF-24 step 3 resolve and resolved state: the host refuses GraphQL to this token (403)")
         try:
             app.click(REPLY_X[ctx.forge.name], CARD_Y)
             app.type(ctx.posted(marker))
@@ -308,45 +308,43 @@ def closing(ctx):
 def submitting(ctx):
     """Step 5, what posts: Publish now, Finish review and Submit from the quit prompt, on a throwaway request."""
     if not ctx.may_write():
-        ctx.note("WF-24 step 5 (publish, finish review, submit) posts; set PERUSAL_QA_GITHUB_WRITES=1")
+        ctx.unchecked("WF-24 step 5 (publish, finish review, submit) posts; set PERUSAL_QA_GITHUB_WRITES=1")
         return
-    slug, url = ctx.disposable_request()
-    try:
-        app = opened(ctx, url, changes=False)
-        app.click(*OVERVIEW_BAR_COMMENT)
-        app.type(ctx.posted("QA: published at once."))
-        app.click(*PUBLISH_NOW)
-        app.wait_stable(quiet=4, timeout=60)
-        ctx.screenshot(app, 5, "published at once",
-                       conversation(1, ctx.forge.name))
-        app.click(*OVERVIEW_BAR_COMMENT)
-        app.type(ctx.posted("QA: a draft for the review."))
-        app.key("ctrl+Return")
-        app.key("f")
-        app.type(ctx.posted("QA: the summary of the review."))
-        ctx.screenshot(app, 5, "finish review",
-                       FINISH_DIALOG)
-        app.click(*POST_REVIEW)
-        app.wait_stable(quiet=5, timeout=90)
-        ctx.screenshot(app, 5, "posted",
-                       conversation(3, ctx.forge.name))
-        ctx.check(draft_bodies(ctx, url) == [], "the drafts are still local after the review was posted")
-        app.click(*OVERVIEW_BAR_COMMENT)
-        app.type(ctx.posted("QA: submitted while quitting."))
-        app.key("ctrl+Return")
-        app.click(*WINDOW_CLOSE)
-        app.click(*SUBMIT)  # opens Finish review; the app stays open until it is posted
-        ctx.screenshot(app, 5, "submit from the quit prompt",
-                       FINISH_DIALOG)
-        app.click(*POST_REVIEW)
-        app.wait_stable(quiet=5, timeout=90)
-        ctx.screenshot(app, 5, "submitted",
-                       conversation(4, ctx.forge.name))
-        ctx.check(draft_bodies(ctx, url) == [], "the draft is still local after Submit")
-        posted = [c["body"] for t in cli_threads(ctx, url) for c in t["comments"]]
-        for text in ("published at once", "a draft for the review", "submitted while quitting"):
-            found = sum(text in body for body in posted)
-            ctx.check(found == 1, f"{text!r} is on the host {found} times, expected once")
-        app.close()
-    finally:
-        ctx.drop_request(slug)
+    made = ctx.disposable(fresh=True)
+    slug, url = made.slug, made.url
+    app = opened(ctx, url, changes=False)
+    app.click(*OVERVIEW_BAR_COMMENT)
+    app.type(ctx.posted("QA: published at once."))
+    app.click(*PUBLISH_NOW)
+    app.wait_stable(quiet=4, timeout=60)
+    ctx.screenshot(app, 5, "published at once",
+                   conversation(1, ctx.forge.name))
+    app.click(*OVERVIEW_BAR_COMMENT)
+    app.type(ctx.posted("QA: a draft for the review."))
+    app.key("ctrl+Return")
+    app.key("f")
+    app.type(ctx.posted("QA: the summary of the review."))
+    ctx.screenshot(app, 5, "finish review",
+                   FINISH_DIALOG)
+    app.click(*POST_REVIEW)
+    app.wait_stable(quiet=5, timeout=90)
+    ctx.screenshot(app, 5, "posted",
+                   conversation(3, ctx.forge.name))
+    ctx.check(draft_bodies(ctx, url) == [], "the drafts are still local after the review was posted")
+    app.click(*OVERVIEW_BAR_COMMENT)
+    app.type(ctx.posted("QA: submitted while quitting."))
+    app.key("ctrl+Return")
+    app.click(*WINDOW_CLOSE)
+    app.click(*SUBMIT)  # opens Finish review; the app stays open until it is posted
+    ctx.screenshot(app, 5, "submit from the quit prompt",
+                   FINISH_DIALOG)
+    app.click(*POST_REVIEW)
+    app.wait_stable(quiet=5, timeout=90)
+    ctx.screenshot(app, 5, "submitted",
+                   conversation(4, ctx.forge.name))
+    ctx.check(draft_bodies(ctx, url) == [], "the draft is still local after Submit")
+    posted = [c["body"] for t in cli_threads(ctx, url) for c in t["comments"]]
+    for text in ("published at once", "a draft for the review", "submitted while quitting"):
+        found = sum(text in body for body in posted)
+        ctx.check(found == 1, f"{text!r} is on the host {found} times, expected once")
+    app.close()

@@ -1,0 +1,8 @@
+$ perusal-cli comment list
+ID  WHERE                                     BY   COMMENT
+ 1  web/src/format.js:5 (old)                 you  On a removed line.
+ 3  native/codec.h:9-10                       you  Suggested change.
+ 5  services/ingest/legacy_import.py:1 (old)  you  On a deleted file.
+ 7  general                                   ai   General note, edited.
+next: perusal-cli comment show <ID>
+[exit 0]

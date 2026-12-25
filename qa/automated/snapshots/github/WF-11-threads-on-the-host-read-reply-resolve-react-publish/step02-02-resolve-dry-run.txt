@@ -1,0 +1,3 @@
+$ perusal-cli thread resolve 5054575312 --dry-run
+error[host_refused] the host did not give the id needed to resolve thread 5054575312 (GitHub needs GraphQL access with this token)
+[exit 6]

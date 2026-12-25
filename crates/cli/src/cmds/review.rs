@@ -646,6 +646,8 @@ fn list(ctx: &mut Ctx, m: &ArgMatches) -> CliResult {
             Col::new("drafts", "DRAFTS").right(),
             Col::new("pinned", "PIN").paint(dim_no),
             Col::new("state", "STATE"),
+            // the request's own state on the host (open, merged, closed), as last refreshed; empty for a local branch
+            Col::new("mr_state", "REQUEST"),
             Col::new("target", "TARGET"),
         ],
         rows,

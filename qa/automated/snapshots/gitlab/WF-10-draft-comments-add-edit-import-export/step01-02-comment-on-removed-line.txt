@@ -1,0 +1,4 @@
+$ perusal-cli comment add --path web/src/format.js --line 5 --old 'On a removed line.'
+✓ draft #1  web/src/format.js:5 (old side) · commentable
+next: perusal-cli comment list
+[exit 0]

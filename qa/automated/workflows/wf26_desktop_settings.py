@@ -161,7 +161,7 @@ def keys(ctx, app):
 
 def interface(ctx, app):
     """Step 3: hidden buttons, pane sizes, a text field. The pointer's shape is not in a picture of the window."""
-    ctx.note("WF-26 step 3 cursor shapes: a picture of the app's window has no pointer")
+    ctx.unchecked("WF-26 step 3 cursor shapes: a picture of the app's window has no pointer")
     app.key("s", "1")
     to_end_of_tab(app)
     app.click(*CUSTOMIZE)

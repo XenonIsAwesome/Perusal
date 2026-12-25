@@ -1,0 +1,5 @@
+$ perusal-cli comment publish 1 --dry-run
+dry run: would post 1 comment to https://localhost:8929/root/perusal-corpus/-/merge_requests/4 as root
+  #1  gateway/routes.go:25 (new side)
+      In a renamed file.
+[exit 0]

@@ -1,0 +1,4 @@
+$ perusal-cli submit --summary x --yes
+--verdict comment: 1 inline · 0 general · 0 folded into the summary
+error[host_refused] GitLab could not comment on this merge request (http 500). (GitLab said: 500 internal server error)
+[exit 6]

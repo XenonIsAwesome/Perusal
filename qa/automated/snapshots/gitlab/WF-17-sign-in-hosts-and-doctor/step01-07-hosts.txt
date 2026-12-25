@@ -1,0 +1,7 @@
+$ perusal-cli host list
+HOST             KIND    TOKEN  BUILTIN
+github.com       github         yes
+gitlab.com       gitlab         yes
+localhost:8929   gitlab         no
+git.example.com  gitlab         no
+[exit 0]

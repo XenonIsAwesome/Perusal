@@ -1,0 +1,5 @@
+$ perusal-cli submit -r https://github.com/XenonIsAwesome/perusal-corpus/pull/1 --summary ok < /dev/null
+--verdict comment: 0 inline · 0 general · 0 folded into the summary
+error[needs_confirmation] this posts to github.com/XenonIsAwesome/perusal-corpus #1 as XenonIsAwesome. Continue and stdin is not a terminal
+  next: add --yes if the user asked for exactly this action, or --dry-run to preview it
+[exit 7]

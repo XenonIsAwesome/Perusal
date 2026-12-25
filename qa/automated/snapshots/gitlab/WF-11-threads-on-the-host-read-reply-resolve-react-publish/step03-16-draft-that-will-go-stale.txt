@@ -1,0 +1,4 @@
+$ perusal-cli comment add --path services/ingest/tracker_moved.py --line 34 'Goes stale (qa 1798220281).'
+✓ draft #1  services/ingest/tracker_moved.py:34 (new side) · commentable
+next: perusal-cli comment list
+[exit 0]

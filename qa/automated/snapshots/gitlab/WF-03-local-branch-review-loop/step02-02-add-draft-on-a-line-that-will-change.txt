@@ -1,0 +1,4 @@
+$ perusal-cli comment add --path services/ingest/notify.py --line 4 'Its line is rewritten.'
+✓ draft #2  services/ingest/notify.py:4 (new side) · commentable
+next: perusal-cli comment list
+[exit 0]

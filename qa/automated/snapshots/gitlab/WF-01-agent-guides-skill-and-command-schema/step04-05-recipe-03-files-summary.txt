@@ -1,0 +1,9 @@
+$ perusal-cli files summary --by ext --filter '!noisy && !generated'
+filter    !noisy && !generated
+files     2   +4 -1    noisy 0 · generated 0 · binary 0 · whitespace-only 0
+progress  0 / 2 viewed (0.0%)
+
+EXT  FILES  ADDED  DELETED  VIEWED
+py       2      4        1   0 / 2
+next: perusal-cli files --filter '<expr>' --sort 'changed desc'
+[exit 0]

@@ -1,0 +1,1 @@
+NOT RUN: bulk publish is GitLab's; see the --forge gitlab run

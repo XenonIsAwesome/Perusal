@@ -1,0 +1,4 @@
+$ perusal-cli cat samples/Makefile --lines 1-20
+all:
+	echo ok
+[exit 0]

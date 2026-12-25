@@ -360,6 +360,13 @@ impl Provider for GitLab {
             author_avatar: s("/author/avatar_url"),
             assignees: people(&v["assignees"], "username"),
             reviewers: people(&v["reviewers"], "username"),
+            labels: v["labels"]
+                .as_array()
+                .into_iter()
+                .flatten()
+                .filter_map(|l| l.as_str().map(String::from))
+                .collect(),
+            draft: v["draft"].as_bool() == Some(true),
         })
     }
     async fn threads(&self, r: &MrRef) -> Result<Vec<Thread>> {

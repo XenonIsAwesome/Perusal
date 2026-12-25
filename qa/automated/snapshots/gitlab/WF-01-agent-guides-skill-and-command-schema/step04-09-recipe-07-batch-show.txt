@@ -1,0 +1,49 @@
+$ perusal-cli batch show --json
+{
+  "schema": 1,
+  "ok": true,
+  "command": "batch show",
+  "review": {
+    "id": 1,
+    "target": "https://localhost:8929/root/perusal-corpus/-/merge_requests/1",
+    "head": "d99a6aa"
+  },
+  "data": {
+    "batch": 1,
+    "of": 2,
+    "current": true,
+    "kind": "single",
+    "files": 1,
+    "additions": 3,
+    "deletions": 0,
+    "viewed": 0,
+    "paths": [
+      "services/ingest/test_tracker.py"
+    ],
+    "rows": [
+      {
+        "path": "services/ingest/test_tracker.py",
+        "status": "modified",
+        "additions": 3,
+        "deletions": 0,
+        "flags": [],
+        "viewed": false,
+        "noisy": false,
+        "generated": false,
+        "binary": false,
+        "whitespace_only": false,
+        "comments": 0,
+        "unresolved": 0,
+        "ai": false,
+        "hunks": 1,
+        "size": 789,
+        "ext": "py",
+        "language": "python",
+        "old_path": null
+      }
+    ]
+  },
+  "warnings": [],
+  "hints": []
+}
+[exit 0]

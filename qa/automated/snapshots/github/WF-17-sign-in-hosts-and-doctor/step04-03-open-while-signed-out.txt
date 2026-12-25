@@ -1,0 +1,5 @@
+$ perusal-cli review open https://github.com/XenonIsAwesome/perusal-corpus/pull/1
+opening https://github.com/XenonIsAwesome/perusal-corpus/pull/1
+error[auth_required] not signed in to github.com: no token in the keychain, the token files or PERUSAL_TOKEN
+  next: perusal-cli auth login github.com --token-stdin
+[exit 4]

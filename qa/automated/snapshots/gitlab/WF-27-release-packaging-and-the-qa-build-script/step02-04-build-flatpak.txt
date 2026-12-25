@@ -1,0 +1,3 @@
+$ packaging/build-flatpak.sh > flatpak.log 2>&1; code=$?; tail -n 15 flatpak.log; exit $code
+flatpak-builder not installed; manifest is io.github.perusal.Perusal.yml
+[exit 0]

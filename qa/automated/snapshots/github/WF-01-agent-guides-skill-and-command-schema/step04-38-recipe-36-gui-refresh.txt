@@ -1,0 +1,2 @@
+NOT RUN: perusal-cli gui refresh
+starts the desktop app (WF-20 covers the hand-off)

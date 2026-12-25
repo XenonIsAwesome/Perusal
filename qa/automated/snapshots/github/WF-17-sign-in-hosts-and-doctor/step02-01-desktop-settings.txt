@@ -1,0 +1,1 @@
+NOT RUN: signing in from the app and reading it here is the GUI tests' part

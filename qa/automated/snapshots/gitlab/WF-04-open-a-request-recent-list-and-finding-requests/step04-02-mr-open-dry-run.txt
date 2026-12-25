@@ -1,0 +1,3 @@
+$ perusal-cli mr open https://localhost:8929/root/perusal-corpus/-/merge_requests/20 --dry-run
+dry run: would open https://localhost:8929/root/perusal-corpus/-/merge_requests/20
+[exit 0]

@@ -855,3 +855,38 @@ async fn home_flag_and_env_agree_on_commentable_for_a_remote_review() {
         }
     }
 }
+
+#[test]
+fn a_dash_as_body_file_is_standard_input_and_an_empty_one_is_refused() {
+    let e = env();
+    e.ok(&["review", "open", ".:feature", "--base", "main"]);
+    e.cmd(&["comment", "add", "--body-file", "-"])
+        .write_stdin("")
+        .assert()
+        .code(2);
+    e.cmd(&["comment", "add", "--body-file", "-"])
+        .write_stdin("typed on stdin\n")
+        .assert()
+        .success();
+    let data = e.ok(&["comment", "list"])["data"].clone();
+    assert_eq!(data.as_array().unwrap().len(), 1, "{data}");
+    assert_eq!(data[0]["body"], "typed on stdin");
+}
+
+#[test]
+fn a_json_export_imports_back_on_the_same_side() {
+    let e = env();
+    e.ok(&["review", "open", ".:feature", "--base", "main"]);
+    e.ok(&[
+        "comment", "add", "--path", "a.txt", "--line", "10", "--old", "removed",
+    ]);
+    let file = e.home.path().join("drafts.json");
+    let file = file.to_str().unwrap();
+    e.cmd(&["comment", "export", "--format", "json", "--out", file])
+        .assert()
+        .success();
+    let again = e.ok(&["comment", "import", file, "--dedupe"]);
+    let list = e.ok(&["comment", "list"])["data"].clone();
+    assert_eq!(list.as_array().unwrap().len(), 1, "{again} {list}");
+    assert_eq!(list[0]["side"], "old");
+}

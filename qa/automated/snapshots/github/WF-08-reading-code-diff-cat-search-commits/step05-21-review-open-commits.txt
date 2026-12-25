@@ -1,0 +1,10 @@
+$ perusal-cli review open https://github.com/XenonIsAwesome/perusal-corpus/pull/8
+opening https://github.com/XenonIsAwesome/perusal-corpus/pull/8
+✓ reopened review #3  notify: tell people where their parcel is
+  target    https://github.com/XenonIsAwesome/perusal-corpus/pull/8  pull request by XenonIsAwesome · open · CI none
+  base      1f42d86 (merge-base with corpus/trunk)   head 920abc6
+  files     2   +19 -0    noisy 0 · generated 0 · binary 0
+  progress  0 / 2 viewed · 0 drafts
+  this is now the current review, so the next commands need no --review
+next: perusal-cli files summary
+[exit 0]

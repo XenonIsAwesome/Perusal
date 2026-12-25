@@ -1,0 +1,4 @@
+$ perusal-cli auth status localhost:8929
+error[not_found] localhost:8929 is not a configured host
+  next: perusal-cli host add localhost:8929 --kind github|gitlab
+[exit 3]

@@ -1,0 +1,3 @@
+$ perusal-cli comment export --format json --out drafts.json
+✓ wrote 4 drafts to drafts.json
+[exit 0]

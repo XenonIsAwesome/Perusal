@@ -1,0 +1,4 @@
+$ echo not-a-real-token-123456 | perusal-cli auth login localhost:8929 --token-stdin
+error[auth_required] localhost:8929 rejected the token
+  next: perusal-cli auth login localhost:8929 --token-stdin
+[exit 4]

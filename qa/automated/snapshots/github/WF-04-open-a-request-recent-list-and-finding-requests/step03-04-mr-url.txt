@@ -1,0 +1,3 @@
+$ perusal-cli mr url https://github.com/XenonIsAwesome/perusal-corpus/pull/20
+https://github.com/XenonIsAwesome/perusal-corpus/pull/20
+[exit 0]

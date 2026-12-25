@@ -1,0 +1,8 @@
+$ perusal-cli ai review --min-severity minor --dedupe
+preparing a read-only copy of the code
+reviewing 1 files with codex (Ctrl+C stops it)
+✓ AI review finished: 1 draft tagged AI
+  #1  major    services/ingest/search.py:3  SQL injection (qa)
+  1 findings below --min-severity left out
+next: perusal-cli comment list --ai
+[exit 0]

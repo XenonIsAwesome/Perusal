@@ -116,6 +116,7 @@ Output is a table on a terminal (colour, pager) or one JSON envelope with `--jso
 
 `content` is the text of a file's added and removed lines, so `content ~ "TODO"` or `content ~ /(?i)unwrap\(/` finds files by what changed inside them (read once, the first time a filter or sort uses it).
 Fields: name path ext language status binary generated additions deletions net ratio hunks size viewed comments unresolved ai noisy changed.
+`comments` counts your drafts and the host's comments, `unresolved` the host's open threads; the CLI reads the threads when a filter or sort names either, and offline it counts only drafts (warning `threads_not_loaded`).
 Operators: `&& || ! == != < <= > >= + - * / %`, regex match `~ /re/`, substring `~ "text"`.
 Aggregates over all files: `avg() sum() max() min() count() top(n, expr) bottom(n, expr)`.
 Examples: `additions > avg(additions)`, `name ~ /test/ && !viewed`, `top(10, additions + deletions)`.

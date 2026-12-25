@@ -332,7 +332,7 @@ impl Settings {
 
 /// `text` (the file `before` was read from) with what changed from `before` to `after` written into it. Comments, unchanged
 /// values and anything this build does not know stay as they were written. `None` when there is nothing to keep.
-pub(crate) fn patch_toml<T: serde::Serialize>(text: &str, before: &T, after: &T) -> Option<String> {
+pub fn patch_toml<T: serde::Serialize>(text: &str, before: &T, after: &T) -> Option<String> {
     if text.trim().is_empty() {
         return None;
     }

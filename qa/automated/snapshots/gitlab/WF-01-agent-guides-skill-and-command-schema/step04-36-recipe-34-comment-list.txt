@@ -1,0 +1,39 @@
+$ perusal-cli comment list --json
+{
+  "schema": 1,
+  "ok": true,
+  "command": "comment list",
+  "review": {
+    "id": 1,
+    "target": "remote:https://localhost:8929/root/perusal-corpus/-/merge_requests/1",
+    "head": "d99a6aa98a2a0b4b856aed92b2228f5bba897b01"
+  },
+  "data": [
+    {
+      "id": 1,
+      "path": "services/ingest/test_tracker.py",
+      "start_line": 1,
+      "end_line": 1,
+      "lines": "1",
+      "side": "new",
+      "author": "ai",
+      "ai": true,
+      "stale": false,
+      "commentable": false,
+      "body": "[nit] A finding from the recipe.",
+      "where": "services/ingest/test_tracker.py:1",
+      "text": "[nit] A finding from the recipe."
+    }
+  ],
+  "page": {
+    "total": 1,
+    "offset": 0,
+    "limit": null,
+    "next_offset": null
+  },
+  "warnings": [],
+  "hints": [
+    "perusal-cli comment show <ID>"
+  ]
+}
+[exit 0]

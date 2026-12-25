@@ -1,0 +1,10 @@
+$ perusal-cli review open https://localhost:8929/root/perusal-corpus/-/merge_requests/19
+opening https://localhost:8929/root/perusal-corpus/-/merge_requests/19
+✓ opened review #5  gateway: rewrite in another language
+  target    https://localhost:8929/root/perusal-corpus/-/merge_requests/19  merge request by root · closed · CI passed
+  base      1f42d86 (merge-base with corpus/trunk)   head f6a625c
+  files     1   +1 -0    noisy 0 · generated 0 · binary 0
+  progress  0 / 1 viewed · 0 drafts
+  this is now the current review, so the next commands need no --review
+next: perusal-cli files summary
+[exit 0]

@@ -1,0 +1,6 @@
+$ perusal-cli review list
+ID  CUR  KIND   TITLE                           VIEWED  TOTAL  DRAFTS  PIN  STATE  REQUEST  TARGET
+ 2  yes  local  corpus/pr/multi-commit (local)       1      2       0  no   open            $SANDBOX/corpus:corpus/pr/multi-commit
+ 1  no   local  corpus/pr/grouping (local)           0     16       0  no   open            $SANDBOX/corpus:corpus/pr/grouping
+next: perusal-cli review use <ID>
+[exit 0]

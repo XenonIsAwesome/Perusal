@@ -1,0 +1,3 @@
+$ perusal-cli cat samples/app.unknownext --lines 1-20
+plain text with no highlighting
+[exit 0]

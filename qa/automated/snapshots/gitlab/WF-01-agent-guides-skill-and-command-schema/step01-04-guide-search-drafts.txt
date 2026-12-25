@@ -1,0 +1,44 @@
+$ perusal-cli guide search drafts
+SUBJECT   LINE  TEXT
+basics      57  filter, preset, rules, config, ai (writes drafts only)
+reviews      5  A review is one pull request, merge request or local branch that Perusal keeps state for: viewed marks, drafts, the saved view and
+reviews     71  `review update` moves the pinned head to the host's newest commit (or `--to SHA`). Drafts follow their lines; a draft whose lines
+reviews     94  * `--head SHA` pins the review to a commit instead of the branch tip. Drafts follow their lines and the viewed marks of files that
+reviews    118  `submitted` or `all`; `--unfinished` keeps the reviews that have drafts or are partly viewed (what the desktop quit prompt asks
+reviews    120  progress, drafts, the saved view and the saved position.
+reviews    141  A pinned review never expires. `review discard` deletes the review with its drafts, viewed marks, chat and groups; it asks first, and
+files      104  `walk` is for people: it shows the current batch's diff (your drafts under their lines) and asks what next. Enter or `n`
+diff        69  ## Your drafts in the diff
+comments     3  Drafts are comments kept on this machine until `submit`. The desktop app shows the same drafts.
+comments    38  --dedupe makes a retry safe. --ai tags the drafts so the user sees which ones are yours.
+comments    39  Use --dry-run to validate a file and see how many drafts it would add.
+comments    47  --stale lists drafts whose lines no longer exist (after `review update`).
+comments    55  perusal-cli comment export --format json --out drafts.json
+comments    62  It refuses stale drafts, lines outside the diff, and a request whose head has moved (run `review update`).
+submit       8  perusal-cli submit --verdict approve --summary 'LGTM.' --keep-drafts
+submit      46  drafts         how many go inline, how many are general, how many are folded into the summary.
+submit      55  `data.preflight.drafts` has `total`, `inline`, `general`, `folded` and `ai`; `data.payload` repeats the counts
+submit      70  for "Finish review" on a local review: the drafts only, so the summary is checked and echoed in the JSON
+submit      75  The drafts that were posted or exported are deleted (--keep-drafts keeps them) and the review becomes
+submit      82  drafts stay, and `review list --unfinished` still shows it. To throw a review away instead, use
+submit      91  twice. The posted drafts are deleted and the review is marked submitted. If you used --keep-drafts, delete
+submit      95  way). That is `host_refused` (exit 6) "Part of the review is posted": the posted drafts are deleted, the
+submit      96  others stay drafts, and the error says whether the summary is out (then do not send it again). If what was
+submit     100  the same rule: do not submit again. The posted drafts are deleted; post the remaining ones with
+ai          40  Findings become drafts tagged AI with a severity (blocker, major, minor, nit). `--replace` removes the earlier AI drafts
+ai          41  (with `--path` or `--filter`, only those on the reviewed files). Your own drafts are never touched. Read them with
+mcp          4  as the CLI, so drafts an agent makes through it show in the desktop app. Only the protocol is written to stdout; logs go to stderr.
+mcp         33  `submit_dry_run`. Drafts stay on this machine.
+mcp         37  * **ai** (`--allow-ai` only): `ai_ask`, `ai_review`. They run your own agent CLI, read-only, and only write the chat and drafts.
+mcp         56  * `comment_add` and `comment_import` tag drafts as AI unless `ai` is false. `comment_import` takes the findings inline.
+mcp         57  * `comment_delete` takes draft numbers only: nothing deletes all drafts at once.
+mcp         72  cancelling or not answering posts nothing. If the drafts change while you decide, nothing is posted either.
+mcp        107  `perusal://review/<id>`, `perusal://review/<id>/files` and `perusal://review/<id>/drafts`.
+recipes     37  `findings.json` is the array `guide comments` describes; `summary.md` is the text of the review. Show the user the drafts and the
+recipes     78  with `watch --until new_commits`: a force-push is a `force_pushed` event, so that wait would not end. `review update` moves the pinned head: drafts follow their lines, changed files go back
+recipes     82  ## Hand drafts to the desktop app
+recipes     84  The app and the command line share one database, so the drafts are already there.
+recipes     90  `gui open` shows the current review (start the app if none runs). `gui refresh` makes a running app re-read the drafts and
+admin        7  The app and the command line share one database, so a review and its drafts are the same in both. A running app does
+admin       20  * `gui refresh` makes a running app re-read the database (drafts, viewed marks, groups, saved filter and sort, chat).
+[exit 0]

@@ -1,0 +1,3 @@
+$ perusal-cli review pin
+review #1 is pinned and will not expire
+[exit 0]

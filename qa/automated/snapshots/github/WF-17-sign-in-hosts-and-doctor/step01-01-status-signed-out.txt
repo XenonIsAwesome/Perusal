@@ -1,0 +1,4 @@
+$ perusal-cli auth status github.com
+error[auth_required] not signed in to github.com
+  next: perusal-cli auth login github.com --token-stdin
+[exit 4]

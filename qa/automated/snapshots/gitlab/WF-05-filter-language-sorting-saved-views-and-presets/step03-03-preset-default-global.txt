@@ -1,0 +1,3 @@
+$ perusal-cli preset default big
+big is the global default
+[exit 0]

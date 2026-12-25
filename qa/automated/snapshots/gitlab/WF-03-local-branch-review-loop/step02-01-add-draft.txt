@@ -1,0 +1,4 @@
+$ perusal-cli comment add --path services/ingest/notify.py --line 1 'Draft before the branch moves.'
+✓ draft #1  services/ingest/notify.py:1 (new side) · commentable
+next: perusal-cli comment list
+[exit 0]

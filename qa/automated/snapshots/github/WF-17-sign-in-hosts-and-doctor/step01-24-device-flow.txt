@@ -1,0 +1,4 @@
+$ perusal-cli auth login github.com --device --client-id qa-client
+open https://github.com/device and enter the code ABCD-1234
+✓ signed in to github.com as XenonIsAwesome (token in a 0600 file in ~/.config/perusal/tokens)
+[exit 0]

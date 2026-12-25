@@ -155,7 +155,13 @@ pub fn parse_import(text: &str, ai: bool) -> Result<Vec<NewDraft>, ImportError> 
             return Err(bad(i, p, "lines need a path"));
         }
         let old_side = match o.get("old_side") {
-            None | Some(Value::Null) => false,
+            // `side` is what `comment export --format json` writes, so an export imports back where it came from
+            None | Some(Value::Null) => match o.get("side") {
+                None | Some(Value::Null) => false,
+                Some(Value::String(s)) if s == "new" => false,
+                Some(Value::String(s)) if s == "old" => true,
+                Some(_) => return Err(bad(i, p, "side must be \"old\" or \"new\"")),
+            },
             Some(Value::Bool(b)) => *b,
             Some(_) => return Err(bad(i, p, "old_side must be true or false")),
         };

@@ -1,0 +1,3 @@
+$ perusal-cli thread resolve 3f4a5205a34ffee393fc57a2256fedb69fac9db5 --yes
+✓ resolved thread 3f4a5205a34ffee393fc57a2256fedb69fac9db5
+[exit 0]

@@ -1,0 +1,64 @@
+$ perusal-cli files --filter '!noisy && !generated' --sort 'changed desc' --limit 20 --json
+{
+  "schema": 1,
+  "ok": true,
+  "command": "files",
+  "review": {
+    "id": 1,
+    "target": "https://github.com/XenonIsAwesome/perusal-corpus/pull/1",
+    "head": "d99a6aa"
+  },
+  "data": [
+    {
+      "path": "services/ingest/test_tracker.py",
+      "status": "modified",
+      "additions": 3,
+      "deletions": 0,
+      "flags": [],
+      "viewed": false,
+      "noisy": false,
+      "generated": false,
+      "binary": false,
+      "whitespace_only": false,
+      "comments": 0,
+      "unresolved": 0,
+      "ai": false,
+      "hunks": 1,
+      "size": 789,
+      "ext": "py",
+      "language": "python",
+      "old_path": null,
+      "batch": 1
+    },
+    {
+      "path": "services/ingest/tracker.py",
+      "status": "modified",
+      "additions": 1,
+      "deletions": 1,
+      "flags": [],
+      "viewed": false,
+      "noisy": false,
+      "generated": false,
+      "binary": false,
+      "whitespace_only": false,
+      "comments": 0,
+      "unresolved": 0,
+      "ai": false,
+      "hunks": 1,
+      "size": 978,
+      "ext": "py",
+      "language": "python",
+      "old_path": null,
+      "batch": 2
+    }
+  ],
+  "page": {
+    "total": 2,
+    "offset": 0,
+    "limit": 20,
+    "next_offset": null
+  },
+  "warnings": [],
+  "hints": []
+}
+[exit 0]

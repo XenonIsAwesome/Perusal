@@ -1,0 +1,10 @@
+$ perusal-cli review open https://localhost:8929/root/perusal-corpus/-/merge_requests/38
+opening https://localhost:8929/root/perusal-corpus/-/merge_requests/38
+✓ opened review #4  qa: disposable request tmp-20261225173742
+  target    https://localhost:8929/root/perusal-corpus/-/merge_requests/38  merge request by root · open · CI none
+  base      029a73b (merge-base with corpus/base/tmp-20261225173742)   head 974dec4
+  files     2   +2 -1    noisy 0 · generated 0 · binary 0
+  progress  0 / 2 viewed · 0 drafts
+  this is now the current review, so the next commands need no --review
+next: perusal-cli files summary
+[exit 0]

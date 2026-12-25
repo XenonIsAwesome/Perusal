@@ -283,24 +283,38 @@ pub fn supports_effort(agent: &str) -> bool {
 /// from a terminal sees the full one, so agent CLIs installed under ~/.bun, ~/.opencode, nvm and the like would come and go.
 fn login_path() -> &'static Vec<std::path::PathBuf> {
     static P: std::sync::OnceLock<Vec<std::path::PathBuf>> = std::sync::OnceLock::new();
-    P.get_or_init(|| {
-        let shell = std::env::var("SHELL").unwrap_or_else(|_| "/bin/sh".into());
-        let child = std::process::Command::new(&shell)
-            .args(["-ilc", "printf %s \"$PATH\""])
-            .stdin(std::process::Stdio::null())
-            .stdout(std::process::Stdio::piped())
-            .stderr(std::process::Stdio::null())
-            .spawn();
-        let Ok(child) = child else { return vec![] };
-        let (tx, rx) = std::sync::mpsc::channel();
-        std::thread::spawn(move || {
-            let _ = tx.send(child.wait_with_output());
+    P.get_or_init(|| shell_path(&std::env::var("SHELL").unwrap_or_else(|_| "/bin/sh".into())))
+}
+
+/// The PATH `shell` has as an interactive login shell; empty when it does not answer in time.
+fn shell_path(shell: &str) -> Vec<std::path::PathBuf> {
+    use std::os::unix::process::CommandExt;
+    let mut command = std::process::Command::new(shell);
+    command
+        .args(["-ilc", "printf %s \"$PATH\""])
+        .stdin(std::process::Stdio::null())
+        .stdout(std::process::Stdio::piped())
+        .stderr(std::process::Stdio::null());
+    // Its own session, so it has no controlling terminal: an interactive shell started while we are not in the
+    // terminal's foreground (under `timeout`, or with `&`) would otherwise stop itself and never answer.
+    // SAFETY: setsid is async-signal-safe and touches only the child.
+    unsafe {
+        command.pre_exec(|| {
+            libc::setsid();
+            Ok(())
         });
-        match rx.recv_timeout(std::time::Duration::from_secs(4)) {
-            Ok(Ok(o)) => std::env::split_paths(String::from_utf8_lossy(&o.stdout).trim()).collect(),
-            _ => vec![],
-        }
-    })
+    }
+    let Ok(child) = command.spawn() else {
+        return vec![];
+    };
+    let (tx, rx) = std::sync::mpsc::channel();
+    std::thread::spawn(move || {
+        let _ = tx.send(child.wait_with_output());
+    });
+    match rx.recv_timeout(std::time::Duration::from_secs(4)) {
+        Ok(Ok(o)) => std::env::split_paths(String::from_utf8_lossy(&o.stdout).trim()).collect(),
+        _ => vec![],
+    }
 }
 
 /// Every directory searched for agent programs: this process's PATH, the login shell's PATH, then usual user install locations. Existing, de-duplicated, in that order.
@@ -964,5 +978,27 @@ mod find_tests {
         assert_eq!(found, Some(exe));
         assert!(!super::on_path("definitely-not-installed-xyz"));
         let _ = std::fs::remove_dir_all(home);
+    }
+}
+
+#[cfg(test)]
+mod shell_path_tests {
+    /// PER-83: the login shell must not share our controlling terminal, or it stops itself when we are in the background.
+    #[test]
+    fn the_login_shell_runs_in_its_own_session() {
+        use std::os::unix::fs::PermissionsExt;
+        let dir = std::env::temp_dir().join(format!("perusal-shell-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let shell = dir.join("shell");
+        std::fs::write(
+            &shell,
+            "#!/bin/sh\nread -r pid comm state parent group session rest < /proc/$$/stat\n\
+             [ \"$session\" = \"$$\" ] && printf /own-session\n",
+        )
+        .unwrap();
+        std::fs::set_permissions(&shell, std::fs::Permissions::from_mode(0o755)).unwrap();
+        let path = super::shell_path(shell.to_str().unwrap());
+        std::fs::remove_dir_all(&dir).unwrap();
+        assert_eq!(path, [std::path::PathBuf::from("/own-session")]);
     }
 }

@@ -1,0 +1,19 @@
+$ perusal-cli ci status 'localhost:8929/root/perusal-corpus!1' --json
+{
+  "schema": 1,
+  "ok": true,
+  "command": "ci status",
+  "data": {
+    "url": "https://localhost:8929/root/perusal-corpus/-/merge_requests/1",
+    "ci_url": "https://localhost:8929/root/perusal-corpus/-/pipelines/1",
+    "head": "d99a6aa98a2a0b4b856aed92b2228f5bba897b01",
+    "request_state": "open",
+    "state": "success",
+    "finished": true,
+    "jobs": [],
+    "unreadable": []
+  },
+  "warnings": [],
+  "hints": []
+}
+[exit 0]

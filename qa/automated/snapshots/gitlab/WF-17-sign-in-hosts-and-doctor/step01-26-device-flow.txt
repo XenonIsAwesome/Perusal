@@ -1,0 +1,4 @@
+$ perusal-cli auth login localhost:8929 --device --client-id qa-client
+open https://localhost:8929/device and enter the code ABCD-1234
+✓ signed in to localhost:8929 as root (token in a 0600 file in ~/.config/perusal/tokens)
+[exit 0]

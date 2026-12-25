@@ -1,0 +1,5 @@
+$ perusal-cli mr https://localhost:8929/root/perusal-corpus/-/merge_requests/1
+note: `perusal-cli mr` is the old form; use `perusal-cli mr show <URL>`
+ingest: a parcel is stuck at exactly the limit [opened] by root @ d99a6aa98a2a0b4b856aed92b2228f5bba897b01
+ci: Passed
+[exit 0]

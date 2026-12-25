@@ -1,0 +1,5 @@
+$ perusal-cli preset save third --filter viewed --global
+saved third (global)
+  filter  viewed
+  sort    (none)
+[exit 0]

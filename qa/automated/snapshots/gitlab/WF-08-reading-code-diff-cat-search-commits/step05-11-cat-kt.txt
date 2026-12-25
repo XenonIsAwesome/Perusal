@@ -1,0 +1,3 @@
+$ perusal-cli cat samples/App.kt --lines 1-20
+fun main() { println("hi") } // c
+[exit 0]

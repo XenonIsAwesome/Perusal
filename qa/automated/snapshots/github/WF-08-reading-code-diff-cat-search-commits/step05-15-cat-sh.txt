@@ -1,0 +1,4 @@
+$ perusal-cli cat samples/app.sh --lines 1-20
+#!/bin/sh
+for f in *.txt; do echo "$f"; done
+[exit 0]

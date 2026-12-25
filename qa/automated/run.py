@@ -29,7 +29,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(os.path.dirname(HERE))
 sys.path.insert(0, HERE)
 
-from harness import catalogue, context, forge, gui  # noqa: E402
+from harness import catalogue, context, forge, gui, snapshots  # noqa: E402
 from harness.corpus import Corpus, CorpusError  # noqa: E402
 
 CATALOGUE = os.path.join(ROOT, "qa", "catalogue.md")
@@ -61,6 +61,9 @@ def parser():
                      help="also copy the screenshots and pixel spots of passing workflows to DIR/<forge>/ "
                           "(the committed ones are in qa/automated/screenshots)")
     run.add_argument("--build", action="store_true", help="cargo build both binaries first")
+    run.add_argument("--snapshots", default=os.environ.get("PERUSAL_QA_SNAPSHOTS"), metavar="DIR",
+                     help="also save the text snapshots of terminal workflows under DIR/<forge>/ (committed: "
+                          "qa/automated/snapshots)")
     run.add_argument("--fail-on-skip", action="store_true", help="for CI: a skipped workflow fails the run")
     for command in (setup, run):
         command.add_argument("--corpus", default=os.environ.get("PERUSAL_QA_CORPUS"),
@@ -111,6 +114,10 @@ def run_one(info, test, args, bin_dir, corpus, selected_forge, forge_problem):
             return "fail", context.terminal.redact(f"{type(error).__name__}: {error}", ctx.secrets)
         finally:
             ctx.close()
+            if args.snapshots and info.type == "terminal":
+                saved = os.path.join(args.snapshots, args.forge, info.folder)
+                snapshots.save(folder, saved, {sandbox: "$SANDBOX", os.path.abspath(args.cache): "$CACHE",
+                                               ROOT: "$PERUSAL"}, ctx.secrets)
 
 
 def save_screenshots(results, kept):
@@ -128,7 +135,8 @@ def run(args, flows, tests):
         subprocess.run(["cargo", "build", "-p", "perusal-ui", "-p", "perusal-cli"], cwd=ROOT, check=True)
     target = os.environ.get("CARGO_TARGET_DIR", os.path.join(ROOT, "target"))
     bin_dir = os.path.abspath(args.bin_dir or os.path.join(target, "debug"))
-    absent = [b for b in ("perusal", "perusal-cli") if not os.path.isfile(os.path.join(bin_dir, b))]
+    needed = ["perusal-cli"] + (["perusal"] if any(flows[i].type != "terminal" for i in ids) else [])
+    absent = [b for b in needed if not os.path.isfile(os.path.join(bin_dir, b))]
     if absent:
         print(f"{', '.join(absent)} not in {bin_dir}: pass --build or --bin-dir", file=sys.stderr)
         return 2

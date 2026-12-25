@@ -71,15 +71,22 @@ python3 qa/automated/run.py run --type gui --save-screenshots qa/automated/scree
 
 WF-24 and WF-25 post, push, and open requests. They run those steps on the local GitLab, and on GitHub only with
 `PERUSAL_QA_GITHUB_WRITES=1` (with write access to the corpus); otherwise they are reported as NOT CHECKED.
-`PERUSAL_QA_COMMENT_FOOTER` is added to every text they post. A test closes the requests it opens and deletes their
-`corpus/pr/tmp-*` and `corpus/base/tmp-*` branches where the token may; GitHub keeps the closed pull requests. They only
-ever write to the corpus repository named above.
+`PERUSAL_QA_COMMENT_FOOTER` is added to every text they post. The GUI tests take a new disposable request each time (`ctx.disposable(fresh=True)`, see below), so that nothing an
+earlier run left is in their pictures. They only ever write to the corpus repository named above.
 
 Anything a run could not check is printed as `NOT CHECKED: ...` with the result. On GitHub that can be resolving a thread
 (GitHub offers it only over GraphQL) and the list of your repositories, when the token or a proxy refuses them.
 
 The tests stand in their own `claude`, `gh`, `glab` and `xdg-open` programs, so no agent is run, no login of yours is
 read and no browser opens. Hosts such as `ghe.qa.invalid` are made up and never answer.
+
+`--snapshots DIR` (or `PERUSAL_QA_SNAPSHOTS`) also writes what each terminal workflow printed to `DIR/<forge>/`; the
+committed set is `qa/automated/snapshots/`. Sandbox paths are named (`$SANDBOX`, `$PERUSAL`) and very long output is cut.
+A `NOT RUN:` file says what a step could not run and why.
+
+```sh
+python3 qa/automated/run.py run --type terminal --snapshots qa/automated/snapshots
+```
 
 Exit: 0 all that ran passed, 1 a test failed, 2 wrong usage, 3 a workflow named on the command line was skipped (or, with
 `--fail-on-skip`, any was).
@@ -103,8 +110,7 @@ Workflows that open a request (`forge=True`) run against `--forge github` (the d
 **GitHub**: `PERUSAL_QA_GITHUB_TOKEN` (else `GH_TOKEN` or `GITHUB_TOKEN`), read access to the corpus. Another copy of
 the corpus: `PERUSAL_QA_GITHUB_REPO=owner/name`; GitHub Enterprise: `PERUSAL_QA_GITHUB_URL`.
 
-**Local GitLab**: the Docker stack of perusal-corpus (`scripts/gitlab_stack.py`, ticket PER-77; until it is merged, its
-branch `claude/per-77-gitlab-docker`). It sets `GITLAB_URL`, `GITLAB_TOKEN`, `GITLAB_PROJECT` and `PERUSAL_CA_FILE`,
+**Local GitLab**: the Docker stack of perusal-corpus (`scripts/gitlab_stack.py`, ticket PER-77). It sets `GITLAB_URL`, `GITLAB_TOKEN`, `GITLAB_PROJECT` and `PERUSAL_CA_FILE`,
 which is all the harness reads:
 
 ```sh
@@ -114,7 +120,15 @@ python3 scripts/gitlab_stack.py run python3 ../Perusal/qa/automated/run.py run -
 python3 scripts/gitlab_stack.py down
 ```
 
-Terminal workflows only read from a forge. Recorded output and `app.log` have the token replaced by `[redacted]`.
+Numbered requests of the corpus are only read (and given local drafts and dry runs). Workflows that post
+(`ctx.disposable()`) do it on a `tmp-*` request made by the corpus's `corpus.py activity disposable`, which is closed
+afterwards; on GitHub the token therefore needs write access to the corpus. Recorded output and `app.log` have the token
+replaced by `[redacted]`.
+
+Behind a proxy that refuses GitHub's GraphQL API, account-wide search or branch deletion (a Claude Code cloud session
+does), thread resolve and `mr list` are recorded as not run and the disposable request's branches are left.
+
+WF-27 does a release build and needs `rpm` and `cpio` for the rpm; without `appimagetool` or `flatpak-builder` it says so.
 
 ## Adding a test
 
@@ -137,7 +151,8 @@ def draft_comments(ctx):
 
 | Block | Does |
 | --- | --- |
-| `ctx.terminal(step, label, argv, cwd, expect_exit, expect, timeout)` | records a command in a pseudo terminal, checks its exit code and output |
+| `ctx.terminal(step, label, argv, cwd, expect_exit, expect, timeout)` | records a command in a pseudo terminal, checks its exit code and output; `inputs=[(pattern, keys)]` types at it |
+| `ctx.record(...)`, `ctx.shell(...)`, `ctx.note(...)` | a `perusal-cli` command, a shell line, a "not run" note |
 | `with ctx.app(*args) as app:` | starts `perusal` on the virtual desktop, first-run setup skipped (`onboarded=False` keeps it) |
 | `ctx.screenshot(app, step, label)` | saves the app window; a blank picture fails |
 | `app.key("t")`, `app.type("...")`, `app.click(x, y)` | input; each waits until the window stops changing |

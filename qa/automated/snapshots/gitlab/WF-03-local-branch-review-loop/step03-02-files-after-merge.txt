@@ -1,0 +1,5 @@
+$ perusal-cli files --all
+STATUS  PATH                            +ADD  -DEL  FLAGS
+added   services/ingest/notify.py         13     0  c2
+added   services/ingest/test_notify.py     8     0  viewed
+[exit 0]

@@ -1,0 +1,5 @@
+$ perusal-cli comment add --review https://localhost:8929/root/perusal-corpus/-/merge_requests/2 --path services/ingest/rates.py --line 1 'An unchanged line.'
+✓ draft #1  services/ingest/rates.py:1 (new side) · not in the diff
+warning[anchor_not_in_diff] services/ingest/rates.py:1 (new side) is not a row of the diff; the draft is kept and `submit` folds it into the summary
+next: perusal-cli comment list
+[exit 0]

@@ -1,0 +1,6 @@
+$ perusal-cli submit --yes
+--verdict comment: 1 inline · 0 general · 1 folded into the summary
+✓ posted the review to localhost:8929/root/perusal-corpus !38 as root (2 comments); review marked submitted (2 drafts deleted)
+warning[outside_diff] 1 comment is on lines outside the diff: they are folded into the summary (as are whole-file and stale ones)
+warning[progress] 0 of 2 files viewed (allowed)
+[exit 0]

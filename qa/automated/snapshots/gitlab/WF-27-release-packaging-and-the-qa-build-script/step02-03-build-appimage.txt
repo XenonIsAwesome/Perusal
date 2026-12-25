@@ -1,0 +1,3 @@
+$ packaging/build-appimage.sh > appimage.log 2>&1; code=$?; tail -n 15 appimage.log; exit $code
+appimagetool not installed; AppDir left at target/Perusal.AppDir
+[exit 0]

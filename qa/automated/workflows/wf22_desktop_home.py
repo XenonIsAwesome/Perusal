@@ -135,7 +135,7 @@ def browsing(ctx, app):
     app.click(376, 137)  # My reviews
     app.wait_stable(quiet=5, timeout=90)
     if ctx.forge.repo_listing_refused():
-        ctx.note("WF-22 My reviews listing: the host refuses /user/repos to this token (403), so only the error "
+        ctx.unchecked("WF-22 My reviews listing: the host refuses /user/repos to this token (403), so only the error "
                  "is shown")
         listed = [has((130, 310, 600, 60), "#ed4943", "the refusal is shown", least=200, tolerance=40)]
     else:

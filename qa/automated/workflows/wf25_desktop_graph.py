@@ -108,27 +108,25 @@ def browser(ctx):
 def refresh(ctx):
     """Step 4. #9 has its new commits already, so the head is moved on a throwaway request instead."""
     if not ctx.may_write():
-        ctx.note("WF-25 step 4 (refresh banner): needs new commits on the host; set PERUSAL_QA_GITHUB_WRITES=1")
+        ctx.unchecked("WF-25 step 4 (refresh banner): needs new commits on the host; set PERUSAL_QA_GITHUB_WRITES=1")
         return
-    slug, url = ctx.disposable_request()
-    try:
-        ctx.cli("review", "open", url)
-        path = ctx.cli_json("files", "-r", url)[0]["path"]
-        ctx.cli("comment", "add", "-r", url, "--path", path, "--line", "1", "Kept across the move.")
-        ctx.env["PERUSAL_POLL_SECS"] = "5"
-        no_banner = lacks(BANNER, BANNER_FILL, "no banner")
-        with ctx.app(url) as app:
-            app.wait_for([OVERVIEW_TAB, BAR_READY], timeout=180)
-            ctx.screenshot(app, 4, "a request before new commits", [no_banner, *rows(1, shift=ALONE), ONE_DRAFT])
-            ctx.activity("push-more", slug)
-            ctx.screenshot(app, 4, "banner after new commits",
-                           [has(BANNER, BANNER_FILL, "the banner", least=3000),
-                            has(MOVE_BUTTON, BUTTON, "Move to latest", least=2000), *rows(1, shift=ALONE + 43)])
-            app.click(1345, 110)
-            ctx.screenshot(app, 4, "moved to latest", [no_banner, *rows(2), ONE_DRAFT])
-            ctx.activity("push-more", slug)
-            app.wait_for([has(BANNER, BANNER_FILL, "the host has the commit", least=3000)])  # or R finds nothing yet
-            app.key("r")
-            ctx.screenshot(app, 4, "r takes the newer commits", [no_banner, *rows(3), ONE_DRAFT])
-    finally:
-        ctx.drop_request(slug)
+    made = ctx.disposable(fresh=True)
+    slug, url = made.slug, made.url
+    ctx.cli("review", "open", url)
+    path = ctx.cli_json("files", "-r", url)[0]["path"]
+    ctx.cli("comment", "add", "-r", url, "--path", path, "--line", "1", "Kept across the move.")
+    ctx.env["PERUSAL_POLL_SECS"] = "5"
+    no_banner = lacks(BANNER, BANNER_FILL, "no banner")
+    with ctx.app(url) as app:
+        app.wait_for([OVERVIEW_TAB, BAR_READY], timeout=180)
+        ctx.screenshot(app, 4, "a request before new commits", [no_banner, *rows(1, shift=ALONE), ONE_DRAFT])
+        ctx.activity("push-more", slug)
+        ctx.screenshot(app, 4, "banner after new commits",
+                       [has(BANNER, BANNER_FILL, "the banner", least=3000),
+                        has(MOVE_BUTTON, BUTTON, "Move to latest", least=2000), *rows(1, shift=ALONE + 43)])
+        app.click(1345, 110)
+        ctx.screenshot(app, 4, "moved to latest", [no_banner, *rows(2), ONE_DRAFT])
+        ctx.activity("push-more", slug)
+        app.wait_for([has(BANNER, BANNER_FILL, "the host has the commit", least=3000)])  # or R finds nothing yet
+        app.key("r")
+        ctx.screenshot(app, 4, "r takes the newer commits", [no_banner, *rows(3), ONE_DRAFT])

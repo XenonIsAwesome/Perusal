@@ -1,0 +1,5 @@
+$ perusal-cli ai ask 'Anything?'
+asking codex (Ctrl+C stops it)
+saved to the review chat; --as-draft turns an answer into a draft on the selection
+All good.
+[exit 0]

@@ -68,26 +68,28 @@ pub fn hosts_from_status(out: &str) -> Vec<String> {
             .trim()
             .trim_start_matches(|c: char| !c.is_alphanumeric())
             .trim();
-        let host = if let Some(r) = t
+        // `Logged in to <host>` names the host outright, so it needs no dot (`localhost:8929`, an intranet `gitlab`);
+        // a line of its own is only taken for a host when it looks like one
+        let (host, named) = if let Some(r) = t
             .split(" to ")
             .nth(1)
-            .filter(|_| t.to_lowercase().contains("logged in"))
+            .filter(|_| t.to_lowercase().starts_with("logged in to "))
         {
-            r.split_whitespace().next()
+            (r.split_whitespace().next(), true)
         } else if !l.starts_with(char::is_whitespace)
             && !t.is_empty()
             && !t.contains(' ')
             && t.contains('.')
         {
-            Some(t)
+            (Some(t), false)
         } else {
-            None
+            (None, false)
         };
         if let Some(h) = host {
             let h = h
                 .trim_matches(|c: char| !c.is_alphanumeric() && c != '.' && c != '-')
                 .to_lowercase();
-            if h.contains('.') && !v.contains(&h) {
+            if !h.is_empty() && (named || h.contains('.')) && !v.contains(&h) {
                 v.push(h);
             }
         }
@@ -178,6 +180,13 @@ mod tests {
         let gl = "gitlab.com\n  ✓ Logged in to gitlab.com as me (/home/x/.config/glab-cli/config.yml)\n  ✓ Token found: **************************\ngit.acme.dev\n  ✓ Logged in to git.acme.dev as me\n";
         assert_eq!(hosts_from_status(gl), vec!["gitlab.com", "git.acme.dev"]);
         assert!(hosts_from_status("You are not logged in").is_empty());
+        assert!(
+            hosts_from_status("You are not logged in to any GitHub hosts. Run gh auth login")
+                .is_empty()
+        );
+        // PER-83: a host without a dot is a host too when the tool says it is logged in to it
+        let bare = "localhost:8929\n  ✓ Logged in to localhost:8929 as root\ngitlab\n  ✓ Logged in to gitlab as me\n";
+        assert_eq!(hosts_from_status(bare), vec!["localhost:8929", "gitlab"]);
     }
     #[test]
     fn glab_token_parsing() {

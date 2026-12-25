@@ -1,0 +1,4 @@
+$ perusal-cli comment add --path docs/qa-activity/20261225T173823.md --line 1 'Taken (qa 1798220305).'
+✓ draft #2  docs/qa-activity/20261225T173823.md:1 (new side) · commentable
+next: perusal-cli comment list
+[exit 0]
