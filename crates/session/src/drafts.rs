@@ -244,7 +244,7 @@ impl DiffIndex {
 
     /// The index of a saved review, from its database key and pinned head: a local branch (`local:<repo>#<branch>`) is read from its
     /// repository against `base_ref` (what `review open --base` remembered) or else the default branch; a remote request from the
-    /// clone cache under `data_dir` (`--home`) when it exists. `None` when the code is not on this machine.
+    /// clone cache under `data_dir` (`--home`) when it exists, where `base_ref` is the base commit the review recorded. `None` when the code is not on this machine.
     pub fn for_key(
         data_dir: &Path,
         key: &str,
@@ -268,7 +268,12 @@ impl DiffIndex {
         if !dir.exists() || head.is_empty() {
             return None;
         }
-        let base = perusal_gitops::merge_base(&dir, "refs/perusal/base", head).ok()?;
+        // the review's own record first: the saved state may be older than what the app did since
+        let saved = base_ref
+            .map(String::from)
+            .or_else(|| crate::remote_review::load_state(data_dir, key).map(|s| s.base_sha));
+        let base =
+            crate::remote_review::request_base(&dir, head, &saved.unwrap_or_default()).ok()?;
         Some(DiffIndex::new(&dir, &base, head))
     }
 

@@ -19,9 +19,7 @@ pub fn review_code(
     let base = crate::remote_review::load_state(data_dir, &crate::remote_review::review_key(mr))
         .map(|s| s.base_sha)
         .filter(|b| !b.is_empty())
-        .or_else(|| {
-            perusal_gitops::merge_base(&dir, crate::remote_review::BASE_REF, pinned).ok()
-        })?;
+        .or_else(|| crate::remote_review::request_base(&dir, pinned, "").ok())?;
     Some((dir, base))
 }
 

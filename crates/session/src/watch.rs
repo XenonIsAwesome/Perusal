@@ -460,6 +460,7 @@ mod tests {
             author: "a".into(),
             head_sha: head.into(),
             base_ref: "main".into(),
+            base_sha: String::new(),
             web_url: String::new(),
             description: String::new(),
             source_ref: "f".into(),

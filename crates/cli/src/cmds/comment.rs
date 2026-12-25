@@ -198,7 +198,11 @@ fn open(ctx: &mut Ctx) -> CliResult<Opened> {
         }
     };
     let head = store.pinned_head(id).map_err(db)?;
-    let base_ref = local::saved_base(&ctx.data_dir(), &key);
+    let base_ref = if key.starts_with("remote:") {
+        Some(store.base_of(id).map_err(db)?).filter(|b| !b.is_empty())
+    } else {
+        local::saved_base(&ctx.data_dir(), &key)
+    };
     let diff = DiffIndex::for_key(&ctx.data_dir(), &key, &head, base_ref.as_deref());
     if let Some((repo, branch)) = local::parse_local_key(&key) {
         if local::is_pinned(&branch, &head) {

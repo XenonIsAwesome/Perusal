@@ -246,7 +246,7 @@ pub fn host_kind(host: &str) -> Option<String> {
 #[derive(Debug, Clone, PartialEq)]
 pub struct Probe {
     pub user: String,
-    /// `None` when the host does not report scopes (fine-grained GitHub tokens, GitLab OAuth tokens).
+    /// `None` when the host does not report scopes (fine-grained and GitHub App tokens, GitLab OAuth tokens).
     pub scopes: Option<Vec<String>>,
 }
 
@@ -353,13 +353,19 @@ async fn scopes_of(host: &str, kind: &str, token: &str) -> Option<Vec<String>> {
             .to_str()
             .ok()?
             .to_string();
-        Some(
-            h.split(',')
-                .map(|s| s.trim().to_string())
-                .filter(|s| !s.is_empty())
-                .collect(),
-        )
+        header_scopes(&h)
     }
+}
+
+/// The scopes of an `X-OAuth-Scopes` header. An empty one says nothing: GitHub App user tokens send it although their
+/// permissions can write, and a classic token without scopes sends it too. The host refuses a write it does not allow.
+fn header_scopes(header: &str) -> Option<Vec<String>> {
+    let scopes: Vec<String> = header
+        .split(',')
+        .map(|s| s.trim().to_string())
+        .filter(|s| !s.is_empty())
+        .collect();
+    (!scopes.is_empty()).then_some(scopes)
 }
 
 /// Runs the device flow. `show` receives the code and address to give the user; the call then waits for approval.
@@ -452,6 +458,16 @@ mod tests {
             scopes: None,
         };
         assert_eq!(p.enough("github"), None);
+    }
+
+    #[test]
+    fn an_empty_scopes_header_says_nothing() {
+        assert_eq!(header_scopes(""), None);
+        assert_eq!(header_scopes(" , "), None);
+        assert_eq!(
+            header_scopes("repo, read:org").unwrap(),
+            ["repo", "read:org"]
+        );
     }
 
     #[test]

@@ -1160,3 +1160,72 @@ async fn mr_url_and_open_name_the_web_page_the_ci_page_and_the_deep_link() {
         format!("{URL}/checks")
     );
 }
+
+/// The host's answer for a merged request: `base.sha` stays at the commit the request was compared with.
+async fn merged_host(w: &World, head: &str, base_sha: &str) {
+    w.host(head, "closed", true).await;
+    Mock::given(method("GET"))
+        .and(path("/repos/o/r/pulls/5"))
+        .respond_with(ResponseTemplate::new(200).set_body_json(json!({
+            "title": "Add x", "state": "closed", "merged": true, "user": {"login": "bob"},
+            "head": {"sha": head, "ref": "feat"}, "base": {"ref": "main", "sha": base_sha},
+            "html_url": URL, "body": ""
+        })))
+        .with_priority(1)
+        .mount(&w.server)
+        .await;
+}
+
+/// Opens the merged request and checks that the changes it merged are what the review shows, online and from the cache.
+async fn shows_the_merged_changes(w: &World) {
+    let v = w.json(&["review", "open", URL]).await;
+    assert_eq!(v["files"], 3, "{v}");
+    w.run(&["review", "open", URL, "--offline"]).await.ok();
+    let files = w.json(&["files"]).await;
+    assert_eq!(files.as_array().unwrap().len(), 3, "{files}");
+    let diff = w.run(&["diff", "a.txt"]).await.ok().out;
+    assert!(diff.contains("a3"), "{diff}");
+    // a draft can still be put on a line of the merged change
+    let c = w
+        .json(&["comment", "add", "--path", "a.txt", "--line", "3", "late"])
+        .await;
+    assert_eq!(c["commentable"], true, "{c}");
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_request_merged_with_a_merge_commit_shows_what_it_changed() {
+    let w = World::new().await;
+    let (head, base) = (w.head(), git(&w.work, &["rev-parse", "main"]));
+    git(&w.work, &["checkout", "-q", "main"]);
+    git(&w.work, &["merge", "-q", "--no-ff", "-m", "merge", "feat"]);
+    git(&w.work, &["push", "-q", "origin", "main"]);
+    merged_host(&w, &head, &base).await;
+    shows_the_merged_changes(&w).await;
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_request_merged_by_fast_forward_shows_what_it_changed() {
+    let w = World::new().await;
+    let (head, base) = (w.head(), git(&w.work, &["rev-parse", "main"]));
+    git(&w.work, &["push", "-q", "origin", "feat:main"]);
+    merged_host(&w, &head, &base).await;
+    shows_the_merged_changes(&w).await;
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_merged_request_whose_target_branch_is_gone_still_opens() {
+    let w = World::new().await;
+    let (head, base) = (w.head(), git(&w.work, &["rev-parse", "main"]));
+    let origin = w.git_base.join("o/r.git");
+    git(
+        &origin,
+        &["config", "uploadpack.allowAnySHA1InWant", "true"],
+    );
+    // the default branch moves elsewhere and `main` is deleted
+    git(&origin, &["update-ref", "refs/heads/trunk", &head]);
+    git(&origin, &["symbolic-ref", "HEAD", "refs/heads/trunk"]);
+    git(&origin, &["update-ref", "-d", "refs/heads/main"]);
+    merged_host(&w, &head, &base).await;
+    let v = w.json(&["review", "open", URL]).await;
+    assert_eq!(v["files"], 3, "{v}");
+}

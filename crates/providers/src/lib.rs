@@ -156,6 +156,10 @@ pub struct MrInfo {
     pub author: String,
     pub head_sha: String,
     pub base_ref: String,
+    /// The commit of the target the host compares the request with: GitHub `base.sha`, GitLab `diff_refs.base_sha`.
+    /// It still shows the changes once the request is merged, when the target branch contains the head.
+    #[serde(default)]
+    pub base_sha: String,
     pub web_url: String,
     pub description: String,
     pub source_ref: String,
