@@ -9,7 +9,14 @@ use std::collections::BTreeSet;
 pub struct Saved { pub remote: String, pub state: String, pub reviewer: bool, pub authors: Vec<String>, pub assignees: Vec<String>, pub labels: Vec<String>, pub query: String }
 impl Default for Saved { fn default() -> Self { Saved { remote: "all".into(), state: "open".into(), reviewer: false, authors: vec![], assignees: vec![], labels: vec![], query: String::new() } } }
 impl Saved {
-    pub fn from_toml(s: &str) -> Saved { toml::from_str(s).unwrap_or_default() }
+    pub fn from_toml(s: &str) -> Saved { Saved::parse(s).unwrap_or_default() }
+    pub fn parse(s: &str) -> Result<Saved, toml::de::Error> { toml::from_str(s) }
+    /// `self` (what is on disk) with each filter that differs between `seen` and `shown` taken from `shown`.
+    pub fn with_changes(mut self, seen: &Saved, shown: &Saved) -> Saved {
+        macro_rules! take { ($($f:ident),*) => { $( if seen.$f != shown.$f { self.$f = shown.$f.clone(); } )* } }
+        take!(remote, state, reviewer, authors, assignees, labels, query);
+        self
+    }
     pub fn to_toml(&self) -> String { toml::to_string_pretty(self).unwrap_or_default() }
     pub fn sel(&self) -> Sel { Sel { authors: self.authors.iter().cloned().collect(), assignees: self.assignees.iter().cloned().collect(), labels: self.labels.iter().cloned().collect() } }
     pub fn set_sel(&mut self, s: &Sel) { self.authors = s.authors.iter().cloned().collect(); self.assignees = s.assignees.iter().cloned().collect(); self.labels = s.labels.iter().cloned().collect(); }

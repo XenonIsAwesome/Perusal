@@ -152,15 +152,10 @@ fn presets_round_trip_and_bad_file() {
 fn keymap_round_trip() {
     let _g = ENV.lock().unwrap_or_else(|e| e.into_inner());
     sandbox("keymap");
-    let (mut map, warn) = s::load_keymap(false);
+    let (map, warn) = s::load_keymap(false);
     assert!(warn.is_none());
-    let (k, _) = map
-        .iter()
-        .next()
-        .map(|(k, v)| (k.clone(), v.clone()))
-        .unwrap();
-    map.insert(k.clone(), "ctrl-alt-9".into());
-    s::save_keymap(&map, false).unwrap();
+    let k = map.keys().next().unwrap().clone();
+    s::keys::update(false, |m| s::keys::assign(m, &k, "ctrl-alt-9")).unwrap();
     assert_eq!(s::load_keymap(false).0[&k], "ctrl-alt-9");
 }
 

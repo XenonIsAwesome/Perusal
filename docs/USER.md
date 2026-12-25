@@ -140,7 +140,7 @@ Click a folder to collapse or expand it; **Collapse all** and **Expand all** act
 order shown in the tree and expands folders to reveal the current file.
 
 ## Settings
-Open **Settings** in the review header (or press `s`). Everything is saved to `~/.config/perusal/settings.toml`.
+Open **Settings** in the review header (or press `s`). Everything is saved to `~/.config/perusal/settings.toml`. Saving changes only what you changed, so comments and settings written by a newer version stay in the file.
 
 A save reads the file again and applies only what you changed, so changes made meanwhile by `perusal-cli` or another window are kept; the panel reads the file each time it opens. If the file does not load (it is not TOML, or a value does not fit its setting) or cannot be read, the app and the CLI use the defaults and leave it exactly as it is. The app says why (at start, in Settings and when a save is refused) and skips first-run setup; changes you make then last until you quit. `perusal-cli` refuses commands that would change the file (exit 2 for a file that does not load), and commands that use it warn `settings_unreadable`. Fix or delete the file to save again.
 - **Appearance:** theme (the four built-ins plus any valid file in `~/.config/perusal/themes/`), and an option to follow the OS light/dark setting with a chosen pair.
@@ -183,7 +183,7 @@ Settings has the built-in rules (C/C++ headers and sources, TS/JS tests, Python 
 Settings > Appearance > **Open themes folder** opens `~/.config/perusal/themes/` in your file manager and creates an `AGENTS.md` there that explains the format to an AI agent. Open your agent in that folder and ask, for example: "Read AGENTS.md, then create a warmer dark theme called warm.toml and validate it with `perusal theme check warm.toml`."
 
 ## v3 additions
-- **Remembered:** My reviews filters are remembered between runs; each review remembers its own file filter and sort. **Leaving a review:** closing a tab or the window with unsubmitted drafts or a partly viewed list asks to Submit/Finish, Keep for later or Discard. **Find:** Ctrl+F searches the diff or the overview (Enter / Shift+Enter or F3 step through matches, Esc closes). **Reordering:** drag tabs to change their order.
+- **Remembered:** My reviews filters are remembered between runs; each review remembers its own file filter and sort. **Leaving a review:** closing a tab or the window with unsubmitted drafts or a partly viewed list asks to Submit/Finish, Keep for later or Discard. **Find:** Ctrl+F searches the diff or the overview (Enter / Shift+Enter or F3 step through matches, Esc closes). **Reordering:** drag tabs to change their order. If their file (`ui_state.toml`) does not parse, it is left as it is and the app says so when you change a filter.
 - **Publish now:** the comment box on a pull or merge request has a Publish now button next to Add draft; it posts that comment to the host immediately instead of keeping it as a draft (if posting fails it stays a draft).
 - **Panels:** drag the bar between Commits and Drafts in the review panel to resize them. **Errors:** every error message has a copy button.
 - **Local reviews and new commits:** a local review stays on the commit it was opened at. When the branch moves, the app shows a banner with a Refresh button, also when you reopen the review. Refresh moves your drafts with their lines and unmarks viewed files that changed; a draft whose lines were rewritten keeps its old line numbers and is marked **Outdated**. On the command line, reading commands warn `branch_moved` and stay on the same commit; `perusal-cli review open <path>:<branch>` takes the new ones. Reviews saved by an older version move to the branch's current commit the first time they are opened again.
@@ -243,7 +243,7 @@ Push a tag like `v1.2.3` to build and publish: `.deb`, `.rpm`, AppImage, Flatpak
 
 ## Keyboard, search and reactions (v5.1)
 - **Go to file:** `Ctrl+Shift+P` opens a file search (file-name matches first); Enter jumps to the batch that holds the file. Files hidden by the current filter say so.
-- **Rebinding in the app:** Settings > Keyboard lists every shortcut; click one and press the new key (Esc cancels, conflicts and keys the app keeps for itself are refused). Changes apply at once and are written to `keymap.toml`, which then holds only your overrides.
+- **Rebinding in the app:** Settings > Keyboard lists every shortcut; click one and press the new key (Esc cancels, conflicts and keys the app keeps for itself are refused). Changes apply at once and are written to `keymap.toml`, which then holds only your overrides. If `keymap.toml` does not load, the app uses the default keys and says why, and neither a rebind nor Reset all touches the file; fix it, delete it or run `perusal-cli keys reset`.
 - **👍 toggle:** the 👍 button on a thread card is highlighted when you already liked that comment and then removes your reaction; otherwise it adds one.
 
 ## Signing in from the command line

@@ -50,7 +50,7 @@ impl SettingsView {
         let theme = theme::load(&settings.theme, Some(&model::themes_dir()));
         let mut v = SettingsView { pal: Pal::new(&theme), fonts, agent_path: Input::new(&settings.agent_path), cmd: Input::new(&settings.agent_command), model: Input::new(&settings.model), label: Input::new(""), pat: Input::new(""), host_in: Input::new(""), token: Input::new(""), client: Input::new(""), rule_gen: Input::new(""), pname: Input::new(""), pfilter: Input::new(""), psort: Input::new(""), effort_in: Input::new(&settings.effort),
             model_custom: !settings.model.is_empty() && !model_suggestions(&settings.agent).contains(&settings.model.as_str()), effort_custom: !settings.effort.is_empty() && !effort_suggestions(&settings.agent).contains(&settings.effort.as_str()), agent_models: vec![], models_for: String::new(), dd_query: String::new(), dd_for: None, stab: 0, editing_rule: None, presets: Default::default(), presets_error: None, pscope: None, pedit: false, gen_busy: false, gen_cancel: Default::default(),
-            focus: None, controls_open: false, egg: false, rules_open: false, dd: None, rule_err: None, new_kind: "github", accounts: vec![], token_host: None, client_host: None, device: None, msg: None, busy: false, onboarding: onboarding.then_some(0), rebind: None, keys: model::load_keymap(settings.vim_keys).0, key_msg: None, saved: settings.clone(), settings_error: model::try_load_settings().err().map(|e| e.to_string()), settings };
+            focus: None, controls_open: false, egg: false, rules_open: false, dd: None, rule_err: None, new_kind: "github", accounts: vec![], token_host: None, client_host: None, device: None, msg: None, busy: false, onboarding: onboarding.then_some(0), rebind: None, keys: model::load_keymap(settings.vim_keys).0, key_msg: model::load_keymap(settings.vim_keys).1, saved: settings.clone(), settings_error: model::try_load_settings().err().map(|e| e.to_string()), settings };
         if onboarding {
             let a = perusal_app::settings::pick_installed_agent(&v.settings.agent, |k| on_path(agent_program(k)));
             if a != v.settings.agent { v.settings.agent = a; v.changed(cx); }
@@ -197,22 +197,29 @@ impl SettingsView {
         else if let Some((other, _)) = self.keys.iter().find(|(o, v)| o.as_str() != action && v.eq_ignore_ascii_case(&name)) {
             self.key_msg = Some(format!("{} is already used by \"{}\".", crate::view::show_key_name(&name), perusal_app::keymap::label(other)));
         } else {
-            self.keys.insert(action.to_string(), name);
-            match model::save_keymap(&self.keys, self.settings.vim_keys) { Ok(()) => { self.key_msg = None; cx.emit(SettingsEvent::Changed); } Err(e) => self.key_msg = Some(e.to_string()) }
+            let saved = perusal_session::keys::update(self.settings.vim_keys, |map| perusal_session::keys::assign(map, action, &name));
+            self.keys_saved(saved.map(|(map, ())| map), cx);
         }
         cx.notify();
     }
     fn reset_keys(&mut self, only: Option<&'static str>, cx: &mut Context<Self>) {
-        let base = perusal_app::keymap::load("", self.settings.vim_keys).unwrap_or_else(|_| perusal_app::keymap::default_map());
-        match only { Some(a) => { if let Some(k) = base.get(a) { self.keys.insert(a.to_string(), k.clone()); } } None => self.keys = base }
-        match model::save_keymap(&self.keys, self.settings.vim_keys) { Ok(()) => { self.key_msg = None; cx.emit(SettingsEvent::Changed); } Err(e) => self.key_msg = Some(e.to_string()) }
+        let vim = self.settings.vim_keys;
+        let saved = match only {
+            Some(a) => perusal_session::keys::update(vim, |map| perusal_session::keys::restore(map, a, vim)).map(|(map, _)| map),
+            None => perusal_session::keys::reset(vim),
+        };
+        self.keys_saved(saved, cx);
         cx.notify();
+    }
+    /// Shows the keymap as saved, or why it was not saved.
+    fn keys_saved(&mut self, saved: perusal_session::Result<std::collections::BTreeMap<String, String>>, cx: &mut Context<Self>) {
+        match saved { Ok(map) => { self.keys = map; self.key_msg = None; cx.emit(SettingsEvent::Changed); } Err(e) => self.key_msg = Some(e.to_string()) }
     }
     /// Switches the settings tab (reloading what the Presets and Keyboard tabs show).
     fn select_tab(&mut self, i: u8) {
         self.stab = i; self.dd = None; self.msg = None;
         if i == 4 { self.reload_presets(); }
-        if i == 6 { self.keys = model::load_keymap(self.settings.vim_keys).0; self.rebind = None; self.key_msg = None; }
+        if i == 6 { (self.keys, self.key_msg) = model::load_keymap(self.settings.vim_keys); self.rebind = None; }
     }
     pub fn key(&mut self, ev: &gpui::KeyDownEvent, cx: &mut Context<Self>) {
         let key = ev.keystroke.key.as_str();
