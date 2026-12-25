@@ -1106,6 +1106,32 @@ mod tests {
         open_remote(&store, data.path(), &mr, &o).unwrap();
         let d = store.draft(id, moves).unwrap().unwrap();
         assert_eq!((d.start_line, d.stale), (Some(6), false));
+
+        // nor may a saved state decide the base of another commit than the pinned one
+        let o = RemoteOpenOptions {
+            offline: true,
+            head: Some(first.clone() + "~0"),
+            ..Default::default()
+        };
+        git(&dir, &["update-ref", BASE_REF, &base]);
+        let r = open_remote(&store, data.path(), &mr, &o).unwrap();
+        assert_eq!(r.local.base, base);
+        save_state(
+            data.path(),
+            &key,
+            &HostState {
+                base_sha: first.clone(),
+                ..state.clone()
+            },
+        )
+        .unwrap();
+        let o = RemoteOpenOptions {
+            offline: true,
+            head: Some(head.clone()),
+            ..Default::default()
+        };
+        let r = open_remote(&store, data.path(), &mr, &o).unwrap();
+        assert_eq!(r.local.base, base);
     }
 
     #[test]
