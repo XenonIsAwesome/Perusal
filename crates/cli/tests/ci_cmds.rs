@@ -13,20 +13,21 @@ fn ok(body: Value) -> ResponseTemplate {
 /// Answers `p` with each response in turn, the last one for good. Wins over what was mounted before.
 async fn sequence(server: &MockServer, p: &str, mut answers: Vec<ResponseTemplate>) {
     let last = answers.pop().unwrap();
-    let n = answers.len() as u8;
-    for (i, a) in answers.into_iter().enumerate() {
+    // one priority for all: wiremock then takes the first mounted that still answers, and a numbered priority would tie
+    // with the World's own mocks (5) from the fifth answer on
+    for a in answers {
         Mock::given(method("GET"))
             .and(path(p))
             .respond_with(a)
             .up_to_n_times(1)
-            .with_priority(i as u8 + 1)
+            .with_priority(1)
             .mount(server)
             .await;
     }
     Mock::given(method("GET"))
         .and(path(p))
         .respond_with(last)
-        .with_priority(n + 1)
+        .with_priority(1)
         .mount(server)
         .await;
 }
@@ -569,4 +570,120 @@ async fn gitlab_merged_results_pipelines_of_an_older_head_do_not_count() {
         let d = w.run(&["ci", "status", GL, "--json"]).await.ok().data();
         assert_eq!(d["state"], state, "{d}");
     }
+}
+
+/// A `notify-send` that writes `title|body` lines to `$HOME/sent`, and a `PATH` that finds it first.
+#[cfg(target_os = "linux")]
+fn fake_notify_send(w: &World, script: &str) -> std::path::PathBuf {
+    use std::os::unix::fs::PermissionsExt;
+    let bin = w.h.path().join("bin");
+    std::fs::create_dir_all(&bin).unwrap();
+    let fake = bin.join("notify-send");
+    std::fs::write(&fake, format!("#!/bin/sh\n{script}\n")).unwrap();
+    std::fs::set_permissions(&fake, std::fs::Permissions::from_mode(0o755)).unwrap();
+    let mut path = bin.into_os_string();
+    path.push(":");
+    path.push(std::env::var_os("PATH").unwrap_or_default());
+    path.into()
+}
+
+/// What the fake sent since the last call.
+#[cfg(target_os = "linux")]
+fn sent(w: &World) -> Vec<String> {
+    let file = w.h.path().join("sent");
+    let text = std::fs::read_to_string(&file).unwrap_or_default();
+    let _ = std::fs::remove_file(file);
+    text.lines().map(String::from).collect()
+}
+
+#[cfg(target_os = "linux")]
+const RECORD: &str = r#"echo "$2|$3" >> "$HOME/sent""#;
+
+#[cfg(target_os = "linux")]
+#[tokio::test(flavor = "multi_thread")]
+async fn watch_notifies_about_ci_as_the_notification_settings_say() {
+    let w = World::github().await;
+    let t = |status: &str, conclusion: &str| runs(vec![run_of("t", status, conclusion)]);
+    let running = || t("in_progress", "");
+    let passed = || t("completed", "success");
+    let failed = || t("completed", "failure");
+    sequence(
+        &w.server,
+        &checks_path(&w.head),
+        vec![
+            running(),
+            passed(),
+            failed(),
+            running(),
+            t("completed", "cancelled"),
+            // master switch off
+            passed(),
+            failed(),
+            // only ci_failed off
+            running(),
+            failed(),
+            passed(),
+            // ci_passed off too: no CI news at all
+            running(),
+        ],
+    )
+    .await;
+    let path = fake_notify_send(&w, RECORD);
+    let env = [("PATH", path.as_path())];
+    let once = || async {
+        w.run_env(&["watch", GH, "--once"], &env).await.ok();
+        sent(&w)
+    };
+    let note = |text: &str| vec![format!("Perusal: o/r#5|{text}")];
+
+    assert!(once().await.is_empty(), "the baseline is not news");
+    assert_eq!(once().await, note("checks running → success"));
+    assert_eq!(once().await, note("checks failed  t"), "one, not two");
+    assert_eq!(once().await, note("checks failed → running"));
+    assert_eq!(once().await, note("checks running → canceled"));
+
+    w.run(&["notify", "set", "all", "off"]).await.ok();
+    assert!(once().await.is_empty());
+    assert!(once().await.is_empty());
+
+    w.run(&["notify", "set", "all", "on"]).await.ok();
+    w.run(&["notify", "set", "ci_failed", "off"]).await.ok();
+    assert_eq!(once().await, note("checks failed → running"));
+    assert!(once().await.is_empty(), "failed is switched off");
+    assert_eq!(once().await, note("checks failed → success"));
+
+    w.run(&["notify", "set", "ci_passed", "off"]).await.ok();
+    assert!(once().await.is_empty());
+}
+
+#[cfg(target_os = "linux")]
+#[tokio::test(flavor = "multi_thread")]
+async fn a_notification_that_cannot_be_sent_does_not_stop_the_watch() {
+    let w = World::github().await;
+    sequence(
+        &w.server,
+        &checks_path(&w.head),
+        vec![
+            runs(vec![run_of("t", "in_progress", "")]),
+            runs(vec![run_of("t", "completed", "failure")]),
+        ],
+    )
+    .await;
+    let path = fake_notify_send(&w, "echo no daemon >&2; exit 1");
+    let env = [("PATH", path.as_path())];
+    w.run_env(&["watch", GH, "--once"], &env).await.ok();
+    let o = w
+        .run_env(&["watch", GH, "--once", "--json"], &env)
+        .await
+        .ok();
+    assert_eq!(
+        names(o.data().as_array().unwrap()),
+        ["ci_changed", "ci_failed"]
+    );
+    assert_eq!(
+        o.json()["warnings"][0]["code"],
+        "notification_failed",
+        "{}",
+        o.out
+    );
 }

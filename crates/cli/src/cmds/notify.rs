@@ -1,4 +1,4 @@
-//! `perusal-cli notify`: which events raise a desktop notification. Only the desktop app sends them; `test` sends one from here.
+//! `perusal-cli notify`: which events raise a desktop notification. The desktop app and `watch` send them; `test` sends one from here.
 use crate::cmds::config::{edit, read, save, RESTART};
 use crate::ctx::Ctx;
 use crate::error::{CliError, CliResult};

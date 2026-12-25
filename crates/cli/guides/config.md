@@ -76,7 +76,7 @@ hidden too.
     perusal-cli notify set all off
     perusal-cli notify test
 
-`all` is the master switch. The desktop app sends the notifications; `notify test` sends one from the terminal (Linux needs
+`all` is the master switch. The desktop app and `watch` send the notifications (see `guide ci`); `notify test` sends one (Linux needs
 `notify-send`).
 
 ## Where things are
