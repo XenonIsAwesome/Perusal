@@ -238,7 +238,7 @@
 - CLI C3: the AI logic is `perusal_session::ai`; `run_gen` (the app's Generate with AI) goes through it, so it now also retries once on an invalid answer. The CLI only parses and prints.
 - CLI C3: an agent that exits non-zero is now a failure even when it printed something (desktop too). Reason: half an error message must not become a review.
 - CLI C3: agents run in their own process group and Stop, timeout and Ctrl+C kill the group, so helpers an agent started die with it.
-- CLI C3: "inside an AI snapshot" is `PERUSAL_AI_SNAPSHOT` in the environment (set for every agent we launch) or a `.perusal-snapshot` file in the folder or a parent; every `ai` command refuses with exit 8.
+- CLI C3: "inside an AI snapshot" is `PERUSAL_AI_SNAPSHOT` in the environment (set for every agent we launch) or a `.perusal-snapshot` file (one git does not track, PER-71) in the folder or a parent; every `ai` command refuses with exit 8.
 - CLI C3: the settings hold one model and effort, for the configured agent; `--agent` naming another one uses that agent's own defaults.
 - CLI C3: `ai review --replace` does not ask: it removes only AI drafts, after the new ones are saved, and `--dry-run` shows it. An unusable answer changes nothing.
 - CLI C3: no OpenCode read-only flag was added because none is documented for `opencode run`; it works on the throwaway snapshot like the others.
@@ -304,14 +304,13 @@
 - PER-47: `confirm_with` takes a line reader it calls only after asking, so `--yes` and runs without a terminal never touch stdin; the MCP server reads the protocol through `rmcp`'s own stdio again.
 - PER-48: an AI run takes SIGINT, SIGTERM and SIGHUP with `sigaction` (`cli::signals`, adds `libc`) and puts the old handlers back when the last run ends, because a tokio listener keeps its handler for the life of the process. It passes a signal on to whoever listened before, so the MCP server keeps its own exit listener: without it a signal during a run would stop only the agent.
 - PER-62: a tracked folder named `.perusal-snapshot` is removed from the agent's copy to make way for the marker (as a tracked file already was replaced), and only a file of that name marks a snapshot, so such a repository can still run `ai`.
+- PER-71: a `.perusal-snapshot` file that git tracks marks nothing, so a committed one cannot turn `ai` off; our markers are never committed, and when git cannot say (no checkout, an error) the file still marks. Git is asked only from a folder with a `.git`, so a branch that ships `HEAD`, `index` and the like cannot pose as the repository of the agent's copy. Chosen over checking the content, which a branch can copy (`export-subst`).
 - PER-66: the app's local Refresh takes the merge-base again from the review's base ref (the saved one, else the default branch) instead of from the base commit on screen. Old-side drafts follow their lines to the new base, since they count lines of the base (see the next entries).
 - PER-67 (supersedes the PER-60 entry about remote reviews): `Store::move_head` never maps a draft that already lost its place, for local and remote reviews alike, and reports it as lost again. `local::keeping_stale` is gone.
 - PER-68: the app saves a picked base in the CLI's `cli_review_bases.tsv`, so both open a review against the same base. Creating a new review overwrites the entry, so a discarded review's base does not come back.
-
 - Old-side drafts: `reviews.base` (new, added by migration) records the merge-base a review was last read against, and `movehead::follow_base` moves old-side drafts from it on every open and update, app and CLI, local and remote, following renames. A review with none recorded falls back to the merge-base its previous head had with the target, and leaves drafts alone when that cannot be told.
 - `Model::move_to_latest` no longer calls `move_review` after `open_remote`, which had already moved the drafts; the second pass mapped placed drafts again.
 - A merged review (the base is the head) has no diff to compare against, so its viewed marks and recorded base are left as they are.
 - An offline CLI read of a request takes the base from `reviews.base` before the saved host state, which the app does not update.
 - An old-side draft whose file is in neither base (a rewrite git no longer sees as a rename) is marked stale when the base moves.
 - Opening an already-open local review with another base swaps the tab's diff, since the base is recorded for the review.
-

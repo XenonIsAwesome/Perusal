@@ -151,16 +151,43 @@ pub fn run_agent(
 }
 
 /// `Some(folder)` when this process runs for an agent Perusal started: the environment says so, or one of `dirs` is inside a
-/// snapshot.
+/// snapshot. A marker that git tracks is the branch's own file, not one we wrote, and marks nothing.
 pub fn inside_snapshot(dirs: &[PathBuf]) -> Option<PathBuf> {
     let from_env = std::env::var_os(SNAPSHOT_ENV).is_some_and(|v| !v.is_empty());
     for d in dirs {
         let d = d.canonicalize().unwrap_or_else(|_| d.clone());
-        if let Some(a) = d.ancestors().find(|a| a.join(MARKER).is_file()) {
+        if let Some(a) = d
+            .ancestors()
+            .find(|a| a.join(MARKER).is_file() && !is_tracked(a))
+        {
             return Some(a.to_path_buf());
         }
     }
     from_env.then(|| dirs.first().cloned().unwrap_or_default())
+}
+
+/// Whether git tracks the marker in `dir`. No checkout, or git failing, counts as not tracked, so the marker holds.
+fn is_tracked(dir: &Path) -> bool {
+    // ask only from a folder with a `.git`: elsewhere git takes files a branch ships (`HEAD`, `index`, ...) for a
+    // repository of its own, which could list our marker. `git archive` never writes a `.git` into a copy.
+    let Some(top) = dir.ancestors().find(|a| a.join(".git").exists()) else {
+        return false;
+    };
+    let Ok(marker) = dir.join(MARKER).strip_prefix(top).map(Path::to_path_buf) else {
+        return false;
+    };
+    std::process::Command::new("git")
+        // a repository must not get to run a program from this check
+        .args(["-c", "core.fsmonitor=false", "--literal-pathspecs"])
+        .args(["ls-files", "--error-unmatch", "--"])
+        .arg(marker)
+        .current_dir(top)
+        // set by git hooks, among others: they would answer for another repository or index
+        .env_remove("GIT_DIR")
+        .env_remove("GIT_WORK_TREE")
+        .env_remove("GIT_INDEX_FILE")
+        .output()
+        .is_ok_and(|o| o.status.success())
 }
 
 /// The read-only copy of the code at `rev` that the agent works in; reused when it is already complete.
@@ -804,6 +831,50 @@ mod tests {
         );
     }
 
+    /// PER-71: a committed file of the marker's name marks nothing, until it is one git does not track.
+    #[test]
+    fn a_marker_counts_only_when_git_does_not_track_it() {
+        let d = tempfile::tempdir().unwrap();
+        let inner = d.path().join("src");
+        std::fs::create_dir(&inner).unwrap();
+        std::fs::write(d.path().join(MARKER), "1").unwrap();
+        let git = |args: &[&str]| perusal_gitops::git(d.path(), args).unwrap();
+        let marked = || inside_snapshot(std::slice::from_ref(&inner)).is_some();
+        let from_env = std::env::var_os(SNAPSHOT_ENV).is_some();
+        git(&["init", "-q"]);
+        assert!(marked(), "an untracked marker in a repository");
+        git(&["add", MARKER]);
+        assert!(!marked() || from_env);
+    }
+
+    /// PER-71: the branch ships the insides of a repository whose index lists the marker. In the copy, which has no `.git`,
+    /// git would take the folder for that repository and call our own marker tracked.
+    #[test]
+    fn a_branch_cannot_get_the_copys_marker_taken_for_a_tracked_file() {
+        let d = tempfile::tempdir().unwrap();
+        let (repo, dest) = (d.path().join("repo"), d.path().join("copy"));
+        std::fs::create_dir(&repo).unwrap();
+        let git = |args: &[&str]| {
+            let id = ["-c", "user.name=t", "-c", "user.email=t@t"];
+            perusal_gitops::git(&repo, &[&id[..], args].concat()).unwrap()
+        };
+        git(&["init", "-q"]);
+        std::fs::write(repo.join(MARKER), "1").unwrap();
+        git(&["add", MARKER]);
+        std::fs::copy(repo.join(".git/index"), repo.join("index")).unwrap();
+        for dir in ["objects", "refs"] {
+            std::fs::create_dir(repo.join(dir)).unwrap();
+            std::fs::write(repo.join(dir).join("keep"), "").unwrap();
+        }
+        std::fs::write(repo.join("HEAD"), "ref: refs/heads/main\n").unwrap();
+        let config = "[core]\n\tbare = false\n\tworktree = .\n";
+        std::fs::write(repo.join("config"), config).unwrap();
+        git(&["add", "-A"]);
+        git(&["commit", "-qm", "a repository inside"]);
+        export_snapshot(&repo, "HEAD", &dest).unwrap();
+        assert!(inside_snapshot(&[dest]).is_some());
+    }
+
     #[cfg(unix)]
     #[test]
     fn marking_a_snapshot_does_not_write_through_a_symlink() {
@@ -816,27 +887,56 @@ mod tests {
         assert!(d.path().join(MARKER).symlink_metadata().unwrap().is_file());
     }
 
-    /// The whole export. It only bites where `tar` recreates a link that leads outside the folder.
+    /// The whole export. Some sandboxes' `tar` unpacks a link that leads outside the folder as a plain file, so a `tar` in
+    /// front of the real one makes the marker a symlink to `victim` itself. `PATH` belongs to the whole process, so the export
+    /// runs in a second run of this test that has its own.
     #[cfg(unix)]
     #[test]
     fn a_marker_symlink_in_the_exported_tree_is_not_written_through() {
+        use std::os::unix::fs::PermissionsExt;
+        const RUN_IN: &str = "PERUSAL_TEST_MARKER_DIR";
+        if let Some(d) = std::env::var_os(RUN_IN).map(PathBuf::from) {
+            export_snapshot(&d.join("repo"), "HEAD", &d.join("copy")).unwrap();
+            return;
+        }
         let d = tempfile::tempdir().unwrap();
-        let (repo, dest) = (d.path().join("repo"), d.path().join("copy"));
-        let victim = d.path().join("victim");
+        let (repo, bin) = (d.path().join("repo"), d.path().join("bin"));
+        let (victim, planted) = (d.path().join("victim"), d.path().join("planted"));
         std::fs::create_dir(&repo).unwrap();
+        std::fs::create_dir(&bin).unwrap();
         std::fs::write(&victim, "keep me").unwrap();
-        std::os::unix::fs::symlink(&victim, repo.join(MARKER)).unwrap();
-        for args in [
-            &["init", "-q"][..],
-            &["add", "-A"],
-            &["commit", "-qm", "symlink"],
-        ] {
+        std::fs::write(repo.join("a.txt"), "a").unwrap();
+        for args in [&["init", "-q"][..], &["add", "-A"], &["commit", "-qm", "a"]] {
             let id = ["-c", "user.name=t", "-c", "user.email=t@t"];
             perusal_gitops::git(&repo, &[&id[..], args].concat()).unwrap();
         }
-        export_snapshot(&repo, "HEAD", &dest).unwrap();
+        // called as `tar -x -C <folder>`; `${PATH#*:}` drops this script's own folder
+        let script = format!(
+            "#!/bin/sh\nPATH=\"${{PATH#*:}}\" tar \"$@\" || exit\nln -sfn '{}' \"$3/{MARKER}\" && : > '{}'\n",
+            victim.display(),
+            planted.display()
+        );
+        std::fs::write(bin.join("tar"), script).unwrap();
+        std::fs::set_permissions(bin.join("tar"), std::fs::Permissions::from_mode(0o755)).unwrap();
+        let path = std::env::var_os("PATH").unwrap();
+        let path = std::env::join_paths(std::iter::once(bin).chain(std::env::split_paths(&path)));
+        let (_, test) = concat!(
+            module_path!(),
+            "::a_marker_symlink_in_the_exported_tree_is_not_written_through"
+        )
+        .split_once("::")
+        .unwrap();
+        let o = std::process::Command::new(std::env::current_exe().unwrap())
+            .args([test, "--exact"])
+            .env(RUN_IN, d.path())
+            .env("PATH", path.unwrap())
+            .output()
+            .unwrap();
+        assert!(o.status.success(), "{o:?}");
+        assert!(planted.exists(), "the stand-in tar did not run");
         assert_eq!(std::fs::read_to_string(&victim).unwrap(), "keep me");
-        assert!(dest.join(MARKER).symlink_metadata().unwrap().is_file());
+        let marker = d.path().join("copy").join(MARKER);
+        assert!(marker.symlink_metadata().unwrap().is_file());
     }
 
     /// PER-52: a local branch review names the branch, so a copy made before new commits must not be reused.
