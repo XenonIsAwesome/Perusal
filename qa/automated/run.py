@@ -57,6 +57,9 @@ def parser():
     run.add_argument("--results", default=os.environ.get("PERUSAL_QA_RESULTS", os.path.join(HERE, "results")))
     run.add_argument("--bin-dir", default=os.environ.get("PERUSAL_QA_BIN_DIR"),
                      help="folder with `perusal` and `perusal-cli` (default: target/debug)")
+    run.add_argument("--save-screenshots", metavar="DIR",
+                     help="also copy the screenshots and pixel spots of passing workflows to DIR/<forge>/ "
+                          "(the committed ones are in qa/automated/screenshots)")
     run.add_argument("--build", action="store_true", help="cargo build both binaries first")
     run.add_argument("--fail-on-skip", action="store_true", help="for CI: a skipped workflow fails the run")
     for command in (setup, run):
@@ -96,7 +99,10 @@ def run_one(info, test, args, bin_dir, corpus, selected_forge, forge_problem):
         try:
             test.run(ctx)
             ctx.verify_artifacts()
-            return "pass", f"{len(ctx.artifacts)} files in {folder}"
+            if args.save_screenshots and ctx.spots:
+                save_screenshots(folder, os.path.join(args.save_screenshots, args.forge, info.folder))
+            notes = "".join(f"; NOT CHECKED: {note}" for note in ctx.notes)
+            return "pass", f"{len(ctx.artifacts)} files in {folder}{notes}"
         except Exception as error:  # one broken workflow must not stop the others
             os.makedirs(folder, exist_ok=True)
             detail = context.terminal.redact(traceback.format_exc(), ctx.secrets)
@@ -105,6 +111,11 @@ def run_one(info, test, args, bin_dir, corpus, selected_forge, forge_problem):
             return "fail", context.terminal.redact(f"{type(error).__name__}: {error}", ctx.secrets)
         finally:
             ctx.close()
+
+
+def save_screenshots(results, kept):
+    shutil.rmtree(kept, ignore_errors=True)
+    shutil.copytree(results, kept, ignore=shutil.ignore_patterns("*.log", "*.txt", "*.cast"))
 
 
 def run(args, flows, tests):

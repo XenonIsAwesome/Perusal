@@ -7,6 +7,8 @@ import shutil
 import subprocess
 import time
 
+import pixels
+
 SCREEN = "1600x1000x24"
 
 
@@ -22,9 +24,10 @@ def tool(*argv, env=None, check=True):
 
 
 class Desktop:
-    """A private X server. No window manager: the app is the only window, so nothing else can be in a picture."""
+    """A private X server. No window manager unless one is asked for: the app is the only window."""
 
-    def __init__(self, screen=SCREEN):
+    def __init__(self, screen=SCREEN, window_manager=None):
+        self.wm = None
         read, write = os.pipe()
         self.server = subprocess.Popen(
             ["Xvfb", "-displayfd", str(write), "-screen", "0", screen, "-nolisten", "tcp"],
@@ -44,8 +47,18 @@ class Desktop:
             self.close()
             raise GuiError("Xvfb did not start")
         self.display = f":{int(number)}"
+        if window_manager:
+            self.wm = subprocess.Popen([window_manager], env=dict(os.environ, DISPLAY=self.display),
+                                       stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+            time.sleep(1.5)
 
     def close(self):
+        if self.wm:
+            self.wm.terminate()
+            try:
+                self.wm.wait(timeout=10)
+            except subprocess.TimeoutExpired:
+                self.wm.kill()
         self.server.terminate()
         try:
             self.server.wait(timeout=10)
@@ -121,26 +134,82 @@ class App:
                 return
             time.sleep(0.2)
 
-    def key(self, *keys):
+    def key(self, *keys, settle=True):
         """xdotool key names: `t`, `slash`, `ctrl+shift+p`, `Return`, `Escape`."""
         for name in keys:
             self.xdotool("key", "--clearmodifiers", name)
-        self.wait_stable()
+        if settle:
+            self.wait_stable()
 
     def type(self, text):
         self.xdotool("type", "--clearmodifiers", "--delay", "20", text)
         self.wait_stable()
 
-    def click(self, x, y):
-        """Window coordinates."""
+    def move(self, x, y):
         self.xdotool("mousemove", "--window", self.window, str(x), str(y))
-        self.xdotool("click", "1")
+        time.sleep(0.2)  # the app has to see the pointer arrive before a button goes down
+
+    def click(self, x, y, button=1, modifier=None, repeat=1, settle=True):
+        """Window coordinates. `button` 2 is the middle one; `modifier` is `ctrl` or `shift`; `repeat` 2 double clicks."""
+        self.move(x, y)
+        if modifier:
+            self.xdotool("keydown", modifier)
+            time.sleep(0.2)
+        self.xdotool("click", "--repeat", str(repeat), "--delay", "80", str(button))
+        if modifier:
+            time.sleep(0.2)
+            self.xdotool("keyup", modifier)
+        if settle:
+            self.wait_stable()
+
+    def drag(self, start, end):
+        self.move(*start)
+        self.xdotool("mousedown", "1")
+        for step in range(1, 9):
+            self.move(start[0] + (end[0] - start[0]) * step // 8, start[1] + (end[1] - start[1]) * step // 8)
+        self.xdotool("mouseup", "1")
         self.wait_stable()
+
+    def geometry(self):
+        """`(x, y, width, height)` of the window on the desktop."""
+        out = self.xdotool("getwindowgeometry", "--shell", self.window)
+        found = dict(line.split("=", 1) for line in out.decode().split())
+        return tuple(int(found[k]) for k in ("X", "Y", "WIDTH", "HEIGHT"))
+
+    def image(self):
+        """The window as it is now."""
+        self.alive()
+        _, _, width, height = self.geometry()
+        data = tool("import", "-window", self.window, "-depth", "8", "rgb:-", env=self.env)
+        return pixels.Image(width, height, data)
+
+    def wait_for(self, spots, timeout=90):
+        """Waits until every spot holds (the network and the app's background work take their time)."""
+        deadline = time.monotonic() + timeout
+        while True:
+            wrong = pixels.failures(self.image(), spots)
+            if not wrong:
+                return
+            if time.monotonic() >= deadline:
+                raise GuiError("; ".join(wrong))
+            time.sleep(0.5)
+
+    def find(self, colour, box, timeout=30):
+        """The centre of the pixels of `colour` in `box`: where to click a thing whose place depends on the text."""
+        deadline = time.monotonic() + timeout
+        while True:
+            found = self.image().matches(box, colour)
+            if found:
+                xs, ys = [x for x, _ in found], [y for _, y in found]
+                return (min(xs) + max(xs)) // 2, (min(ys) + max(ys)) // 2
+            if time.monotonic() >= deadline:
+                raise GuiError(f"no {colour} in box {box}")
+            time.sleep(0.5)
 
     def screenshot(self, path):
         """Saves the app window, and nothing else of the desktop, as a PNG."""
         self.alive()
-        tool("import", "-window", self.window, path, env=self.env)
+        tool("import", "-window", self.window, "-depth", "8", "-define", "png:color-type=2", path, env=self.env)
         colours = int(tool("identify", "-format", "%k", path))
         if colours < 16:
             raise GuiError(f"{os.path.basename(path)} is blank ({colours} colours); see {self.log}")

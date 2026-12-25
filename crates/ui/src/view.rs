@@ -482,7 +482,8 @@ impl View {
         if let Ok(Some((file, commits))) = m.store.position(m.vm.review) {
             if let Some((n, o)) = commits {
                 if m.graph.restore(&n, &o) {
-                    m.vm.commit_scope = m.graph.scope(&m.repo).ok().flatten();
+                    m.vm.set_commit_scope(m.graph.scope(&m.repo).ok().flatten());
+                    m.vm.sync_review_state(&m.store);
                     let _ = m.vm.refresh();
                 }
             }
@@ -2034,7 +2035,7 @@ impl View {
     }
     fn clear_scope(&mut self) {
         self.m.graph.clear();
-        self.m.vm.commit_scope = None;
+        self.m.vm.set_commit_scope(None);
         let _ = self.m.vm.refresh();
         self.reload();
     }
@@ -2048,7 +2049,10 @@ impl View {
             (true, Some((a, _))) => self.m.graph.select_range(a, i),
             _ => self.m.graph.click(i),
         }
-        self.m.vm.commit_scope = self.m.graph.scope(&self.m.repo).ok().flatten();
+        self.m
+            .vm
+            .set_commit_scope(self.m.graph.scope(&self.m.repo).ok().flatten());
+        self.m.vm.sync_review_state(&self.m.store);
         let _ = self.m.vm.refresh();
         self.reload();
     }
@@ -2478,7 +2482,13 @@ impl View {
             .settings
             .agent_timeout()
             .unwrap_or(std::time::Duration::MAX);
-        let changed: Vec<String> = self.m.vm.files.iter().map(|f| f.path.clone()).collect();
+        let changed: Vec<String> = self
+            .m
+            .vm
+            .review_files()
+            .iter()
+            .map(|f| f.path.clone())
+            .collect();
         let rctx = ReviewContext {
             mr_url: self.m.web_url.clone(),
             threads: self
@@ -7917,6 +7927,10 @@ impl View {
                     .on_click(cx.listener(move |this, _, _, cx| {
                         if let Some(c) = this.composer.as_mut() {
                             c.preview = set;
+                            // the click blurred the editor: back on Write, typing and Ctrl+Enter work again
+                            if !set {
+                                this.focus = Some(Fid::Comment);
+                            }
                         }
                         cx.stop_propagation();
                         cx.notify();
