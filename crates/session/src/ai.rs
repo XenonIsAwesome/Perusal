@@ -611,19 +611,11 @@ pub fn generate(
 
 /// Adds a generated grouping rule to settings.toml under an id made from its label. Returns the id.
 pub fn add_generated_rule(label: &str, pattern: &str) -> Result<String> {
-    // the loader falls back to defaults on a broken file, and saving those would erase the user's settings
-    if let Ok(text) = std::fs::read_to_string(crate::settings_path()) {
-        toml::from_str::<toml::Value>(&text).map_err(|e| {
-            Error::InvalidInput(format!(
-                "{} does not parse ({e}), so it was not changed",
-                crate::settings_path().display()
-            ))
-        })?;
-    }
-    let mut s = crate::load_settings();
-    let id = rule_id(label, |id| s.group_rules.iter().any(|r| r.id == id));
-    crate::grouping::add_rule(&mut s.group_rules, &id, label, pattern)?;
-    crate::try_save_settings(&s)?;
+    let (_, id) = crate::update_settings(|s| {
+        let id = rule_id(label, |id| s.group_rules.iter().any(|r| r.id == id));
+        crate::grouping::add_rule(&mut s.group_rules, &id, label, pattern)?;
+        Ok(id)
+    })?;
     Ok(id)
 }
 

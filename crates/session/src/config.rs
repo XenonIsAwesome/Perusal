@@ -1,7 +1,7 @@
 //! The settings file (`settings.toml`) seen as a list of keys, for `config`, `controls` and `notify`.
 //!
 //! The desktop app reads and writes the same file, so a change made here is what the app shows the next time it starts.
-use crate::{load_settings, settings_path, try_save_settings, Error, Result};
+use crate::{Error, Result};
 use perusal_app::controls::{self, CONTROLS};
 use perusal_app::events::DESKTOP_EVENTS;
 use perusal_app::settings::{Settings, AGENTS};
@@ -389,32 +389,6 @@ pub fn key(name: &str) -> Result<&'static Key> {
             "unknown setting '{name}': `perusal-cli config list` shows every key"
         ))
     })
-}
-
-/// A missing file is fine; one that does not load as settings would be replaced by defaults on save, so it is refused.
-pub fn check_file() -> Result<()> {
-    let path = settings_path();
-    match std::fs::read_to_string(&path) {
-        Ok(text) => toml::from_str::<Settings>(&text).map(|_| ()).map_err(|e| {
-            bad(format!(
-                "{} does not load ({}), so the app is using the defaults and the file was not changed: fix or delete it",
-                path.display(),
-                e.message()
-            ))
-        }),
-        Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(()),
-        Err(e) => Err(Error::Internal(format!("cannot read {}: {e}", path.display()))),
-    }
-}
-
-/// The settings, ready to be changed and saved: fails on a file that does not load.
-pub fn load_for_edit() -> Result<Settings> {
-    check_file()?;
-    Ok(load_settings())
-}
-
-pub fn save(s: &Settings) -> Result<()> {
-    try_save_settings(s)
 }
 
 /// f32 fields would otherwise print as 1.2000000476837158.

@@ -23,7 +23,7 @@ is saved. Lists and objects take JSON (`hidden_controls` also takes `a,b,c`); `c
 to, their OAuth client ids and the finished first-run setup; tokens, reviews, presets and keymap.toml are other files and stay.
 It does remove custom grouping rules.
 
-A settings file that does not load is never overwritten: the change is refused (exit 2) until you fix or delete the file.
+A settings file that does not load is never overwritten: every command that would change it is refused (exit 2) until you fix or delete the file, and commands that only use it warn `settings_unreadable` and go on with the defaults.
 
 ## Window-only keys
 

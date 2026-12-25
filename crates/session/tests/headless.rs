@@ -108,7 +108,11 @@ fn settings_round_trip() {
     let mut st = s::load_settings();
     st.theme = "midnight".into();
     st.model = "some-model".into();
-    s::try_save_settings(&st).unwrap();
+    s::update_settings(|disk| {
+        *disk = st.clone();
+        Ok(())
+    })
+    .unwrap();
     assert!(s::settings_path().exists());
     let back = s::load_settings();
     assert_eq!(

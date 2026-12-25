@@ -80,7 +80,12 @@ impl Root {
             Initial::Local(repo, branch, base) => { let res = Model::open_local(std::path::Path::new(&repo), &branch, base.as_deref()); r.finish_open(res, cx); }
             Initial::Url(u) => { r.url.f.set(&u); r.open_url(u, cx) }
         }
-        if !r.settings.onboarded { r.open_settings(true, cx); }
+        // a file that does not load reads as the defaults: say so, and do not take it for a first run
+        match model::try_load_settings() {
+            Err(e) => { let m = format!("Your settings are not loaded. {e}"); r.toast(NKind::Error, m.clone(), cx); r.say(NKind::Error, m); }
+            Ok(_) if !r.settings.onboarded => r.open_settings(true, cx),
+            Ok(_) => {}
+        }
         r.listen_for_links(cx);
         if perusal_app::desktop::appimage().is_some() && !perusal_app::desktop::entry_path(&std::env::var_os("HOME").map(std::path::PathBuf::from).unwrap_or_default(), std::env::var_os("XDG_DATA_HOME").map(std::path::PathBuf::from).as_deref()).exists() {
             r.toast(NKind::Info, "Perusal is running from an AppImage. Register it for perusal:// links in Settings > Appearance > Links.", cx);
@@ -145,7 +150,8 @@ impl Root {
 
     // ---- settings and setup
     fn open_settings(&mut self, onboarding: bool, cx: &mut Context<Self>) {
-        let (s, f) = (self.settings.clone(), self.fonts.clone());
+        // start from the file, which the CLI may have changed; a file that does not load keeps what this run has
+        let (s, f) = (model::try_load_settings().unwrap_or_else(|_| self.settings.clone()), self.fonts.clone());
         let v = cx.new(|cx| SettingsView::new(s, f, onboarding, cx));
         self._ssub = Some(cx.subscribe(&v, |this, v, ev: &SettingsEvent, cx| match ev {
             SettingsEvent::Changed => { let s = v.read(cx).settings.clone(); this.apply_settings(s, cx); }

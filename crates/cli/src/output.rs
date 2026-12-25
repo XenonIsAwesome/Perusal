@@ -216,7 +216,10 @@ impl Output {
         });
     }
     pub fn warn(&mut self, code: &str, message: &str) {
-        self.warnings.push((code.into(), message.into()));
+        let w = (code.to_string(), message.to_string());
+        if !self.warnings.contains(&w) {
+            self.warnings.push(w);
+        }
     }
     /// A command worth running next (`hints` in JSON, `next:` on stderr).
     pub fn hint(&mut self, cmd: &str) {

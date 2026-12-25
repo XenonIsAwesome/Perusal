@@ -1,5 +1,6 @@
 //! `perusal-cli rules`: the file grouping rules (Settings, Files panel in the app). A rule is a regex with a `(?P<stem>...)` group naming
 //! the shared part of the names; files with the same stem batch together. The rules live in `settings.toml`, shared with the app.
+use crate::cmds::config::{edit, read};
 use crate::ctx::Ctx;
 use crate::error::{CliError, CliResult};
 use crate::meta::CommandMetaExt;
@@ -52,26 +53,12 @@ pub fn run(ctx: &mut Ctx, m: &ArgMatches) -> CliResult {
     }
 }
 
-/// settings.toml must parse before we rewrite it: the loader falls back to defaults on a broken file, and saving those would erase the user's settings.
-fn save(settings: &perusal_app::settings::Settings) -> CliResult {
-    if let Ok(text) = std::fs::read_to_string(perusal_session::settings_path()) {
-        if let Err(e) = toml::from_str::<toml::Value>(&text) {
-            return Err(CliError::invalid_input(format!(
-                "{} does not parse ({e}), so it was not changed",
-                perusal_session::settings_path().display()
-            ))
-            .hint("fix or delete that file first"));
-        }
-    }
-    perusal_session::try_save_settings(settings).map_err(session_err)
-}
-
 fn rule_row(r: &GroupRule) -> Row {
     row! {"id" => r.id, "label" => r.label, "pattern" => r.pattern, "enabled" => r.enabled, "builtin" => r.builtin}
 }
 
 fn list(ctx: &mut Ctx) -> CliResult {
-    let s = perusal_session::load_settings();
+    let s = read(ctx);
     fn dim_no(v: &str) -> Paint {
         if v == "no" {
             Paint::Dim
@@ -95,17 +82,17 @@ fn list(ctx: &mut Ctx) -> CliResult {
 
 fn add(ctx: &mut Ctx, m: &ArgMatches) -> CliResult {
     let id = m.get_one::<String>("id").expect("required");
-    let mut s = perusal_session::load_settings();
-    grouping::add_rule(
-        &mut s.group_rules,
-        id,
-        m.get_one::<String>("label").map(String::as_str).unwrap_or(""),
-        m.get_one::<String>("pattern").expect("required"),
-    )
-    .map_err(|e| session_err(e).hint("perusal-cli rules test '<PATTERN>' checks a pattern against the current review"))?;
-    if !ctx.g.dry_run {
-        save(&s)?;
-    }
+    // a file that does not load is its own error, without the hint about the pattern
+    perusal_session::try_load_settings().map_err(session_err)?;
+    let (_, s, ()) = edit(ctx, |s| {
+        grouping::add_rule(
+            &mut s.group_rules,
+            id,
+            m.get_one::<String>("label").map(String::as_str).unwrap_or(""),
+            m.get_one::<String>("pattern").expect("required"),
+        )
+    })
+    .map_err(|e| e.hint("perusal-cli rules test '<PATTERN>' checks a pattern against the current review"))?;
     let rule = s.group_rules.last().expect("just added");
     let human = format!("{}added rule {id}", if ctx.g.dry_run { "dry run: would have " } else { "" });
     ctx.out.doc(json!({"rule": rule_row(rule), "dry_run": ctx.g.dry_run}), human);
@@ -115,28 +102,22 @@ fn add(ctx: &mut Ctx, m: &ArgMatches) -> CliResult {
 
 fn remove(ctx: &mut Ctx, m: &ArgMatches) -> CliResult {
     let id = m.get_one::<String>("id").expect("required");
-    let mut s = perusal_session::load_settings();
-    // refuse a built-in rule before asking anything
-    let mut probe = s.group_rules.clone();
+    // refuse a built-in rule (or a file that does not load) before asking anything
+    let mut probe = perusal_session::try_load_settings().map_err(session_err)?.group_rules;
     let rule = grouping::remove_rule(&mut probe, id).map_err(session_err)?;
     if ctx.g.dry_run {
         ctx.out.doc(json!({"removed": rule_row(&rule), "dry_run": true}), format!("dry run: would remove rule {id}"));
         return Ok(());
     }
     ctx.confirm(&format!("Remove the grouping rule '{id}' ({})", rule.label))?;
-    s.group_rules = probe;
-    save(&s)?;
+    edit(ctx, |s| grouping::remove_rule(&mut s.group_rules, id).map(|_| ()))?;
     ctx.out.doc(json!({"removed": rule_row(&rule), "dry_run": false}), format!("removed rule {id}"));
     Ok(())
 }
 
 fn switch(ctx: &mut Ctx, m: &ArgMatches, on: bool) -> CliResult {
     let id = m.get_one::<String>("id").expect("required");
-    let mut s = perusal_session::load_settings();
-    let changed = grouping::set_rule_enabled(&mut s.group_rules, id, on).map_err(session_err)?;
-    if changed && !ctx.g.dry_run {
-        save(&s)?;
-    }
+    let (_, _, changed) = edit(ctx, |s| grouping::set_rule_enabled(&mut s.group_rules, id, on))?;
     let word = if on { "enabled" } else { "disabled" };
     let human = match (changed, ctx.g.dry_run) {
         (false, _) => format!("rule {id} was already {word}"),
@@ -149,7 +130,7 @@ fn switch(ctx: &mut Ctx, m: &ArgMatches, on: bool) -> CliResult {
 
 fn test(ctx: &mut Ctx, m: &ArgMatches) -> CliResult {
     let what = m.get_one::<String>("rule").expect("required");
-    let settings = perusal_session::load_settings();
+    let settings = read(ctx);
     let rule = match settings.group_rules.iter().find(|r| &r.id == what) {
         Some(r) => r.clone(),
         None => GroupRule { id: "(pattern)".into(), label: "the pattern you gave".into(), pattern: what.clone(), enabled: true, builtin: false },

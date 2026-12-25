@@ -240,7 +240,7 @@ pub fn open(ctx: &mut Ctx, flag: Option<&str>, o: &OpenOptions) -> CliResult<Ope
             let project = local::project_of_repo(&local.repo);
             Opened {
                 store,
-                settings: perusal_session::load_settings(),
+                settings: crate::cmds::config::read(ctx),
                 presets: presets_or_warn(ctx),
                 project,
                 data_dir,
@@ -297,7 +297,7 @@ fn presets_or_warn(ctx: &mut Ctx) -> Presets {
 fn from_remote(ctx: &mut Ctx, store: Store, data_dir: PathBuf, rr: RemoteReview) -> Opened {
     Opened {
         store,
-        settings: perusal_session::load_settings(),
+        settings: crate::cmds::config::read(ctx),
         presets: presets_or_warn(ctx),
         project: remote_review::project_of(&rr.mr),
         data_dir,

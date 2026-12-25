@@ -135,6 +135,13 @@ fn a_file_that_does_not_load_is_never_overwritten() {
         &["config", "set", "agent", "codex"][..],
         &["config", "reset", "--yes"],
         &["controls", "hide", "sort"],
+        &["notify", "set", "all", "off"],
+        &["theme", "use", "light"],
+        &["host", "add", "git.corp", "--kind", "gitlab"],
+        &["host", "remove", "git.corp", "--yes"],
+        &["rules", "add", "mine", "--pattern", "(?P<stem>x)"],
+        &["rules", "remove", "mine", "--yes"],
+        &["rules", "disable", "c-header"],
     ] {
         e.refused(args, 2, "does not load");
     }
@@ -144,6 +151,13 @@ fn a_file_that_does_not_load_is_never_overwritten() {
     );
     let v = e.ok(&["config", "get", "model"]);
     assert_eq!(v["warnings"][0]["code"], "settings_unreadable");
+    for args in [&["host", "list"][..], &["rules", "list"]] {
+        assert_eq!(
+            e.ok(args)["warnings"][0]["code"],
+            "settings_unreadable",
+            "{args:?}"
+        );
+    }
 }
 
 #[test]

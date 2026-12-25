@@ -58,6 +58,7 @@ fn terminal(ctx: &Ctx) -> Check {
 
 pub fn run(ctx: &mut Ctx, m: &ArgMatches) -> CliResult {
     let fix = m.get_flag("fix") && !ctx.g.dry_run;
+    crate::cmds::config::warn_unreadable(ctx);
     let mut checks = vec![
         d::git(),
         d::database(&ctx.db_path(), fix),

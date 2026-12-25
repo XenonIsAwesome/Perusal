@@ -118,6 +118,7 @@ pub fn command() -> Command {
 }
 
 pub fn run(ctx: &mut Ctx, m: &ArgMatches) -> CliResult {
+    crate::cmds::config::warn_unreadable(ctx);
     match m.subcommand() {
         Some(("status", s)) => status(ctx, s),
         Some(("login", s)) => login(ctx, s),

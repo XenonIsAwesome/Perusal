@@ -10,7 +10,7 @@ use perusal_app::settings::Settings;
 use perusal_session::config::{self, Key, Kind, KEYS, SECTIONS};
 use serde_json::{json, Value};
 
-/// Said after every change: the app reads the file when it starts and rewrites it from memory when you change something in it.
+/// Said after every change: a running app does not watch the file.
 pub(crate) const RESTART: &str = "the desktop app shows it from its next start";
 
 fn key_arg(help: &'static str) -> Arg {
@@ -55,23 +55,36 @@ pub fn run(ctx: &mut Ctx, m: &ArgMatches) -> CliResult {
 
 /// The settings for reading: a file the app would ignore gives the defaults, with a warning.
 pub(crate) fn read(ctx: &mut Ctx) -> Settings {
-    if let Err(e) = config::check_file() {
+    perusal_session::try_load_settings().unwrap_or_else(|e| {
         ctx.out.warn("settings_unreadable", &e.to_string());
-    }
-    perusal_session::load_settings()
+        perusal_session::load_settings()
+    })
 }
 
-/// The settings for changing: refuses a file that does not load, so nothing of it is lost.
-pub(crate) fn edit() -> CliResult<Settings> {
-    config::load_for_edit().map_err(session_err)
+/// For commands that use settings without needing them all (hosts, agent): says when the defaults stand in.
+pub(crate) fn warn_unreadable(ctx: &mut Ctx) {
+    read(ctx);
 }
 
-/// Saves unless `--dry-run`.
-pub(crate) fn save(ctx: &Ctx, s: &Settings) -> CliResult {
+/// Applies `change` to the settings on disk and saves the result (nothing is saved with `--dry-run`). A file that does not load
+/// is refused and left as it is. Returns the settings before and after, and what `change` returned.
+pub(crate) fn edit<T>(
+    ctx: &Ctx,
+    change: impl FnOnce(&mut Settings) -> perusal_session::Result<T>,
+) -> CliResult<(Settings, Settings, T)> {
     if ctx.g.dry_run {
-        return Ok(());
+        let old = perusal_session::try_load_settings().map_err(session_err)?;
+        let mut new = old.clone();
+        let out = change(&mut new).map_err(session_err)?;
+        return Ok((old, new, out));
     }
-    config::save(s).map_err(session_err)
+    let mut old = Settings::default();
+    let (new, out) = perusal_session::update_settings(|s| {
+        old = s.clone();
+        change(s)
+    })
+    .map_err(session_err)?;
+    Ok((old, new, out))
 }
 
 fn text(v: &Value) -> String {
@@ -160,17 +173,15 @@ fn get(ctx: &mut Ctx, m: &ArgMatches) -> CliResult {
 fn change(ctx: &mut Ctx, m: &ArgMatches, set: bool) -> CliResult {
     let name = m.get_one::<String>("key").expect("required");
     let key = config::key(name).map_err(session_err)?;
-    let old = edit()?;
-    let new = if set {
-        config::set(&old, name, m.get_one::<String>("value").expect("required"))
-    } else {
-        config::unset(&old, name)
-    }
-    .map_err(session_err)?;
+    let (old, new, ()) = edit(ctx, |s| {
+        *s = if set {
+            config::set(s, name, m.get_one::<String>("value").expect("required"))?
+        } else {
+            config::unset(s, name)?
+        };
+        Ok(())
+    })?;
     let changed = new != old;
-    if changed {
-        save(ctx, &new)?;
-    }
     let (was, now) = (
         config::value(&old, name).map_err(session_err)?,
         config::value(&new, name).map_err(session_err)?,
@@ -210,7 +221,7 @@ fn path(ctx: &mut Ctx) -> CliResult {
 }
 
 fn reset(ctx: &mut Ctx) -> CliResult {
-    let old = edit()?;
+    let old = perusal_session::try_load_settings().map_err(session_err)?;
     let new = config::reset(&old);
     let keys = config::changed_keys(&old, &new).map_err(session_err)?;
     let list = keys.join(", ");
@@ -220,7 +231,10 @@ fn reset(ctx: &mut Ctx) -> CliResult {
         format!("dry run: would reset {list}")
     } else {
         ctx.confirm(&format!("Reset {} setting(s) to their defaults ({list})", keys.len()))?;
-        save(ctx, &new)?;
+        edit(ctx, |s| {
+            *s = config::reset(s);
+            Ok(())
+        })?;
         format!("reset {list}; {RESTART}")
     };
     ctx.out.doc(json!({"reset": keys, "kept": config::KEPT_BY_RESET, "dry_run": ctx.g.dry_run}), human);

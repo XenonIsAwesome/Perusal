@@ -124,14 +124,25 @@ impl Default for Settings {
 }
 
 impl Settings {
-    pub fn from_toml(s: &str) -> Settings {
-        let mut st: Settings = toml::from_str(s).unwrap_or_default();
+    /// What the app uses for this text: the defaults when it does not load.
+    pub fn from_toml(s: &str) -> Settings { Settings::parse(s).unwrap_or_else(|_| Settings::default().normalized()) }
+    /// The settings in `s`, or why it does not load (not TOML, or a value that does not fit its setting).
+    pub fn parse(s: &str) -> Result<Settings, toml::de::Error> { toml::from_str::<Settings>(s).map(Settings::normalized) }
+    fn normalized(self) -> Settings {
+        let mut st = self;
         st.group_rules = perusal_diff::rules::merge_with_builtins(std::mem::take(&mut st.group_rules));
         for d in default_hosts() { if !st.hosts.iter().any(|h| h.host == d.host) { st.hosts.insert(0, d); } }
         st.hidden_controls = crate::controls::normalize(std::mem::take(&mut st.hidden_controls));
         st.line_height = st.line_height.clamp(0.8, 2.0);
         st.commits_height = st.commits_height.map(|h| h.clamp(60.0, 700.0)); st.left_width = st.left_width.clamp(200.0, 700.0); st.right_width = st.right_width.clamp(220.0, 700.0);
         st
+    }
+    /// `onto` (what is on disk now) with the changes made from `base` to `mine` applied; everything else in `onto` is kept.
+    /// Maps and lists (hosts, rules, hidden buttons) merge entry by entry.
+    pub fn merged(base: &Settings, mine: &Settings, onto: &Settings) -> Settings {
+        let value = |s: &Settings| toml::Value::try_from(s).ok();
+        let (Some(b), Some(m), Some(o)) = (value(base), value(mine), value(onto)) else { return mine.clone() };
+        merge(Some(&b), Some(&m), Some(&o)).and_then(|v| v.try_into::<Settings>().ok()).map(Settings::normalized).unwrap_or_else(|| mine.clone())
     }
     pub fn to_toml(&self) -> String { toml::to_string_pretty(self).unwrap_or_default() }
     /// Agent run limit; `None` when the user chose no timeout.
@@ -159,8 +170,68 @@ impl Settings {
     pub fn next_agent(&mut self) { let i = AGENTS.iter().position(|(k, _)| *k == self.agent).unwrap_or(0); self.agent = AGENTS[(i + 1) % AGENTS.len()].0.to_string(); }
 }
 
+/// Three-way merge of one value; `None` is "not there".
+fn merge(base: Option<&toml::Value>, mine: Option<&toml::Value>, onto: Option<&toml::Value>) -> Option<toml::Value> {
+    use toml::Value::{Array, Table};
+    if base == mine { return onto.cloned(); }
+    match (base, mine, onto) {
+        (Some(Table(b)), Some(Table(m)), Some(Table(o))) => {
+            let keys: std::collections::BTreeSet<&String> = b.keys().chain(m.keys()).chain(o.keys()).collect();
+            Some(Table(keys.into_iter().filter_map(|k| merge(b.get(k), m.get(k), o.get(k)).map(|v| (k.clone(), v))).collect()))
+        }
+        (Some(Array(b)), Some(Array(m)), Some(Array(o))) => Some(Array(merge_list(b, m, o))),
+        _ => mine.cloned(),
+    }
+}
+
+/// Hosts are known by `host`, rules by `id`, plain strings by themselves. A new entry goes after the one it follows in `mine`.
+fn merge_list(base: &[toml::Value], mine: &[toml::Value], onto: &[toml::Value]) -> Vec<toml::Value> {
+    fn key(v: &toml::Value) -> &toml::Value { v.get("host").or_else(|| v.get("id")).unwrap_or(v) }
+    let find = |list: &[toml::Value], k: &toml::Value| list.iter().position(|x| key(x) == k);
+    let mut out: Vec<toml::Value> = onto.iter().filter(|x| find(base, key(x)).is_none() || find(mine, key(x)).is_some()).cloned().collect();
+    for (i, x) in mine.iter().enumerate() {
+        if find(base, key(x)).is_some_and(|b| &base[b] == x) { continue; }
+        match find(&out, key(x)) {
+            Some(at) => out[at] = x.clone(),
+            None => { let at = mine[..i].iter().rev().find_map(|p| find(&out, key(p))).map_or(0, |p| p + 1); out.insert(at, x.clone()); }
+        }
+    }
+    out
+}
+
 #[cfg(test)]
 mod tests { use super::*;
+    #[test] fn merged_applies_only_my_changes() {
+        let base = Settings::default();
+        let mut mine = base.clone(); mine.theme = "light".into(); mine.hosts.push(HostCfg { host: "git.app".into(), kind: "gitlab".into() }); mine.desktop_events.insert("merged".into(), false);
+        let mut disk = base.clone(); disk.model = "m".into(); disk.commits_height = Some(100.0); disk.hosts.push(HostCfg { host: "git.cli".into(), kind: "github".into() }); disk.desktop_events.insert("closed".into(), false);
+        let out = Settings::merged(&base, &mine, &disk);
+        assert_eq!((out.theme.as_str(), out.model.as_str(), out.commits_height), ("light", "m", Some(100.0)));
+        assert!(["git.app", "git.cli"].iter().all(|h| out.hosts.iter().any(|x| x.host == *h)));
+        assert!(!out.desktop_event_on("merged") && !out.desktop_event_on("closed"));
+        assert_eq!(Settings::merged(&base, &base, &disk), disk);
+    }
+    #[test] fn merged_keeps_removals_on_either_side() {
+        let mut base = Settings::default();
+        for h in ["a", "b"] { base.hosts.push(HostCfg { host: h.into(), kind: "gitlab".into() }); }
+        base.commits_height = Some(100.0); base.hidden_controls = vec!["sort".into()];
+        let mut mine = base.clone(); mine.hosts.retain(|h| h.host != "a"); mine.commits_height = None; mine.set_hidden("sort", false); mine.set_hidden("finish", true);
+        let mut disk = base.clone(); disk.hosts.retain(|h| h.host != "b");
+        let out = Settings::merged(&base, &mine, &disk);
+        assert!(!out.hosts.iter().any(|h| h.host == "a" || h.host == "b"));
+        assert_eq!((out.commits_height, out.hidden_controls), (None, vec!["finish".to_string()]));
+    }
+    #[test] fn merged_places_a_new_rule_after_its_neighbour() {
+        let rule = |id: &str| perusal_diff::GroupRule { id: id.into(), label: id.into(), pattern: "(?P<stem>x)".into(), enabled: true, builtin: false };
+        let mut base = Settings::default(); base.group_rules.extend([rule("one"), rule("two")]);
+        let mut mine = base.clone(); let at = mine.group_rules.iter().position(|r| r.id == "two").unwrap(); mine.group_rules.insert(at, rule("copy"));
+        let custom: Vec<String> = Settings::merged(&base, &mine, &base).group_rules.into_iter().filter(|r| !r.builtin).map(|r| r.id).collect();
+        assert_eq!(custom, ["one", "copy", "two"]);
+    }
+    #[test] fn parse_says_why() {
+        assert!(Settings::parse("not toml {{").is_err() && Settings::parse("diff_mode = \"sideways\"\n").is_err());
+        assert_eq!(Settings::parse("").unwrap(), Settings::from_toml("junk {{"));
+    }
     #[test] fn defaults_roundtrip_and_tolerance() {
         let s = Settings::default(); assert_eq!(Settings::from_toml(&s.to_toml()), s);
         let t = Settings::from_toml("diff_mode = \"split\"\nmarkdown = \"rendered\"\nunknown = 3\n"); assert_eq!(t.diff_mode, DiffMode::Split); assert_eq!(t.markdown, MdMode::Rendered); assert!(!t.group_related);

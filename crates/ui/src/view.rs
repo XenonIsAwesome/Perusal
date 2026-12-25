@@ -90,7 +90,7 @@ pub struct View {
     /// Comment ids you have 👍-ed on the host, and the ids that set was fetched for.
     liked: HashSet<String>, likes_for: Vec<String>,
     new_head: Option<String>, head_dismissed: bool, rev_open: bool, rev_in: Input, me: Option<String>, keys: std::collections::BTreeMap<String, String>, palette_open: bool, pal_files: bool, pal_in: Input, pal_idx: usize, help_open: bool,
-    pub m: Model, settings: Settings, theme: Theme, pal: Pal, fonts: Fonts,
+    pub m: Model, settings: Settings, saved: Settings, theme: Theme, pal: Pal, fonts: Fonts,
     refreshing: bool, md_srcs: HashMap<usize, String>, md_olds: HashMap<usize, String>, find_open: bool, find_in: Input, find_hits: Vec<Hit>, find_cur: usize, find_page: Page, ov_scroll: gpui::ScrollHandle,
     focus: Option<Fid>, gen: Input, sort_open: bool, gen_for: Option<perusal_agents::GenKind>, gen_busy: bool, gen_cancel: Arc<AtomicBool>, gen_msg: Option<String>, forced: HashSet<usize>, collapsed_files: HashSet<usize>, sym_path: Option<String>, filter: Input, sort: Input, comment: Input, ask: Input, summary: Input, preset_name: Input, rename: Input,
     b_body: FieldBounds, b_composer: FieldBounds, b_panes: FieldBounds,
@@ -169,7 +169,7 @@ impl View {
             tree: settings.files_tree, collapsed: HashSet::new(), trows: vec![], multi: BTreeSet::new(), last_clicked: None, sug: vec![], sug_replace: 0, sug_idx: None, sug_for: Fid::Filter,
             left_open: settings.left_open, right_open: settings.right_open, left_w: settings.left_width, right_w: settings.right_width, resizing: None, commits_h: settings.commits_height, resizing_cd: None, commits_open: true, drafts_open: true, page: if m.info.is_some() && settings.first_view == perusal_app::settings::FirstView::Overview { Page::Overview } else { Page::Code }, info: m.info.clone(), hover_c: None, auto_c: HashSet::new(),
             tab: RightTab::Review, chat, ai_ctx: None, ai_notice: None, ai_job: None, ai_events: Arc::new(Mutex::new(vec![])), ai_cancel: Arc::new(AtomicBool::new(false)), ai_started: None, ai_activity: vec![], ai_partial: String::new(),
-            presets_error, verdict: Verdict::Comment, submit_busy: false, submit_msg: None, threads: vec![], ci: String::new(), snap: Snapshot { state: mr_state, ..Default::default() }, local_mr: None, notices: vec![], presets, project, settings, m };
+            presets_error, verdict: Verdict::Comment, submit_busy: false, submit_msg: None, threads: vec![], ci: String::new(), snap: Snapshot { state: mr_state, ..Default::default() }, local_mr: None, notices: vec![], presets, project, saved: settings.clone(), settings, m };
         if let Some(e) = key_err { v.note(NKind::Warning, e, None); }
         if let Some(e) = v.presets_error.clone() { v.note(NKind::Error, format!("Your presets are not loaded. {e}"), None); }
         v.report_moved(); v
@@ -177,7 +177,10 @@ impl View {
     pub fn key_id(&self) -> String { self.m.remote.clone().map(|u| format!("remote:{u}")).unwrap_or_else(|| format!("local:{}#{}", self.m.repo.display(), self.m.branch)) }
     fn current_file(&self) -> Option<usize> { self.m.vm.current_batch().first().copied() }
     fn save_groups(&self) { let _ = self.m.store.save_groups(self.m.vm.review, &self.m.vm.manual_paths()); }
-    fn save_settings(&self) { model::save_settings(&self.settings); }
+    /// Saves what changed on this screen; a change made elsewhere is kept. A file that does not load is left as it is.
+    fn save_settings(&mut self, cx: &mut Context<Self>) {
+        if let Err(e) = model::save_settings_changes(&mut self.saved, &mut self.settings) { self.note(NKind::Error, format!("The settings were not saved. {e}"), None); self.flush(cx); }
+    }
     /// Puts a file's path on the clipboard (the copy button in the file's top bar).
     fn copy_path(&mut self, path: &str, cx: &mut Context<Self>) { cx.write_to_clipboard(gpui::ClipboardItem::new_string(path.to_string())); self.note(NKind::Success, format!("Copied {path}"), Some("copied-path")); self.flush(cx); }
     fn note(&mut self, kind: NKind, t: impl Into<String>, key: Option<&'static str>) { self.notices.push((kind, t.into(), key)); }
@@ -209,7 +212,7 @@ impl View {
         if panes_changed.0 { self.batch_panes = s.batch_view == BatchView::Panes; }
         // a changed preset replaces a hand-made layout, otherwise the setting would seem to do nothing
         if panes_changed.1 { self.arrangement = s.pane_arrangement; self.layout = Layout::new(self.panes.len(), s.pane_arrangement); }
-        self.settings = s; self.shown = None;
+        self.saved = s.clone(); self.settings = s; self.shown = None;
         if ws { self.m.vm.hide_whitespace = self.settings.hide_whitespace; let _ = self.m.vm.refresh(); }
         if regroup { let keep = self.current_file(); let _ = self.m.vm.refresh(); if let Some(fi) = keep { self.m.vm.select_file(fi); } }
     }
@@ -239,9 +242,9 @@ impl View {
     fn display_order(&self) -> Vec<usize> {
         if self.tree { self.trows.iter().filter_map(|r| if let TreeRow::File { fi, .. } = r { Some(*fi) } else { None }).collect() } else { self.m.vm.visible.clone() }
     }
-    fn toggle_tree(&mut self) {
+    fn toggle_tree(&mut self, cx: &mut Context<Self>) {
         let keep = self.current_file();
-        self.tree = !self.tree; self.settings.files_tree = self.tree; self.save_settings();
+        self.tree = !self.tree; self.settings.files_tree = self.tree; self.save_settings(cx);
         self.m.vm.dir_order = self.tree; let _ = self.m.vm.refresh();
         if let Some(fi) = keep { self.m.vm.select_file(fi); } self.reload();
     }
@@ -1102,8 +1105,8 @@ impl Render for View {
                 this.dragging = false; for i in [&mut this.filter, &mut this.sort, &mut this.comment, &mut this.ask, &mut this.summary, &mut this.preset_name, &mut this.rename, &mut this.gen, &mut this.pal_in, &mut this.rev_in] { i.dragging = false; }
                 if let Some((k, _)) = this.sb_drag.take() { if let Some(pn) = this.panes.get(k) { pn.list.scrollbar_drag_ended(); } }
                 this.hb_drag = None; this.pane_drag = None; this.pane_hover = None; this.pane_snapped = false;
-                if this.resizing.take().is_some() { this.settings.left_width = this.left_w; this.settings.right_width = this.right_w; this.save_settings(); }
-                if this.resizing_cd.take().is_some() { this.settings.commits_height = this.commits_h; this.save_settings(); }
+                if let Some(side) = this.resizing.take() { match side { Side::Left => this.settings.left_width = this.left_w, Side::Right => this.settings.right_width = this.right_w } this.save_settings(cx); }
+                if this.resizing_cd.take().is_some() { this.settings.commits_height = this.commits_h; this.save_settings(cx); }
                 cx.notify();
             }))
             .on_mouse_move(cx.listener(|this, ev: &MouseMoveEvent, w, cx| {
@@ -1152,7 +1155,7 @@ impl View {
         let p = self.pal;
         let (i, t) = if s == Side::Left { (ic::CHEVRON_RIGHT, "Show the files panel") } else { (ic::CHEVRON_LEFT, "Show the review panel") };
         div().flex().flex_col().items_center().pt_2().size_full().bg(p.surface).child(icon_btn(if s == Side::Left { "open-l" } else { "open-r" }, i, t, Btn::Ghost, &p)
-            .on_click(cx.listener(move |this, _, _, cx| { if s == Side::Left { this.left_open = true; this.settings.left_open = true; } else { this.right_open = true; this.settings.right_open = true; } this.save_settings(); cx.notify(); })))
+            .on_click(cx.listener(move |this, _, _, cx| { if s == Side::Left { this.left_open = true; this.settings.left_open = true; } else { this.right_open = true; this.settings.right_open = true; } this.save_settings(cx); cx.notify(); })))
     }
 
     fn top_bar(&mut self, cx: &mut Context<Self>, ndrafts: usize) -> impl IntoElement {
@@ -1349,9 +1352,9 @@ impl View {
             .when(tree_on && !self.settings.hidden("fold_all"), |d| d
                 .child(icon_btn("exp-all", ic::UNFOLD_MORE, "Expand all folders", Btn::Ghost, &p).on_click(cx.listener(|this, _, _, cx| { this.collapsed.clear(); cx.notify(); })))
                 .child(icon_btn("col-all", ic::UNFOLD_LESS, "Collapse all folders", Btn::Ghost, &p).on_click(cx.listener(|this, _, _, cx| { this.collapsed = tree::all_dirs(&this.m.vm.files, &this.m.vm.visible).into_iter().collect(); cx.notify(); }))))
-            .when(!self.settings.hidden("files_view"), |d| d.child(seg_box(&p).child(seg_icon("seg-list", ic::VIEW_LIST, "Flat list", !tree_on, &p).on_click(cx.listener(|this, _, _, cx| { if this.tree { this.toggle_tree(); } cx.notify(); })))
-                .child(seg_icon("seg-tree", ic::ACCOUNT_TREE, "Directory tree (t)", tree_on, &p).on_click(cx.listener(|this, _, _, cx| { if !this.tree { this.toggle_tree(); } cx.notify(); })))))
-            .child(icon_btn("close-l", ic::CHEVRON_LEFT, "Hide the files panel", Btn::Ghost, &p).on_click(cx.listener(|this, _, _, cx| { this.left_open = false; this.settings.left_open = false; this.save_settings(); cx.notify(); })));
+            .when(!self.settings.hidden("files_view"), |d| d.child(seg_box(&p).child(seg_icon("seg-list", ic::VIEW_LIST, "Flat list", !tree_on, &p).on_click(cx.listener(|this, _, _, cx| { if this.tree { this.toggle_tree(cx); } cx.notify(); })))
+                .child(seg_icon("seg-tree", ic::ACCOUNT_TREE, "Directory tree (t)", tree_on, &p).on_click(cx.listener(|this, _, _, cx| { if !this.tree { this.toggle_tree(cx); } cx.notify(); })))))
+            .child(icon_btn("close-l", ic::CHEVRON_LEFT, "Hide the files panel", Btn::Ghost, &p).on_click(cx.listener(|this, _, _, cx| { this.left_open = false; this.settings.left_open = false; this.save_settings(cx); cx.notify(); })));
         let n = self.multi.len();
         let bar = (n > 0).then(|| div().flex().items_center().gap_2().px_3().py(px(6.0)).bg(p.warn.opacity(0.12)).border_b_1().border_color(p.border)
             .child(div().text_sm().flex_1().child(format!("{n} file{} selected", if n == 1 { "" } else { "s" })))
@@ -1899,7 +1902,7 @@ impl View {
         let p = self.pal;
         let tabs = div().flex().items_center().border_b_1().border_color(p.border).px_2()
             .child(self.tab_btn("tab-review", "Review", ic::COMMIT, RightTab::Review, cx)).when(self.settings.ai_on() && (self.tab == RightTab::Ai || !self.settings.hidden("ask_ai_tab")), |d| d.child(self.tab_btn("tab-ai", "Ask AI", ic::AUTO_AWESOME, RightTab::Ai, cx))).child(div().flex_1())
-            .child(icon_btn("close-r", ic::CHEVRON_RIGHT, "Hide this panel", Btn::Ghost, &p).on_click(cx.listener(|this, _, _, cx| { this.right_open = false; this.settings.right_open = false; this.save_settings(); cx.notify(); })));
+            .child(icon_btn("close-r", ic::CHEVRON_RIGHT, "Hide this panel", Btn::Ghost, &p).on_click(cx.listener(|this, _, _, cx| { this.right_open = false; this.settings.right_open = false; this.save_settings(cx); cx.notify(); })));
         let body = if self.tab == RightTab::Review { self.review_tab(cx, drafts).into_any_element() } else { self.ai_tab(cx).into_any_element() };
         div().flex().flex_col().size_full().child(tabs).child(body)
     }
