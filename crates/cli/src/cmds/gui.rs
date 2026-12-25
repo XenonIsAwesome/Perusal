@@ -98,7 +98,12 @@ fn open(ctx: &mut Ctx, m: &ArgMatches) -> CliResult {
                     repo.display()
                 )));
             }
-            let base = local::saved_base(&ctx.data_dir(), &local::local_key(&repo, &branch));
+            // a review deleted in the app leaves its base behind: only a saved review's counts
+            let key = local::local_key(&repo, &branch);
+            let store = ctx.open_store()?;
+            let base = local::find_review(&store, &key)
+                .map_err(crate::opened::session_err)?
+                .and_then(|_| local::saved_base(&ctx.data_dir(), &key));
             let dir = repo.display().to_string();
             let mut args = vec![dir.clone(), branch.clone()];
             if let Some(b) = &base {
