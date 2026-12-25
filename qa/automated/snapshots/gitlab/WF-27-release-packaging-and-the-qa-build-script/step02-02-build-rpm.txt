@@ -1,16 +1,16 @@
 $ packaging/build-rpm.sh > rpm.log 2>&1; code=$?; tail -n 15 rpm.log; exit $code
-Checking for unpackaged file(s): /usr/lib/rpm/check-files /tmp/tmp.GJ9ZFq8Kwc/BUILDROOT/perusal-0.1.0-1.x86_64
-Wrote: /tmp/tmp.GJ9ZFq8Kwc/RPMS/x86_64/perusal-0.1.0-1.x86_64.rpm
-Executing(%clean): /bin/sh -e /var/tmp/rpm-tmp.mdVacp
+Checking for unpackaged file(s): /usr/lib/rpm/check-files /tmp/tmp.6pZoAb5Otp/BUILDROOT/perusal-0.1.0-1.x86_64
+Wrote: /tmp/tmp.6pZoAb5Otp/RPMS/x86_64/perusal-0.1.0-1.x86_64.rpm
+Executing(%clean): /bin/sh -e /var/tmp/rpm-tmp.I3P42E
 + umask 022
-+ cd /tmp/tmp.GJ9ZFq8Kwc/BUILD
-+ /bin/rm -rf /tmp/tmp.GJ9ZFq8Kwc/BUILDROOT/perusal-0.1.0-1.x86_64
++ cd /tmp/tmp.6pZoAb5Otp/BUILD
++ /bin/rm -rf /tmp/tmp.6pZoAb5Otp/BUILDROOT/perusal-0.1.0-1.x86_64
 + RPM_EC=0
 + jobs -p
 + exit 0
-Executing(rmbuild): /bin/sh -e /var/tmp/rpm-tmp.2ZBafz
+Executing(rmbuild): /bin/sh -e /var/tmp/rpm-tmp.GiPzNX
 + umask 022
-+ cd /tmp/tmp.GJ9ZFq8Kwc/BUILD
++ cd /tmp/tmp.6pZoAb5Otp/BUILD
 + RPM_EC=0
 + jobs -p
 + exit 0

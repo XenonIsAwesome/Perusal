@@ -17,6 +17,14 @@ ID           WHERE                                        STATE  BY             
 5056290275   services/ingest/tracker_moved.py:32          open   XenonIsAwesome        0  On an unchanged line (qa 1798219668).
 5056291936   services/ingest/tracker_moved.py:1           open   XenonIsAwesome        0  About the whole file (qa 1798219668).
 5056293674   docs/qa-activity/20261225T162115.md:1        open   XenonIsAwesome        0  Submitted (qa 1798219715).
+5056319091   services/ingest/tracker_moved.py (outdated)  open   XenonIsAwesome        0  Published by itself (qa 1798220108).
+5056319228   services/ingest/tracker_moved.py:32          open   XenonIsAwesome        0  On an unchanged line (qa 1798220108).
+5056322083   services/ingest/tracker_moved.py:1           open   XenonIsAwesome        0  About the whole file (qa 1798220108).
+5056351259   services/ingest/tracker_moved.py:34 (old)    open   XenonIsAwesome        0  Inline, old side (qa 1798220580).
+5056353489   services/ingest/tracker_moved.py (outdated)  open   XenonIsAwesome        0  Published by itself (qa 1798220613).
+5056353603   services/ingest/tracker_moved.py:32          open   XenonIsAwesome        0  On an unchanged line (qa 1798220613).
+5056356522   services/ingest/tracker_moved.py:1           open   XenonIsAwesome        0  About the whole file (qa 1798220613).
+5056358109   docs/qa-activity/20261225T162115.md:1        open   XenonIsAwesome        0  Submitted (qa 1798220676).
 i8071307455  general                                      -      XenonIsAwesome        0  Sent over MCP (qa 1798216687).
 i8071307619  general                                      -      XenonIsAwesome        0  Added while you decide (qa 1798216687).
 i8071805771  general                                      -      XenonIsAwesome        0  Sent over MCP (qa 1798218214).
@@ -25,5 +33,7 @@ i8072093954  general                                      -      XenonIsAwesome 
 i8072094148  general                                      -      XenonIsAwesome        0  Added while you decide (qa 1798219088).
 i8072305575  general                                      -      XenonIsAwesome        0  Sent over MCP (qa 1798219744).
 i8072305732  general                                      -      XenonIsAwesome        0  Added while you decide (qa 1798219744).
+i8072617836  general                                      -      XenonIsAwesome        0  Sent over MCP (qa 1798220706).
+i8072618014  general                                      -      XenonIsAwesome        0  Added while you decide (qa 1798220706).
 next: perusal-cli thread show <ID>
 [exit 0]

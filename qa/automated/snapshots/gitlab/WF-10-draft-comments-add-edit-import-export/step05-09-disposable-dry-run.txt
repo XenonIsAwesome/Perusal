@@ -6,7 +6,7 @@ Preflight
   ✓ drafts        2 → 1 inline · 0 general · 1 folded into the summary
   ! progress      0 of 2 files viewed (allowed)
 
-dry run: would post to localhost:8929/root/perusal-corpus !34 as root, --verdict comment: 1 inline · 0 general · 1 folded into the summary. Nothing was posted.
+dry run: would post to localhost:8929/root/perusal-corpus !38 as root, --verdict comment: 1 inline · 0 general · 1 folded into the summary. Nothing was posted.
 warning[outside_diff] 1 comment is on lines outside the diff: they are folded into the summary (as are whole-file and stale ones)
 next: perusal-cli submit --verdict comment
 [exit 0]

@@ -8,7 +8,7 @@ $ perusal-cli doctor --fix --strict
 ✓ ca                     PERUSAL_CA_FILE /root/.ccr/ca-bundle.crt is a readable certificate
 ✓ host:github.com        https://api.github.com answers (http 200)
 ✓ token:github.com       XenonIsAwesome via file
-✓ host:gitlab.com        https://gitlab.com/api/v4 answers (http 429)
+✓ host:gitlab.com        https://gitlab.com/api/v4 answers (http 404)
 - token:gitlab.com       not signed in
     fix: perusal-cli auth login gitlab.com --token-stdin
 ✓ agent:claude           Claude Code: /opt/node22/bin/claude

@@ -1,7 +1,10 @@
 $ perusal-cli submit --summary done
-submitted: 1 draft exported, 1 draft deleted
+submitted: 2 drafts exported, 2 drafts deleted
 # Review: my local review
 
-- **`services/ingest/notify.py:1`** Draft before the branch moves.
+- **`services/ingest/notify.py:3`** Draft before the branch moves.
+
+- **`services/ingest/notify.py:4`** Its line is rewritten.
+warning[outside_diff] 1 comment is on lines outside the diff: a host folds these into the summary; the local export keeps them in place
 warning[progress] 1 of 2 files viewed (allowed)
 [exit 0]

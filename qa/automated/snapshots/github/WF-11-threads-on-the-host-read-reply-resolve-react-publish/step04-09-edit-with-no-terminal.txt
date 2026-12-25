@@ -1,0 +1,4 @@
+$ perusal-cli thread edit 5056353489 x < /dev/null
+error[needs_confirmation] this would replace your comment 5056354399 on https://github.com/XenonIsAwesome/perusal-corpus/pull/31 as XenonIsAwesome and stdin is not a terminal
+  next: add --yes if the user asked for exactly this action, or --dry-run to preview it
+[exit 7]

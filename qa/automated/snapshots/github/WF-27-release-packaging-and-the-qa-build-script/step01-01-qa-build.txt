@@ -1,31 +1,31 @@
 $ scripts/qa-build.sh HEAD --db fresh 2>&1 | grep -v '^[0-9a-f]\{7,\} ' | tail -n 30
 ==> fetching
-==> creating worktree $SANDBOX/home/.cache/perusal-qa/df24d6c231
-Preparing worktree (detached HEAD df24d6c)
-HEAD is now at df24d6c PER-83: close the gaps the verification found in the terminal tests
+==> creating worktree $SANDBOX/home/.cache/perusal-qa/a548508503
+Preparing worktree (detached HEAD a548508)
+HEAD is now at a548508 PER-83: tighten the checks the second verification found
 ==> release build (shared target dir, first run is slow)
-   Compiling perusal-diff v0.1.0 ($SANDBOX/home/.cache/perusal-qa/df24d6c231/crates/diff)
-   Compiling perusal-gitops v0.1.0 ($SANDBOX/home/.cache/perusal-qa/df24d6c231/crates/gitops)
-   Compiling perusal-providers v0.1.0 ($SANDBOX/home/.cache/perusal-qa/df24d6c231/crates/providers)
-   Compiling perusal-agents v0.1.0 ($SANDBOX/home/.cache/perusal-qa/df24d6c231/crates/agents)
-   Compiling perusal-core v0.1.0 ($SANDBOX/home/.cache/perusal-qa/df24d6c231/crates/core)
-   Compiling perusal-filter v0.1.0 ($SANDBOX/home/.cache/perusal-qa/df24d6c231/crates/filter)
-   Compiling perusal-app v0.1.0 ($SANDBOX/home/.cache/perusal-qa/df24d6c231/crates/app)
-   Compiling perusal-session v0.1.0 ($SANDBOX/home/.cache/perusal-qa/df24d6c231/crates/session)
-   Compiling perusal-cli v0.1.0 ($SANDBOX/home/.cache/perusal-qa/df24d6c231/crates/cli)
-   Compiling perusal-ui v0.1.0 ($SANDBOX/home/.cache/perusal-qa/df24d6c231/crates/ui)
-    Finished `release` profile [optimized] target(s) in 43.40s
+   Compiling perusal-diff v0.1.0 ($SANDBOX/home/.cache/perusal-qa/a548508503/crates/diff)
+   Compiling perusal-gitops v0.1.0 ($SANDBOX/home/.cache/perusal-qa/a548508503/crates/gitops)
+   Compiling perusal-providers v0.1.0 ($SANDBOX/home/.cache/perusal-qa/a548508503/crates/providers)
+   Compiling perusal-agents v0.1.0 ($SANDBOX/home/.cache/perusal-qa/a548508503/crates/agents)
+   Compiling perusal-core v0.1.0 ($SANDBOX/home/.cache/perusal-qa/a548508503/crates/core)
+   Compiling perusal-filter v0.1.0 ($SANDBOX/home/.cache/perusal-qa/a548508503/crates/filter)
+   Compiling perusal-app v0.1.0 ($SANDBOX/home/.cache/perusal-qa/a548508503/crates/app)
+   Compiling perusal-session v0.1.0 ($SANDBOX/home/.cache/perusal-qa/a548508503/crates/session)
+   Compiling perusal-cli v0.1.0 ($SANDBOX/home/.cache/perusal-qa/a548508503/crates/cli)
+   Compiling perusal-ui v0.1.0 ($SANDBOX/home/.cache/perusal-qa/a548508503/crates/ui)
+    Finished `release` profile [optimized] target(s) in 45.59s
 
-== QA build df24d6c231 (HEAD) ==
+== QA build a548508503 (HEAD) ==
 desktop app : $PERUSAL/target/release/perusal
 cli         : $PERUSAL/target/release/perusal-cli
-database    : /tmp/perusal-qa-db.Ja8qvm/perusal.sqlite (fresh)
+database    : /tmp/perusal-qa-db.emeHPK/perusal.sqlite (fresh)
 
 No qa/* tag yet. Recent commits:
 
 Launch (copy and paste):
-  PERUSAL_DB='/tmp/perusal-qa-db.Ja8qvm/perusal.sqlite' '$PERUSAL/target/release/perusal'
-  PERUSAL_DB='/tmp/perusal-qa-db.Ja8qvm/perusal.sqlite' '$PERUSAL/target/release/perusal-cli' --help
+  PERUSAL_DB='/tmp/perusal-qa-db.emeHPK/perusal.sqlite' '$PERUSAL/target/release/perusal'
+  PERUSAL_DB='/tmp/perusal-qa-db.emeHPK/perusal.sqlite' '$PERUSAL/target/release/perusal-cli' --help
 
-Remove the worktree when done: git worktree remove --force '$SANDBOX/home/.cache/perusal-qa/df24d6c231'
+Remove the worktree when done: git worktree remove --force '$SANDBOX/home/.cache/perusal-qa/a548508503'
 [exit 0]

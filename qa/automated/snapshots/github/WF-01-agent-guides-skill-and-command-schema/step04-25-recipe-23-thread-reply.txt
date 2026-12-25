@@ -1,2 +1,3 @@
-NOT RUN: perusal-cli thread reply 1234 'Fixed in the last commit.' --resolve --dry-run
-needs a thread; request #1 has none (WF-11 runs the thread commands on #2)
+$ perusal-cli thread reply 5054575312 'Fixed in the last commit.' --resolve --dry-run -r https://github.com/XenonIsAwesome/perusal-corpus/pull/2
+error[host_refused] the host did not give the id needed to resolve thread 5054575312 (GitHub needs GraphQL access with this token)
+[exit 6]

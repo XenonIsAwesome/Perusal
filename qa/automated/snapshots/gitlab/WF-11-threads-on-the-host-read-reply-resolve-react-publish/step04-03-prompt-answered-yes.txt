@@ -1,4 +1,4 @@
-$ perusal-cli thread reply a9fe6cc84b68cb96c56a9e5ad1bd291b93e39bc7 'Answered at the prompt (qa 1798219341).'
-Post this reply to thread a9fe6cc84b68cb96c56a9e5ad1bd291b93e39bc7 on https://localhost:8929/root/perusal-corpus/-/merge_requests/35 as root? [y/N] y
-✓ replied to thread a9fe6cc84b68cb96c56a9e5ad1bd291b93e39bc7
+$ perusal-cli thread reply 3f4a5205a34ffee393fc57a2256fedb69fac9db5 'Answered at the prompt (qa 1798220281).'
+Post this reply to thread 3f4a5205a34ffee393fc57a2256fedb69fac9db5 on https://localhost:8929/root/perusal-corpus/-/merge_requests/39 as root? [y/N] y
+✓ replied to thread 3f4a5205a34ffee393fc57a2256fedb69fac9db5
 [exit 0]

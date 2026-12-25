@@ -1,2 +1,3 @@
-NOT RUN: perusal-cli thread resolve 1234 --dry-run
-needs a thread; request #1 has none (WF-11 runs the thread commands on #2)
+$ perusal-cli thread resolve 95ec3274594ed21dddf1b7d5ca42fa16e9e097cb --dry-run -r https://localhost:8929/root/perusal-corpus/-/merge_requests/2
+dry run: would resolve thread 95ec3274594ed21dddf1b7d5ca42fa16e9e097cb on https://localhost:8929/root/perusal-corpus/-/merge_requests/2 as root
+[exit 0]

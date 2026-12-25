@@ -1,5 +1,5 @@
 $ perusal-cli comment publish 1 --dry-run
-dry run: would post 1 comment to https://localhost:8929/root/perusal-corpus/-/merge_requests/35 as root
+dry run: would post 1 comment to https://localhost:8929/root/perusal-corpus/-/merge_requests/39 as root
   #1  services/ingest/tracker_moved.py:32 (new side)
-      On an unchanged line (qa 1798219341).
+      On an unchanged line (qa 1798220281).
 [exit 0]

@@ -1,7 +1,7 @@
 $ perusal-cli review open .:corpus/pr/grouping --base corpus/trunk
 ✓ opened review #2  corpus/pr/grouping (local)
   target    $SANDBOX/corpus:corpus/pr/grouping  local branch
-  base      1f42d86 (merge-base with corpus/trunk)   head 52e50fc
+  base      1f42d86 (merge-base with corpus/trunk)   head 9becf52
   files     17   +32 -2    noisy 0 · generated 0 · binary 0
   progress  0 / 17 viewed · 0 drafts
   this is now the current review, so the next commands need no --review

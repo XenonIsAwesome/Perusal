@@ -1,5 +1,5 @@
 $ perusal-cli submit --yes
 --verdict comment: 0 inline · 1 general · 0 folded into the summary
-✓ posted the review to localhost:8929/root/perusal-corpus !36 as root (1 comment); review marked submitted (1 draft deleted)
+✓ posted the review to localhost:8929/root/perusal-corpus !40 as root (1 comment); review marked submitted (1 draft deleted)
 warning[progress] 0 of 1 files viewed (allowed)
 [exit 0]

@@ -1,4 +1,4 @@
-$ perusal-cli thread edit a9fe6cc84b68cb96c56a9e5ad1bd291b93e39bc7 'Edited (qa 1798219341).'
-Replace your comment 78 on https://localhost:8929/root/perusal-corpus/-/merge_requests/35 as root? [y/N] n
+$ perusal-cli thread edit 3f4a5205a34ffee393fc57a2256fedb69fac9db5 'Edited (qa 1798220281).'
+Replace your comment 102 on https://localhost:8929/root/perusal-corpus/-/merge_requests/39 as root? [y/N] n
 error[needs_confirmation] not confirmed, nothing was changed
 [exit 7]

@@ -1,2 +1,67 @@
-NOT RUN: perusal-cli thread show 1234 --json
-needs a thread; request #1 has none (WF-11 runs the thread commands on #2)
+$ perusal-cli thread show 95ec3274594ed21dddf1b7d5ca42fa16e9e097cb --json -r https://localhost:8929/root/perusal-corpus/-/merge_requests/2
+{
+  "schema": 1,
+  "ok": true,
+  "command": "thread show",
+  "review": {
+    "id": 2,
+    "target": "https://localhost:8929/root/perusal-corpus/-/merge_requests/2",
+    "head": "1bb3b42a89782a8fb12a88be56980e8db8afb06a"
+  },
+  "data": {
+    "id": "95ec3274594ed21dddf1b7d5ca42fa16e9e097cb",
+    "path": "services/ingest/rates.py",
+    "line": 13,
+    "side": "new",
+    "resolved": false,
+    "resolvable": true,
+    "general": false,
+    "file_level": false,
+    "author": "corpus-bot",
+    "comments": [
+      {
+        "id": "6",
+        "author": "corpus-bot",
+        "body": "bot: `surcharge` accepts a negative weight. Please refuse it, as `quote` does."
+      },
+      {
+        "id": "17",
+        "author": "root",
+        "body": "Agreed with the bot: refuse negative weights in `surcharge` too."
+      }
+    ],
+    "code": [
+      {
+        "line": 10,
+        "text": "    return price + surcharge(grams)"
+      },
+      {
+        "line": 11,
+        "text": ""
+      },
+      {
+        "line": 12,
+        "text": ""
+      },
+      {
+        "line": 13,
+        "text": "def surcharge(grams):"
+      },
+      {
+        "line": 14,
+        "text": "    extra = grams - 1000"
+      },
+      {
+        "line": 15,
+        "text": "    steps = (extra + 499) // 500"
+      },
+      {
+        "line": 16,
+        "text": "    return steps * 80"
+      }
+    ]
+  },
+  "warnings": [],
+  "hints": []
+}
+[exit 0]

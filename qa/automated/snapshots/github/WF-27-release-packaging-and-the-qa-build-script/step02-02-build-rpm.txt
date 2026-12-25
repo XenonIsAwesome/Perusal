@@ -1,16 +1,16 @@
 $ packaging/build-rpm.sh > rpm.log 2>&1; code=$?; tail -n 15 rpm.log; exit $code
-Checking for unpackaged file(s): /usr/lib/rpm/check-files /tmp/tmp.OG60ZUJL5W/BUILDROOT/perusal-0.1.0-1.x86_64
-Wrote: /tmp/tmp.OG60ZUJL5W/RPMS/x86_64/perusal-0.1.0-1.x86_64.rpm
-Executing(%clean): /bin/sh -e /var/tmp/rpm-tmp.0AJ4Yl
+Checking for unpackaged file(s): /usr/lib/rpm/check-files /tmp/tmp.hF5FgqnuIZ/BUILDROOT/perusal-0.1.0-1.x86_64
+Wrote: /tmp/tmp.hF5FgqnuIZ/RPMS/x86_64/perusal-0.1.0-1.x86_64.rpm
+Executing(%clean): /bin/sh -e /var/tmp/rpm-tmp.lcHeUJ
 + umask 022
-+ cd /tmp/tmp.OG60ZUJL5W/BUILD
-+ /bin/rm -rf /tmp/tmp.OG60ZUJL5W/BUILDROOT/perusal-0.1.0-1.x86_64
++ cd /tmp/tmp.hF5FgqnuIZ/BUILD
++ /bin/rm -rf /tmp/tmp.hF5FgqnuIZ/BUILDROOT/perusal-0.1.0-1.x86_64
 + RPM_EC=0
 + jobs -p
 + exit 0
-Executing(rmbuild): /bin/sh -e /var/tmp/rpm-tmp.3H9VTM
+Executing(rmbuild): /bin/sh -e /var/tmp/rpm-tmp.zjWIAe
 + umask 022
-+ cd /tmp/tmp.OG60ZUJL5W/BUILD
++ cd /tmp/tmp.hF5FgqnuIZ/BUILD
 + RPM_EC=0
 + jobs -p
 + exit 0
