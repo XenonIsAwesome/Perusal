@@ -13,20 +13,21 @@ fn ok(body: Value) -> ResponseTemplate {
 /// Answers `p` with each response in turn, the last one for good. Wins over what was mounted before.
 async fn sequence(server: &MockServer, p: &str, mut answers: Vec<ResponseTemplate>) {
     let last = answers.pop().unwrap();
-    let n = answers.len() as u8;
-    for (i, a) in answers.into_iter().enumerate() {
+    // one priority for all: wiremock then takes the first mounted that still answers, and a numbered priority would tie
+    // with the World's own mocks (5) from the fifth answer on
+    for a in answers {
         Mock::given(method("GET"))
             .and(path(p))
             .respond_with(a)
             .up_to_n_times(1)
-            .with_priority(i as u8 + 1)
+            .with_priority(1)
             .mount(server)
             .await;
     }
     Mock::given(method("GET"))
         .and(path(p))
         .respond_with(last)
-        .with_priority(n + 1)
+        .with_priority(1)
         .mount(server)
         .await;
 }

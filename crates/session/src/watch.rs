@@ -7,6 +7,7 @@ use crate::ci::{state_word, Host, OFFLINE_RETRIES};
 use crate::remote::{canonical, norm_state};
 use crate::{Error, Result};
 use perusal_app::events::{self, Snapshot};
+use perusal_app::settings::Settings;
 use perusal_providers::{CiReport, MrInfo, MrRef, Thread};
 use serde_json::{json, Value};
 use std::collections::BTreeMap;
@@ -317,6 +318,25 @@ pub fn satisfies(e: &Event, until: &str) -> bool {
         || (until == "ci_failed" && e.name == "ci_changed" && e.detail["to"] == "canceled")
 }
 
+/// Whether `e` should raise a desktop notification: the switches of `notify`, which the desktop app uses too. A CI change that
+/// is not a result (a run started or restarted) has no switch of its own, so it follows the two CI ones: silent when both are
+/// off. Thread events have no switch and never notify.
+pub fn notifies(e: &Event, s: &Settings) -> bool {
+    let on = |key| s.desktop_event_on(key);
+    match e.name {
+        "merged" | "closed" | "reopened" | "new_commits" | "ci_failed" => on(e.name),
+        "force_pushed" => on("force_push"),
+        "ci_changed" => match e.detail["to"].as_str() {
+            Some("success") => on("ci_passed"),
+            Some("canceled") => on("ci_failed"),
+            // a failure is announced by `ci_failed`, and "no checks" is no run
+            Some("pending" | "running") => on("ci_passed") || on("ci_failed"),
+            _ => false,
+        },
+        _ => false,
+    }
+}
+
 fn read_state(file: &Path) -> Value {
     std::fs::read_to_string(file)
         .ok()
@@ -601,5 +621,50 @@ mod tests {
             rfc3339(UNIX_EPOCH + Duration::from_secs(951_782_401)),
             "2000-02-29T00:00:01Z"
         );
+    }
+
+    #[test]
+    fn notifications_follow_the_switches_of_each_event() {
+        let e = |name: &'static str, to: &str| Event {
+            name,
+            at: String::new(),
+            url: String::new(),
+            detail: json!({ "to": to }),
+            text: String::new(),
+        };
+        let mut s = Settings::default();
+        for name in [
+            "merged",
+            "closed",
+            "reopened",
+            "new_commits",
+            "force_pushed",
+            "ci_failed",
+        ] {
+            assert!(notifies(&e(name, ""), &s), "{name}");
+        }
+        for to in ["success", "canceled", "pending", "running"] {
+            assert!(notifies(&e("ci_changed", to), &s), "{to}");
+        }
+        for quiet in [
+            e("ci_changed", "failed"),
+            e("ci_changed", "none"),
+            e("new_thread", ""),
+            e("thread_reply", ""),
+        ] {
+            assert!(!notifies(&quiet, &s), "{quiet:?}");
+        }
+        s.desktop_events.insert("force_push".into(), false);
+        s.desktop_events.insert("ci_failed".into(), false);
+        assert!(!notifies(&e("force_pushed", ""), &s));
+        assert!(
+            !notifies(&e("ci_changed", "canceled"), &s)
+                && notifies(&e("ci_changed", "running"), &s)
+        );
+        s.desktop_events.insert("ci_passed".into(), false);
+        assert!(!notifies(&e("ci_changed", "running"), &s));
+        s.desktop_events.clear();
+        s.desktop_notifications = false;
+        assert!(EVENTS.iter().all(|n| !notifies(&e(n, "success"), &s)));
     }
 }

@@ -61,7 +61,17 @@ Events: `merged`, `closed`, `reopened`, `new_commits`, `force_pushed`, `ci_chang
   first watch of a request only records the starting point and prints nothing.
 * A rate limit ends the watch with exit 5 and `retry_after`; a short loss of the network is retried.
 
-No desktop notifications yet: `notify` is not built.
+### Desktop notifications
+
+`watch` also sends a desktop notification (`notify-send` on Linux, `osascript` on macOS) for the events that are switched on in
+`perusal-cli notify`, the same switches the app uses. `notify set all off` silences it, and `--dry-run` sends nothing.
+
+* `ci_passed` and `ci_failed` cover a finished run; a canceled one counts as failed.
+* A run that starts or restarts (`ci_changed` to `pending` or `running`) notifies while either of those two is on.
+* `merged`, `closed`, `reopened`, `new_commits` and `force_push` cover the other events. Thread events never notify.
+
+If a notification cannot be sent, the watch says so once (warning `notification_failed`) and carries on. A job started by cron
+usually has no `DBUS_SESSION_BUS_ADDRESS`, which `notify-send` needs; `notify test` shows whether it works there.
 
 ## As an agent loop trigger
 

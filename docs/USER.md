@@ -61,7 +61,7 @@ The skill and the guides are embedded in the binary (`crates/cli/skill/SKILL.md`
 
 ### Settings from the terminal
 
-`perusal-cli config list|get|set|unset|path|reset` reads and changes every setting of the app (window-only ones are marked `gui_only`), `keys list|set|reset` the keymap, `theme list|check|path|docs|use` the themes, `controls list|hide|show|reset` the hidden buttons and `notify list|set|test` the desktop notifications. Values are validated before saving (exit 2). The app reads these files when it starts, so restart it to see a change, and close it first: a running app writes its own copy back when you change something in it. `perusal-cli guide config` has the details.
+`perusal-cli config list|get|set|unset|path|reset` reads and changes every setting of the app (window-only ones are marked `gui_only`), `keys list|set|reset` the keymap, `theme list|check|path|docs|use` the themes, `controls list|hide|show|reset` the hidden buttons and `notify list|set|test` the desktop notifications (of the app and of `watch`). Values are validated before saving (exit 2). The app reads these files when it starts, so restart it to see a change, and close it first: a running app writes its own copy back when you change something in it. `perusal-cli guide config` has the details.
 
 ## MCP server (for agents)
 
@@ -80,7 +80,7 @@ perusal-cli ci wait --timeout 30m                 # script gate: exit 0 success,
 perusal-cli watch --until new_commits --jsonl     # one line per change: commits, force-push, checks, threads, merge, close
 ```
 
-On GitHub the state covers check runs and commit statuses (also the desktop app's icon). `watch` polls every `PERUSAL_POLL_SECS` (else 30 s) and remembers what it saw, so `--once` from a script reports what changed since last time. A rate limit ends either command with exit 5 and `retry_after`. `perusal-cli guide ci` has the details.
+On GitHub the state covers check runs and commit statuses (also the desktop app's icon). `watch` polls every `PERUSAL_POLL_SECS` (else 30 s) and remembers what it saw, so `--once` from a script reports what changed since last time. It also sends a desktop notification for each event switched on under `perusal-cli notify` (the app's Settings > Notifications): passed, failed or canceled and newly started checks, new commits, force-push, merge, close and reopen. Thread events do not notify, and with the master switch off it is silent. A rate limit ends either command with exit 5 and `retry_after`. `perusal-cli guide ci` has the details.
 
 ### Reading code (`diff`, `cat`, `search`, `commits`)
 ```
