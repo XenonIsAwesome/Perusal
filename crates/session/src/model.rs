@@ -126,25 +126,22 @@ impl Model {
             let content = |f: &str, was_old: bool| {
                 perusal_gitops::show(&repo, if was_old { &old } else { &new_head }, f)
             };
-            let move_head = || {
-                self.store
-                    .move_head(review, &new_head, &content)
-                    .unwrap_or_default()
-            };
-            // remote reviews keep the shared behaviour
-            lost = if self.remote.is_some() {
-                move_head().len()
-            } else {
-                match crate::local::keeping_stale(&self.store, review, move_head) {
-                    Ok((mut ids, stale)) => {
-                        ids.extend(stale);
-                        ids.sort_unstable();
-                        ids.dedup();
-                        ids.len()
-                    }
-                    Err(_) => 0,
-                }
-            };
+            lost = self
+                .store
+                .move_head(review, &new_head, &content)
+                .unwrap_or_default()
+                .len();
+        }
+        // a remote review's old-side drafts stay where they are, as before
+        if self.remote.is_none() && old_base != self.base_sha {
+            lost += crate::local::move_old_side(
+                &self.store,
+                review,
+                &self.repo,
+                old_base,
+                &self.base_sha,
+            )
+            .map_or(0, |ids| ids.len());
         }
         self.vm.sync_review_state(&self.store);
         let _ = self.vm.refresh();
@@ -154,15 +151,22 @@ impl Model {
     /// Opens a local branch review against `base` (default: the merge-base with the default branch). A saved review is read at
     /// the commit it is pinned to, with `behind` set when the branch has moved since; [`Model::refresh_local`] takes the new commits.
     pub fn open_local(repo: &Path, branch: &str, base: Option<&str>) -> Result<Self> {
-        Self::local(repo, branch, base, false)
+        Self::local(repo, branch, base, None)
     }
 
-    /// The Refresh of a local review: moves it to the branch's tip. `base` is the base of the diff on screen.
-    pub fn refresh_local(repo: &Path, branch: &str, base: &str) -> Result<Self> {
-        Self::local(repo, branch, Some(base), true)
+    /// The Refresh of a local review: moves it to the branch's tip and takes the merge-base again, so what the target branch
+    /// brought in since is not part of the review. `shown_base` is the base of the diff on screen.
+    pub fn refresh_local(repo: &Path, branch: &str, shown_base: &str) -> Result<Self> {
+        Self::local(repo, branch, None, Some(shown_base))
     }
 
-    fn local(repo: &Path, branch: &str, base: Option<&str>, refresh: bool) -> Result<Self> {
+    /// `base` is a base the user picked now; without one the review's saved base, else the default branch, is used.
+    fn local(
+        repo: &Path,
+        branch: &str,
+        base: Option<&str>,
+        shown_base: Option<&str>,
+    ) -> Result<Self> {
         if !repo.exists() {
             return Err(Error::NotFound(format!(
                 "{} is not a git repository",
@@ -177,7 +181,11 @@ impl Model {
         }
         let key = crate::local::local_key(repo, branch);
         let store = Store::open(&db_path()).map_err(|e| Error::Internal(e.to_string()))?;
-        let saved = match crate::local::find_review(&store, &key)? {
+        let existing = crate::local::find_review(&store, &key)?;
+        let remembered = existing
+            .as_ref()
+            .and_then(|_| crate::local::saved_base(&data_dir(), &key));
+        let saved = match &existing {
             Some(r) => store
                 .pinned_head(r.id)
                 .map_err(|e| Error::Internal(e.to_string()))?,
@@ -185,12 +193,20 @@ impl Model {
         };
         // a branch that does not exist is reported by `local_base` below
         let tip = crate::local::commit_of(repo, branch).unwrap_or_else(|| branch.to_string());
-        let rev = if refresh {
+        let rev = if shown_base.is_some() {
             tip.clone()
         } else {
             crate::local::pinned_commit(repo, branch, &saved, &tip)
         };
-        let base_sha = perusal_gitops::local_base(repo, &rev, base).map_err(Error::InvalidInput)?;
+        let base_ref = base.map(String::from).or(remembered);
+        let base_sha = perusal_gitops::local_base(repo, &rev, base_ref.as_deref()).map_err(|e| {
+            Error::InvalidInput(match (&base_ref, base) {
+                (Some(b), None) => format!(
+                    "cannot use the base '{b}' saved with this review ({e}); open it again and name a base"
+                ),
+                _ => e,
+            })
+        })?;
         let mut m = Self::finish(
             repo.into(),
             base_sha,
@@ -200,13 +216,11 @@ impl Model {
             None,
         )?;
         m.branch = branch.into();
+        if base.is_some() || existing.is_none() {
+            crate::local::save_base(&data_dir(), &key, base)?;
+        }
         if crate::local::is_pinned(branch, &saved) {
-            let old_base = if refresh {
-                base.map(String::from)
-            } else {
-                None
-            };
-            let old_base = old_base.unwrap_or_else(|| m.base_sha.clone());
+            let old_base = shown_base.map_or_else(|| m.base_sha.clone(), String::from);
             m.follow_head(&old_base);
         } else {
             m.store

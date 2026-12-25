@@ -686,6 +686,10 @@ pub fn preview_move(
         |f: &str, was_old: bool| perusal_gitops::show(repo, if was_old { old } else { new }, f);
     let (mut kept, mut lost) = (0, vec![]);
     for d in store.drafts(review).map_err(db)? {
+        if d.stale {
+            lost.push(d.id);
+            continue;
+        }
         if d.old_side {
             continue;
         }

@@ -304,3 +304,7 @@
 - PER-47: `confirm_with` takes a line reader it calls only after asking, so `--yes` and runs without a terminal never touch stdin; the MCP server reads the protocol through `rmcp`'s own stdio again.
 - PER-48: an AI run takes SIGINT, SIGTERM and SIGHUP with `sigaction` (`cli::signals`, adds `libc`) and puts the old handlers back when the last run ends, because a tokio listener keeps its handler for the life of the process. It passes a signal on to whoever listened before, so the MCP server keeps its own exit listener: without it a signal during a run would stop only the agent.
 - PER-62: a tracked folder named `.perusal-snapshot` is removed from the agent's copy to make way for the marker (as a tracked file already was replaced), and only a file of that name marks a snapshot, so such a repository can still run `ai`.
+- PER-66: the app's local Refresh takes the merge-base again from the review's base ref (the saved one, else the default branch) instead of from the base commit on screen. Old-side drafts follow their lines to the new base (`local::move_old_side`), since they count lines of the base.
+- PER-67 (supersedes the PER-60 entry about remote reviews): `Store::move_head` never maps a draft that already lost its place, for local and remote reviews alike, and reports it as lost again. `local::keeping_stale` is gone.
+- PER-68: the app saves a picked base in the CLI's `cli_review_bases.tsv`, so both open a review against the same base. Creating a new review overwrites the entry, so a discarded review's base does not come back.
+

@@ -210,26 +210,43 @@ pub fn save_base(data_dir: &Path, key: &str, base: Option<&str>) -> Result<()> {
     write_bases(data_dir, &rows)
 }
 
-/// Moves the pinned head of a local review with `move_head`, leaving the drafts that had already lost their place as they were:
-/// their line numbers belong to older code, so mapping them again could put them on unrelated lines. Returns what `move_head`
-/// returned and the ids of those drafts.
-pub(crate) fn keeping_stale<T>(
+/// Moves drafts on removed lines, which count lines of the base, from `old_base` to `new_base`. Returns the ids of those
+/// that could not follow and are now marked stale.
+pub(crate) fn move_old_side(
     store: &Store,
     review: i64,
-    move_head: impl FnOnce() -> T,
-) -> Result<(T, Vec<i64>)> {
-    let mut stale = store.drafts(review).map_err(internal)?;
-    stale.retain(|d| d.stale);
-    let out = move_head();
-    for d in &stale {
-        if let (Some(file), Some(a), Some(b)) = (&d.file, d.start_line, d.end_line) {
-            store
-                .relocate_draft(review, d.id, file, (a, b), d.old_side)
-                .map_err(internal)?;
-            store.set_draft_stale(d.id, true).map_err(internal)?;
+    repo: &Path,
+    old_base: &str,
+    new_base: &str,
+) -> Result<Vec<i64>> {
+    let mut lost = vec![];
+    for d in store.drafts(review).map_err(internal)? {
+        let (true, false, Some(file), Some(a), Some(b)) =
+            (d.old_side, d.stale, &d.file, d.start_line, d.end_line)
+        else {
+            continue;
+        };
+        let old = perusal_gitops::show(repo, old_base, file);
+        let new = perusal_gitops::show(repo, new_base, file);
+        if old == new {
+            continue;
+        }
+        let moved = old
+            .zip(new)
+            .and_then(|(o, n)| perusal_diff::text::reanchor(&o, &n, (a, b)));
+        match moved {
+            Some(lines) => {
+                store
+                    .relocate_draft(review, d.id, file, lines, true)
+                    .map_err(internal)?;
+            }
+            None => {
+                store.set_draft_stale(d.id, true).map_err(internal)?;
+                lost.push(d.id);
+            }
         }
     }
-    Ok((out, stale.iter().map(|d| d.id).collect()))
+    Ok(lost)
 }
 
 /// Opens (creating it when new) the local review of `branch` in `repo`.
@@ -248,7 +265,9 @@ pub fn open_local(
         Some(e) => Some(store.pinned_head(e.id).map_err(internal)?),
         None => None,
     };
-    let base_ref = o.base.clone().or_else(|| saved_base(data_dir, &key));
+    // a base saved for a review that is gone must not come back with a new one
+    let remembered = existing.as_ref().and_then(|_| saved_base(data_dir, &key));
+    let base_ref = o.base.clone().or(remembered);
     if let Some(b) = &base_ref {
         verify_commit(repo, b, "base")?;
     }
@@ -283,20 +302,12 @@ pub fn open_local(
         if !is_pinned(branch, old) || commit_of(repo, old).as_deref() == Some(rev.as_str()) {
             store.set_head(id, &rev).map_err(internal)?;
         } else {
-            let (report, stale) = keeping_stale(store, id, || {
-                perusal_app::movehead::move_review(store, id, repo, old, &rev)
-            })?;
-            let mut report = report.map_err(Error::Internal)?;
-            for d in stale {
-                if !report.lost.contains(&d) {
-                    report.kept = report.kept.saturating_sub(1);
-                    report.lost.push(d);
-                }
-            }
+            let report = perusal_app::movehead::move_review(store, id, repo, old, &rev)
+                .map_err(Error::Internal)?;
             moved = Some(report);
         }
     }
-    if o.base.is_some() {
+    if o.base.is_some() || existing.is_none() {
         save_base(data_dir, &key, o.base.as_deref())?;
     }
     if let Some(t) = &o.title {

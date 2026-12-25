@@ -34,3 +34,4 @@
 - PER-60, PER-61 stale local reviews: done and tested headless (local reviews pinned to a commit, Refresh moves drafts, CLI `branch_moved` warning); app banner, Refresh and the Outdated mark checked on a headless X display.
 - PER-47, PER-48, PER-62: done and tested headless: a confirmation that does not prompt leaves stdin alone, an AI run gives Ctrl+C and SIGTERM back when it ends, and a tracked `.perusal-snapshot` folder no longer stops AI runs.
 - PER-35, PER-36, PER-37: done and tested headless: the CLI's no-token error says "not signed in to HOST:" once, the old `mr <URL>` note no longer says `mr show` is missing, and `guide diff` says opened remote reviews can be read. PER-38 needed no change: `comment relocate --lines` works since D2.
+- PER-66, PER-67, PER-68: done and tested headless: Refresh moves a local review's base forward, a draft that lost its place is never re-placed (local and remote), and the app remembers a picked base.

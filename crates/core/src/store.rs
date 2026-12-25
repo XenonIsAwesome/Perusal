@@ -183,10 +183,12 @@ impl Store {
         Ok(out)
     }
     /// Moves a review to a new head, re-anchoring drafts via `content(file, which)` where which = old/new head.
-    /// Returns ids of drafts that could not be re-anchored (flagged for manual placement).
+    /// Returns ids of drafts that could not be re-anchored (flagged for manual placement). A draft already flagged is left
+    /// as it is and reported again: its line numbers belong to older code, so mapping them could put it on unrelated lines.
     pub fn move_head(&self, review: i64, new_head: &str, content: &dyn Fn(&str, bool) -> Option<String>) -> Result<Vec<i64>> {
         let mut lost = Vec::new();
         for d in self.drafts(review)? {
+            if d.stale { lost.push(d.id); continue; }
             if d.old_side { continue; }
             let (Some(f), Some(a), Some(b)) = (&d.file, d.start_line, d.end_line) else { continue };
             let moved = match (content(f, true), content(f, false)) {
