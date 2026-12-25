@@ -81,6 +81,13 @@ fn refresh_moves_drafts_with_their_lines_and_keeps_the_ones_it_cannot_place() {
     assert_eq!(r.store.viewed(r.vm.review).unwrap(), ["b.txt"]);
     let moved = r.moved.unwrap();
     assert_eq!((moved.unmarked, moved.lost), (vec!["a.txt".to_string()], 1));
+
+    // a second Refresh must not place it by line numbers that belong to the code before the first one
+    commit(&repo, &[("a.txt", &format!("top\n{edited}"))]);
+    let r = Model::refresh_local(&repo, "feature", &r.base_sha).unwrap();
+    assert_eq!(lines(&r, lost), (Some(9), Some(9), true), "still marked");
+    assert_eq!(lines(&r, moves), (Some(8), Some(9), false));
+    assert_eq!(r.moved.unwrap().lost, 1);
 }
 
 #[test]
@@ -174,4 +181,20 @@ fn the_cli_reads_the_pinned_commit_until_the_review_is_opened_again() {
         (tip.as_str(), 3)
     );
     assert_eq!(refreshed.behind, None);
+
+    // nor may `review open` place a draft that had already lost its place
+    let id = store
+        .add_draft(l.id, Some("c.txt"), Some((1, 1)), "stale", false)
+        .unwrap();
+    store.set_draft_stale(id, true).unwrap();
+    commit(&repo, &[("c.txt", "top\nc\n")]);
+    let report = open(&OpenOptions {
+        repin: true,
+        ..Default::default()
+    })
+    .moved
+    .unwrap();
+    let d = store.draft(l.id, id).unwrap().unwrap();
+    assert_eq!((d.start_line, d.stale), (Some(1), true));
+    assert_eq!((report.kept, report.lost), (0, vec![id]));
 }

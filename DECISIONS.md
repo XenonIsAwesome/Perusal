@@ -295,4 +295,5 @@
 - PER-59: with a `settings.toml` that does not load, the app does not start first-run setup (it would look like the settings were gone).
 - PER-59: rustfmt applied only to the `session` and `cli` crates; `app` and `ui` are not rustfmt-clean on the base branch.
 - PER-61 (supersedes the B3 pinning entry): a local review is pinned to a commit, not the branch name. Opening reads that commit and reports that the branch moved; Refresh, or a plain `review open`, moves the pin. Reason: the diff, drafts and viewed marks must not change under the reviewer. A review saved with the branch name is pinned to the tip on its next open (what it was last read at is unknown), and a pinned commit that no longer exists falls back to the tip with its drafts marked stale.
+- PER-60: on a local review, a draft that already lost its place is not mapped again when the head moves (`local::keeping_stale`). Reason: its line numbers belong to older code. Remote reviews are unchanged.
 - PER-60: the app's local Refresh relocates drafts and drops viewed marks through the same `follow_head` as remote reviews (`Model::refresh_local`).

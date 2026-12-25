@@ -210,6 +210,28 @@ pub fn save_base(data_dir: &Path, key: &str, base: Option<&str>) -> Result<()> {
     write_bases(data_dir, &rows)
 }
 
+/// Moves the pinned head of a local review with `move_head`, leaving the drafts that had already lost their place as they were:
+/// their line numbers belong to older code, so mapping them again could put them on unrelated lines. Returns what `move_head`
+/// returned and the ids of those drafts.
+pub(crate) fn keeping_stale<T>(
+    store: &Store,
+    review: i64,
+    move_head: impl FnOnce() -> T,
+) -> Result<(T, Vec<i64>)> {
+    let mut stale = store.drafts(review).map_err(internal)?;
+    stale.retain(|d| d.stale);
+    let out = move_head();
+    for d in &stale {
+        if let (Some(file), Some(a), Some(b)) = (&d.file, d.start_line, d.end_line) {
+            store
+                .relocate_draft(review, d.id, file, (a, b), d.old_side)
+                .map_err(internal)?;
+            store.set_draft_stale(d.id, true).map_err(internal)?;
+        }
+    }
+    Ok((out, stale.iter().map(|d| d.id).collect()))
+}
+
 /// Opens (creating it when new) the local review of `branch` in `repo`.
 pub fn open_local(
     store: &Store,
@@ -261,10 +283,17 @@ pub fn open_local(
         if !is_pinned(branch, old) || commit_of(repo, old).as_deref() == Some(rev.as_str()) {
             store.set_head(id, &rev).map_err(internal)?;
         } else {
-            moved = Some(
+            let (report, stale) = keeping_stale(store, id, || {
                 perusal_app::movehead::move_review(store, id, repo, old, &rev)
-                    .map_err(Error::Internal)?,
-            );
+            })?;
+            let mut report = report.map_err(Error::Internal)?;
+            for d in stale {
+                if !report.lost.contains(&d) {
+                    report.kept = report.kept.saturating_sub(1);
+                    report.lost.push(d);
+                }
+            }
+            moved = Some(report);
         }
     }
     if o.base.is_some() {

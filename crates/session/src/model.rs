@@ -126,11 +126,25 @@ impl Model {
             let content = |f: &str, was_old: bool| {
                 perusal_gitops::show(&repo, if was_old { &old } else { &new_head }, f)
             };
-            lost = self
-                .store
-                .move_head(review, &new_head, &content)
-                .map(|l| l.len())
-                .unwrap_or(0);
+            let move_head = || {
+                self.store
+                    .move_head(review, &new_head, &content)
+                    .unwrap_or_default()
+            };
+            // remote reviews keep the shared behaviour
+            lost = if self.remote.is_some() {
+                move_head().len()
+            } else {
+                match crate::local::keeping_stale(&self.store, review, move_head) {
+                    Ok((mut ids, stale)) => {
+                        ids.extend(stale);
+                        ids.sort_unstable();
+                        ids.dedup();
+                        ids.len()
+                    }
+                    Err(_) => 0,
+                }
+            };
         }
         self.vm.sync_review_state(&self.store);
         let _ = self.vm.refresh();
