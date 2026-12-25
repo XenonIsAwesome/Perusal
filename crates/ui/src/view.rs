@@ -353,7 +353,7 @@ impl View {
         }
         for d in self.m.store.drafts(self.m.vm.review).unwrap_or_default().into_iter().filter(|d| d.file.as_deref() == Some(path.as_str())) {
             let orig = (d.body.contains("```suggestion")).then(|| d.start_line.zip(d.end_line).and_then(|(a, b)| {
-                let t = perusal_gitops::show(&self.m.repo, &self.m.branch, path)?;
+                let t = perusal_gitops::show(&self.m.repo, &self.m.head, path)?;
                 let v: Vec<&str> = t.lines().skip(a.saturating_sub(1) as usize).take((b + 1).saturating_sub(a) as usize).collect(); (!v.is_empty()).then(|| v.join("\n"))
             })).flatten();
             out.push((d.end_line.or(d.start_line), CItem { key: format!("d:{}", d.id), author: "You".into(), body: d.body, draft: Some(d.id), ai: d.ai, resolved: false, outdated: false, replies: vec![], orig, range: d.end_line.or(d.start_line).map(|e| (d.start_line.unwrap_or(e).min(e), e)), host: None }));
@@ -594,7 +594,7 @@ impl View {
             if let Some(s) = sel.as_mut() {
                 if self.m.vm.commit_scope.is_some() { if let Some((_, new_rev)) = self.m.graph.revs() {
                     let mapped = if s.old_side { None } else {
-                        let (a, b) = (perusal_gitops::show(&self.m.repo, &new_rev, &s.file).unwrap_or_default(), perusal_gitops::show(&self.m.repo, &self.m.branch, &s.file).unwrap_or_default());
+                        let (a, b) = (perusal_gitops::show(&self.m.repo, &new_rev, &s.file).unwrap_or_default(), perusal_gitops::show(&self.m.repo, &self.m.head, &s.file).unwrap_or_default());
                         perusal_diff::text::reanchor(&a, &b, (s.start, s.end))
                     };
                     match mapped {
@@ -622,7 +622,7 @@ impl View {
     fn step(&mut self, d: i32) { let n = self.m.vm.batch_count() as i32; if n > 0 { self.m.vm.cursor = (self.m.vm.cursor as i32 + d).rem_euclid(n) as usize; self.reload(); } }
     /// (old, new) revisions the diff compares: the whole review, or the commit range selected in the graph.
     fn diff_revs(&self) -> (String, String) {
-        match self.m.vm.commit_scope.as_ref().and(self.m.graph.revs()) { Some(r) => r, None => (self.m.base_sha.clone(), self.m.branch.clone()) }
+        match self.m.vm.commit_scope.as_ref().and(self.m.graph.revs()) { Some(r) => r, None => (self.m.base_sha.clone(), self.m.head.clone()) }
     }
     fn clear_scope(&mut self) { self.m.graph.clear(); self.m.vm.commit_scope = None; let _ = self.m.vm.refresh(); self.reload(); }
     fn pick_commit(&mut self, i: usize, shift: bool) { self.page = Page::Code;
@@ -719,7 +719,7 @@ impl View {
     fn adopt_model(&mut self, mut new: Model) {
         let tip = |m: &Model| m.graph.rows.iter().find(|r| r.in_mr).map(|r| r.sha.clone()).unwrap_or_default();
         let (old_tip, old_n) = (tip(&self.m), self.m.graph.rows.iter().filter(|r| r.in_mr).count());
-        let (old_head, new_head) = (self.m.branch.clone(), new.branch.clone());
+        let (old_head, new_head) = (self.m.head.clone(), new.head.clone());
         new.vm.dir_order = self.m.vm.dir_order; new.vm.grouping = self.m.vm.grouping; new.vm.rules = self.m.vm.rules.clone(); new.vm.mark_on_next = self.m.vm.mark_on_next; new.vm.hide_whitespace = self.m.vm.hide_whitespace;
         let (f, s) = (self.m.vm.filter.clone(), self.m.vm.sort.clone()); let _ = new.vm.set_filter(&f); let _ = new.vm.set_sort(&s);
         // a remote model already followed the new head when it was opened (viewed marks of changed files dropped, drafts moved); a local branch is handled here
@@ -781,7 +781,7 @@ impl View {
         if !on_path(&probe.program) { self.ai_notice = Some(format!("`{}` was not found on your PATH. Install it, pick another agent in Settings, or set a custom command.", probe.program)); return; }
         self.ai_notice = None; self.ai_partial.clear(); self.ai_activity.clear();
         let sel = self.ai_ctx.clone();
-        let (repo, rev, base, review) = (self.m.repo.clone(), self.m.branch.clone(), self.m.base_sha.clone(), self.m.vm.review);
+        let (repo, rev, base, review) = (self.m.repo.clone(), self.m.head.clone(), self.m.base_sha.clone(), self.m.vm.review);
         let (agent, custom) = (self.settings.agent.clone(), self.settings.agent_command.clone());
         let timeout = self.settings.agent_timeout().unwrap_or(std::time::Duration::MAX);
         let changed: Vec<String> = self.m.vm.files.iter().map(|f| f.path.clone()).collect();
@@ -932,7 +932,7 @@ impl View {
             match (&d.file, d.start_line, d.end_line) {
                 (Some(f), Some(a), Some(b)) if d.old_side => comments.push(InlineComment { path: f.clone(), start_line: a, end_line: b, body: d.body, start_old: a, end_old: b, old_side: true }),
                 (Some(f), Some(a), Some(b)) => {
-                    let (old, new) = (perusal_gitops::show(&self.m.repo, &self.m.base_sha, f).unwrap_or_default(), perusal_gitops::show(&self.m.repo, &self.m.branch, f).unwrap_or_default());
+                    let (old, new) = (perusal_gitops::show(&self.m.repo, &self.m.base_sha, f).unwrap_or_default(), perusal_gitops::show(&self.m.repo, &self.m.head, f).unwrap_or_default());
                     let (start_old, end_old) = (perusal_diff::text::old_line_for_new(&old, &new, a), perusal_diff::text::old_line_for_new(&old, &new, b));
                     // hosts reject inline comments on lines outside the diff ("Line could not be resolved"), so those go into the summary instead
                     let shown: HashSet<u32> = diff_lines(&old, &new, 3).iter().filter_map(|l| l.new_no).collect();

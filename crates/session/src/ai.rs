@@ -185,17 +185,62 @@ pub fn snapshot_for_run(
     Ok((dest, sha))
 }
 
-/// Exports the tree at `rev` into `dest` and marks it, unless it is already marked. The CLI and the desktop app both use this.
+/// Exports the tree at `rev` into `dest`, unless a complete copy of that commit is already there. The CLI and the desktop app
+/// both use this. The copy is made next to `dest` and renamed into place, so `dest` is never half written.
 pub fn export_snapshot(repo: &Path, rev: &str, dest: &Path) -> Result<()> {
-    if !dest.join(MARKER).exists() {
-        perusal_gitops::export_tree(repo, rev, dest)?;
-        write_marker(dest).map_err(|e| Error::Internal(e.to_string()))?;
+    static NEXT: AtomicU64 = AtomicU64::new(0);
+    let sha = perusal_gitops::git(
+        repo,
+        &["rev-parse", "--verify", &format!("{rev}^{{commit}}")],
+    )?;
+    let sha = sha.trim();
+    if is_complete(dest, sha) {
+        return Ok(());
     }
-    Ok(())
+    let mut name = dest.file_name().unwrap_or_default().to_os_string();
+    name.push(format!(
+        ".partial-{}-{}",
+        std::process::id(),
+        NEXT.fetch_add(1, Ordering::Relaxed)
+    ));
+    let temp = dest.with_file_name(name);
+    let made = perusal_gitops::export_tree(repo, sha, &temp)
+        .map_err(Error::from)
+        .and_then(|()| {
+            write_marker(&temp, sha)
+                .and_then(|()| publish(&temp, dest, sha))
+                .map_err(|e| Error::Internal(e.to_string()))
+        });
+    // gone already when it was renamed to `dest`
+    let _ = std::fs::remove_dir_all(&temp);
+    made
+}
+
+/// The marker is a real file naming the commit. Only the rename guarantees completeness: a tracked file can hold its commit's
+/// hash (`export-subst`), but it only reaches `dest` through a finished export.
+fn is_complete(dir: &Path, sha: &str) -> bool {
+    let marker = dir.join(MARKER);
+    marker.symlink_metadata().is_ok_and(|m| m.is_file())
+        && std::fs::read_to_string(marker).is_ok_and(|text| text == sha)
+}
+
+/// Renames the finished copy to `dest`, replacing an incomplete one. Another run may have published the same commit first.
+fn publish(temp: &Path, dest: &Path, sha: &str) -> std::io::Result<()> {
+    let renamed = std::fs::rename(temp, dest).or_else(|e| {
+        if is_complete(dest, sha) {
+            return Err(e);
+        }
+        std::fs::remove_dir_all(dest)?;
+        std::fs::rename(temp, dest)
+    });
+    match renamed {
+        Err(_) if is_complete(dest, sha) => Ok(()),
+        r => r,
+    }
 }
 
 /// Writes the marker as a new file: the branch may ship a symlink of that name, which a plain write would follow.
-fn write_marker(dir: &Path) -> std::io::Result<()> {
+fn write_marker(dir: &Path, sha: &str) -> std::io::Result<()> {
     use std::io::Write;
     let path = dir.join(MARKER);
     match std::fs::remove_file(&path) {
@@ -206,7 +251,7 @@ fn write_marker(dir: &Path) -> std::io::Result<()> {
         .write(true)
         .create_new(true)
         .open(path)?
-        .write_all(b"1")
+        .write_all(sha.as_bytes())
 }
 
 // ---- agents and models ----
@@ -581,7 +626,7 @@ pub fn generate(
     ));
     let io = |e: std::io::Error| AiError::Failed(e.to_string());
     std::fs::create_dir_all(&dir).map_err(io)?;
-    write_marker(&dir).map_err(io)?;
+    write_marker(&dir, "1").map_err(io)?;
     let mut prompt = first.clone();
     let mut result = Err(String::new());
     for _ in 0..2 {
@@ -743,7 +788,7 @@ mod tests {
         let victim = d.path().join("victim");
         std::fs::write(&victim, "keep me").unwrap();
         std::os::unix::fs::symlink(&victim, d.path().join(MARKER)).unwrap();
-        write_marker(d.path()).unwrap();
+        write_marker(d.path(), "abc").unwrap();
         assert_eq!(std::fs::read_to_string(&victim).unwrap(), "keep me");
         assert!(d.path().join(MARKER).symlink_metadata().unwrap().is_file());
     }
@@ -807,6 +852,91 @@ mod tests {
             assert!(second.join(MARKER).symlink_metadata().unwrap().is_file());
         }
         assert_eq!(std::fs::read_to_string(&victim).unwrap(), "keep me");
+    }
+
+    /// PER-58: the repository tracks a file with the marker's name and the export stops early, so the partial copy holds it.
+    #[test]
+    fn a_partial_export_with_a_tracked_marker_is_not_reused() {
+        let d = tempfile::tempdir().unwrap();
+        let (repo, dest) = (d.path().join("repo"), d.path().join("copy"));
+        std::fs::create_dir(&repo).unwrap();
+        let git = |args: &[&str]| {
+            let id = ["-c", "user.name=t", "-c", "user.email=t@t"];
+            perusal_gitops::git(&repo, &[&id[..], args].concat()).unwrap()
+        };
+        std::fs::write(repo.join(MARKER), "1").unwrap();
+        // bigger than one tar block, so the files before the broken one reach the disk
+        std::fs::write(repo.join("a.bin"), vec![b'a'; 64 * 1024]).unwrap();
+        std::fs::write(repo.join("z.txt"), "last").unwrap();
+        git(&["init", "-q"]);
+        git(&["add", "-A"]);
+        git(&["commit", "-qm", "tracked marker"]);
+        // a missing object stops `git archive` part of the way through
+        let blob = git(&["rev-parse", "HEAD:z.txt"]).trim().to_string();
+        let object = repo.join(".git/objects").join(&blob[..2]).join(&blob[2..]);
+        let saved = d.path().join("saved-object");
+        std::fs::rename(&object, &saved).unwrap();
+
+        assert!(export_snapshot(&repo, "HEAD", &dest).is_err());
+        assert!(
+            export_snapshot(&repo, "HEAD", &dest).is_err(),
+            "the partial copy was taken for a complete one"
+        );
+        let left: Vec<_> = std::fs::read_dir(d.path())
+            .unwrap()
+            .map(|e| e.unwrap().file_name().to_string_lossy().into_owned())
+            .filter(|n| n.starts_with("copy"))
+            .collect();
+        assert!(left.is_empty(), "{left:?}");
+
+        std::fs::rename(&saved, &object).unwrap();
+        export_snapshot(&repo, "HEAD", &dest).unwrap();
+        assert_eq!(std::fs::read_to_string(dest.join("z.txt")).unwrap(), "last");
+    }
+
+    /// A folder an older version left half made, with the tracked file or the old `1` marker, is made again.
+    #[test]
+    fn a_copy_without_this_commits_marker_is_exported_again() {
+        let d = tempfile::tempdir().unwrap();
+        let (repo, dest) = (d.path().join("repo"), d.path().join("copy"));
+        std::fs::create_dir(&repo).unwrap();
+        std::fs::create_dir(&dest).unwrap();
+        std::fs::write(repo.join("a.txt"), "a").unwrap();
+        for args in [&["init", "-q"][..], &["add", "-A"], &["commit", "-qm", "a"]] {
+            let id = ["-c", "user.name=t", "-c", "user.email=t@t"];
+            perusal_gitops::git(&repo, &[&id[..], args].concat()).unwrap();
+        }
+        std::fs::write(dest.join(MARKER), "1").unwrap();
+        std::fs::write(dest.join("stale"), "x").unwrap();
+        export_snapshot(&repo, "HEAD", &dest).unwrap();
+        assert_eq!(std::fs::read_to_string(dest.join("a.txt")).unwrap(), "a");
+        assert!(!dest.join("stale").exists());
+        // and a complete copy is reused
+        std::fs::write(dest.join("seen"), "x").unwrap();
+        export_snapshot(&repo, "HEAD", &dest).unwrap();
+        assert!(dest.join("seen").exists());
+    }
+
+    /// `export-subst` lets a tracked file hold its own commit's hash, so a folder the older versions half made can look
+    /// complete. Its name is never used again.
+    #[test]
+    fn a_folder_of_an_older_version_is_never_reused() {
+        let d = tempfile::tempdir().unwrap();
+        let (repo, data) = (d.path().join("repo"), d.path().join("data"));
+        std::fs::create_dir(&repo).unwrap();
+        std::fs::write(repo.join("a.txt"), "a").unwrap();
+        for args in [&["init", "-q"][..], &["add", "-A"], &["commit", "-qm", "a"]] {
+            let id = ["-c", "user.name=t", "-c", "user.email=t@t"];
+            perusal_gitops::git(&repo, &[&id[..], args].concat()).unwrap();
+        }
+        let sha = perusal_gitops::git(&repo, &["rev-parse", "HEAD"]).unwrap();
+        let sha = sha.trim();
+        let old = data.join("snapshots").join(format!("1-{}", &sha[..12]));
+        std::fs::create_dir_all(&old).unwrap();
+        std::fs::write(old.join(MARKER), sha).unwrap();
+        let (copy, _) = snapshot_for_run(&data, 1, &repo, "HEAD").unwrap();
+        assert_ne!(copy, old);
+        assert_eq!(std::fs::read_to_string(copy.join("a.txt")).unwrap(), "a");
     }
 
     #[test]

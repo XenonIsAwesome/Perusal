@@ -158,7 +158,7 @@ In the Files panel, Ctrl+click toggles files and Shift+click selects a range; **
 ## AI
 **Ask AI** (`a`) opens a chat in the right panel with the selected lines as context. Answers can be saved as AI-tagged drafts with **Add as draft**.
 **AI review** runs the review prompt template (`prompts/review.md`) and adds its findings as AI-tagged drafts you can edit or remove. Nothing is posted to the host. The agent is also told about the discussion already on the merge request and your local drafts (so it does not repeat them) and gets the merge request link to fetch the overview itself.
-Agents run headless in a read-only snapshot of the reviewed head, with a minimal environment: only PATH, HOME, LANG, TERM, TMPDIR and XDG_RUNTIME_DIR are passed, and any variable whose name looks like a credential (TOKEN, KEY, SECRET...) is dropped, including API keys such as `ANTHROPIC_API_KEY`. Agents that need such a variable must use their own stored login.
+Agents run headless in a read-only snapshot of the reviewed head (the commit the diff on screen was built from; new commits reach both on Refresh), with a minimal environment: only PATH, HOME, LANG, TERM, TMPDIR and XDG_RUNTIME_DIR are passed, and any variable whose name looks like a credential (TOKEN, KEY, SECRET...) is dropped, including API keys such as `ANTHROPIC_API_KEY`. Agents that need such a variable must use their own stored login.
 
 ## Layout and controls (v2)
 - **File header:** the path has a copy button (a toast confirms). Side-by-side shows a single column for files with nothing on one side (added, deleted, only additions, only deletions).

@@ -39,10 +39,13 @@ pub fn presets_path() -> PathBuf {
 pub fn snapshot_dir(review: i64, rev: &str) -> PathBuf {
     snapshot_dir_in(&data_dir(), review, rev)
 }
+/// Ends every snapshot folder's name. Folders without it were made in place by older versions and may be half made, so they are
+/// never used again.
+pub const SNAPSHOT_SUFFIX: &str = "-v2";
 /// [`snapshot_dir`] under an explicit data folder (`--home`).
 pub fn snapshot_dir_in(data: &std::path::Path, review: i64, rev: &str) -> PathBuf {
     data.join("snapshots").join(format!(
-        "{review}-{}",
+        "{review}-{}{SNAPSHOT_SUFFIX}",
         rev[..rev.len().min(12)].replace('/', "_")
     ))
 }
