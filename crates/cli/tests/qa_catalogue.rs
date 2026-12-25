@@ -121,7 +121,14 @@ fn every_ticket_is_covered() {
     for w in workflows() {
         let list = field(&w, "Covers");
         if list != "none" {
-            covered.extend(numbers(list, "PER-"));
+            for t in numbers(list, "PER-") {
+                assert!(
+                    tickets().any(|k| k == t),
+                    "WF-{}: PER-{t} is no ticket of this work",
+                    w.heading
+                );
+                covered.insert(t);
+            }
         }
     }
     // tickets that change no behaviour are named in their own section instead

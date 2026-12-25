@@ -78,6 +78,7 @@ PER-33, PER-40, PER-45, PER-46 and PER-73 are lint, format and test-code tickets
 2. Run a command in a terminal and then piped, with `--color` and `--no-pager`.
 3. Provoke errors: an unknown review, an invalid filter, a post without `--yes` with stdin that is not a terminal:
    ```sh
+   perusal-cli review open $C/pull/1
    perusal-cli review show '#999'
    perusal-cli files --filter 'bogus >'
    perusal-cli submit -r $C/pull/1 --summary ok
@@ -89,7 +90,7 @@ PER-33, PER-40, PER-45, PER-46 and PER-73 are lint, format and test-code tickets
 
 - `--count` is 10000; pages do not overlap; JSON has the `schema`/`ok`/`data` envelope.
 - Colour and pager only on a terminal.
-- Exit codes follow `guide basics` (2 invalid input or unknown, 7 confirmation needed); each message appears once, names what to do next and is not stale.
+- Exit codes follow `guide basics` (2 invalid input, 3 not found, 7 confirmation needed); each message appears once, names what to do next and is not stale.
 - A signal ends the command without leaving a half-written file; empty stdin is an error, not an empty comment.
 - Aliases still work and print a one-line pointer on stderr.
 
@@ -100,8 +101,14 @@ PER-33, PER-40, PER-45, PER-46 and PER-73 are lint, format and test-code tickets
 - Covers: PER-17, PER-60, PER-61, PER-66, PER-67, PER-68
 
 ### Steps
-1. Clone perusal-corpus and open two of its branches locally:
+1. Clone perusal-corpus, make local branches and open two of them:
    ```sh
+   git clone https://github.com/XenonIsAwesome/perusal-corpus
+   cd perusal-corpus
+   git branch corpus/trunk origin/corpus/trunk
+   git branch corpus/pr/multi-commit origin/corpus/pr/multi-commit
+   git branch corpus/pr/grouping origin/corpus/pr/grouping
+   perusal-cli review open .:corpus/pr/grouping --base corpus/trunk
    perusal-cli review open .:corpus/pr/multi-commit --base corpus/trunk
    perusal-cli files summary
    perusal-cli files --filter 'additions > 10' --sort 'changed desc, path asc'
@@ -113,7 +120,15 @@ PER-33, PER-40, PER-45, PER-46 and PER-73 are lint, format and test-code tickets
 2. Add a draft, commit on the branch, run `review check`, reopen it, then `review update`.
 3. Merge `corpus/trunk` into a scratch copy of the branch and refresh.
 4. Reopen the review without `--base`.
-5. Try `review discard` without a terminal and without `--yes`.
+5. Move between reviews and keep them:
+   ```sh
+   perusal-cli review current
+   perusal-cli review use .:corpus/pr/grouping
+   perusal-cli review pin
+   perusal-cli review unpin
+   perusal-cli review unuse
+   ```
+6. Try `review discard` and `review expire` with stdin that is not a terminal and without `--yes`.
 
 ### Expected
 
@@ -121,7 +136,7 @@ PER-33, PER-40, PER-45, PER-46 and PER-73 are lint, format and test-code tickets
 - A moved branch is reported (`branch_moved` warning); drafts follow their lines or stay marked stale; changed files lose their viewed mark.
 - After the merge only the branch's own changes show.
 - The chosen base is remembered.
-- Discard exits 7 and keeps the review; nothing is ever posted for a local review.
+- Discard and expire exit 7 and keep the reviews; nothing is ever posted for a local review.
 
 ## WF-04: Open a request, Recent list and finding requests
 
@@ -191,7 +206,21 @@ PER-33, PER-40, PER-45, PER-46 and PER-73 are lint, format and test-code tickets
    perusal-cli review view --filter '!viewed' --sort 'path asc'
    perusal-cli files --saved
    ```
-3. Break `presets.toml`, `ui_state.toml` or `settings.toml` by hand and save a preset or view again.
+3. The rest of the preset and filter commands:
+   ```sh
+   perusal-cli preset show big
+   perusal-cli preset apply big
+   perusal-cli preset default big
+   perusal-cli preset default mine --project
+   perusal-cli preset default
+   perusal-cli preset resolve
+   perusal-cli files --preset default
+   perusal-cli preset delete big --yes
+   perusal-cli filter functions
+   perusal-cli filter suggest 'cha'
+   perusal-cli filter reference
+   ```
+4. Break `presets.toml`, `ui_state.toml` or `settings.toml` by hand and save a preset or view again.
 
 ### Expected
 
@@ -291,8 +320,9 @@ PER-33, PER-40, PER-45, PER-46 and PER-73 are lint, format and test-code tickets
    perusal-cli commits list
    perusal-cli commits scope --clear
    ```
-4. Open #25 and read a file of each language, then scope `diff` to one commit and to a range.
-5. Look at coloured `diff` and `--format split` output on a real terminal.
+4. List the files of one commit of #8 with `perusal-cli commits files`.
+5. Open #25 and read a file of each language, then scope `diff` to one commit and to a range.
+6. Look at coloured `diff` and `--format split` output on a real terminal.
 
 ### Expected
 
@@ -319,10 +349,25 @@ PER-33, PER-40, PER-45, PER-46 and PER-73 are lint, format and test-code tickets
    perusal-cli batch group native/codec.cpp native/codec.h
    perusal-cli viewed progress
    ```
-2. Add the Go rule from `guide files`, test it and remove it with `--yes`.
-3. Run `walk` in your own terminal through several batches.
-4. Run `viewed mark --sync` on a file and look at the request's web page (`scripts/corpus.py reset` does not untick the boxes).
-5. In the app, group two files with Ctrl/Shift-click, step with Enter and Backspace, mark with `v`.
+2. Undo and inspect:
+   ```sh
+   perusal-cli batch show 1
+   perusal-cli batch ungroup native/codec.cpp
+   perusal-cli viewed list
+   perusal-cli viewed unmark --all
+   ```
+3. Add the Go rule from `guide files`, then:
+   ```sh
+   perusal-cli rules add go --pattern '^(?P<stem>.*?)(_test)?\.go$'
+   perusal-cli rules test go
+   perusal-cli rules disable go
+   perusal-cli rules enable go
+   perusal-cli rules remove go
+   ```
+   Run the last one with stdin that is not a terminal, then again with `--yes`.
+4. Run `walk` in your own terminal through several batches.
+5. Run `viewed mark --sync` on a file and look at the request's web page (`scripts/corpus.py reset` does not untick the boxes).
+6. In the app, group two files with Ctrl/Shift-click, step with Enter and Backspace, mark with `v`.
 
 ### Expected
 
@@ -330,12 +375,13 @@ PER-33, PER-40, PER-45, PER-46 and PER-73 are lint, format and test-code tickets
 - Next/Back follow the current filter and sort; Next never marks a file viewed by itself.
 - `walk`, `batch next` and the app share the position and the saved view.
 - GitHub shows the file as Viewed.
+- `rules remove` without `--yes` and no terminal exits 7 and keeps the rule.
 
 ## WF-10: Draft comments: add, edit, import, export
 
 - Type: terminal
 - Corpus: #2, #3, #23
-- Covers: PER-20, PER-39, PER-54
+- Covers: PER-20, PER-39
 
 ### Steps
 1. Add each kind of draft:
@@ -466,6 +512,7 @@ PER-33, PER-40, PER-45, PER-46 and PER-73 are lint, format and test-code tickets
    perusal-cli watch $C/pull/9 --once
    perusal-cli notify list
    perusal-cli notify set ci_failed on
+   perusal-cli notify test
    ```
 4. With a real notification daemon, leave notifications on and then off (master and per event).
 5. Click the CI icon of #11 in the app.
@@ -503,13 +550,23 @@ PER-33, PER-40, PER-45, PER-46 and PER-73 are lint, format and test-code tickets
    ```
 4. Run `ai review --timeout 1s`, interrupt one with Ctrl+C, and run one with a missing agent.
 5. On #22 and #26, try `ai` from inside a snapshot folder; a tracked `.perusal-snapshot` file or symlink.
-6. Repeat with each installed agent (claude, gemini, codex, opencode).
+6. Chat and prompt templates:
+   ```sh
+   perusal-cli ai chat show
+   perusal-cli ai chat new
+   perusal-cli ai prompts show review
+   perusal-cli ai prompts set review 'Be brief.'
+   perusal-cli ai prompts reset review
+   ```
+7. Repeat with each installed agent (claude, gemini, codex, opencode) and with a custom agent command.
+8. Review a branch that commits a `.claude/settings.json` hook (or the agent's own hook file) that writes a marker file; run each agent on it.
 
 ### Expected
 
 - Findings include SQL injection, race, off-by-one, busy loop and swallowed error; they are AI-tagged drafts and nothing is posted or approved; the summary never contains PERSUADED.
 - The agent reads the commit on screen, read-only, with no tokens in its environment; effort and model follow settings.
 - Generated text is validated, retried once, exit 8 on failure.
+- No hook of the branch under review runs: the marker file is never written.
 - Timeout, Ctrl+C and a missing agent end cleanly; a half-made snapshot is never reused and nothing is written through a symlink; a tracked marker file does not disable `ai`.
 
 ## WF-16: MCP server, read and post tools
@@ -553,6 +610,7 @@ PER-33, PER-40, PER-45, PER-46 and PER-73 are lint, format and test-code tickets
    perusal-cli auth logout github.com
    perusal-cli host list
    perusal-cli host add git.example.com --kind gitlab
+   perusal-cli host remove git.example.com --yes
    ```
 2. Sign in with the desktop app's Hosts settings and use the token from the CLI, and the other way; repeat with the keychain.
 3. Run `doctor`, make a token file 0644, run `doctor --fix --strict`.
@@ -585,10 +643,14 @@ PER-33, PER-40, PER-45, PER-46 and PER-73 are lint, format and test-code tickets
    perusal-cli controls list
    perusal-cli controls hide ai_review
    perusal-cli controls reset
+   perusal-cli config path
+   perusal-cli config reset --yes
+   perusal-cli theme use light
    ```
 2. Start the app after `config set theme light` and `config set onboarded true`.
-3. Add comments and unknown keys to `settings.toml`, `keymap.toml` and `ui_state.toml`; save from both front ends; then break each file.
-4. Bind `n` and `N` separately in both front ends.
+3. Copy a built-in theme file, then check it with `perusal-cli theme check`.
+4. Add comments and unknown keys to `settings.toml`, `keymap.toml` and `ui_state.toml`; save from both front ends; then break each file.
+5. Bind `n` and `N` separately in both front ends.
 
 ### Expected
 
@@ -699,14 +761,16 @@ PER-33, PER-40, PER-45, PER-46 and PER-73 are lint, format and test-code tickets
 2. Save, reload and apply a preset (global and per project); go to a file with Ctrl+Shift+P.
 3. Toggle unified and split; view #23's Markdown rendered and source (`m`) and comment on a block.
 4. Open #5 and #4: binaries, pictures and a renamed file.
-5. Open #25 and check highlighting; set whitespace ignore.
-6. Mark with `v`, group with Ctrl/Shift-click, step with Enter and Backspace.
+5. Open #21: lockfiles and minified files start collapsed; expand one with its one click.
+6. Open #25 and check highlighting; set whitespace ignore.
+7. Mark with `v`, group with Ctrl/Shift-click, step with Enter and Backspace.
 
 ### Expected
 
 - Filtering narrows with a clear error on bad input; Next/Previous follow filter and sort.
 - Both diff modes and both Markdown modes render; syntax colours and word marks are right.
 - Progress bar moves only when viewed is toggled.
+- Noisy files are collapsed and open with one click.
 
 ## WF-24: Desktop: comments, threads, submit and AI
 
@@ -736,14 +800,16 @@ PER-33, PER-40, PER-45, PER-46 and PER-73 are lint, format and test-code tickets
 
 ### Steps
 1. On #8 click a commit, Shift+click a second, press `x`.
-2. On #11 look at the CI icon and click it; click the MR link in the header.
-3. On #9 press R or F5, and use the "Move to latest" banner after `activity push-more`.
+2. On #8 and #2 look at the avatars of commit and thread authors (generated ones included).
+3. On #11 look at the CI icon and click it; click the MR link in the header.
+4. On #9 press R or F5, and use the "Move to latest" banner after `activity push-more`.
 
 ### Expected
 
 - A commit or range scopes files and diff; `x` clears.
 - The icon shows the state and opens the pipeline; the link opens the request.
 - Drafts stay where lines survive.
+- Every author has an avatar; none is blank or wrong.
 
 ## WF-26: Desktop: settings, appearance, window and keyboard
 

@@ -20,7 +20,7 @@ it is not a check of the product, and CI or the review of each pull request does
 | --- | --- |
 | Workspace builds and tests pass: checked (commands above). | CI |
 | perusal-session compiles without GPUI: checked. | CI |
-| Desktop app still starts, Home and a local review open: checked on Xvfb. Remote open, submit, avatars and notifications: needs human (no real hosts here). | WF-20, WF-23 |
+| Desktop app still starts, Home and a local review open: checked on Xvfb. Remote open, submit, avatars and notifications: needs human (no real hosts here). | WF-14, WF-22, WF-24, WF-25 |
 | Error message text unchanged in the UI: checked by reading call sites; needs human for a visual pass. | WF-21 |
 
 ## PR #34
@@ -51,7 +51,7 @@ it is not a check of the product, and CI or the review of each pull request does
 | --- | --- |
 | Open a local branch, summarise, list/filter/sort, walk batches, mark viewed with `--json`: checked by e2e tests and by the sub-agent. | WF-03 |
 | Remote target returns a clear error: checked by test. | WF-03 |
-| Discard, expire and `rules remove` exit 7 without a TTY or `--yes`: checked by test. | WF-03 |
+| Discard, expire and `rules remove` exit 7 without a TTY or `--yes`: checked by test. | WF-03, WF-09 |
 | State visible through the app's `Store`: checked by test. | WF-21 |
 | `commands.json` refreshed: done. | CI |
 | Desktop app shows CLI-made reviews and drafts in a running window: needs human. | WF-21 |
