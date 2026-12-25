@@ -19,6 +19,7 @@ PANEL_DISCARD_FIRST, PANEL_EDIT_SECOND = (1454, 594), (1422, 666)
 CARD_Y = 495
 RAW_X = {"github": 1027, "gitlab": 993}
 # The card of a thread of one's own under line 1: its edit and delete buttons put these at the same place on each host.
+# Without a resolve button (the host refuses GraphQL), Reply moves into its place.
 REPLY, RESOLVE, LIKE = (962, 314), (997, 314), (1031, 314)
 # Header, quit dialog and finish dialog.
 AI_REVIEW, WINDOW_CLOSE = (1323, 62), (1457, 17)
@@ -224,7 +225,7 @@ def replying(ctx):
         ctx.screenshot(app, 3, "a thread to answer",
                        [at(396, 300, ACCENT, "an open thread"), lacks(below, ACCENT, "one comment", most=0),
                         lacks((1016, 299, 30, 28), ICON, "not liked yet", most=10)])
-        app.click(*REPLY)
+        app.click(*(REPLY if resolvable else RESOLVE))
         app.type(ctx.posted("QA reply: agreed."))
         app.key("ctrl+Return")
         app.wait_stable(quiet=4, timeout=60)
