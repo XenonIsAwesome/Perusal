@@ -267,7 +267,7 @@ pub fn build_submission(
                     body: d.body.clone(),
                     start_old,
                     end_old,
-                    old_side: d.old_side,
+                    old_side: d.old_side, old_path: None, end_pair: None,
                 });
                 review_ids.push(d.id);
             }
@@ -668,6 +668,75 @@ mod tests {
         assert_eq!(b.submission.comments.len(), 1);
         assert_eq!(b.submission.comments[0].start_line, 10);
         assert_eq!(b.submission.summary, "**a.txt:20 (old)**: b");
+    }
+
+    /// `a.txt` (30 lines) becomes `b.txt` with a line added at the top and line 10 changed; `same.txt` is only renamed.
+    fn renamed_repo() -> tempfile::TempDir {
+        let d = tempfile::tempdir().unwrap();
+        git(d.path(), &["init", "-q", "-b", "main"]);
+        let body: String = (1..=30).map(|i| format!("line {i}\n")).collect();
+        let same: String = (1..=30).map(|i| format!("same {i}\n")).collect();
+        std::fs::write(d.path().join("a.txt"), &body).unwrap();
+        std::fs::write(d.path().join("same.txt"), same).unwrap();
+        git(d.path(), &["add", "-A"]);
+        git(d.path(), &["commit", "-qm", "base"]);
+        git(d.path(), &["checkout", "-qb", "feature"]);
+        git(d.path(), &["mv", "a.txt", "b.txt"]);
+        git(d.path(), &["mv", "same.txt", "moved.txt"]);
+        let new = format!("top\n{}", body.replace("line 10\n", "changed\n"));
+        std::fs::write(d.path().join("b.txt"), new).unwrap();
+        git(d.path(), &["commit", "-qam", "rename"]);
+        d
+    }
+
+    #[test]
+    fn a_renamed_file_is_compared_with_its_old_name() {
+        use crate::Placement::{Commentable, FileNotInDiff, OutsideDiff};
+        let d = renamed_repo();
+        let ix = DiffIndex::new(d.path(), "main", "feature");
+        assert_eq!(ix.place("b.txt", Some((11, 11)), false), Commentable); // the changed line
+        assert_eq!(ix.place("b.txt", Some((25, 25)), false), OutsideDiff);
+        assert_eq!(ix.place("b.txt", Some((10, 10)), true), Commentable); // the removed line
+        assert_eq!(ix.place("b.txt", Some((25, 25)), true), OutsideDiff);
+        assert_eq!(ix.excerpt("b.txt", (10, 10), true), [(10, "line 10".to_string())]);
+        // the old name is not a path of the review
+        assert_eq!(ix.place("a.txt", Some((10, 10)), true), FileNotInDiff);
+        // a pure rename is part of the review and has no lines to comment on
+        assert!(ix.has_file("moved.txt"));
+        assert_eq!(ix.place("moved.txt", Some((5, 5)), false), OutsideDiff);
+    }
+
+    #[test]
+    fn a_submission_of_a_renamed_file_names_both_paths_and_pairs_unchanged_lines() {
+        let d = renamed_repo();
+        let mut ds = vec![
+            draft(Some("b.txt"), Some((11, 11)), false, false), // added
+            draft(Some("b.txt"), Some((12, 12)), false, false), // unchanged
+            draft(Some("b.txt"), Some((10, 10)), true, false),  // removed
+            draft(Some("b.txt"), Some((9, 9)), true, false),    // unchanged, old side
+            draft(Some("b.txt"), Some((25, 25)), false, false), // outside the diff
+        ];
+        for (i, x) in ds.iter_mut().enumerate() {
+            x.id = i as i64 + 1;
+        }
+        let b = build_submission(&ds, (d.path(), "main", "feature"), Verdict::Comment, "");
+        let got: Vec<_> = b
+            .submission
+            .comments
+            .iter()
+            .map(|c| (c.old_path.as_deref(), c.end_old, c.end_pair))
+            .collect();
+        let a = Some("a.txt");
+        assert_eq!(
+            got,
+            [
+                (a, 10, None),
+                (a, 11, Some((11, 12))),
+                (a, 10, None),
+                (a, 9, Some((9, 10))),
+            ]
+        );
+        assert_eq!(b.submission.summary, "**b.txt:25**: b");
     }
 
     #[test]

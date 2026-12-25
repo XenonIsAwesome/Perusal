@@ -259,7 +259,7 @@ pub fn comment_of(d: &Draft, repo: &Path, base: &str, head: &str) -> Result<NewC
         body: d.body.clone(),
         start_old,
         end_old,
-        old_side: d.old_side,
+        old_side: d.old_side, old_path: None, end_pair: None,
     }))
 }
 

@@ -960,7 +960,7 @@ impl View {
                         let at = if a == b { format!("{f}:{a}") } else { format!("{f}:{a}-{b}") };
                         summary.push_str(&format!("\n\n**{at} (old)**: {}", d.body));
                     } else {
-                        comments.push(InlineComment { path: f.clone(), start_line: a, end_line: b, body: d.body, start_old: a, end_old: b, old_side: true })
+                        comments.push(InlineComment { path: f.clone(), start_line: a, end_line: b, body: d.body, start_old: a, end_old: b, old_side: true, old_path: None, end_pair: None })
                     }
                 }
                 (Some(f), Some(a), Some(b)) => {
@@ -972,7 +972,7 @@ impl View {
                         let at = if a == b { format!("{f}:{a}") } else { format!("{f}:{a}-{b}") };
                         summary.push_str(&format!("\n\n**{at}**: {}", d.body));
                     } else {
-                        comments.push(InlineComment { path: f.clone(), start_line: a, end_line: b, body: d.body, start_old, end_old, old_side: false })
+                        comments.push(InlineComment { path: f.clone(), start_line: a, end_line: b, body: d.body, start_old, end_old, old_side: false, old_path: None, end_pair: None })
                     }
                 }
                 (Some(f), _, _) => { summary.push_str(&format!("\n\n**{f}**: {}", d.body)); }

@@ -777,6 +777,31 @@ mod tests {
     use super::*;
 
     #[test]
+    fn a_removed_line_of_a_renamed_file_can_be_asked_about() {
+        let d = tempfile::tempdir().unwrap();
+        let git = |args: &[&str]| perusal_gitops::git(d.path(), args).unwrap();
+        git(&["init", "-q", "-b", "main"]);
+        std::fs::write(d.path().join("a.txt"), "one\ntwo\nthree\nfour\nfive\n").unwrap();
+        git(&["add", "-A"]);
+        let commit = ["-c", "user.name=t", "-c", "user.email=t@e.com", "commit", "-qm", "c"];
+        git(&commit);
+        git(&["checkout", "-qb", "feature"]);
+        git(&["mv", "a.txt", "b.txt"]);
+        std::fs::write(d.path().join("b.txt"), "one\nthree\nfour\nfive\n").unwrap();
+        git(&["add", "-A"]);
+        git(&commit);
+        let about = About {
+            path: Some("b.txt".into()),
+            lines: Some((2, 2)),
+            old_side: true,
+            ..Default::default()
+        };
+        let asked = resolve_about(d.path(), "main", "feature", &about).unwrap();
+        assert_eq!(asked.selection.unwrap().snippet, "two");
+        assert_eq!(asked.draft_lines, Some((2, 2)));
+    }
+
+    #[test]
     fn another_agent_does_not_inherit_the_configured_model() {
         let s = Settings {
             model: "opus".into(),
