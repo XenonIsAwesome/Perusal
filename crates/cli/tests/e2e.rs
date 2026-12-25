@@ -77,6 +77,12 @@ async fn gitlab_open_read_comment_and_submit() {
         &format!("{GLB}/draft_notes/bulk_publish"),
     )
     .await;
+    // nothing was held back by the publish
+    Mock::given(method("GET"))
+        .and(path(format!("{GLB}/draft_notes")))
+        .respond_with(ResponseTemplate::new(200).set_body_json(json!([])))
+        .mount(&w.server)
+        .await;
     whole_loop(&w, GL).await;
     let posted: Vec<String> = w
         .writes()

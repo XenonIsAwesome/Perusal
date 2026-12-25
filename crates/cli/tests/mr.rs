@@ -1,3 +1,4 @@
+mod common;
 use wiremock::matchers::{method, path};
 use wiremock::{Mock, MockServer, ResponseTemplate};
 
@@ -33,4 +34,17 @@ async fn opens_mr_from_url_against_mock() {
         String::from_utf8_lossy(&out.stderr),
         "note: `perusal-cli mr` is the old form; use `perusal-cli mr show <URL>`\n"
     );
+}
+
+/// The old `mr` command trusts a private CA like every other request.
+#[test]
+fn mr_reads_the_private_ca() {
+    let home = tempfile::tempdir().unwrap();
+    let o = common::cli(home.path())
+        .env("PERUSAL_CA_FILE", "/nonexistent/ca.pem")
+        .args(["mr", "https://gitlab.com/g/p/-/merge_requests/7"])
+        .output()
+        .unwrap();
+    let err = String::from_utf8_lossy(&o.stderr);
+    assert!(!o.status.success() && err.contains("CA file"), "{err}");
 }

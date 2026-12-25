@@ -16,6 +16,7 @@ These need a pull or merge request (`review open <url>` or `--review`) and the n
 --mine keeps threads you wrote in, --author NAME those NAME wrote in, --general those not on a line.
 `show` prints the comments and the code around the anchor at the head the review is pinned to.
 `side: old` means the line number is in the base file; `outdated` means the host no longer has the line.
+A comment on a file as a whole is listed by its path alone (`file_level` in JSON) and is not outdated.
 
 ## Ids
 

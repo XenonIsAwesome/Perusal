@@ -5,10 +5,10 @@ use perusal_core::store::Store;
 use perusal_providers::{
     github::GitHub, gitlab::GitLab, Ci, Kind, MrRef, Provider, RemoteMr, Role, StateFilter, Thread,
 };
-use std::path::{Path, PathBuf};
+use std::path::Path;
 
 pub(crate) fn provider(r: &MrRef, token: String) -> Result<Box<dyn Provider>> {
-    let ca = std::env::var_os("PERUSAL_CA_FILE").map(PathBuf::from);
+    let ca = perusal_providers::auth::ca_file();
     let http = perusal_providers::auth::client(ca.as_deref()).map_err(Error::Internal)?;
     let over = std::env::var("PERUSAL_API_BASE")
         .ok()
@@ -76,6 +76,7 @@ fn reword(e: Error, message: String) -> Error {
         },
         Error::HeadMoved(_) => Error::HeadMoved(message),
         Error::HostRefused(_) => Error::HostRefused(message),
+        Error::PartlyPosted { published, .. } => Error::PartlyPosted { published, message },
         Error::ApprovalRefused(_) => Error::ApprovalRefused(message),
         Error::InvalidInput(_) => Error::InvalidInput(message),
         Error::Internal(_) => Error::Internal(message),
@@ -484,7 +485,7 @@ pub fn device_start(
     gitlab: bool,
 ) -> Result<perusal_providers::auth::DeviceCode> {
     let base = format!("https://{host}");
-    let c = perusal_providers::auth::client(None).map_err(Error::Internal)?;
+    let c = crate::accounts::http()?;
     rt()?
         .block_on(perusal_providers::auth::device_start_for(
             &c, &base, client_id, gitlab,
@@ -499,7 +500,7 @@ pub fn device_wait(
     gitlab: bool,
 ) -> Result<String> {
     let base = format!("https://{host}");
-    let c = perusal_providers::auth::client(None).map_err(Error::Internal)?;
+    let c = crate::accounts::http()?;
     let mut dd = d.clone();
     dd.interval = d.interval.max(5) * 1000;
     rt()?

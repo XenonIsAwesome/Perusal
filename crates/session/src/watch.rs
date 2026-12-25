@@ -486,6 +486,7 @@ mod tests {
             resolved,
             old_line: None,
             resolvable: true,
+            file_level: false,
             comments: comments
                 .iter()
                 .map(|c| ("bob".to_string(), c.to_string()))

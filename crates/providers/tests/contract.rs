@@ -43,8 +43,8 @@ fn sub(v: Verdict) -> Submission {
             start_line: 2,
             end_line: 4,
             body: "hm".into(),
-            start_old: 2,
-            end_old: 3,
+            start_other: 2,
+            end_other: 3,
             old_side: false,
             old_path: None,
             end_pair: None,
@@ -160,6 +160,11 @@ async fn gitlab_submit_publishes() {
         .expect(1)
         .mount(&s)
         .await;
+    Mock::given(method("GET"))
+        .and(path("/projects/g%2Fp/merge_requests/4/draft_notes"))
+        .respond_with(ResponseTemplate::new(200).set_body_json(json!([])))
+        .mount(&s)
+        .await;
     Mock::given(method("POST"))
         .and(path("/projects/g%2Fp/merge_requests/4/approve"))
         .respond_with(ResponseTemplate::new(201))
@@ -176,7 +181,7 @@ async fn gitlab_submit_publishes() {
         .await
         .unwrap()
         .iter()
-        .filter(|r| r.url.path().ends_with("/draft_notes"))
+        .filter(|r| r.method.as_str() == "POST" && r.url.path().ends_with("/draft_notes"))
         .map(|r| serde_json::from_slice(&r.body).unwrap())
         .collect();
     let pos = &posted[0]["position"];
@@ -573,8 +578,8 @@ async fn removed_line_comments_use_the_old_side() {
         start_line: 7,
         end_line: 7,
         body: "why removed?".into(),
-        start_old: 7,
-        end_old: 7,
+        start_other: 7,
+        end_other: 7,
         old_side: true,
         old_path: None,
         end_pair: None,
@@ -615,13 +620,18 @@ async fn removed_line_comments_use_the_old_side() {
         .respond_with(ResponseTemplate::new(204))
         .mount(&g)
         .await;
+    Mock::given(method("GET"))
+        .and(path("/projects/g%2Fp/merge_requests/4/draft_notes"))
+        .respond_with(ResponseTemplate::new(200).set_body_json(json!([])))
+        .mount(&g)
+        .await;
     let c = InlineComment {
         path: "a.rs".into(),
         start_line: 7,
         end_line: 7,
         body: "why removed?".into(),
-        start_old: 7,
-        end_old: 7,
+        start_other: 7,
+        end_other: 7,
         old_side: true,
         old_path: None,
         end_pair: None,
@@ -731,6 +741,11 @@ async fn gitlab_general_comments_are_unpositioned_draft_notes() {
         ))
         .respond_with(ResponseTemplate::new(204))
         .expect(1)
+        .mount(&s)
+        .await;
+    Mock::given(method("GET"))
+        .and(path("/projects/g%2Fp/merge_requests/4/draft_notes"))
+        .respond_with(ResponseTemplate::new(200).set_body_json(json!([])))
         .mount(&s)
         .await;
     let only = Submission {
@@ -1063,8 +1078,8 @@ fn gitlab_multiline_range_ends_carry_only_line_code_and_type() {
             start_line: 2,
             end_line: 4,
             body: "x".into(),
-            start_old: 2,
-            end_old: 3,
+            start_other: 2,
+            end_other: 3,
             old_side,
             old_path: None,
             end_pair: None,
@@ -1091,8 +1106,8 @@ fn gitlab_position_names_the_old_path_and_both_lines_of_an_unchanged_line() {
         start_line: 7,
         end_line: 7,
         body: "x".into(),
-        start_old: 6,
-        end_old: 6,
+        start_other: 6,
+        end_other: 6,
         old_side: false,
         old_path: some("a.rs"),
         end_pair: Some((6, 7)),
@@ -1126,8 +1141,8 @@ async fn github_multiline_comment_sends_start_and_end() {
         start_line: 2,
         end_line: 4,
         body: "x".into(),
-        start_old: 2,
-        end_old: 3,
+        start_other: 2,
+        end_other: 3,
         old_side: false,
         old_path: None,
         end_pair: None,
@@ -1213,4 +1228,302 @@ async fn gitlab_single_comment_is_a_discussion_not_a_draft_note() {
         )
         .await
         .unwrap();
+}
+
+// ---- publishing only part of a review, file-level threads, old-side ranges
+
+const MRP: &str = "/projects/g%2Fp/merge_requests/4";
+
+/// Draft notes get ids 1, 2, 3, ... in the order they are posted.
+async fn numbered_drafts(s: &MockServer) {
+    let next = std::sync::atomic::AtomicU64::new(1);
+    Mock::given(method("POST"))
+        .and(path(format!("{MRP}/draft_notes")))
+        .respond_with(move |_: &wiremock::Request| {
+            let id = next.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+            ResponseTemplate::new(201).set_body_json(json!({ "id": id }))
+        })
+        .mount(s)
+        .await;
+    Mock::given(method("GET"))
+        .and(path(MRP))
+        .respond_with(
+            ResponseTemplate::new(200).set_body_json(
+                json!({"diff_refs":{"base_sha":"B","start_sha":"S","head_sha":"H"}}),
+            ),
+        )
+        .mount(s)
+        .await;
+}
+
+async fn answer(s: &MockServer, verb: &str, p: String, status: u16, body: serde_json::Value) {
+    Mock::given(method(verb))
+        .and(path(p))
+        .respond_with(ResponseTemplate::new(status).set_body_json(body))
+        .mount(s)
+        .await;
+}
+
+/// The notes of the request: an old one, then (after the first read) the given new ones.
+async fn notes_grow(s: &MockServer, posted: &[&str]) {
+    let note = |id: u64, body: &str| json!({"id": format!("d{id}"), "notes": [{"id": id, "author": {"username": "a"}, "body": body}]});
+    let before = vec![note(1, "sum")];
+    let mut after = before.clone();
+    after.extend(
+        posted
+            .iter()
+            .enumerate()
+            .map(|(i, b)| note(10 + i as u64, b)),
+    );
+    Mock::given(method("GET"))
+        .and(path(format!("{MRP}/discussions")))
+        .respond_with(ResponseTemplate::new(200).set_body_json(json!(before)))
+        .up_to_n_times(1)
+        .with_priority(1)
+        .mount(s)
+        .await;
+    answer(s, "GET", format!("{MRP}/discussions"), 200, json!(after)).await;
+}
+
+/// One inline comment ("hm"), the summary ("sum") and two general comments.
+fn four_parts(v: Verdict) -> Submission {
+    let mut s = sub(v);
+    s.general = vec!["one".into(), "two".into()];
+    s
+}
+
+async fn submit_err(s: &MockServer, v: Verdict) -> Error {
+    gl(s).submit(&glref(), &four_parts(v)).await.unwrap_err()
+}
+
+#[tokio::test]
+async fn gitlab_notes_left_as_drafts_after_a_successful_publish_are_reported() {
+    let s = MockServer::start().await;
+    numbered_drafts(&s).await;
+    answer(
+        &s,
+        "POST",
+        format!("{MRP}/draft_notes/bulk_publish"),
+        204,
+        json!({}),
+    )
+    .await;
+    // GitLab answered 204 but kept the inline note (1) and the last general one (4)
+    answer(
+        &s,
+        "GET",
+        format!("{MRP}/draft_notes"),
+        200,
+        json!([{"id": 1}, {"id": 4}, {"id": 99}]),
+    )
+    .await;
+    for id in [1, 4] {
+        Mock::given(method("DELETE"))
+            .and(path(format!("{MRP}/draft_notes/{id}")))
+            .respond_with(ResponseTemplate::new(204))
+            .with_priority(1)
+            .expect(1)
+            .mount(&s)
+            .await;
+    }
+    Mock::given(method("POST"))
+        .and(path(format!("{MRP}/approve")))
+        .respond_with(ResponseTemplate::new(201))
+        .expect(0)
+        .mount(&s)
+        .await;
+    match submit_err(&s, Verdict::Approve).await {
+        Error::Partial { published, cause } => {
+            assert_eq!(
+                published,
+                Published {
+                    comments: vec![],
+                    summary: true,
+                    general: vec![0],
+                    unknown: false
+                }
+            );
+            assert!(cause.contains("could not place 2 of 4"), "{cause}");
+            assert!(cause.contains("not approved"), "{cause}");
+        }
+        e => panic!("{e:?}"),
+    }
+}
+
+#[tokio::test]
+async fn gitlab_publish_that_fails_part_way_says_what_went_out() {
+    let s = MockServer::start().await;
+    numbered_drafts(&s).await;
+    // three of four are posted, then GitLab fails and keeps all four drafts
+    notes_grow(&s, &["hm", "sum", "one"]).await;
+    answer(
+        &s,
+        "POST",
+        format!("{MRP}/draft_notes/bulk_publish"),
+        500,
+        json!({}),
+    )
+    .await;
+    Mock::given(method("DELETE"))
+        .respond_with(ResponseTemplate::new(204))
+        .expect(4)
+        .mount(&s)
+        .await;
+    match submit_err(&s, Verdict::Comment).await {
+        Error::Partial { published, cause } => {
+            assert_eq!(
+                published,
+                Published {
+                    comments: vec![0],
+                    summary: true,
+                    general: vec![0],
+                    unknown: false
+                }
+            );
+            assert!(cause.contains("500"), "{cause}");
+        }
+        e => panic!("{e:?}"),
+    }
+}
+
+#[tokio::test]
+async fn gitlab_publish_failure_with_nothing_posted_or_everything_posted() {
+    // nothing went out: the plain error
+    let s = MockServer::start().await;
+    numbered_drafts(&s).await;
+    notes_grow(&s, &[]).await;
+    answer(
+        &s,
+        "POST",
+        format!("{MRP}/draft_notes/bulk_publish"),
+        500,
+        json!({}),
+    )
+    .await;
+    assert!(matches!(
+        submit_err(&s, Verdict::Comment).await,
+        Error::Http(500, _)
+    ));
+    // all went out and only the answer was bad: that is a success
+    let s = MockServer::start().await;
+    numbered_drafts(&s).await;
+    notes_grow(&s, &["hm", "sum", "one", "two"]).await;
+    answer(
+        &s,
+        "POST",
+        format!("{MRP}/draft_notes/bulk_publish"),
+        502,
+        json!({}),
+    )
+    .await;
+    gl(&s)
+        .submit(&glref(), &four_parts(Verdict::Comment))
+        .await
+        .unwrap();
+    // the notes cannot be read: a server error may have posted anything, a refusal posted nothing
+    for (status, partial) in [(500, true), (422, false)] {
+        let s = MockServer::start().await;
+        numbered_drafts(&s).await;
+        answer(
+            &s,
+            "POST",
+            format!("{MRP}/draft_notes/bulk_publish"),
+            status,
+            json!({}),
+        )
+        .await;
+        let e = submit_err(&s, Verdict::Comment).await;
+        assert_eq!(
+            matches!(&e, Error::Partial { published, .. } if published.unknown),
+            partial,
+            "{status}: {e:?}"
+        );
+    }
+}
+
+#[tokio::test]
+async fn gitlab_kept_notes_that_cannot_be_checked_are_not_success() {
+    let s = MockServer::start().await;
+    numbered_drafts(&s).await;
+    answer(
+        &s,
+        "POST",
+        format!("{MRP}/draft_notes/bulk_publish"),
+        204,
+        json!({}),
+    )
+    .await;
+    answer(&s, "GET", format!("{MRP}/draft_notes"), 429, json!({})).await;
+    Mock::given(method("POST"))
+        .and(path(format!("{MRP}/approve")))
+        .respond_with(ResponseTemplate::new(201))
+        .expect(0)
+        .mount(&s)
+        .await;
+    match submit_err(&s, Verdict::Approve).await {
+        Error::Partial { published, cause } => {
+            assert!(published.unknown);
+            assert!(cause.contains("not approved"), "{cause}");
+        }
+        e => panic!("{e:?}"),
+    }
+}
+
+#[tokio::test]
+async fn gitlab_old_side_ranges_pair_each_line_with_the_new_side() {
+    let mut c = sub(Verdict::Comment).comments.remove(0);
+    (c.old_side, c.start_line, c.end_line) = (true, 28, 29);
+    (c.start_other, c.end_other) = (28, 28);
+    let pos = perusal_providers::gitlab::gitlab_position(&c, &None, "H", &None);
+    let code = |k: &str| {
+        pos["position"]["line_range"][k]["line_code"]
+            .as_str()
+            .unwrap()
+            .split_once('_')
+            .unwrap()
+            .1
+            .to_string()
+    };
+    // what GitLab itself gives for these removed lines
+    assert_eq!(
+        (code("start"), code("end")),
+        ("28_28".into(), "29_28".into())
+    );
+}
+
+#[tokio::test]
+async fn file_level_threads_are_told_apart_from_outdated_ones() {
+    let s = MockServer::start().await;
+    let note = |id: u64, kind: &str| {
+        json!({"id": format!("d{id}"), "notes": [{"id": id, "author": {"username": "a"}, "body": "b",
+            "position": {"position_type": kind, "new_path": "a.rs", "new_line": null, "old_line": null}}]})
+    };
+    answer(
+        &s,
+        "GET",
+        format!("{MRP}/discussions"),
+        200,
+        json!([note(1, "file"), note(2, "image"), note(3, "text")]),
+    )
+    .await;
+    let t = gl(&s).threads(&glref()).await.unwrap();
+    assert_eq!(
+        t.iter().map(|t| t.file_level).collect::<Vec<_>>(),
+        [true, true, false]
+    );
+    let s = MockServer::start().await;
+    let c = |id: u64, kind: &str| json!({"id": id, "path": "a.rs", "line": null, "subject_type": kind, "user": {"login": "a"}, "body": "b"});
+    answer(
+        &s,
+        "GET",
+        "/repos/o/r/pulls/3/comments".into(),
+        200,
+        json!([c(1, "file"), c(2, "line")]),
+    )
+    .await;
+    let t = gh(&s).threads(&ghref()).await.unwrap();
+    assert_eq!(
+        t.iter().map(|t| t.file_level).collect::<Vec<_>>(),
+        [true, false]
+    );
 }

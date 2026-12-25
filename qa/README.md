@@ -23,6 +23,12 @@ storage, which is lost when the tab closes: use "Save progress" and "Load progre
 computer or person. The catalogue is read again on every click, so it can change during a run; results stay with their
 workflow (matched by title, so a retitled one is checked again) and those of removed workflows are still reported.
 
+The **Setup** panel prepares a tester: the commands that check out and build the branch under test (type another name
+in "Branch under test"), the corpus and its local GitLab, read on every click from the corpus checkout (its README,
+merge request table and numbers), and on each workflow the local GitLab's merge requests for it. The corpus is looked
+for next to the Perusal checkout; `--corpus DIR` names another place. The page runs nothing: copy the commands into a
+terminal.
+
 ## Format
 
 Each workflow is a level-2 heading followed by three fields and two sections, in this order:

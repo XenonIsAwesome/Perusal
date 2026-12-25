@@ -205,7 +205,9 @@ impl From<perusal_providers::Error> for CliError {
             E::RateLimited(s) => CliError::new(Code::RateLimited, e.to_string()).retry_after(s),
             E::Offline(_) => CliError::new(Code::Offline, e.to_string()),
             E::Http(404, _) => CliError::new(Code::NotFound, e.to_string()),
-            E::Unsupported(_) | E::Http(..) => CliError::new(Code::HostRefused, e.to_string()),
+            E::Unsupported(_) | E::Http(..) | E::Partial { .. } => {
+                CliError::new(Code::HostRefused, e.to_string())
+            }
         }
     }
 }
