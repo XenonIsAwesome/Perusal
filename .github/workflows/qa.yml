@@ -120,6 +120,15 @@ jobs:
           GITLAB_STACK_DIR="$PWD/.build/gitlab-stack" GITLAB_STACK_PASSWORD=unused \
             docker compose -f docker/gitlab/compose.yaml logs --tail 200 || true
 
+      # on their own too: a few pictures are hard to find among a thousand text files
+      - name: Screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: qa-screenshots-${{ matrix.forge }}
+          path: qa/automated/results/**/*.png
+          if-no-files-found: warn
+
       - name: Screenshots and snapshots
         if: always()
         uses: actions/upload-artifact@v4
