@@ -1028,6 +1028,62 @@ mod tests {
         assert_eq!((d.start_line, d.stale), (Some(6), false));
     }
 
+    /// The target can move under an unchanged head: the preview and the update agree, and later offline reads keep the drafts.
+    #[test]
+    fn a_target_that_moves_under_an_unchanged_head_is_followed_and_stays_followed() {
+        use crate::local::tests_support::git;
+        const TEN: &str = "l1\nl2\nl3\nl4\nl5\nl6\nl7\nl8\nl9\nl10\n";
+        let data = tempfile::tempdir().unwrap();
+        let store = Store::memory().unwrap();
+        let mr =
+            perusal_providers::parse_mr_url("https://github.com/o/r/pull/3").expect("a request");
+        let dir = cache_for(data.path(), &mr);
+        std::fs::create_dir_all(&dir).unwrap();
+        git(&dir, &["init", "-q", "-b", "main"]);
+        let commit = |text: &str| {
+            std::fs::write(dir.join("c.txt"), text).unwrap();
+            git(&dir, &["add", "-A"]);
+            git(&dir, &["commit", "-qm", "c"]);
+            perusal_gitops::git(&dir, &["rev-parse", "HEAD"]).unwrap()
+        };
+        let base = commit(TEN);
+        git(&dir, &["update-ref", BASE_REF, &base]);
+        git(&dir, &["checkout", "-qb", "feat"]);
+        let first = commit(&format!("top\n{}", TEN.replace("l9\n", "nine\n")));
+        let head = commit("gone\n");
+        let key = format!("remote:{}", canonical(&mr));
+        let id = store.open_review(&key, "t", &head, 1).unwrap();
+        let state = HostState {
+            host_head: head.clone(),
+            base_sha: base.clone(),
+            ..Default::default()
+        };
+        save_state(data.path(), &key, &state).unwrap();
+        let old = |line| {
+            store
+                .add_draft_side(id, Some("c.txt"), Some((line, line)), "d", false, true)
+                .unwrap()
+        };
+        let (moves, lost) = (old(5), old(9));
+        git(&dir, &["update-ref", BASE_REF, &first]);
+
+        for dry_run in [true, false] {
+            let r = update(&store, data.path(), id, Some(&head), dry_run, true).unwrap();
+            assert_eq!(r.lost, [lost], "dry run: {dry_run}");
+        }
+        assert_eq!(load_state(data.path(), &key).unwrap().base_sha, first);
+
+        // another front end recorded the base; an offline read with an older saved state must not move drafts back
+        save_state(data.path(), &key, &state).unwrap();
+        let o = RemoteOpenOptions {
+            offline: true,
+            ..Default::default()
+        };
+        open_remote(&store, data.path(), &mr, &o).unwrap();
+        let d = store.draft(id, moves).unwrap().unwrap();
+        assert_eq!((d.start_line, d.stale), (Some(6), false));
+    }
+
     #[test]
     fn status_names_are_stable() {
         let names: Vec<_> = [

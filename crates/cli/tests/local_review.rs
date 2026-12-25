@@ -1233,3 +1233,40 @@ fn the_old_command_forms_keep_the_base_the_review_was_opened_with() {
     e.ok(&["view", e.repo.to_str().unwrap(), "feature", "only.txt"]);
     assert_eq!(total(), 1);
 }
+
+#[test]
+#[cfg(unix)]
+fn gui_open_does_not_hand_the_app_the_base_of_a_deleted_review() {
+    use std::os::unix::fs::PermissionsExt;
+    let e = env(12);
+    e.ok(&["review", "open", &e.target(), "--base", "main", "-q"]);
+    let store = Store::open(e.db.to_str().unwrap()).unwrap();
+    let id = store.recent().unwrap()[0].0;
+    store.discard(id).unwrap(); // as the app's Delete does
+    let got = e.h.path().join("gui-args");
+    let app = e.h.path().join("app.sh");
+    std::fs::write(
+        &app,
+        format!("#!/bin/sh\necho \"$@\" > '{}'\n", got.display()),
+    )
+    .unwrap();
+    std::fs::set_permissions(&app, std::fs::Permissions::from_mode(0o755)).unwrap();
+    e.cmd()
+        .env("PERUSAL_GUI", &app)
+        .env("XDG_RUNTIME_DIR", e.h.path())
+        .args(["gui", "open", &e.target()])
+        .assert()
+        .success();
+    let mut args = String::new();
+    for _ in 0..100 {
+        args = std::fs::read_to_string(&got).unwrap_or_default();
+        if !args.is_empty() {
+            break;
+        }
+        std::thread::sleep(std::time::Duration::from_millis(50));
+    }
+    assert!(
+        args.contains("feature") && !args.contains("--base"),
+        "{args}"
+    );
+}

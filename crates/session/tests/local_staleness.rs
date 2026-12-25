@@ -297,15 +297,30 @@ fn a_new_review_does_not_inherit_a_discarded_reviews_base() {
 fn review_open_moves_old_side_drafts_along_with_the_base() {
     let (_d, repo, _) = sample();
     git(&repo, &["checkout", "-q", "main"]);
-    commit(&repo, &[("c.txt", TEN), ("r.txt", TEN)]);
+    let other = "o1\no2\no3\no4\no5\n";
+    let umlaut = format!("{TEN}ä\n");
+    commit(
+        &repo,
+        &[
+            ("c.txt", TEN),
+            ("r.txt", TEN),
+            ("ärger.txt", &umlaut),
+            ("w.txt", other),
+        ],
+    );
     git(&repo, &["checkout", "-q", "feature"]);
     git(&repo, &["merge", "-q", "--no-edit", "main"]);
     git(&repo, &["mv", "r.txt", "renamed.txt"]);
+    git(&repo, &["mv", "ärger.txt", "öde.txt"]);
+    // renamed and rewritten: git no longer sees a rename, so the draft cannot be followed
+    git(&repo, &["mv", "w.txt", "rewritten.txt"]);
     commit(
         &repo,
         &[
             ("c.txt", "gone\n"),
             ("renamed.txt", &TEN.replace("l1\n", "")),
+            ("öde.txt", &umlaut.replace("l1\n", "")),
+            ("rewritten.txt", "q\n"),
         ],
     );
     let store = Store::memory().unwrap();
@@ -321,11 +336,16 @@ fn review_open_moves_old_side_drafts_along_with_the_base() {
             .unwrap()
     };
     let (moves, lost, renamed) = (old("c.txt", 5), old("c.txt", 9), old("renamed.txt", 5));
+    let (quoted, gone) = (old("öde.txt", 5), old("rewritten.txt", 3));
     git(&repo, &["checkout", "-q", "main"]);
     let edited = format!("top\n{}", TEN.replace("l9\n", "nine\n"));
     commit(
         &repo,
-        &[("c.txt", &edited), ("r.txt", &format!("top\n{TEN}"))],
+        &[
+            ("c.txt", &edited),
+            ("r.txt", &format!("top\n{TEN}")),
+            ("ärger.txt", &format!("top\n{umlaut}")),
+        ],
     );
     git(&repo, &["checkout", "-q", "feature"]);
     git(&repo, &["merge", "-q", "--no-edit", "-X", "ours", "main"]);
@@ -339,5 +359,50 @@ fn review_open_moves_old_side_drafts_along_with_the_base() {
     assert_eq!(at(moves), (Some(6), false));
     assert_eq!(at(lost), (Some(9), true));
     assert_eq!(at(renamed), (Some(6), false));
-    assert_eq!((report.kept, report.lost), (2, vec![lost]));
+    assert_eq!(at(quoted), (Some(6), false));
+    assert_eq!(at(gone), (Some(3), true));
+    assert_eq!((report.kept, report.lost), (3, vec![lost, gone]));
+}
+
+/// Once the target contains the branch there is nothing left to diff, which is no reason to forget what was viewed.
+#[test]
+fn reopening_a_merged_review_keeps_its_viewed_marks() {
+    let (_d, repo, _) = sample();
+    let m = Model::open_local(&repo, "feature", None).unwrap();
+    m.store.set_viewed(m.vm.review, "a.txt", true).unwrap();
+    git(&repo, &["checkout", "-q", "main"]);
+    git(&repo, &["merge", "-q", "--no-ff", "--no-edit", "feature"]);
+
+    for _ in 0..2 {
+        let again = Model::open_local(&repo, "feature", None).unwrap();
+        assert_eq!(again.store.viewed(again.vm.review).unwrap(), ["a.txt"]);
+    }
+}
+
+/// A review saved before bases were recorded counted its drafts against the default branch, not against a `--base` given now.
+#[test]
+fn a_review_with_no_recorded_base_follows_a_new_base_from_the_default_one() {
+    let (_d, repo, _) = sample();
+    git(&repo, &["checkout", "-q", "main"]);
+    commit(&repo, &[("c.txt", TEN)]);
+    git(&repo, &["checkout", "-qb", "develop"]);
+    commit(&repo, &[("c.txt", &format!("top\n{TEN}"))]);
+    git(&repo, &["checkout", "-q", "feature"]);
+    git(&repo, &["merge", "-q", "--no-edit", "develop"]);
+    let head = commit(&repo, &[("c.txt", "gone\n")]);
+    let store = Store::memory().unwrap();
+    let id = store
+        .open_review(&local::local_key(&repo, "feature"), "t", &head, 1)
+        .unwrap();
+    let draft = store
+        .add_draft_side(id, Some("c.txt"), Some((5, 5)), "d", false, true)
+        .unwrap();
+    let o = OpenOptions {
+        base: Some("develop".into()),
+        ..Default::default()
+    };
+    local::open_local(&store, data(), &repo, "feature", &o).unwrap();
+
+    let d = store.draft(id, draft).unwrap().unwrap();
+    assert_eq!((d.start_line, d.stale), (Some(6), false));
 }
