@@ -251,12 +251,13 @@ pub fn open_local(
             "cannot find the merge-base of {against} and {rev}: {e}"
         ))
     })?;
-    let files = perusal_diff::index_range(repo, &base, &rev)
-        .map_err(|e| Error::Internal(format!("cannot read the diff: {e}")))?;
+    let cached_for = existing.as_ref().map(|e| e.id);
+    let (files, index) = crate::index::load(store, cached_for, repo, &base, &rev)?;
     let default_title = format!("{branch} (local)");
     let id = store
         .open_review(&key, &default_title, &rev, files.len() as u32)
         .map_err(internal)?;
+    crate::index::save(store, id, &base, &rev, index);
     let mut moved = None;
     if let Some(old) = stored_head.as_deref().filter(|s| *s != rev) {
         // an older version's branch name, or a ref that names the same commit: nothing moved

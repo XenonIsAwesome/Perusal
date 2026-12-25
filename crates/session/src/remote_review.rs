@@ -366,8 +366,8 @@ pub fn open_remote(
             .map_or_else(|| base_for(&dir, &pin), Ok)?
     };
     host.base_sha = base.clone();
-    let files = perusal_diff::index_range(&dir, &base, &pin)
-        .map_err(|e| Error::Internal(format!("cannot read the diff: {e}")))?;
+    let cached_for = existing.as_ref().map(|e| e.id);
+    let (files, index) = crate::index::load(store, cached_for, &dir, &base, &pin)?;
     let default_title = if host.title.is_empty() {
         canon.clone()
     } else {
@@ -376,6 +376,7 @@ pub fn open_remote(
     let id = store
         .open_review(&key, &default_title, &pin, files.len() as u32)
         .map_err(db)?;
+    crate::index::save(store, id, &base, &pin, index);
     let mut moved = None;
     if let Some(old) = stored_head.as_deref().filter(|s| *s != pin) {
         moved = Some(movehead::move_review(store, id, &dir, old, &pin).map_err(Error::Internal)?);

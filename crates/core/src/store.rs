@@ -64,7 +64,8 @@ impl Store {
             CREATE TABLE IF NOT EXISTS journal(id INTEGER PRIMARY KEY, review INTEGER, at INTEGER, event TEXT);
             CREATE TABLE IF NOT EXISTS groups(review INTEGER, gid INTEGER, path TEXT, PRIMARY KEY(review, path));
             CREATE TABLE IF NOT EXISTS review_ui(review INTEGER PRIMARY KEY, filter TEXT, sort TEXT);
-            CREATE TABLE IF NOT EXISTS review_pos(review INTEGER PRIMARY KEY, file TEXT, newest TEXT, oldest TEXT);")?;
+            CREATE TABLE IF NOT EXISTS review_pos(review INTEGER PRIMARY KEY, file TEXT, newest TEXT, oldest TEXT);
+            CREATE TABLE IF NOT EXISTS file_index(review INTEGER PRIMARY KEY, base TEXT, head TEXT, data TEXT);")?;
         // additive migrations for databases created by earlier versions
         for alter in [
             "ALTER TABLE reviews ADD COLUMN mr_state TEXT DEFAULT ''",
@@ -117,6 +118,26 @@ impl Store {
         self.conn.execute(
             "UPDATE reviews SET base=?2 WHERE id=?1",
             params![review, base],
+        )?;
+        Ok(())
+    }
+    /// The cached file index of a review, only if it was built for this base and head.
+    pub fn file_index(&self, review: i64, base: &str, head: &str) -> Result<Option<String>> {
+        match self.conn.query_row(
+            "SELECT data FROM file_index WHERE review=?1 AND base=?2 AND head=?3",
+            params![review, base, head],
+            |r| r.get(0),
+        ) {
+            Ok(data) => Ok(Some(data)),
+            Err(rusqlite::Error::QueryReturnedNoRows) => Ok(None),
+            Err(e) => Err(e),
+        }
+    }
+    /// Replaces the review's cached file index.
+    pub fn save_file_index(&self, review: i64, base: &str, head: &str, data: &str) -> Result<()> {
+        self.conn.execute(
+            "INSERT OR REPLACE INTO file_index(review, base, head, data) VALUES(?1,?2,?3,?4)",
+            params![review, base, head, data],
         )?;
         Ok(())
     }
@@ -609,6 +630,7 @@ impl Store {
             "groups",
             "review_ui",
             "review_pos",
+            "file_index",
         ] {
             self.conn
                 .execute(&format!("DELETE FROM {t} WHERE review=?1"), params![review])?;
@@ -754,6 +776,20 @@ mod tests {
         s.discard(r).unwrap();
         assert_eq!(s.position(r).unwrap(), None);
     }
+    #[test]
+    fn the_file_index_is_keyed_by_review_base_and_head() {
+        let s = Store::memory().unwrap();
+        let r = s.open_review("k", "t", "h1", 1).unwrap();
+        assert_eq!(s.file_index(r, "b", "h1").unwrap(), None);
+        s.save_file_index(r, "b", "h1", "one").unwrap();
+        assert_eq!(s.file_index(r, "b", "h1").unwrap().as_deref(), Some("one"));
+        assert_eq!(s.file_index(r, "b2", "h1").unwrap(), None);
+        s.save_file_index(r, "b", "h2", "two").unwrap();
+        assert_eq!(s.file_index(r, "b", "h1").unwrap(), None);
+        s.discard(r).unwrap();
+        assert_eq!(s.file_index(r, "b", "h2").unwrap(), None);
+    }
+
     #[test]
     fn review_lifecycle() {
         let s = Store::memory().unwrap();

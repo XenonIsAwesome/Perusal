@@ -4032,7 +4032,7 @@
           "dev",
           "bench"
         ],
-        "summary": "Benchmark open, filter and sort and check the budgets (open under 1 s, filter and sort under 100 ms; use a release build)",
+        "summary": "Benchmark open, filter and sort and check the budgets (open under 1 s, a second open under 200 ms, filter and sort under 100 ms; use a release build)",
         "args": [],
         "options": [
           {

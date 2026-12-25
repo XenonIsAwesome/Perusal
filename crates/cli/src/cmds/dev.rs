@@ -19,7 +19,7 @@ pub fn command() -> Command {
         .subcommand(Command::new("gen").about("Generate a synthetic request: main plus a feature branch")
             .arg(Arg::new("dir").required(true).value_parser(clap::value_parser!(PathBuf)).help("Directory to create the repository in"))
             .arg(num("files", "Number of changed files")).arg(num("lines", "Number of changed lines in total")))
-        .subcommand(Command::new("bench").about("Benchmark open, filter and sort and check the budgets (open under 1 s, filter and sort under 100 ms; use a release build)")
+        .subcommand(Command::new("bench").about("Benchmark open, filter and sort and check the budgets (open under 1 s, a second open under 200 ms, filter and sort under 100 ms; use a release build)")
             .arg(num("files", "Number of changed files")).arg(num("lines", "Number of changed lines in total")))
 }
 
@@ -104,23 +104,26 @@ pub fn bench(ctx: &mut Ctx, files: usize, lines: usize) -> CliResult {
         })
         .unwrap_or(0)
         / 1024;
+    let warm = warm_open(&d);
     let _ = std::fs::remove_dir_all(&d);
+    let warm = warm?;
     let ok = open.as_millis() < 1000
         && filt.as_millis() < 100
         && srt.as_millis() < 100
+        && warm.as_millis() < 200
         && rss_mb < 1024
         && (diff_t + hl_t + pair_t).as_millis() < 1500;
     let l1 = format!("large file (50k lines): diff={diff_t:?} ({} rows) highlight={hl_t:?} ({} spans) split={pair_t:?} ({} pairs)", ls.len(), hl.len(), pairs.len());
     let l2 = format!(
-        "files={} open={open:?} filter={filt:?} sort={srt:?} peak_rss={rss_mb}MB",
+        "files={} open={open:?} warm_open={warm:?} filter={filt:?} sort={srt:?} peak_rss={rss_mb}MB",
         idx.len()
     );
     let l3 = format!(
-        "budget (open<1s, filter<100ms, sort<100ms, mem<1GB, 50k-line file prepared<1.5s): {}",
+        "budget (open<1s, warm open<200ms, filter<100ms, sort<100ms, mem<1GB, 50k-line file prepared<1.5s): {}",
         if ok { "PASS" } else { "FAIL" }
     );
     ctx.out.event(json!({"event": "large_file", "diff_ms": diff_t.as_millis() as u64, "highlight_ms": hl_t.as_millis() as u64, "split_ms": pair_t.as_millis() as u64}), &l1)?;
-    ctx.out.event(json!({"event": "index", "files": idx.len(), "open_ms": open.as_millis() as u64, "filter_ms": filt.as_millis() as u64, "sort_ms": srt.as_millis() as u64, "peak_rss_mb": rss_mb}), &l2)?;
+    ctx.out.event(json!({"event": "index", "files": idx.len(), "open_ms": open.as_millis() as u64, "warm_open_ms": warm.as_millis() as u64, "filter_ms": filt.as_millis() as u64, "sort_ms": srt.as_millis() as u64, "peak_rss_mb": rss_mb}), &l2)?;
     ctx.out.event(json!({"event": "budget", "pass": ok}), &l3)?;
     if ok {
         Ok(())
@@ -129,4 +132,20 @@ pub fn bench(ctx: &mut Ctx, files: usize, lines: usize) -> CliResult {
             "performance budget failed: {l2}"
         )))
     }
+}
+
+/// What a second command line call pays to open the same review: the second `open_local`, with the file index cached.
+fn warm_open(repo: &std::path::Path) -> Result<std::time::Duration, CliError> {
+    let data = repo.join(".perusal-bench");
+    std::fs::create_dir_all(&data)?;
+    let store = perusal_core::store::Store::open(&data.join("db.sqlite").display().to_string())
+        .map_err(|e| CliError::internal(format!("database: {e}")))?;
+    let open = || {
+        perusal_session::local::open_local(&store, &data, repo, "feature", &Default::default())
+            .map_err(crate::opened::session_err)
+    };
+    open()?;
+    let t = std::time::Instant::now();
+    open()?;
+    Ok(t.elapsed())
 }

@@ -4,7 +4,7 @@ pub mod text;
 use std::path::Path;
 use std::process::Command;
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub enum Status {
     Added,
     Modified,
@@ -23,7 +23,7 @@ impl Status {
     }
 }
 
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct FileStat {
     pub path: String,
     /// Where a renamed file came from (`None` otherwise); reading the old side of a rename needs it.
@@ -36,13 +36,18 @@ pub struct FileStat {
     pub binary: bool,
     pub symlink: bool,
     pub generated: bool,
+    #[serde(skip)]
     pub viewed: bool,
+    #[serde(skip)]
     pub comments: u32,
+    #[serde(skip)]
     pub unresolved: u32,
+    #[serde(skip)]
     pub ai_flagged: bool,
     /// Changed lines when whitespace is ignored (`git diff -w`); equals `changed()` until computed.
     pub meaningful: u32,
     /// Text of the changed lines (added and removed, without the +/- marks), joined by newlines. `None` until `load_content` ran.
+    #[serde(skip)]
     pub content: Option<std::sync::Arc<str>>,
 }
 
@@ -235,6 +240,20 @@ pub fn index_range(repo: &Path, base: &str, head: &str) -> std::io::Result<Vec<F
     Ok(files)
 }
 
+/// Bumped when the meaning of an indexed field changes, so an older cache is read again from git.
+const INDEX_VERSION: u32 = 1;
+
+/// The stats index as text, for the on-disk cache. Only what git says is kept: viewed marks, comments and content are not.
+pub fn encode_index(files: &[FileStat]) -> Option<String> {
+    serde_json::to_string(&(INDEX_VERSION, files)).ok()
+}
+
+/// The inverse of [`encode_index`]; `None` for text of another version or that does not parse.
+pub fn decode_index(text: &str) -> Option<Vec<FileStat>> {
+    let (version, files): (u32, Vec<FileStat>) = serde_json::from_str(text).ok()?;
+    (version == INDEX_VERSION).then_some(files)
+}
+
 /// Fills `FileStat::content` for every text file from one `git diff -U0` of `base...head`, so filters can search inside the changes.
 pub fn load_content(
     repo: &Path,
@@ -424,5 +443,28 @@ mod tests {
         assert_eq!((f[0].additions, f[0].deletions), (2, 1));
         assert_eq!(f[1].status, Status::Added);
         let _ = std::fs::remove_dir_all(&d);
+    }
+}
+
+#[cfg(test)]
+mod index_cache_tests {
+    use super::*;
+
+    #[test]
+    fn the_index_round_trips_without_review_state() {
+        let mut f = FileStat::new("src/new name.rs", Status::Renamed, 3, 1);
+        f.old_path = Some("src/old.rs".into());
+        f.meaningful = 0;
+        f.symlink = true;
+        let want = f.clone();
+        (f.viewed, f.comments, f.ai_flagged) = (true, 2, true);
+        let text = encode_index(&[f]).unwrap();
+        assert_eq!(decode_index(&text).unwrap(), [want]);
+    }
+
+    #[test]
+    fn another_version_or_junk_is_not_used() {
+        assert!(decode_index("[0,[]]").is_none());
+        assert!(decode_index("not json").is_none());
     }
 }
