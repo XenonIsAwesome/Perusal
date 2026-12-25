@@ -17,17 +17,35 @@ pub fn command() -> Command {
         .guide("config")
         .subcommand_required(true)
         .arg_required_else_help(true)
-        .subcommand(Command::new("list").about("Actions with their key, default and whether you changed it"))
+        .subcommand(
+            Command::new("list")
+                .about("Actions with their key, default and whether you changed it"),
+        )
         .subcommand(
             Command::new("set")
                 .about("Bind a key to an action; reserved and taken keys are refused")
-                .arg(Arg::new("action").value_name("ACTION").required(true).help("An action from `keys list`"))
-                .arg(Arg::new("key").value_name("KEY").required(true).allow_hyphen_values(true).help("Such as m, N, Enter, F4 or Ctrl+Shift+p")),
+                .arg(
+                    Arg::new("action")
+                        .value_name("ACTION")
+                        .required(true)
+                        .help("An action from `keys list`"),
+                )
+                .arg(
+                    Arg::new("key")
+                        .value_name("KEY")
+                        .required(true)
+                        .allow_hyphen_values(true)
+                        .help("Such as m, N, Enter, F4 or Ctrl+Shift+p"),
+                ),
         )
         .subcommand(
             Command::new("reset")
                 .about("Put one action, or all of them, back on the default key")
-                .arg(Arg::new("action").value_name("ACTION").help("Default: every action")),
+                .arg(
+                    Arg::new("action")
+                        .value_name("ACTION")
+                        .help("Default: every action"),
+                ),
         )
 }
 
@@ -77,18 +95,26 @@ fn set(ctx: &mut Ctx, m: &ArgMatches) -> CliResult {
     let action = m.get_one::<String>("action").expect("required");
     let vim = read(ctx).vim_keys;
     keys::check_action(action).map_err(session_err)?;
-    let mut map = keys::load(vim).map_err(session_err)?;
-    let was = map[action.as_str()].clone();
-    let key = keys::bind(&mut map, action, m.get_one::<String>("key").expect("required")).map_err(session_err)?;
-    if !ctx.g.dry_run {
-        keys::save(&map, vim).map_err(session_err)?;
+    let wanted = m.get_one::<String>("key").expect("required");
+    let bind = |map: &mut std::collections::BTreeMap<String, String>| {
+        let was = map[action.as_str()].clone();
+        Ok((keys::bind(map, action, wanted)?, was))
+    };
+    let (key, was) = if ctx.g.dry_run {
+        keys::load(vim).and_then(|mut map| bind(&mut map))
+    } else {
+        keys::update(vim, bind).map(|(_, out)| out)
     }
+    .map_err(session_err)?;
     let human = if ctx.g.dry_run {
         format!("dry run: would bind {key} to {action} (now {was})")
     } else {
         format!("{action} = {key} (was {was}); {RESTART}")
     };
-    ctx.out.doc(json!({"action": action, "key": key, "previous": was, "dry_run": ctx.g.dry_run}), human);
+    ctx.out.doc(
+        json!({"action": action, "key": key, "previous": was, "dry_run": ctx.g.dry_run}),
+        human,
+    );
     Ok(())
 }
 
@@ -99,17 +125,29 @@ fn reset(ctx: &mut Ctx, m: &ArgMatches) -> CliResult {
         if !dry {
             keys::reset_all().map_err(session_err)?;
         }
-        let human = if dry { "dry run: would reset every key".to_string() } else { format!("every key is back on its default; {RESTART}") };
+        let human = if dry {
+            "dry run: would reset every key".to_string()
+        } else {
+            format!("every key is back on its default; {RESTART}")
+        };
         ctx.out.doc(json!({"reset": "all", "dry_run": dry}), human);
         return Ok(());
     };
     keys::check_action(action).map_err(session_err)?;
-    let mut map = keys::load(vim).map_err(session_err)?;
-    let key = keys::restore(&mut map, action, vim).map_err(session_err)?;
-    if !dry {
-        keys::save(&map, vim).map_err(session_err)?;
+    let restore =
+        |map: &mut std::collections::BTreeMap<String, String>| keys::restore(map, action, vim);
+    let key = if dry {
+        keys::load(vim).and_then(|mut map| restore(&mut map))
+    } else {
+        keys::update(vim, restore).map(|(_, key)| key)
     }
-    let human = if dry { format!("dry run: would put {action} back on {key}") } else { format!("{action} = {key}; {RESTART}") };
-    ctx.out.doc(json!({"reset": action, "key": key, "dry_run": dry}), human);
+    .map_err(session_err)?;
+    let human = if dry {
+        format!("dry run: would put {action} back on {key}")
+    } else {
+        format!("{action} = {key}; {RESTART}")
+    };
+    ctx.out
+        .doc(json!({"reset": action, "key": key, "dry_run": dry}), human);
     Ok(())
 }

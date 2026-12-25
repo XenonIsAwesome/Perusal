@@ -1,6 +1,7 @@
 //! PER-63, PER-64, PER-65: what saving does to config files that do not parse, or that hold things this build does not know.
 //! Its own binary, because it sets the config folder.
-use perusal_session::{config_dir, keymap_path, save_keymap, save_mine_state, update_settings};
+use perusal_app::mine::Saved;
+use perusal_session::{config_dir, keymap_path, keys, save_mine_changes, update_settings};
 use std::sync::{Mutex, MutexGuard};
 
 static ENV: Mutex<()> = Mutex::new(());
@@ -23,14 +24,31 @@ fn a_keymap_that_does_not_load_is_neither_replaced_nor_deleted() {
     let _env = sandbox();
     let broken = "[keys]\ncomment = \"z\"\nthis is not toml\n";
     std::fs::write(keymap_path(), broken).unwrap();
-    let mut map = perusal_app::keymap::default_map();
-    // Reset all: the map has no overrides, which used to delete the file
-    assert!(save_keymap(&map, false).is_err());
+    // Reset all, which used to delete the file
+    assert!(keys::reset(false).is_err());
+    // a rebind and putting one key back
+    let why = keys::update(false, |m| keys::assign(m, "comment", "y")).unwrap_err();
+    assert!(
+        why.to_string().contains("keymap.toml does not load"),
+        "{why}"
+    );
+    assert!(keys::update(false, |m| keys::restore(m, "comment", false)).is_err());
     assert_eq!(read(&keymap_path()), broken);
-    // a rebind
-    map.insert("comment".into(), "y".into());
-    assert!(save_keymap(&map, false).is_err());
-    assert_eq!(read(&keymap_path()), broken);
+}
+
+#[test]
+fn a_key_change_keeps_what_others_bound() {
+    let _env = sandbox();
+    // another writer, after this one last looked
+    std::fs::write(keymap_path(), "[keys]\nask_ai = \"i\"\n").unwrap();
+    let (map, ()) = keys::update(false, |m| keys::assign(m, "comment", "y")).unwrap();
+    assert_eq!(
+        (map["ask_ai"].as_str(), map["comment"].as_str()),
+        ("i", "y")
+    );
+    assert!(keys::update(false, |m| keys::assign(m, "finish", "i")).is_err());
+    assert_eq!(keys::reset(false).unwrap()["ask_ai"], "a");
+    assert!(!keymap_path().exists());
 }
 
 #[test]
@@ -39,8 +57,31 @@ fn filters_that_do_not_parse_are_not_overwritten() {
     let path = config_dir().join("ui_state.toml");
     let broken = "query = \"mine\"\nthis is not toml\n";
     std::fs::write(&path, broken).unwrap();
-    save_mine_state(&Default::default());
+    let seen = Saved::default();
+    let shown = Saved {
+        state: "all".into(),
+        ..Default::default()
+    };
+    let why = save_mine_changes(&seen, &shown).unwrap_err();
+    assert!(
+        why.to_string().contains("ui_state.toml does not parse"),
+        "{why}"
+    );
     assert_eq!(read(&path), broken);
+}
+
+#[test]
+fn a_filter_change_keeps_what_another_window_saved() {
+    let _env = sandbox();
+    let path = config_dir().join("ui_state.toml");
+    std::fs::write(&path, "query = \"theirs\"\n").unwrap();
+    let shown = Saved {
+        state: "all".into(),
+        ..Default::default()
+    };
+    save_mine_changes(&Saved::default(), &shown).unwrap();
+    let now = perusal_session::load_mine_state();
+    assert_eq!((now.query.as_str(), now.state.as_str()), ("theirs", "all"));
 }
 
 #[test]
@@ -83,4 +124,71 @@ fn a_settings_save_keeps_comments_and_unknown_keys() {
     assert!(["git.corp", "git.new"]
         .iter()
         .all(|h| s.hosts.iter().any(|x| x.host == *h)));
+}
+
+#[test]
+fn a_change_to_one_entry_leaves_the_rest_as_written() {
+    let _env = sandbox();
+    let path = perusal_session::settings_path();
+    let text = "hidden_controls = [\n    \"finish\", # too easy to hit\n    \"sort\",\n]\ncommits_height = 100.0\n\n[desktop_events]\nfrom_later = false # keep\n\n\
+                [[hosts]]\nhost = \"git.gone\"\nkind = \"gitlab\"\n\n[[hosts]]\nhost = \"git.corp\"\nkind = \"gitlab\" # ours\nextra = 1\n\n\
+                [[group_rules]]\nid = \"mine\"\nlabel = \"m\"\npattern = \"(?P<stem>x)\"\nenabled = true\ncolour = \"red\"\n";
+    std::fs::write(&path, text).unwrap();
+    let (changed, ()) = update_settings(|s| {
+        s.set_hidden("sort", false);
+        s.commits_height = None;
+        s.desktop_events.insert("merged".into(), false);
+        s.hosts.retain(|h| h.host != "git.gone");
+        s.hosts
+            .iter_mut()
+            .filter(|h| h.host == "git.corp")
+            .for_each(|h| h.kind = "github".into());
+        s.group_rules
+            .iter_mut()
+            .filter(|r| r.id == "mine")
+            .for_each(|r| r.enabled = false);
+        Ok(())
+    })
+    .unwrap();
+    let after = read(&path);
+    for kept in [
+        "# too easy to hit",
+        "from_later = false # keep",
+        "kind = \"github\" # ours",
+        "extra = 1",
+        "colour = \"red\"",
+    ] {
+        assert!(after.contains(kept), "lost {kept:?} in:\n{after}");
+    }
+    for gone in ["git.gone", "commits_height", "\"sort\""] {
+        assert!(!after.contains(gone), "kept {gone:?} in:\n{after}");
+    }
+    assert_eq!(perusal_session::try_load_settings().unwrap(), changed);
+}
+
+#[test]
+fn inline_lists_stay_readable_and_a_new_file_is_complete() {
+    let _env = sandbox();
+    let path = perusal_session::settings_path();
+    let (made, ()) = update_settings(|s| {
+        s.theme = "light".into();
+        Ok(())
+    })
+    .unwrap();
+    assert_eq!(read(&path), made.to_toml());
+    std::fs::write(
+        &path,
+        "hosts = [{ host = \"git.corp\", kind = \"gitlab\", extra = 1 }]\n",
+    )
+    .unwrap();
+    let (changed, ()) = update_settings(|s| {
+        s.hosts.push(perusal_app::settings::HostCfg {
+            host: "git.new".into(),
+            kind: "github".into(),
+        });
+        Ok(())
+    })
+    .unwrap();
+    assert!(read(&path).contains("extra = 1"), "{}", read(&path));
+    assert_eq!(perusal_session::try_load_settings().unwrap(), changed);
 }
