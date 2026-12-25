@@ -1,7 +1,7 @@
 //! The keymap as `keys` sees it: the same `keymap.toml` and the same rules as the Keyboard tab of the app.
 use crate::paths::{lock_config, write_locked};
 use crate::{keymap_path, Error, Result};
-use perusal_app::keymap::{self, ACTIONS, RESERVED};
+use perusal_app::keymap::{self, ACTIONS};
 use std::collections::BTreeMap;
 
 /// Handled by the window itself, never through the keymap.
@@ -29,12 +29,20 @@ fn bad(msg: impl Into<String>) -> Error {
 
 /// The keymap in effect. A keymap.toml the app would ignore is an error here, so it is never overwritten.
 pub fn load(vim: bool) -> Result<BTreeMap<String, String>> {
-    let text = match std::fs::read_to_string(keymap_path()) {
-        Ok(t) => t,
-        Err(e) if e.kind() == std::io::ErrorKind::NotFound => String::new(),
-        Err(e) => return Err(Error::Internal(e.to_string())),
-    };
-    keymap::load(&text, vim).map_err(|e| {
+    parse(&read()?, vim)
+}
+
+/// The text of keymap.toml, empty when missing.
+fn read() -> Result<String> {
+    match std::fs::read_to_string(keymap_path()) {
+        Ok(t) => Ok(t),
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(String::new()),
+        Err(e) => Err(Error::Internal(e.to_string())),
+    }
+}
+
+fn parse(text: &str, vim: bool) -> Result<BTreeMap<String, String>> {
+    keymap::load(text, vim).map_err(|e| {
         bad(format!(
             "{} does not load ({e}), so the app is using the defaults: fix it, or run `perusal-cli keys reset`",
             keymap_path().display()
@@ -105,21 +113,6 @@ pub fn canonical(key: &str) -> Result<String> {
     ))
 }
 
-fn reserved(key: &str) -> bool {
-    // the window zooms on any Ctrl combination of these
-    let zoom = key.starts_with("Ctrl+") && ["=", "+", "-", "0"].iter().any(|z| key.ends_with(z));
-    zoom || RESERVED.iter().any(|r| r.eq_ignore_ascii_case(key))
-}
-
-/// Single characters are case sensitive (`n` and `N` differ); names are not.
-fn same_key(a: &str, b: &str) -> bool {
-    if a.chars().count() == 1 {
-        a == b
-    } else {
-        a.eq_ignore_ascii_case(b)
-    }
-}
-
 pub fn check_action(action: &str) -> Result<()> {
     if FIXED_ACTIONS.contains(&action) {
         return Err(bad(format!(
@@ -135,10 +128,7 @@ pub fn check_action(action: &str) -> Result<()> {
 }
 
 fn check_free(map: &BTreeMap<String, String>, action: &str, key: &str) -> Result<()> {
-    if let Some((other, _)) = map
-        .iter()
-        .find(|(o, v)| o.as_str() != action && same_key(v, key))
-    {
+    if let Some(other) = keymap::conflict(map, action, key) {
         return Err(bad(format!(
             "key '{key}' is already used by {other} ({}): rebind that one first",
             keymap::label(other)
@@ -151,7 +141,7 @@ fn check_free(map: &BTreeMap<String, String>, action: &str, key: &str) -> Result
 pub fn bind(map: &mut BTreeMap<String, String>, action: &str, key: &str) -> Result<String> {
     check_action(action)?;
     let key = canonical(key)?;
-    if reserved(&key) {
+    if keymap::is_reserved(&key) {
         return Err(bad(format!(
             "key '{key}' is used by the app itself and cannot be bound"
         )));
@@ -170,47 +160,62 @@ pub fn restore(map: &mut BTreeMap<String, String>, action: &str, vim: bool) -> R
     Ok(key)
 }
 
-/// Puts `key`, a name the window produced, on `action`.
+/// Puts `key`, a name the window produced, on `action`, spelled as [`canonical`] spells it (the window reports `enter`, the file
+/// says `Enter`). A key `canonical` does not know is kept as the window named it.
 pub fn assign(map: &mut BTreeMap<String, String>, action: &str, key: &str) -> Result<()> {
-    check_free(map, action, key)?;
-    map.insert(action.into(), key.into());
+    let key = canonical(key).unwrap_or_else(|_| key.into());
+    check_free(map, action, &key)?;
+    map.insert(action.into(), key);
     Ok(())
 }
 
-/// The only way keys are changed: reads keymap.toml again, applies `change` and writes the overrides (none removes the file),
-/// holding a lock so that the app and the CLI cannot undo each other. A file that does not load is an error and is left as it
-/// is. Returns the keymap as it now is and what `change` returned.
+/// The only way keys are changed: reads keymap.toml again, applies `change` and writes what changed into it (a file with nothing
+/// left in it is removed), holding a lock so that the app and the CLI cannot undo each other. Comments and unknown keys stay. A
+/// file that does not load is an error and is left as it is. Returns the keymap as it now is and what `change` returned.
 pub fn update<T>(
     vim: bool,
     change: impl FnOnce(&mut BTreeMap<String, String>) -> Result<T>,
 ) -> Result<(BTreeMap<String, String>, T)> {
     let _lock = lock_config("keymap")?;
-    let before = load(vim)?;
+    let text = read()?;
+    let before = parse(&text, vim)?;
     let mut map = before.clone();
     let out = change(&mut map)?;
     if map != before {
-        let text = keymap::overrides_toml(&map, vim);
-        if text.is_empty() {
-            remove()?;
-        } else {
-            write_locked(&keymap_path(), &text)?;
-        }
+        save(&keymap::overrides_toml_over(&before, &map, vim, &text))?;
     }
     Ok((map, out))
+}
+
+/// Writes keymap.toml, or removes it when there is nothing to put in it.
+fn save(text: &str) -> Result<()> {
+    if text.is_empty() {
+        remove()
+    } else {
+        write_locked(&keymap_path(), text)
+    }
 }
 
 /// The app's Reset all: removes every override, unless the file does not load. Returns the keymap without overrides.
 pub fn reset(vim: bool) -> Result<BTreeMap<String, String>> {
     let _lock = lock_config("keymap")?;
-    load(vim)?;
-    remove()?;
+    let text = read()?;
+    parse(&text, vim)?;
+    if !text.is_empty() {
+        save(&keymap::without_overrides(&text))?;
+    }
     Ok(base(vim))
 }
 
-/// `perusal-cli keys reset`, asked for by name: removes every override, also from a file that does not load.
+/// `perusal-cli keys reset`, asked for by name: removes every override, also from a file that does not load. A file that is not
+/// TOML at all is removed.
 pub fn reset_all() -> Result<()> {
     let _lock = lock_config("keymap")?;
-    remove()
+    match read() {
+        Ok(text) if text.is_empty() => Ok(()),
+        Ok(text) => save(&keymap::without_overrides(&text)),
+        Err(_) => remove(),
+    }
 }
 
 fn remove() -> Result<()> {

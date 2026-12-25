@@ -634,7 +634,7 @@ impl gpui::Render for SettingsView {
                     .child(row("Reduce motion", "Show CI and agent activity as static icons instead of pulsing ones (also PERUSAL_REDUCED_MOTION=1)", sw("sw-rm", s.reduced_motion, cx, |st| st.reduced_motion = !st.reduced_motion)))
                     .child(section("Keyboard"))
                     .child(row("Vim-style keys", "j and k move between files. Individual keys are rebound in keymap.toml; press ? in a review for the list", sw("sw-vim", s.vim_keys, cx, |st| st.vim_keys = !st.vim_keys)))
-                    .child(row("Keymap file", "Edit [keys] overrides, for example comment = \"m\"", icon_text_btn("open-keymap", ic::KEYBOARD, "Open folder", Btn::Secondary, &p).on_click(cx.listener(|this, _, _, cx| { let d = model::config_dir(); let _ = std::fs::create_dir_all(&d); if let Err(e) = model::open_dir(&d) { this.say(false, e); } cx.notify(); })).into_any_element()))
+                    .child(row("Keymap file", perusal_app::keymap::FILE_HINT, icon_text_btn("open-keymap", ic::KEYBOARD, "Open folder", Btn::Secondary, &p).on_click(cx.listener(|this, _, _, cx| { let d = model::config_dir(); let _ = std::fs::create_dir_all(&d); if let Err(e) = model::open_dir(&d) { this.say(false, e); } cx.notify(); })).into_any_element()))
                     .child(section("Interface"))
                     .child(row("Hidden buttons", "Hide review-screen buttons you never use. Opens a preview of the review where you click each button to hide or show it", icon_text_btn("open-controls", ic::TUNE, "Customize", Btn::Secondary, &p).on_click(cx.listener(|this, _, _, cx| { this.commit_text(cx); this.controls_open = true; cx.notify(); })).into_any_element()))
                     .child(section("Window"))

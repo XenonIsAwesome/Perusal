@@ -1088,7 +1088,7 @@ impl Render for View {
         let center = div().flex().flex_1().min_w_0().min_h_0().text_size(px(14.0 * z)).child(center);
 
         let footer = div().flex().items_center().gap_4().px_4().py(px(5.0)).bg(p.surface).border_t_1().border_color(p.border).text_xs().text_color(p.muted)
-            .children([("n / p", "file"), ("v", "viewed"), ("Enter", "next"), ("/", "filter"), ("c", "comment"), ("a", "ask AI")].into_iter().filter(|(k, _)| *k != "a" || self.settings.ai_on()).chain([ ("f", "finish"), ("u", "split"), ("m", "markdown"), ("t", "tree"), ("g", "group"), ("o", "overview"), ("s", "settings"), ("Esc", "home")])
+            .children(perusal_app::keymap::footer(&self.keys, self.settings.ai_on()).into_iter()
                 .map(|(k, l)| div().flex().items_center().gap_1().child(kbd(k, &p)).child(l)));
         let overlay = if self.rev_open { Some(self.reviewers_overlay(cx)) } else if self.help_open { Some(self.help_overlay(cx)) } else if self.palette_open { Some(self.palette_overlay(cx)) } else { self.finish_open.then(|| self.finish_overlay(cx).into_any_element()) };
 
@@ -1185,13 +1185,13 @@ impl View {
             .when(!self.settings.hidden("refresh"), |d| d.child(if self.refreshing {
                 tip(div().id("refresh-mr").size(px(30.0)).flex().items_center().justify_center().flex_none().rounded_md().border_1().border_color(p.accent).bg(p.surface).child(kit::spinner(&p, 18.0)), "Refreshing…", &p)
             } else {
-                icon_btn("refresh-mr", ic::REFRESH, if self.m.mr.is_some() { "Refresh: fetch new commits, CI and comments (R)" } else { "Refresh: re-read the branch (R)" }, Btn::Secondary, &p).on_click(cx.listener(|this, _, _, cx| { this.refresh(cx); }))
+                icon_btn("refresh-mr", ic::REFRESH, &perusal_app::keymap::hint(&self.keys, if self.m.mr.is_some() { "Refresh: fetch new commits, CI and comments" } else { "Refresh: re-read the branch" }, "refresh"), Btn::Secondary, &p).on_click(cx.listener(|this, _, _, cx| { this.refresh(cx); }))
             }))
             .children(self.refreshing.then(|| kit::indeterminate_bar(&p)))
             .when(reviewing || !self.settings.hidden("ai_review"), |d| d.child(if reviewing { icon_text_btn("ai-review", ic::STOP, "Stop AI review", Btn::Secondary, &p).on_click(cx.listener(|this, _, _, cx| { this.stop_ai(); cx.notify(); })).into_any_element() }
                 else { icon_text_btn("ai-review", ic::AUTO_AWESOME, "AI review", Btn::Secondary, &p).on_click(cx.listener(|this, _, _, cx| { this.tab = RightTab::Ai; this.right_open = true; this.start_ai(Job::Review, String::new(), cx); cx.notify(); })).into_any_element() }))
             .when(self.m.mr.is_some() && !self.settings.hidden("request_review"), |d| d.child(icon_btn("req-review", ic::PERSON_ADD, "Request a review from someone", Btn::Secondary, &p).on_click(cx.listener(|this, _, _, cx| { this.rev_open = true; this.rev_in.f.clear(); this.focus = Some(Fid::Reviewers); cx.stop_propagation(); cx.notify(); }))))
-            .child(icon_btn("settings", ic::SETTINGS, "Settings (s)", Btn::Secondary, &p).on_click(cx.listener(|_, _, _, cx| cx.emit(ViewEvent::OpenSettings))))
+            .child(icon_btn("settings", ic::SETTINGS, &perusal_app::keymap::hint(&self.keys, "Settings", "settings"), Btn::Secondary, &p).on_click(cx.listener(|_, _, _, cx| cx.emit(ViewEvent::OpenSettings))))
     }
 
     fn filter_row(&mut self, cx: &mut Context<Self>) -> impl IntoElement {
@@ -1356,7 +1356,7 @@ impl View {
                 .child(icon_btn("exp-all", ic::UNFOLD_MORE, "Expand all folders", Btn::Ghost, &p).on_click(cx.listener(|this, _, _, cx| { this.collapsed.clear(); cx.notify(); })))
                 .child(icon_btn("col-all", ic::UNFOLD_LESS, "Collapse all folders", Btn::Ghost, &p).on_click(cx.listener(|this, _, _, cx| { this.collapsed = tree::all_dirs(&this.m.vm.files, &this.m.vm.visible).into_iter().collect(); cx.notify(); }))))
             .when(!self.settings.hidden("files_view"), |d| d.child(seg_box(&p).child(seg_icon("seg-list", ic::VIEW_LIST, "Flat list", !tree_on, &p).on_click(cx.listener(|this, _, _, cx| { if this.tree { this.toggle_tree(cx); } cx.notify(); })))
-                .child(seg_icon("seg-tree", ic::ACCOUNT_TREE, "Directory tree (t)", tree_on, &p).on_click(cx.listener(|this, _, _, cx| { if !this.tree { this.toggle_tree(cx); } cx.notify(); })))))
+                .child(seg_icon("seg-tree", ic::ACCOUNT_TREE, &perusal_app::keymap::hint(&self.keys, "Directory tree", "toggle_tree"), tree_on, &p).on_click(cx.listener(|this, _, _, cx| { if !this.tree { this.toggle_tree(cx); } cx.notify(); })))))
             .child(icon_btn("close-l", ic::CHEVRON_LEFT, "Hide the files panel", Btn::Ghost, &p).on_click(cx.listener(|this, _, _, cx| { this.left_open = false; this.settings.left_open = false; this.save_settings(cx); cx.notify(); })));
         let n = self.multi.len();
         let bar = (n > 0).then(|| div().flex().items_center().gap_2().px_3().py(px(6.0)).bg(p.warn.opacity(0.12)).border_b_1().border_color(p.border)
@@ -1367,7 +1367,7 @@ impl View {
         let hint = (n == 0 && n_files > 1 && self.m.vm.commit_scope.is_none()).then(|| div().px_3().py(px(4.0)).text_xs().text_color(p.muted).border_b_1().border_color(p.border).child("Ctrl+click or Shift+click files to review them together"));
         let scope = self.m.graph.selection.filter(|_| self.m.vm.commit_scope.is_some()).and_then(|(a, b)| self.m.graph.rows.get(a).cloned().map(|r| (r, b - a + 1))).map(|(r, span)| div().flex().items_center().gap_2().px_3().py(px(6.0)).bg(p.accent.opacity(0.12)).border_b_1().border_color(p.border)
             .child(icon(ic::COMMIT, 17.0, p.accent)).child(div().flex_1().min_w_0().truncate().text_sm().child(format!("{} {} · {} file{}", if span > 1 { format!("Only {span} commits up to") } else { "Only commit".to_string() }, &r.sha[..7.min(r.sha.len())], n_files, if n_files == 1 { "" } else { "s" })))
-            .child(icon_btn("scope-x", ic::CLOSE, "Show all commits (x)", Btn::Ghost, &p).on_click(cx.listener(|this, _, _, cx| { this.clear_scope(); cx.notify(); }))));
+            .child(icon_btn("scope-x", ic::CLOSE, &perusal_app::keymap::hint(&self.keys, "Show all commits", "clear_scope"), Btn::Ghost, &p).on_click(cx.listener(|this, _, _, cx| { this.clear_scope(); cx.notify(); }))));
         div().flex().flex_col().size_full().child(header).children(scope).children(bar).children(hint).child(list)
     }
 
@@ -1771,7 +1771,7 @@ impl View {
         let bar = div().absolute().bottom(px(16.0)).left_0().right_0().flex().justify_center().child(
             div().flex().items_center().gap_2().px_3().py_2().rounded_lg().bg(p.surface).border_1().border_color(p.border).shadow_lg()
                 .child(icon_text_btn("ov-code", ic::DIFFERENCE, "Review the changes", Btn::Secondary, &p).on_click(cx.listener(|this, _, _, cx| { this.page = Page::Code; cx.notify(); })))
-                .child(icon_btn("ov-gcomment", ic::ADD_COMMENT, "Comment on the whole merge request (c)", Btn::Secondary, &p).on_click(cx.listener(|this, _, _, cx| { this.open_composer(true, None); cx.notify(); })))
+                .child(icon_btn("ov-gcomment", ic::ADD_COMMENT, &perusal_app::keymap::hint(&self.keys, "Comment on the whole merge request", "comment"), Btn::Secondary, &p).on_click(cx.listener(|this, _, _, cx| { this.open_composer(true, None); cx.notify(); })))
                 .children((!self.instant()).then(|| icon_text_btn("ov-finish", ic::RATE_REVIEW, "Finish review", Btn::Primary, &p).on_click(cx.listener(|this, _, _, cx| { this.finish_open = true; this.focus = Some(Fid::Summary); this.submit_msg = None; cx.notify(); })))));
         let composer = self.composer.is_some().then(|| self.composer_panel(cx));
         div().relative().flex().flex_col().flex_1().min_h_0().w_full().child(page).child(bar).children(self.zoom_pill(cx)).children(composer).into_any_element()
@@ -1837,23 +1837,23 @@ impl View {
         let g2 = (!md_on && !one_sided && !h("diff_mode")) || (is_md && !h("md_mode")) || (batch.len() > 1 && !h("batch_view")) || !h("fullscreen");
         let bar = div().absolute().bottom(px(16.0)).left_0().right_0().flex().justify_center().child(
             div().flex().items_center().gap_2().px_3().py_2().rounded_lg().bg(p.surface).border_1().border_color(p.border).shadow_lg()
-                .when(!self.settings.hidden("nav"), |d| d.child(icon_btn("prev", ic::CHEVRON_LEFT, "Previous batch (Backspace)", Btn::Secondary, &p).on_click(cx.listener(|this, _, _, cx| { this.back(); cx.notify(); }))))
-                .when(!self.settings.hidden("nav"), |d| d.child(icon_btn("next", ic::CHEVRON_RIGHT, "Next batch (Enter)", Btn::Primary, &p).on_click(cx.listener(|this, _, _, cx| { this.next(); cx.notify(); }))))
+                .when(!self.settings.hidden("nav"), |d| d.child(icon_btn("prev", ic::CHEVRON_LEFT, &perusal_app::keymap::hint(&self.keys, "Previous batch", "prev_batch"), Btn::Secondary, &p).on_click(cx.listener(|this, _, _, cx| { this.back(); cx.notify(); }))))
+                .when(!self.settings.hidden("nav"), |d| d.child(icon_btn("next", ic::CHEVRON_RIGHT, &perusal_app::keymap::hint(&self.keys, "Next batch", "next_batch"), Btn::Primary, &p).on_click(cx.listener(|this, _, _, cx| { this.next(); cx.notify(); }))))
                 .when(!self.settings.hidden("viewed"), |d| d.child(tip(div().id("viewed-box").size(px(30.0)).flex().items_center().justify_center().flex_none().rounded_md().border_1().border_color(if viewed_all { p.success } else { p.border }).bg(if viewed_all { p.success } else { p.surface }).cursor_pointer().hover(move |s| s.bg(if viewed_all { p.success } else { p.hover }))
-                    .on_click(cx.listener(|this, _, _, cx| { this.toggle_viewed(); cx.notify(); })).child(icon(if viewed_all { ic::VISIBILITY } else { ic::VISIBILITY_OFF }, 18.0, if viewed_all { gpui::white() } else { p.muted })), if viewed_all { "Viewed. Click to mark as not viewed (v)" } else { "Mark this file as viewed (v)" }, &p)))
+                    .on_click(cx.listener(|this, _, _, cx| { this.toggle_viewed(); cx.notify(); })).child(icon(if viewed_all { ic::VISIBILITY } else { ic::VISIBILITY_OFF }, 18.0, if viewed_all { gpui::white() } else { p.muted })), perusal_app::keymap::hint(&self.keys, if viewed_all { "Viewed. Click to mark as not viewed" } else { "Mark this file as viewed" }, "toggle_viewed"), &p)))
                 .when(!self.settings.hidden("global_comment"), |d| d.child(icon_btn("gcomment", ic::ADD_COMMENT, "Comment on the whole merge request", Btn::Secondary, &p).on_click(cx.listener(|this, _, _, cx| { this.open_composer(true, None); cx.notify(); }))))
                 .when(g1 && (g2 || show_finish), |d| d.child(sep()))
-                .when(!md_on && !one_sided && !self.settings.hidden("diff_mode"), |d| d.child(seg_box(&p).child(seg_icon("df-uni", ic::VIEW_AGENDA, "Unified diff (u)", mode == DiffMode::Unified, &p).on_click(cx.listener(|this, _, _, cx| { this.set_diff_mode(DiffMode::Unified); cx.notify(); })))
-                    .child(seg_icon("df-split", ic::VERTICAL_SPLIT, "Side-by-side diff (u)", mode == DiffMode::Split, &p).on_click(cx.listener(|this, _, _, cx| { this.set_diff_mode(DiffMode::Split); cx.notify(); })))))
-                .when(is_md && !self.settings.hidden("md_mode"), |d| d.child(seg_box(&p).child(seg_icon("md-diff", ic::CODE, "Show the markdown source diff (m)", !md_on, &p).on_click(cx.listener(|this, _, _, cx| { if this.md_rendered { this.md_rendered = false; this.shown = None; this.clear_selection(); } cx.notify(); })))
-                    .child(seg_icon("md-prev", ic::VISIBILITY, "Show the rendered markdown (m)", md_on, &p).on_click(cx.listener(|this, _, _, cx| { if !this.md_rendered { this.md_rendered = true; this.shown = None; this.clear_selection(); } cx.notify(); })))))
+                .when(!md_on && !one_sided && !self.settings.hidden("diff_mode"), |d| d.child(seg_box(&p).child(seg_icon("df-uni", ic::VIEW_AGENDA, &perusal_app::keymap::hint(&self.keys, "Unified diff", "toggle_split"), mode == DiffMode::Unified, &p).on_click(cx.listener(|this, _, _, cx| { this.set_diff_mode(DiffMode::Unified); cx.notify(); })))
+                    .child(seg_icon("df-split", ic::VERTICAL_SPLIT, &perusal_app::keymap::hint(&self.keys, "Side-by-side diff", "toggle_split"), mode == DiffMode::Split, &p).on_click(cx.listener(|this, _, _, cx| { this.set_diff_mode(DiffMode::Split); cx.notify(); })))))
+                .when(is_md && !self.settings.hidden("md_mode"), |d| d.child(seg_box(&p).child(seg_icon("md-diff", ic::CODE, &perusal_app::keymap::hint(&self.keys, "Show the markdown source diff", "toggle_markdown"), !md_on, &p).on_click(cx.listener(|this, _, _, cx| { if this.md_rendered { this.md_rendered = false; this.shown = None; this.clear_selection(); } cx.notify(); })))
+                    .child(seg_icon("md-prev", ic::VISIBILITY, &perusal_app::keymap::hint(&self.keys, "Show the rendered markdown", "toggle_markdown"), md_on, &p).on_click(cx.listener(|this, _, _, cx| { if !this.md_rendered { this.md_rendered = true; this.shown = None; this.clear_selection(); } cx.notify(); })))))
                 .when(batch.len() > 1 && !self.settings.hidden("batch_view"), |d| d.child(seg_box(&p)
-                    .child(seg_icon("bv-panes", ic::VIEW_QUILT, "Show the files of this batch in split panes (w)", panes_on, &p).on_click(cx.listener(|this, _, _, cx| { this.set_batch_panes(true); cx.notify(); })))
-                    .child(seg_icon("bv-stack", ic::VIEW_STREAM, "Show the files of this batch one after the other (w)", !panes_on, &p).on_click(cx.listener(|this, _, _, cx| { this.set_batch_panes(false); cx.notify(); }))))
+                    .child(seg_icon("bv-panes", ic::VIEW_QUILT, &perusal_app::keymap::hint(&self.keys, "Show the files of this batch in split panes", "toggle_panes"), panes_on, &p).on_click(cx.listener(|this, _, _, cx| { this.set_batch_panes(true); cx.notify(); })))
+                    .child(seg_icon("bv-stack", ic::VIEW_STREAM, &perusal_app::keymap::hint(&self.keys, "Show the files of this batch one after the other", "toggle_panes"), !panes_on, &p).on_click(cx.listener(|this, _, _, cx| { this.set_batch_panes(false); cx.notify(); }))))
                     .when(panes_on, |d| d.child(icon_btn("bv-arr", arr_icon, arr_tip, Btn::Secondary, &p).on_click(cx.listener(|this, _, _, cx| {
                         let all = Arrangement::ALL; let i = all.iter().position(|a| *a == this.arrangement).unwrap_or(0); let next = if this.layout.custom { this.arrangement } else { all[(i + 1) % all.len()] }; this.set_arrangement(next); cx.notify();
                     }))).child(icon_btn("bv-reset", ic::RESET_LAYOUT, "Reset the pane sizes (or double-click a divider)", Btn::Ghost, &p).on_click(cx.listener(|this, _, _, cx| { this.layout = Layout::new(this.panes.len(), this.arrangement); cx.notify(); })))))
-                .when(!self.settings.hidden("fullscreen"), |d| d.child(icon_btn("fullscreen", if fs { ic::FULLSCREEN_EXIT } else { ic::FULLSCREEN }, if fs { "Leave full screen (F11 or Esc)" } else { "Diff viewer full screen (F11)" }, Btn::Secondary, &p).on_click(cx.listener(|this, _, _, cx| { let on = !this.fullscreen; this.set_fullscreen(on, cx); cx.notify(); }))))
+                .when(!self.settings.hidden("fullscreen"), |d| d.child(icon_btn("fullscreen", if fs { ic::FULLSCREEN_EXIT } else { ic::FULLSCREEN }, &if fs { perusal_app::keymap::hint(&self.keys, "Leave full screen, also Esc", "fullscreen") } else { perusal_app::keymap::hint(&self.keys, "Diff viewer full screen", "fullscreen") }, Btn::Secondary, &p).on_click(cx.listener(|this, _, _, cx| { let on = !this.fullscreen; this.set_fullscreen(on, cx); cx.notify(); }))))
                 .when(g2 && show_finish, |d| d.child(sep()))
                 .children(show_finish.then(|| icon_text_btn("finish", ic::RATE_REVIEW, "Finish review", Btn::Primary, &p).on_click(cx.listener(|this, _, _, cx| { this.finish_open = true; this.focus = Some(Fid::Summary); this.submit_msg = None; cx.notify(); })))));
 

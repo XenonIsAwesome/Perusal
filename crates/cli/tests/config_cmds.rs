@@ -350,8 +350,16 @@ fn keys_tell_n_and_shift_n_apart_as_the_app_does() {
         perusal_app::keymap::action_for(&map, "n"),
         Some("next_file")
     );
-    e.refused(&["keys", "set", "ask_ai", "N"], 2, "already used by comment");
-    e.refused(&["keys", "set", "ask_ai", "n"], 2, "already used by next_file");
+    e.refused(
+        &["keys", "set", "ask_ai", "N"],
+        2,
+        "already used by comment",
+    );
+    e.refused(
+        &["keys", "set", "ask_ai", "n"],
+        2,
+        "already used by next_file",
+    );
     e.refused(&["keys", "set", "ask_ai", "ctrl+shift+f"], 2, "app itself");
 }
 

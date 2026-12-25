@@ -35,3 +35,4 @@
 - PER-47, PER-48, PER-62: done and tested headless: a confirmation that does not prompt leaves stdin alone, an AI run gives Ctrl+C and SIGTERM back when it ends, and a tracked `.perusal-snapshot` folder no longer stops AI runs.
 - PER-71, PER-72, PER-73: done and tested headless: a tracked `.perusal-snapshot` file no longer stops AI runs, the export's marker test no longer depends on `tar`, and `clippy --all-targets` is clean.
 - PER-35, PER-36, PER-37: done and tested headless: the CLI's no-token error says "not signed in to HOST:" once, the old `mr <URL>` note no longer says `mr show` is missing, and `guide diff` says opened remote reviews can be read. PER-38 needed no change: `comment relocate --lines` works since D2.
+- PER-69, PER-70: done and tested headless: the app and the CLI treat `n` and `N` as different keys, and saving `keymap.toml` or `ui_state.toml` keeps comments and unknown keys. Tooltips and the footer follow the keymap.

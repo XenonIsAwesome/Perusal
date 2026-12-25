@@ -72,33 +72,39 @@ pub fn prompts() -> perusal_agents::Prompts {
 
 /// My reviews filters, remembered globally. A missing or broken file gives the defaults.
 pub fn load_mine_state() -> perusal_app::mine::Saved {
-    try_load_mine_state().unwrap_or_default()
+    read_mine_state().map(|(_, s)| s).unwrap_or_default()
 }
-fn try_load_mine_state() -> Result<perusal_app::mine::Saved> {
+/// The text of ui_state.toml (empty when missing) and the filters in it.
+fn read_mine_state() -> Result<(String, perusal_app::mine::Saved)> {
     let path = config_dir().join("ui_state.toml");
-    match std::fs::read_to_string(&path) {
-        Ok(s) => perusal_app::mine::Saved::parse(&s).map_err(|e| {
-            Error::InvalidInput(format!(
-                "{} does not parse ({}), so it was not changed: fix or delete it",
-                path.display(),
-                e.message()
-            ))
-        }),
-        Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(Default::default()),
-        Err(e) => Err(cannot_read(&path, e)),
-    }
+    let text = match std::fs::read_to_string(&path) {
+        Ok(s) => s,
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => String::new(),
+        Err(e) => return Err(cannot_read(&path, e)),
+    };
+    let saved = perusal_app::mine::Saved::parse(&text).map_err(|e| {
+        Error::InvalidInput(format!(
+            "{} does not parse ({}), so it was not changed: fix or delete it",
+            path.display(),
+            e.message()
+        ))
+    })?;
+    Ok((text, saved))
 }
 /// The only way ui_state.toml is written: applies the filters that differ between `seen` (what the window showed before) and
-/// `shown` onto what is on disk now. A file that does not parse is an error and is left as it is.
+/// `shown` onto what is on disk now, keeping its comments and unknown keys. A file that does not parse is an error and is left as it is.
 pub fn save_mine_changes(
     seen: &perusal_app::mine::Saved,
     shown: &perusal_app::mine::Saved,
 ) -> Result<()> {
     let _lock = lock_config("ui_state")?;
-    let disk = try_load_mine_state()?;
+    let (text, disk) = read_mine_state()?;
     let now = disk.clone().with_changes(seen, shown);
     if now != disk {
-        write_locked(&config_dir().join("ui_state.toml"), &now.to_toml())?;
+        write_locked(
+            &config_dir().join("ui_state.toml"),
+            &now.to_toml_over(&disk, &text),
+        )?;
     }
     Ok(())
 }
