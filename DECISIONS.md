@@ -384,3 +384,9 @@
 - WF-15 uses the CLI tests' stand-in agent: a real one calls a model on a person's account. WF-17 uses stand-in `gh` and `glab`, so no login of the person running it is read.
 - The host's thread counts are not stored, so the CLI reads them when a filter or sort names `comments` or `unresolved`; offline it warns (`threads_not_loaded`) and counts drafts only.
 - The login shell that supplies the PATH for agent programs gets its own session (`setsid`): in the background it stopped itself on the controlling terminal and the lookup timed out.
+
+## QA in CI (PER-86)
+- `.github/workflows/qa.yml` is separate from `ci.yml`, runs on pull requests only, and has one job per forge (`run.py run --all`), so gui and hybrid tests are included as they land.
+- GitHub is read only in CI (`PERUSAL_QA_GITHUB_READONLY=1`): a workflow passes what it ran and stops at its first disposable request; posting is covered by the GitLab run. The token needs no write permission either.
+- The GitHub job fails, naming the secret, when `PERUSAL_QA_GITHUB_TOKEN` is missing, and `--require-forge` fails a run whose forge is not set up: a green check never means "skipped".
+- The workflow's own token is `contents: read` and checkouts keep no credentials.

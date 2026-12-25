@@ -28,6 +28,10 @@ class CheckFailed(Exception):
     pass
 
 
+class ReadOnly(Exception):
+    """The forge may not be posted to: the workflow ends here, having passed everything before."""
+
+
 @dataclass(frozen=True)
 class Test:
     workflow: str
@@ -114,6 +118,8 @@ class Context:
     def disposable(self):
         """A fresh request of the corpus this test may post on; removed when the test ends."""
         self.check(self.forge is not None, "this test is not registered with forge=True")
+        if self.forge.read_only:
+            raise ReadOnly(f"posting to {self.forge.host} is off (PERUSAL_QA_GITHUB_READONLY)")
         made = Disposable(self.forge, self.corpus, os.path.join(self.sandbox, "disposable"))
         self._disposables.append(made)
         return made

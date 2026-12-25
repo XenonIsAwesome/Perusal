@@ -56,6 +56,26 @@ class Forges(unittest.TestCase):
         self.assertEqual(hub.request_url(4), "https://github.com/XenonIsAwesome/perusal-corpus/pull/4")
         self.assertEqual(hub.secrets, ["t"])
 
+    def test_github_read_only_is_opt_in(self):
+        self.assertFalse(forge.select("github", env={"GH_TOKEN": "t"}).read_only)
+        hub = forge.select("github", env={"GH_TOKEN": "t", "PERUSAL_QA_GITHUB_READONLY": "1"})
+        self.assertTrue(hub.read_only)
+        ctx = context.Context.__new__(context.Context)
+        ctx.forge = hub
+        with self.assertRaises(context.ReadOnly):  # before anything is made on the host
+            ctx.disposable()
+
+    def test_require_forge_fails_instead_of_skipping(self):
+        args = run.parser().parse_args(["run", "WF-01", "--forge", "gitlab", "--require-forge", "--bin-dir", HERE])
+        saved = {k: os.environ.pop(k) for k in list(os.environ) if k.startswith("GITLAB_")}
+        real = run.os.path.isfile
+        run.os.path.isfile = lambda path: True  # the binaries need not be built for this
+        try:
+            self.assertEqual(run.run(args, FLOWS, {}), 1)
+        finally:
+            run.os.path.isfile = real
+            os.environ.update(saved)
+
     def test_gitlab_from_what_the_stack_sets(self):
         env = {"GITLAB_URL": "https://localhost:8929", "GITLAB_TOKEN": "t", "GITLAB_PROJECT": "root/perusal-corpus"}
         lab = forge.select("gitlab", env=env)

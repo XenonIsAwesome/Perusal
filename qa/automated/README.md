@@ -12,7 +12,7 @@ python3 qa/automated/run.py run --all --forge gitlab              # everything, 
 
 ## What you need
 
-The build packages are those of `.github/workflows/ci.yml`. On top of them, on Ubuntu 22.04 or 24.04:
+The build packages are those of `.github/workflows/ci.yml`. On top of them, on Ubuntu 24.04 (the asciinema of 22.04 has no `--cols`, so there install a newer one, e.g. with pipx):
 
 ```sh
 sudo apt-get install -y git python3 asciinema xvfb xdotool imagemagick mesa-vulkan-drivers fonts-dejavu-core
@@ -43,7 +43,7 @@ results/<forge>/summary.json       pass, fail or skip per workflow
 ```
 
 `step01-02` is step 1 of the workflow in the catalogue, second file of that step. A run first empties the folders of the
-workflows it runs. `results/` and `.cache/` are not committed; CI (a later ticket) uploads `results/`.
+workflows it runs. `results/` and `.cache/` are not committed; CI uploads `results/`.
 
 `--snapshots DIR` (or `PERUSAL_QA_SNAPSHOTS`) also writes what each terminal workflow printed to `DIR/<forge>/`; the
 committed set is `qa/automated/snapshots/`. Sandbox paths are named (`$SANDBOX`, `$PERUSAL`) and very long output is cut.
@@ -55,6 +55,14 @@ python3 qa/automated/run.py run --type terminal --snapshots qa/automated/snapsho
 
 Exit: 0 all that ran passed, 1 a test failed, 2 wrong usage, 3 a workflow named on the command line was skipped (or, with
 `--fail-on-skip`, any was).
+
+## In CI
+
+`.github/workflows/qa.yml` runs every automated workflow on each pull request, once against GitHub (read only) and once
+against the local GitLab stack, so a new file in `workflows/` is picked up by itself. Each run uploads `results/`
+(screenshots, recordings, and the text snapshots under `results/snapshots/`) as the artifact `qa-results-<forge>`.
+The GitHub run needs the repository secret `PERUSAL_QA_GITHUB_TOKEN`: a fine-grained token of the corpus owner with
+"Public repositories (read-only)" access and no permissions added.
 
 ## The corpus fixture
 
@@ -70,10 +78,13 @@ python3 qa/automated/run.py setup-corpus /tmp/lanternfish     # builds it and cl
 ## Forges
 
 Workflows that open a request (`forge=True`) run against `--forge github` (the default) or `--forge gitlab`
-(`PERUSAL_QA_FORGE`). Without a token they are skipped, saying what to set; the others still run.
+(`PERUSAL_QA_FORGE`). Without a token they are skipped, saying what to set; the others still run (`--require-forge` fails instead).
 
 **GitHub**: `PERUSAL_QA_GITHUB_TOKEN` (else `GH_TOKEN` or `GITHUB_TOKEN`), read access to the corpus. Another copy of
 the corpus: `PERUSAL_QA_GITHUB_REPO=owner/name`; GitHub Enterprise: `PERUSAL_QA_GITHUB_URL`.
+
+`PERUSAL_QA_GITHUB_READONLY=1` posts nothing on GitHub: a workflow passes what it ran and stops at its first disposable
+request (`read-only.txt` says so). CI uses it.
 
 **Local GitLab**: the Docker stack of perusal-corpus (`scripts/gitlab_stack.py`, ticket PER-77). It sets `GITLAB_URL`, `GITLAB_TOKEN`, `GITLAB_PROJECT` and `PERUSAL_CA_FILE`,
 which is all the harness reads:
