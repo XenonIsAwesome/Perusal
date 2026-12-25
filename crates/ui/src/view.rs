@@ -176,9 +176,9 @@ impl View {
         v.report_moved(); v
     }
     pub fn key_of(m: &Model) -> String { m.remote.clone().map(|u| format!("remote:{u}")).unwrap_or_else(|| format!("local:{}#{}", m.repo.display(), m.branch)) }
-    /// The review of this tab was opened again. Another base is already recorded for it, so the tab has to show that diff.
+    /// The review of this tab was opened again. A new head or base is already recorded for it, so the tab has to show that diff.
     pub fn reopened(&mut self, m: Model, cx: &mut Context<Self>) {
-        if m.remote.is_some() || m.base_sha == self.m.base_sha { return; }
+        if m.base_sha == self.m.base_sha && m.branch == self.m.branch { return; }
         self.adopt_model(m); self.flush(cx); cx.notify();
     }
     fn current_file(&self) -> Option<usize> { self.m.vm.current_batch().first().copied() }
@@ -748,13 +748,22 @@ impl View {
         let (f, s) = (self.m.vm.filter.clone(), self.m.vm.sort.clone()); let _ = new.vm.set_filter(&f); let _ = new.vm.set_sort(&s);
         new.vm.sync_review_state(&new.store); let _ = new.vm.refresh();
         let (new_tip, new_n) = (tip(&new), new.graph.rows.iter().filter(|r| r.in_mr).count());
-        self.m = new; self.snap.head = self.m.branch.clone(); self.new_head = self.m.behind.clone(); self.head_dismissed = false;
+        self.m = new;
+        // the host's threads stay on screen, so the new file list counts them too
+        self.count_threads();
+        self.snap.head = self.m.branch.clone(); self.new_head = self.m.behind.clone(); self.head_dismissed = false;
         self.collapsed_files.clear(); self.forced.clear(); self.multi.clear(); self.clear_selection(); self.reload();
         self.report_moved();
         if old_tip != new_tip {
             self.note(NKind::Success, format!("Refreshed: now {new_n} commit{} (was {old_n}). Drafts were kept.", if new_n == 1 { "" } else { "s" }), None);
         } else if old_base != self.m.base_sha { self.note(NKind::Success, "The diff is now against another base.", None); }
         else { self.note(NKind::Info, "Already up to date.", None); }
+    }
+    /// Puts the host's threads into the per-file comment counts.
+    fn count_threads(&mut self) {
+        let counts: Vec<(String, usize, bool)> = self.threads.iter().filter_map(|t| Some((t.path.clone()?, t.comments.len(), t.resolved))).collect();
+        // no row rebuild here: the rows may still belong to the model being replaced
+        self.m.vm.set_remote_threads(&counts); self.m.vm.sync_review_state(&self.m.store); let _ = self.m.vm.refresh();
     }
     fn apply_remote(&mut self, s: model::RemoteState, cx: &mut Context<Self>) {
         let now = Snapshot { state: model::norm_state(&s.info.state), head: s.info.head_sha.clone(), ci: Some(model::ci_label(&s.ci).to_string()).filter(|c| c != "none") };
@@ -776,8 +785,7 @@ impl View {
         if s.me.is_some() { self.me = s.me.clone(); }
         if s.threads != self.threads {
             self.threads = s.threads;
-            let counts: Vec<(String, usize, bool)> = self.threads.iter().filter_map(|t| Some((t.path.clone()?, t.comments.len(), t.resolved))).collect();
-            self.m.vm.set_remote_threads(&counts); self.resync();
+            self.count_threads(); self.rebuild_rows();
         } else { self.threads = s.threads; }
         self.refresh_likes(false, cx);
     }

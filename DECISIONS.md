@@ -313,4 +313,6 @@
 - A merged review (the base is the head) has no diff to compare against, so its viewed marks and recorded base are left as they are.
 - An offline CLI read of a request takes the base from `reviews.base` before the saved host state, which the app does not update.
 - An old-side draft whose file is in neither base (a rewrite git no longer sees as a rename) is marked stale when the base moves.
-- Opening an already-open local review with another base swaps the tab's diff, since the base is recorded for the review.
+- Opening an already-open review swaps the tab's diff when its head or base changed, since both are recorded for the review.
+- An offline read of a request at another commit than the pinned one takes the base from the cache, not from the saved host state.
+- A reloaded tab counts the host's threads into the new file list; before, the counts were lost until the threads changed.

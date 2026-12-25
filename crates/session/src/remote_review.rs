@@ -352,15 +352,16 @@ pub fn open_remote(
     let base = if fetched {
         base_for(&dir, &pin)?
     } else {
-        // the review's own record first: the app may have moved it since this state was saved
-        let recorded = match &existing {
+        // The saved state may be older than what the app did since, so it comes last: the review's record for the pinned
+        // commit, what the cache says for another one (unless that commit is already merged, where it says nothing).
+        let known = match &existing {
             Some(e) if stored_head.as_deref() == Some(pin.as_str()) => {
-                store.base_of(e.id).map_err(db)?
+                Some(store.base_of(e.id).map_err(db)?).filter(|b| !b.is_empty())
             }
-            _ => String::new(),
+            Some(_) => base_for(&dir, &pin).ok().filter(|b| *b != pin),
+            None => None,
         };
-        Some(recorded)
-            .filter(|b| !b.is_empty())
+        known
             .or_else(|| Some(host.base_sha.clone()).filter(|b| !b.is_empty()))
             .map_or_else(|| base_for(&dir, &pin), Ok)?
     };
