@@ -292,7 +292,7 @@ pub fn host_reachable(host: &str, kind: &str) -> Check {
                 perusal_providers::github::GitHub::api_base(host)
             }
         });
-    let ca = std::env::var_os("PERUSAL_CA_FILE").map(PathBuf::from);
+    let ca = perusal_providers::auth::ca_file();
     let client = match perusal_providers::auth::client(ca.as_deref()) {
         Ok(c) => c,
         Err(e) => return Check::new(id, Status::Fail, e).fix("check PERUSAL_CA_FILE"),

@@ -12,7 +12,7 @@
 //! after it succeeded.
 use crate::{accounts, threads, DiffIndex, Error, Placement, Result};
 use perusal_core::store::{Draft, Store};
-use perusal_providers::{Kind, MrRef, NewComment, Submission};
+use perusal_providers::{Kind, MrRef, NewComment, Published, Submission};
 use std::path::Path;
 
 pub use perusal_providers::Verdict;
@@ -203,8 +203,82 @@ pub struct Built {
     /// `summary` carries the folded comments; `general` is one entry per general draft, in `general_ids` order.
     pub submission: Submission,
     pub general_ids: Vec<i64>,
-    /// Drafts that travel with the review itself (inline and folded).
-    pub review_ids: Vec<i64>,
+    /// The drafts behind `submission.comments`, in that order.
+    pub inline_ids: Vec<i64>,
+    /// The drafts folded into `submission.summary`.
+    pub folded_ids: Vec<i64>,
+}
+
+impl Built {
+    /// The drafts the host has, going by what it says it took.
+    pub fn posted_ids(&self, p: &Published) -> Vec<i64> {
+        let pick = |ids: &[i64], at: &[usize]| -> Vec<i64> {
+            at.iter().filter_map(|&i| ids.get(i).copied()).collect()
+        };
+        let mut out = pick(&self.inline_ids, &p.comments);
+        if p.summary {
+            out.extend(&self.folded_ids);
+        }
+        out.extend(pick(&self.general_ids, &p.general));
+        out
+    }
+}
+
+/// After a failed submit: when the host took part of the review (some comments, or all of them and not the approval),
+/// deletes the drafts it has (unless `keep`) so a retry cannot post them again, and words the error to say what is posted
+/// and what is not. Other errors pass unchanged.
+pub fn settle_failure(store: &Store, review: i64, built: &Built, e: Error, keep: bool) -> Error {
+    let (published, message) = match e {
+        Error::PartlyPosted { published, message } => (published, message),
+        Error::ApprovalRefused(m) => {
+            let s = &built.submission;
+            // an approval with nothing to publish posted nothing
+            if s.summary.is_empty() && s.comments.is_empty() && s.general.is_empty() {
+                return Error::HostRefused(
+                    "GitLab refused the approval (you may be the author, have approved already, or not be an eligible approver); nothing was posted".into(),
+                );
+            }
+            let all: Vec<i64> = [&built.inline_ids, &built.folded_ids, &built.general_ids]
+                .into_iter()
+                .flatten()
+                .copied()
+                .collect();
+            return match settle(store, review, &all, keep) {
+                Ok(_) => Error::ApprovalRefused(format!("{m} {}", drafts_note(keep))),
+                Err(e) => e,
+            };
+        }
+        e => return e,
+    };
+    let ids = built.posted_ids(&published);
+    let anything =
+        published.summary || !published.comments.is_empty() || !published.general.is_empty();
+    let advice = if published.unknown {
+        "What was posted could not be checked: look at the request before submitting again. No draft was deleted.".to_string()
+    } else if !anything {
+        "Nothing was posted and every draft is kept: move the comments onto lines of the diff (`comment relocate`) or delete them.".to_string()
+    } else {
+        let deleted = if keep {
+            Ok(0)
+        } else {
+            delete_ids(store, review, &ids)
+        };
+        let drafts = match deleted {
+            Ok(_) if keep => "You kept the drafts (--keep-drafts): delete the posted ones, or a later submit posts them again.".to_string(),
+            Ok(n) => format!("The {n} posted drafts have been deleted and the others are kept."),
+            Err(e) => format!("The posted drafts could not be deleted ({e}): delete them before submitting again."),
+        };
+        let summary = if published.summary {
+            " The summary is posted, so do not send it again."
+        } else {
+            ""
+        };
+        format!("Part of the review is posted. {drafts}{summary}")
+    };
+    Error::PartlyPosted {
+        published,
+        message: format!("{message}. {advice}"),
+    }
 }
 
 fn place(file: &str, d: &Draft) -> String {
@@ -225,8 +299,8 @@ pub fn build_submission(
 ) -> Built {
     let ix = DiffIndex::new(repo, base, head);
     let mut body = summary.trim().to_string();
-    let (mut comments, mut general, mut general_ids, mut review_ids) =
-        (vec![], vec![], vec![], vec![]);
+    let (mut comments, mut general, mut general_ids) = (vec![], vec![], vec![]);
+    let (mut inline_ids, mut folded_ids) = (vec![], vec![]);
     for d in drafts {
         match slot(d, Some(&ix)) {
             Slot::General => {
@@ -236,14 +310,14 @@ pub fn build_submission(
             Slot::Folded => {
                 let file = d.file.as_deref().unwrap_or_default();
                 body.push_str(&format!("\n\n**{}**: {}", place(file, d), d.body));
-                review_ids.push(d.id);
+                folded_ids.push(d.id);
             }
             Slot::Inline => {
                 let file = d.file.as_deref().unwrap_or_default();
                 let a = d.start_line.unwrap_or(1);
                 let lines = (a, d.end_line.unwrap_or(a));
                 comments.push(ix.inline_comment(file, lines, d.old_side, d.body.clone()));
-                review_ids.push(d.id);
+                inline_ids.push(d.id);
             }
         }
     }
@@ -256,7 +330,8 @@ pub fn build_submission(
             general,
         },
         general_ids,
-        review_ids,
+        inline_ids,
+        folded_ids,
     }
 }
 
@@ -430,21 +505,7 @@ pub fn submit_remote(
     let deleted = match mr.kind {
         Kind::GitLab => match crate::submit_review(mr, &built.submission) {
             Ok(()) => settle(store, review, &all, keep_drafts)?,
-            Err(Error::ApprovalRefused(m)) => {
-                let s = &built.submission;
-                // an approval with nothing to publish posted nothing
-                if s.summary.is_empty() && s.comments.is_empty() && s.general.is_empty() {
-                    return Err(Error::HostRefused(
-                        "GitLab refused the approval (you may be the author, have approved already, or not be an eligible approver); nothing was posted".into(),
-                    ));
-                }
-                settle(store, review, &all, keep_drafts)?;
-                return Err(Error::ApprovalRefused(format!(
-                    "{m} {}",
-                    drafts_note(keep_drafts)
-                )));
-            }
-            Err(e) => return Err(e),
+            Err(e) => return Err(settle_failure(store, review, &built, e, keep_drafts)),
         },
         Kind::GitHub => {
             submit_github(store, review, mr, &built, keep_drafts)?;
@@ -471,7 +532,8 @@ fn submit_github(store: &Store, review: i64, mr: &MrRef, built: &Built, keep: bo
         }
         let mut done = built.general_ids[..i].to_vec();
         if has_review {
-            done.extend(&built.review_ids);
+            done.extend(&built.inline_ids);
+            done.extend(&built.folded_ids);
         }
         if !keep {
             delete_ids(store, review, &done)?;
@@ -617,7 +679,7 @@ mod tests {
         let s = &b.submission;
         assert_eq!(s.comments.len(), 1);
         assert_eq!(
-            (s.comments[0].start_line, s.comments[0].start_old),
+            (s.comments[0].start_line, s.comments[0].start_other),
             (10, 11)
         );
         assert_eq!(
@@ -625,8 +687,8 @@ mod tests {
             "Top.\n\n**a.txt:20-22**: b\n\n**a.txt**: b\n\n**a.txt:10**: b"
         );
         assert_eq!(
-            (s.general.len(), b.general_ids, b.review_ids),
-            (1, vec![4], vec![1, 2, 3, 5])
+            (s.general.len(), b.general_ids, b.inline_ids, b.folded_ids),
+            (1, vec![4], vec![1], vec![2, 3, 5])
         );
     }
 
@@ -661,6 +723,100 @@ mod tests {
         std::fs::write(d.path().join("b.txt"), new).unwrap();
         git(d.path(), &["commit", "-qam", "rename"]);
         d
+    }
+
+    /// Old-side range codes pair each line with the new side; a renamed file is read under its old name.
+    #[test]
+    fn old_side_lines_are_paired_with_the_new_side() {
+        let d = renamed_repo();
+        let ix = DiffIndex::new(d.path(), "main", "feature");
+        // line 10 is removed; `top` was added above it, so the next new line is 11
+        let c = ix.inline_comment("b.txt", (9, 10), true, "b".into());
+        assert_eq!((c.start_other, c.end_other), (10, 11));
+    }
+
+    #[test]
+    fn code_git_cannot_read_is_unknown_not_outside_the_diff() {
+        let d = renamed_repo();
+        git(d.path(), &["config", "uploadpack.allowFilter", "true"]);
+        let clone = tempfile::tempdir().unwrap();
+        let url = format!("file://{}", d.path().display());
+        git(
+            clone.path(),
+            &[
+                "clone",
+                "-q",
+                "--filter=blob:none",
+                "--no-checkout",
+                &url,
+                ".",
+            ],
+        );
+        // no way to fetch a blob any more, as when the host wants credentials this command does not have
+        git(
+            clone.path(),
+            &["remote", "set-url", "origin", "/nonexistent"],
+        );
+        let ix = DiffIndex::new(clone.path(), "origin/main", "origin/feature");
+        for old in [false, true] {
+            assert_eq!(
+                ix.place("b.txt", Some((10, 10)), old),
+                crate::Placement::Unknown
+            );
+        }
+        assert!(
+            ix.has_file("b.txt"),
+            "not stale just because it cannot be read"
+        );
+    }
+
+    #[test]
+    fn a_failed_submit_deletes_only_what_the_host_has() {
+        let (d, _ix) = repo();
+        let store = Store::open(&d.path().join("db").to_string_lossy()).unwrap();
+        let review = store.open_review("remote:x", "t", "h", 1).unwrap();
+        for body in ["inline", "general"] {
+            let file = (body == "inline").then_some("a.txt");
+            store
+                .add_draft_side(review, file, file.map(|_| (10, 10)), body, false, false)
+                .unwrap();
+        }
+        let ds = store.drafts(review).unwrap();
+        let built = build_submission(&ds, (d.path(), "main", "feature"), Verdict::Comment, "s");
+        let part = |published| Error::PartlyPosted {
+            published,
+            message: "boom".into(),
+        };
+        let unknown = Published {
+            unknown: true,
+            ..Published::default()
+        };
+        for p in [unknown, Published::default()] {
+            let e = settle_failure(&store, review, &built, part(p), false);
+            assert_eq!(e.kind(), crate::ErrorKind::HostRefused);
+            assert_eq!(store.drafts(review).unwrap().len(), 2);
+        }
+        let inline = Published {
+            comments: vec![0],
+            ..Published::default()
+        };
+        let e = settle_failure(&store, review, &built, part(inline), false);
+        assert!(
+            e.to_string()
+                .starts_with("boom. Part of the review is posted"),
+            "{e}"
+        );
+        assert_eq!(store.drafts(review).unwrap()[0].body, "general");
+        // a refused approval: the comments are out, so the rest goes too
+        let e = settle_failure(
+            &store,
+            review,
+            &built,
+            Error::ApprovalRefused("no".into()),
+            false,
+        );
+        assert_eq!(e.kind(), crate::ErrorKind::ApprovalRefused);
+        assert!(store.drafts(review).unwrap().is_empty());
     }
 
     #[test]
@@ -701,7 +857,7 @@ mod tests {
             .submission
             .comments
             .iter()
-            .map(|c| (c.old_path.as_deref(), c.end_old, c.end_pair))
+            .map(|c| (c.old_path.as_deref(), c.end_other, c.end_pair))
             .collect();
         let a = Some("a.txt");
         assert_eq!(
@@ -709,8 +865,8 @@ mod tests {
             [
                 (a, 11, None), // an added line pairs with the next old one
                 (a, 11, Some((11, 12))),
-                (a, 10, None),
-                (a, 9, Some((9, 10))),
+                (a, 11, None), // a removed line pairs with the next new one
+                (a, 10, Some((9, 10))),
             ]
         );
         assert_eq!(b.submission.summary, "**b.txt:25**: b");

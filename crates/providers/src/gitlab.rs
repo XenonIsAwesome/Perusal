@@ -101,15 +101,16 @@ pub fn gitlab_position(
             .to_string();
         // Only `line_code` and `type` per endpoint: GitLab derives the line numbers from the code, and some versions (seen on 16.11)
         // reject the endpoint with `position: must be a valid json schema` when `old_line`/`new_line` are included.
+        // a line code is `<sha of the path>_<old position>_<new position>`
         let end = |l: u32, o: u32| {
             if c.old_side {
-                json!({"line_code": format!("{hash}_{l}_0"), "type": "old"})
+                json!({"line_code": format!("{hash}_{l}_{o}"), "type": "old"})
             } else {
                 json!({"line_code": format!("{hash}_{o}_{l}"), "type": "new"})
             }
         };
         pos["line_range"] =
-            json!({"start": end(c.start_line, c.start_old), "end": end(c.end_line, c.end_old)});
+            json!({"start": end(c.start_line, c.start_other), "end": end(c.end_line, c.end_other)});
     }
     json!({"note": c.body, "position": pos})
 }
@@ -133,6 +134,142 @@ fn pipeline_state(p: &Value) -> Ci {
 }
 
 impl GitLab {
+    async fn delete_drafts(&self, r: &MrRef, created: &[(usize, u64)]) {
+        for (_, id) in created {
+            let url = format!("{}/draft_notes/{id}", Self::mr(r));
+            let _ = self.req(reqwest::Method::DELETE, &url).send().await;
+        }
+    }
+
+    /// The ids of your unpublished draft notes on the request.
+    async fn draft_ids(&self, r: &MrRef) -> Result<Vec<u64>> {
+        let mut out = vec![];
+        for page in 1..=MAX_PAGES {
+            let url = format!("{}/draft_notes?per_page={PAGE}&page={page}", Self::mr(r));
+            let p: Vec<Value> = check(self.req(reqwest::Method::GET, &url).send().await)
+                .await?
+                .json()
+                .await
+                .map_err(|e| Error::Offline(e.to_string()))?;
+            out.extend(p.iter().filter_map(|d| d["id"].as_u64()));
+            if p.len() < PAGE {
+                break;
+            }
+        }
+        Ok(out)
+    }
+
+    /// (id, body) of every note of the request.
+    async fn notes(&self, r: &MrRef) -> Result<Vec<(String, String)>> {
+        Ok(self
+            .threads(r)
+            .await?
+            .into_iter()
+            .flat_map(|t| t.comment_ids.into_iter().zip(t.comments))
+            .map(|(id, (_, body))| (id, body))
+            .collect())
+    }
+
+    /// Bulk publishes the draft notes `created` (made from `bodies`) and checks what really got posted.
+    async fn publish(
+        &self,
+        r: &MrRef,
+        s: &Submission,
+        bodies: &[Value],
+        created: &[(usize, u64)],
+    ) -> Result<()> {
+        // what is there already, to tell our notes apart if publishing fails half way
+        let before = self.notes(r).await.ok();
+        let url = format!("{}/draft_notes/bulk_publish", Self::mr(r));
+        let sent = check(self.req(reqwest::Method::POST, &url).send().await).await;
+        let (posted, cause): (Vec<usize>, String) = match sent {
+            Ok(_) => {
+                // success can still leave notes behind: GitLab keeps a draft it cannot turn into a comment
+                let Ok(left) = self.draft_ids(r).await else {
+                    return Ok(());
+                };
+                let kept: Vec<usize> = created
+                    .iter()
+                    .filter(|(_, id)| left.contains(id))
+                    .map(|(i, _)| *i)
+                    .collect();
+                if kept.is_empty() {
+                    return Ok(());
+                }
+                let cause = format!(
+                    "GitLab could not place {} of {} comments (are their lines part of the diff?)",
+                    kept.len(),
+                    bodies.len()
+                );
+                (
+                    (0..bodies.len()).filter(|i| !kept.contains(i)).collect(),
+                    cause,
+                )
+            }
+            Err(e) => {
+                let after = match &before {
+                    Some(_) => self.notes(r).await.ok(),
+                    None => None,
+                };
+                let (Some(before), Some(after)) = (before, after) else {
+                    // a plain refusal posted nothing; anything else may have
+                    return Err(match e {
+                        Error::Http(400..=499, _) | Error::Unauthorized => e,
+                        e => Error::Partial {
+                            published: Published {
+                                unknown: true,
+                                ..Published::default()
+                            },
+                            cause: e.to_string(),
+                        },
+                    });
+                };
+                let mut new: Vec<&str> = after
+                    .iter()
+                    .filter(|(id, _)| !before.iter().any(|(b, _)| b == id))
+                    .map(|(_, body)| body.trim_end())
+                    .collect();
+                let posted: Vec<usize> = bodies
+                    .iter()
+                    .enumerate()
+                    .filter_map(|(i, b)| {
+                        let text = b["note"].as_str()?.trim_end();
+                        let at = new.iter().position(|n| *n == text)?;
+                        new.swap_remove(at);
+                        Some(i)
+                    })
+                    .collect();
+                if posted.is_empty() {
+                    return Err(e);
+                }
+                if posted.len() == bodies.len() {
+                    // all of it went out: only the answer was lost, and the drafts may still be there
+                    self.delete_drafts(r, created).await;
+                    return Ok(());
+                }
+                (posted, e.to_string())
+            }
+        };
+        let summary = usize::from(!s.summary.is_empty());
+        let first_general = s.comments.len() + summary;
+        Err(Error::Partial {
+            published: Published {
+                comments: posted
+                    .iter()
+                    .copied()
+                    .filter(|&i| i < s.comments.len())
+                    .collect(),
+                summary: summary == 1 && posted.contains(&s.comments.len()),
+                general: posted
+                    .iter()
+                    .filter_map(|&i| i.checked_sub(first_general))
+                    .collect(),
+                unknown: false,
+            },
+            cause,
+        })
+    }
+
     /// The pipeline of the merge request's head. Right after a push `head_pipeline` can still be the previous head's: that one does
     /// not count. Merged-results and merge-train pipelines run on a commit of their own, so their `sha` differs by design; a
     /// merged-results commit counts only when the head is one of its parents. A stale train pipeline is canceled by GitLab itself.
@@ -263,6 +400,12 @@ impl Provider for GitLab {
                                 .pointer("/position/new_line")
                                 .is_none_or(Value::is_null)
                         }),
+                    file_level: matches!(
+                        first
+                            .pointer("/position/position_type")
+                            .and_then(Value::as_str),
+                        Some("file" | "image")
+                    ),
                     resolvable: notes
                         .iter()
                         .any(|n| n["resolvable"].as_bool() != Some(false)),
@@ -286,13 +429,16 @@ impl Provider for GitLab {
             })
             .collect())
     }
-    /// Draft notes then bulk publish. If any step fails, drafts already created are deleted: nothing half-posted.
+    /// Draft notes then bulk publish. A failure before publishing leaves nothing posted. Publishing itself can post only
+    /// part (GitLab keeps a note it cannot place as a draft, and a failing publish does not undo the notes it made), so the
+    /// host is asked what it took and the answer comes back as [`Error::Partial`].
     async fn submit(&self, r: &MrRef, s: &Submission) -> Result<()> {
         if s.verdict == Verdict::RequestChanges {
             return Err(Error::Unsupported("request changes"));
         }
         let base = Self::mr(r);
-        let mut created: Vec<u64> = Vec::new();
+        // (position in `bodies`, draft note id)
+        let mut created: Vec<(usize, u64)> = Vec::new();
         // Inline positions need the MR's diff_refs; without real SHAs GitLab files the note as a plain MR thread.
         let mr: Value = check(self.req(reqwest::Method::GET, &base).send().await)
             .await?
@@ -319,7 +465,7 @@ impl Provider for GitLab {
             bodies.push(json!({"note": g}));
         }
         let res: Result<()> = async {
-            for b in &bodies {
+            for (i, b) in bodies.iter().enumerate() {
                 let v: Value = check(
                     self.req(reqwest::Method::POST, &format!("{base}/draft_notes"))
                         .json(b)
@@ -331,20 +477,12 @@ impl Provider for GitLab {
                 .await
                 .map_err(|e| Error::Offline(e.to_string()))?;
                 if let Some(id) = v["id"].as_u64() {
-                    created.push(id);
+                    created.push((i, id));
                 }
             }
             // with nothing of our own to publish, bulk publish would only publish drafts the user left in the web page
             if !bodies.is_empty() {
-                check(
-                    self.req(
-                        reqwest::Method::POST,
-                        &format!("{base}/draft_notes/bulk_publish"),
-                    )
-                    .send()
-                    .await,
-                )
-                .await?;
+                self.publish(r, s, &bodies, &created).await?;
             }
             if s.verdict == Verdict::Approve {
                 // The comments are published by now. A refused approval is answered with 401 even though the token worked above, so it
@@ -379,12 +517,7 @@ impl Provider for GitLab {
         }
         .await;
         if res.is_err() {
-            for id in created {
-                let _ = self
-                    .req(reqwest::Method::DELETE, &format!("{base}/draft_notes/{id}"))
-                    .send()
-                    .await;
-            }
+            self.delete_drafts(r, &created).await;
         }
         res
     }

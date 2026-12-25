@@ -520,3 +520,28 @@ async fn relocate_moves_a_draft_to_a_line_of_the_diff() {
     assert_eq!(drafts(&w).await[0]["side"], "old");
     assert!(w.writes().await.is_empty());
 }
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_thread_on_a_whole_file_is_not_outdated() {
+    let w = World::gitlab().await;
+    wiremock::Mock::given(wiremock::matchers::method("GET"))
+        .and(wiremock::matchers::path(format!("{GLB}/discussions")))
+        .respond_with(wiremock::ResponseTemplate::new(200).set_body_json(json!([
+            {"id": "f1", "notes": [{"id": 1, "author": {"username": "bob"}, "body": "about this file",
+                "position": {"position_type": "file", "old_path": "a.txt", "new_path": "a.txt"}}]}
+        ])))
+        .with_priority(1)
+        .mount(&w.server)
+        .await;
+    w.run(&["review", "open", GL]).await.ok();
+    let human = w.run(&["thread", "list"]).await.ok().out;
+    assert!(
+        human.contains("a.txt") && !human.contains("outdated"),
+        "{human}"
+    );
+    let t = w.run(&["thread", "show", "f1", "--json"]).await.ok().data();
+    assert_eq!(
+        (t["file_level"].clone(), t["line"].clone()),
+        (json!(true), json!(null))
+    );
+}

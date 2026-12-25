@@ -1,6 +1,13 @@
 //! Token storage, HTTP client construction (custom CA) and OAuth device flow.
 use std::path::{Path, PathBuf};
 
+/// The private CA named by `PERUSAL_CA_FILE`, if any. An empty value counts as unset.
+pub fn ca_file() -> Option<PathBuf> {
+    std::env::var_os("PERUSAL_CA_FILE")
+        .filter(|v| !v.is_empty())
+        .map(PathBuf::from)
+}
+
 pub fn client(ca_file: Option<&Path>) -> Result<reqwest::Client, String> {
     let mut b = reqwest::Client::builder().user_agent("perusal");
     if let Some(p) = ca_file {

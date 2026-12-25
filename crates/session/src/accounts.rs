@@ -272,8 +272,8 @@ fn api_base(host: &str, kind: &str) -> String {
         })
 }
 
-fn http() -> Result<reqwest::Client> {
-    let ca = std::env::var_os("PERUSAL_CA_FILE").map(std::path::PathBuf::from);
+pub(crate) fn http() -> Result<reqwest::Client> {
+    let ca = perusal_providers::auth::ca_file();
     perusal_providers::auth::client(ca.as_deref()).map_err(Error::Internal)
 }
 
