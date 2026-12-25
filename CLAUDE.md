@@ -21,7 +21,7 @@ extension/build.sh                               # browser extension zips; packa
 Building the GUI on Linux needs `libxkbcommon-dev`, `libxkbcommon-x11-dev`, `libwayland-dev` (plus the other X11/font/vulkan dev packages listed in `.github/workflows/ci.yml`).
 GPUI is pinned to a specific Zed git revision in `crates/ui/Cargo.toml` (the crates.io release and newer Zed heads do not build here); do not bump it casually.
 
-Useful environment overrides: `PERUSAL_HOME` (data/config root), `PERUSAL_API_BASE` / `PERUSAL_GIT_BASE` (point providers at a mock host), `PERUSAL_POLL_SECS`, `PERUSAL_CA_FILE`, `PERUSAL_DB` (database path).
+Useful environment overrides: `PERUSAL_HOME` (data and cache root; settings and presets follow `XDG_CONFIG_HOME`), `PERUSAL_API_BASE` / `PERUSAL_GIT_BASE` (point providers at a mock host), `PERUSAL_POLL_SECS`, `PERUSAL_CA_FILE`, `PERUSAL_DB` (database path).
 
 ## Architecture
 

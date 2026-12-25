@@ -349,3 +349,10 @@
 - The binary name stays `perusal-cli`; `perusal cli ...` does not forward to it.
 - `walk` is kept, for people only.
 - Agents run `ai` commands only when the user asked (rule in the skill).
+
+## QA catalogue and fixes (PER-79)
+- `qa/catalogue.md` is one Markdown file with a fixed shape (see `qa/README.md`); old items are mapped in `qa/migrated.md`, and the corpus's `FEATURES.md` is vendored so the format test needs no network.
+- A merged request's head is part of its target, so merge-base with the target gives an empty diff. Only then the host's own base is used (GitHub `base.sha`, GitLab `diff_refs.base_sha`), so open requests are unchanged.
+- `PERUSAL_HOME` moves data and cache only, so the catalogue also sets `XDG_CONFIG_HOME`; the in-process wizard tests now do too (they failed for anyone with a saved preset).
+- File sizes come from one `git cat-file --batch-check` over the blob ids of the diff (a deleted file: the old size). In a partial clone the blobs of pure renames are fetched in one request.
+- An empty `X-OAuth-Scopes` header counts as "scopes not reported": GitHub App user tokens send it although they can write. A classic token with no scopes looks the same, so it now passes the preflight and GitHub refuses the write itself.

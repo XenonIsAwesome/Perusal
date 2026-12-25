@@ -119,6 +119,13 @@ struct Env {
 
 /// A generated repository: `main` and a `feature` branch (checked out) changing 3 files.
 fn env() -> Env {
+    // the runs are in this process: without this they read and write the developer's real settings and presets
+    static CONFIG: std::sync::OnceLock<tempfile::TempDir> = std::sync::OnceLock::new();
+    CONFIG.get_or_init(|| {
+        let d = tempfile::tempdir().unwrap();
+        std::env::set_var("XDG_CONFIG_HOME", d.path());
+        d
+    });
     let dir = tempfile::tempdir().unwrap();
     let repo = dir.path().join("repo");
     perusal_cli::generate(&repo, 3, 30).unwrap();
