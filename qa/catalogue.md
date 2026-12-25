@@ -128,7 +128,15 @@ PER-33, PER-40, PER-45, PER-46 and PER-73 are lint, format and test-code tickets
    perusal-cli review unpin
    perusal-cli review unuse
    ```
-6. Try `review discard` and `review expire` with stdin that is not a terminal and without `--yes`.
+6. Submit one local review, then try `review discard` and `review expire` with stdin that is not a terminal and without `--yes`:
+   ```sh
+   perusal-cli review use .:corpus/pr/multi-commit
+   perusal-cli submit --summary done
+   perusal-cli review use .:corpus/pr/grouping
+   perusal-cli review discard
+   sleep 2
+   perusal-cli review expire --days 0
+   ```
 
 ### Expected
 
@@ -320,7 +328,11 @@ PER-33, PER-40, PER-45, PER-46 and PER-73 are lint, format and test-code tickets
    perusal-cli commits list
    perusal-cli commits scope --clear
    ```
-4. List the files of one commit of #8 with `perusal-cli commits files`.
+4. List the files of one commit of #8 (a SHA from `commits list`):
+   ```sh
+   perusal-cli review open $C/pull/8
+   perusal-cli commits files COMMIT_SHA
+   ```
 5. Open #25 and read a file of each language, then scope `diff` to one commit and to a range.
 6. Look at coloured `diff` and `--format split` output on a real terminal.
 
@@ -648,7 +660,11 @@ PER-33, PER-40, PER-45, PER-46 and PER-73 are lint, format and test-code tickets
    perusal-cli theme use light
    ```
 2. Start the app after `config set theme light` and `config set onboarded true`.
-3. Copy a built-in theme file, then check it with `perusal-cli theme check`.
+3. Copy `crates/app/themes/dark.toml` of the Perusal source to `my-theme.toml` in the current folder, then check the copy:
+   ```sh
+   perusal-cli theme path
+   perusal-cli theme check my-theme.toml
+   ```
 4. Add comments and unknown keys to `settings.toml`, `keymap.toml` and `ui_state.toml`; save from both front ends; then break each file.
 5. Bind `n` and `N` separately in both front ends.
 
