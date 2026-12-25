@@ -89,6 +89,26 @@ class Forges(unittest.TestCase):
             with self.assertRaises(context.CheckFailed):  # any other failure still counts
                 ctx.shell(1, "other", "exit 4")
 
+    def test_a_rate_limit_is_waited_out_only_when_read_only(self):
+        script = "if [ -e seen ]; then echo ok; else touch seen; echo 'rate limited, retry in 7s'; exit 5; fi"
+        waits, real = [], context.time.sleep
+        context.time.sleep = waits.append
+        try:
+            with tempfile.TemporaryDirectory() as folder:
+                ctx = context.Context.__new__(context.Context)
+                ctx.info, ctx.sandbox, ctx.results = FLOWS["WF-12"], folder, folder
+                ctx.env, ctx.artifacts, ctx._counts = dict(os.environ), [], {}
+                os.mkdir(os.path.join(folder, "cwd"))
+                ctx.forge = forge.Forge("gitlab", "https://gitlab.com/a/b", "secret-token")
+                with self.assertRaises(context.CheckFailed):  # posting could have happened: never repeated
+                    ctx.shell(1, "once", script)
+                os.remove(os.path.join(folder, "cwd", "seen"))
+                ctx.forge.read_only = True
+                self.assertIn("ok", ctx.shell(1, "again", script))
+                self.assertEqual(waits, [8])
+        finally:
+            context.time.sleep = real
+
     def test_require_forge_fails_instead_of_skipping(self):
         args = run.parser().parse_args(["run", "WF-01", "--forge", "gitlab", "--require-forge", "--bin-dir", HERE])
         saved = {k: os.environ.pop(k) for k in list(os.environ) if k.startswith("GITLAB_")}

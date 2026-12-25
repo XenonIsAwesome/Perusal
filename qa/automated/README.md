@@ -92,7 +92,8 @@ request (`read-only.txt` says so). CI uses it.
 **gitlab.com**: the same corpus as merge requests, read only: `GITLAB_URL=https://gitlab.com`,
 `GITLAB_PROJECT=XenonIsAwesome/perusal-corpus`, `GITLAB_TOKEN` (scope `read_api`) and `PERUSAL_QA_GITLAB_READONLY=1`, with
 `--forge gitlab`. Perusal asks for `api` to sign in or preflight a submit, so those commands are marked `NOT CHECKED`
-(a workflow stops at a refused sign-in).
+(a workflow stops at a refused sign-in). gitlab.com rate limits a run: on a read-only forge the harness waits as long as it
+is told and runs the command again.
 
 **Local GitLab**: the Docker stack of perusal-corpus (`scripts/gitlab_stack.py`, ticket PER-77). It sets `GITLAB_URL`, `GITLAB_TOKEN`, `GITLAB_PROJECT` and `PERUSAL_CA_FILE`,
 which is all the harness reads:
