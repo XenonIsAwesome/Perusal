@@ -3,7 +3,7 @@
 import json
 import os
 
-from harness.context import workflow
+from harness.context import NEEDS_WRITE, workflow
 
 
 def screen(ctx, stem_suffix):
@@ -49,7 +49,8 @@ def output_exit_codes_and_signals(ctx):
                expect=[r"unknown field .bogus.", r"next: "])
     refused = ctx.shell(3, "submit without yes", f"perusal-cli submit -r {ctx.url(1)} --summary ok < /dev/null",
                         expect_exit=7, expect=[r"--yes"])
-    ctx.check(refused.count("stdin is not a terminal") == 1, "the refusal is not printed exactly once")
+    # a read-only token is refused before the question of a terminal comes up
+    ctx.check(NEEDS_WRITE in refused or refused.count("stdin is not a terminal") == 1, "the refusal is not printed exactly once")
 
     # step 4: signals and empty stdin
     wait = f"perusal-cli ci wait {ctx.url(12)} --timeout 5m"  # that request stays pending

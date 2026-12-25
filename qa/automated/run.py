@@ -111,8 +111,8 @@ def run_one(info, test, args, bin_dir, corpus, selected_forge, forge_problem):
         except context.ReadOnly as stop:  # not every artifact of the type may exist yet
             os.makedirs(folder, exist_ok=True)
             with open(os.path.join(folder, "read-only.txt"), "w") as handle:
-                handle.write(f"NOT RUN: the steps from the first post on: {stop}\n")
-            return "pass", f"stopped before posting: {stop}; {len(ctx.artifacts)} files in {folder}"
+                handle.write(f"NOT RUN: the steps from here on: {stop}\n")
+            return "pass", f"stopped early, read only: {stop}; {len(ctx.artifacts)} files in {folder}"
         except Exception as error:  # one broken workflow must not stop the others
             os.makedirs(folder, exist_ok=True)
             detail = context.terminal.redact(traceback.format_exc(), ctx.secrets)
