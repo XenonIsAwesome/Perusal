@@ -28,4 +28,9 @@ async fn opens_mr_from_url_against_mock() {
         "{t} {}",
         String::from_utf8_lossy(&out.stderr)
     );
+    // the pointer names `mr show`, which exists: nothing may say it does not
+    assert_eq!(
+        String::from_utf8_lossy(&out.stderr),
+        "note: `perusal-cli mr` is the old form; use `perusal-cli mr show <URL>`\n"
+    );
 }

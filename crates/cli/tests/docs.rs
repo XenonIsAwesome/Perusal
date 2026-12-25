@@ -275,6 +275,24 @@ fn the_posting_check_sees_compact_forms_and_misses_absent_commands() {
 }
 
 #[test]
+fn guide_diff_says_remote_reviews_are_readable() {
+    let d = docs::guide("diff").unwrap().text;
+    assert!(
+        d.contains(
+            "Everything works on a local branch review and on an opened pull or merge request."
+        ),
+        "{d}"
+    );
+    for stale in [
+        "not_implemented",
+        "remote reading lands",
+        "once remote reviews",
+    ] {
+        assert!(!d.contains(stale), "guide diff still says {stale}");
+    }
+}
+
+#[test]
 fn guide_basics_covers_what_the_design_requires() {
     let b = docs::guide("basics").unwrap().text;
     for needle in [

@@ -204,6 +204,49 @@ impl World {
     }
 }
 
+// ---- messages ----
+
+#[tokio::test(flavor = "multi_thread")]
+async fn opening_without_a_token_says_not_signed_in_once() {
+    let w = World::new().await;
+    w.host(&w.head(), "open", false).await;
+    let o = w
+        .run_with(&w.api.clone(), false, &["review", "open", URL, "--json"])
+        .await;
+    assert_eq!(o.code, 4, "{}{}", o.out, o.err);
+    assert_eq!(
+        o.json()["error"]["message"],
+        "not signed in to github.com: no token in the keychain, the token files or PERUSAL_TOKEN"
+    );
+}
+
+/// What `guide diff` says about remote reviews: the readers work on one, and only drafts appear as comments.
+#[tokio::test(flavor = "multi_thread")]
+async fn the_readers_of_guide_diff_work_on_a_remote_review() {
+    let w = World::new().await;
+    w.host(&w.head(), "open", false).await;
+    w.run(&["review", "open", URL]).await.ok();
+    w.run(&["comment", "add", "--path", "a.txt", "--line", "3", "mine"])
+        .await
+        .ok();
+    let diff = w.json(&["diff", "a.txt", "--with-comments"]).await;
+    assert!(diff.to_string().contains("\"source\":\"draft\""), "{diff}");
+    let found = w.json(&["search", "a3"]).await;
+    assert!(found.to_string().contains("a.txt"), "{found}");
+    let commits = w.json(&["commits", "list"]).await;
+    assert!(commits.to_string().contains("feature"), "{commits}");
+    let head = w.head();
+    for args in [
+        &["commits", "files", head.as_str()][..],
+        &["commits", "scope", head.as_str()],
+        &["diff", "--saved"],
+        &["diff", "--commit", head.as_str()],
+        &["cat", "a.txt", "--at", "base"],
+    ] {
+        w.run(args).await.ok();
+    }
+}
+
 // ---- open, then the whole loop on a remote review ----
 
 #[tokio::test(flavor = "multi_thread")]
