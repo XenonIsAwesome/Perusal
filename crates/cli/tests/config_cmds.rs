@@ -335,3 +335,46 @@ fn config_path_names_the_files() {
         assert!(p[k].is_string(), "{k}");
     }
 }
+
+#[test]
+fn keys_tell_n_and_shift_n_apart_as_the_app_does() {
+    let e = Env::new();
+    e.ok(&["keys", "set", "comment", "N"]);
+    let map = perusal_app::keymap::load(
+        &std::fs::read_to_string(e.file("keymap.toml")).unwrap(),
+        false,
+    )
+    .unwrap();
+    assert_eq!(perusal_app::keymap::action_for(&map, "N"), Some("comment"));
+    assert_eq!(
+        perusal_app::keymap::action_for(&map, "n"),
+        Some("next_file")
+    );
+    e.refused(&["keys", "set", "ask_ai", "N"], 2, "already used by comment");
+    e.refused(&["keys", "set", "ask_ai", "n"], 2, "already used by next_file");
+    e.refused(&["keys", "set", "ask_ai", "ctrl+shift+f"], 2, "app itself");
+}
+
+#[test]
+fn keys_set_and_reset_keep_comments_in_keymap_toml() {
+    let e = Env::new();
+    std::fs::create_dir_all(e.file("")).unwrap();
+    std::fs::write(
+        e.file("keymap.toml"),
+        "# mine\n[keys]\nask_ai = \"i\" # insight\n",
+    )
+    .unwrap();
+    e.ok(&["keys", "set", "comment", "z"]);
+    e.ok(&["keys", "reset", "comment"]);
+    let text = std::fs::read_to_string(e.file("keymap.toml")).unwrap();
+    assert!(
+        text.contains("# mine") && text.contains("# insight"),
+        "{text}"
+    );
+    e.ok(&["keys", "reset"]);
+    let text = std::fs::read_to_string(e.file("keymap.toml")).unwrap();
+    assert!(
+        text.contains("# mine") && !text.contains("ask_ai"),
+        "{text}"
+    );
+}

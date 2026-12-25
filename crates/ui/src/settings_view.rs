@@ -194,7 +194,7 @@ impl SettingsView {
         let name = perusal_app::keymap::press_name(ks.modifiers.control || ks.modifiers.platform, ks.modifiers.alt, ks.modifiers.shift, k, ks.key_char.as_deref());
         self.rebind = None;
         if perusal_app::keymap::is_reserved(&name) { self.key_msg = Some(format!("{} is used by the app itself and cannot be bound.", crate::view::show_key_name(&name))); }
-        else if let Some((other, _)) = self.keys.iter().find(|(o, v)| o.as_str() != action && v.eq_ignore_ascii_case(&name)) {
+        else if let Some(other) = perusal_app::keymap::conflict(&self.keys, action, &name) {
             self.key_msg = Some(format!("{} is already used by \"{}\".", crate::view::show_key_name(&name), perusal_app::keymap::label(other)));
         } else {
             let saved = perusal_session::keys::update(self.settings.vim_keys, |map| perusal_session::keys::assign(map, action, &name));

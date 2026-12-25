@@ -27,6 +27,11 @@ pub fn press_name(ctrl: bool, alt: bool, shift: bool, key: &str, typed: Option<&
 pub const RESERVED: &[&str] = &["escape", "f5", "Ctrl+f", "Ctrl+q", "Ctrl+w", "Ctrl+Tab", "Ctrl+=", "Ctrl++", "Ctrl+-", "Ctrl+0"];
 pub fn is_reserved(key: &str) -> bool { RESERVED.iter().any(|r| r.eq_ignore_ascii_case(key)) }
 
+/// The action other than `action` that already has `key`, if any: what a rebind is refused for.
+pub fn conflict<'a>(m: &'a BTreeMap<String, String>, action: &str, key: &str) -> Option<&'a str> {
+    m.iter().find(|(o, v)| o.as_str() != action && v.eq_ignore_ascii_case(key)).map(|(o, _)| o.as_str())
+}
+
 /// The `keymap.toml` text for `map`: only the keys that differ from the defaults (plus the vim preset when `vim`).
 pub fn overrides_toml(map: &BTreeMap<String, String>, vim: bool) -> String {
     let base = load("", vim).unwrap_or_else(|_| default_map());
@@ -98,6 +103,20 @@ mod tests { use super::*;
         assert_eq!(fuzzy_files(&paths, "deep"), vec![0]); assert_eq!(fuzzy_files(&paths, "srm"), vec![1]); assert!(fuzzy_files(&paths, "zzz").is_empty());
         let mut m = default_map(); assert_eq!(overrides_toml(&m, false), ""); m.insert("comment".into(), "z".into());
         let t = overrides_toml(&m, false); assert_eq!(t, "[keys]\ncomment = \"z\"\n"); assert_eq!(load(&t, false).unwrap()["comment"], "z");
+    }
+    #[test] fn single_characters_are_case_sensitive_when_rebinding_and_loading() {
+        // PER-69: dispatch tells `n` and `N` apart, so rebinding must too
+        let m = default_map(); assert_eq!(conflict(&m, "comment", "N"), None); assert_eq!(conflict(&m, "comment", "n"), Some("next_file"));
+        assert_eq!(conflict(&m, "comment", "enter"), Some("next_batch"), "names are not case sensitive");
+        let m = load("[keys]\ncomment = \"N\"\n", false).unwrap(); assert_eq!((action_for(&m, "N"), action_for(&m, "n")), (Some("comment"), Some("next_file")));
+    }
+    #[test] fn a_name_bound_twice_in_two_spellings_does_not_load() {
+        assert!(load("[keys]\ncomment = \"enter\"\n", false).unwrap_err().contains("bound to both"));
+        assert!(load("[keys]\ncomment = \"ctrl+P\"\n", false).unwrap_err().contains("bound to both"));
+    }
+    #[test] fn keys_the_window_takes_first_are_reserved_with_any_modifier() {
+        for k in ["Ctrl+Shift+f", "Ctrl+Alt+w", "Ctrl+Shift+q", "Ctrl+Alt+=", "Ctrl+f5", "Alt+escape", "Ctrl+Shift+tab"] { assert!(is_reserved(k), "{k}"); }
+        for k in ["f", "Alt+f", "Ctrl+p", "Ctrl+Shift+p", "-", "Alt+-"] { assert!(!is_reserved(k), "{k}"); }
     }
     #[test] fn defaults_have_no_conflicts() { assert!(load("", false).is_ok()); assert!(load("", true).is_ok()); }
     #[test] fn fuzzy() { let c = ["toggle_viewed", "next_batch", "next_tab"]; assert_eq!(palette(&c, "ntb"), vec!["next_tab", "next_batch"]); assert_eq!(palette(&c, "tv"), vec!["toggle_viewed"]); assert!(palette(&c, "zzz").is_empty()); } }

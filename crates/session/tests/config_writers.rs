@@ -192,3 +192,121 @@ fn inline_lists_stay_readable_and_a_new_file_is_complete() {
     assert!(read(&path).contains("extra = 1"), "{}", read(&path));
     assert_eq!(perusal_session::try_load_settings().unwrap(), changed);
 }
+
+// PER-70: what a successful save does to the parts of these files it did not change.
+
+#[test]
+fn a_key_change_keeps_comments_and_unknown_keys() {
+    let _env = sandbox();
+    std::fs::write(
+        keymap_path(),
+        "# my keys\nfrom_a_newer_build = 7\n\n[keys] # overrides\n# assistant\nask_ai = \"i\" # for insight\n\n[future_table]\nanswer = 42\n",
+    )
+    .unwrap();
+    let kept = [
+        "# my keys",
+        "from_a_newer_build = 7",
+        "[keys] # overrides",
+        "# assistant",
+        "ask_ai = \"i\" # for insight",
+        "[future_table]",
+        "answer = 42",
+    ];
+    let check = |step: &str| {
+        let text = read(&keymap_path());
+        for line in kept {
+            assert!(text.contains(line), "{step} lost {line:?} in:\n{text}");
+        }
+    };
+    let (map, ()) = keys::update(false, |m| keys::assign(m, "comment", "y")).unwrap();
+    check("a rebind");
+    assert_eq!(keys::load(false).unwrap(), map);
+    let (map, _) = keys::update(false, |m| keys::restore(m, "comment", false)).unwrap();
+    check("putting one key back");
+    assert!(!read(&keymap_path()).contains("comment ="));
+    assert_eq!(keys::load(false).unwrap(), map);
+}
+
+#[test]
+fn resetting_keys_removes_the_overrides_and_keeps_the_rest() {
+    let _env = sandbox();
+    let text = "# my keys\n\n[keys]\ncomment = \"z\"\n\n[future_table]\nanswer = 42\n";
+    for by_name in [false, true] {
+        std::fs::write(keymap_path(), text).unwrap();
+        if by_name {
+            keys::reset_all().unwrap();
+        } else {
+            keys::reset(false).unwrap();
+        }
+        let after = read(&keymap_path());
+        assert!(!after.contains("comment"), "{after}");
+        for line in ["# my keys", "answer = 42"] {
+            assert!(after.contains(line), "lost {line:?} in:\n{after}");
+        }
+    }
+    // a file that does not load: `keys reset` drops its overrides
+    std::fs::write(keymap_path(), "# mine\n[keys]\nbogus = \"z\"\n").unwrap();
+    keys::reset_all().unwrap();
+    assert!(read(&keymap_path()).contains("# mine"));
+    assert!(keys::load(false).is_ok());
+    // and removes one that is not TOML
+    std::fs::write(keymap_path(), "this is not toml").unwrap();
+    keys::reset_all().unwrap();
+    assert!(!keymap_path().exists());
+}
+
+#[test]
+fn inline_and_dotted_key_tables_stay_loadable() {
+    let _env = sandbox();
+    for text in [
+        "keys = { ask_ai = \"i\" } # short\n",
+        "keys.ask_ai = \"i\" # short\n",
+    ] {
+        std::fs::write(keymap_path(), text).unwrap();
+        let (map, ()) = keys::update(false, |m| keys::assign(m, "comment", "y")).unwrap();
+        assert_eq!(keys::load(false).unwrap(), map, "{}", read(&keymap_path()));
+        assert!(read(&keymap_path()).contains("# short"));
+        keys::reset(false).unwrap();
+        assert_eq!(keys::load(false).unwrap(), keys::base(false));
+    }
+}
+
+#[test]
+fn a_rebind_from_the_window_is_spelled_as_the_cli_spells_it() {
+    let _env = sandbox();
+    // the window reports Enter as `enter`: putting it back must not count as a change
+    keys::update(false, |m| keys::assign(m, "next_batch", "space")).unwrap();
+    assert!(read(&keymap_path()).contains("next_batch = \"Space\""));
+    let (map, ()) = keys::update(false, |m| keys::assign(m, "next_batch", "enter")).unwrap();
+    assert_eq!(map, keys::base(false));
+    assert!(!keymap_path().exists());
+}
+
+#[test]
+fn a_filter_change_keeps_comments_and_unknown_keys() {
+    let _env = sandbox();
+    let path = config_dir().join("ui_state.toml");
+    std::fs::write(
+        &path,
+        "# my filters\nfrom_a_newer_build = 7\nstate = \"open\" # default\nlabels = [\n    \"bug\", # first\n    \"ui\",\n]\n\n[future_table]\nanswer = 42\n",
+    )
+    .unwrap();
+    let seen = perusal_session::load_mine_state();
+    let mut shown = seen.clone();
+    shown.state = "all".into();
+    shown.labels = vec!["bug".into(), "docs".into()];
+    shown.query = "x".into();
+    save_mine_changes(&seen, &shown).unwrap();
+    let text = read(&path);
+    for line in [
+        "# my filters",
+        "from_a_newer_build = 7",
+        "state = \"all\" # default",
+        "# first",
+        "[future_table]",
+        "answer = 42",
+    ] {
+        assert!(text.contains(line), "lost {line:?} in:\n{text}");
+    }
+    assert_eq!(perusal_session::load_mine_state(), shown);
+}
