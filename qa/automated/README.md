@@ -15,7 +15,8 @@ python3 qa/automated/run.py run --all --forge gitlab              # everything, 
 The build packages are those of `.github/workflows/ci.yml`. On top of them, on Ubuntu 22.04 or 24.04:
 
 ```sh
-sudo apt-get install -y git python3 asciinema xvfb xdotool imagemagick mesa-vulkan-drivers fonts-dejavu-core
+sudo apt-get install -y git python3 asciinema xvfb xdotool imagemagick xclip openbox x11-utils \
+     mesa-vulkan-drivers fonts-dejavu-core
 ```
 
 | Package | For |
@@ -24,6 +25,9 @@ sudo apt-get install -y git python3 asciinema xvfb xdotool imagemagick mesa-vulk
 | `xvfb` | the virtual desktop |
 | `xdotool` | finding the app window, keys and mouse |
 | `imagemagick` | screenshots of one window (`import -window`) and checks on them |
+| `xclip` | reading what the app put on the clipboard |
+| `openbox` | a window manager, for the window steps (move, resize, maximize, minimize) |
+| `x11-utils` | `xwininfo`, to see whether the window is on screen |
 | `mesa-vulkan-drivers` | the software Vulkan driver the app renders with when there is no GPU |
 | `python3` 3.9+ | the runner; standard library only |
 
@@ -44,6 +48,38 @@ results/<forge>/summary.json       pass, fail or skip per workflow
 
 `step01-02` is step 1 of the workflow in the catalogue, second file of that step. A run first empties the folders of the
 workflows it runs. `results/` and `.cache/` are not committed; CI (a later ticket) uploads `results/`.
+
+## Screenshots and pixel checks
+
+Every screenshot of a GUI workflow states what must be seen in it: the colour at a point, or how much of a colour a box
+holds. The test waits for those spots and fails if they do not show. They are saved next to the pictures in `pixels.json`,
+and `pixels.py` (standard library only) checks them again at any time:
+
+```sh
+python3 qa/automated/pixels.py check qa/automated/screenshots       # every committed picture
+python3 qa/automated/pixels.py at picture.png 443,163 700,20        # the colours there, when writing a test
+```
+
+It exits 1 if any spot has another colour. The committed pictures, one folder per forge, come from a run with
+`--save-screenshots`, which copies the pictures of each workflow that passed:
+
+```sh
+python3 qa/automated/run.py run --type gui --save-screenshots qa/automated/screenshots
+```
+
+## What the GUI workflows do on a forge
+
+WF-24 and WF-25 post, push, and open requests. They run those steps on the local GitLab, and on GitHub only with
+`PERUSAL_QA_GITHUB_WRITES=1` (with write access to the corpus); otherwise they are reported as NOT CHECKED.
+`PERUSAL_QA_COMMENT_FOOTER` is added to every text they post. A test closes the requests it opens and deletes their
+`corpus/pr/tmp-*` and `corpus/base/tmp-*` branches where the token may; GitHub keeps the closed pull requests. They only
+ever write to the corpus repository named above.
+
+Anything a run could not check is printed as `NOT CHECKED: ...` with the result. On GitHub that can be resolving a thread
+(GitHub offers it only over GraphQL) and the list of your repositories, when the token or a proxy refuses them.
+
+The tests stand in their own `claude`, `gh`, `glab` and `xdg-open` programs, so no agent is run, no login of yours is
+read and no browser opens. Hosts such as `ghe.qa.invalid` are made up and never answer.
 
 Exit: 0 all that ran passed, 1 a test failed, 2 wrong usage, 3 a workflow named on the command line was skipped (or, with
 `--fail-on-skip`, any was).
@@ -78,7 +114,7 @@ python3 scripts/gitlab_stack.py run python3 ../Perusal/qa/automated/run.py run -
 python3 scripts/gitlab_stack.py down
 ```
 
-Tests only read from a forge. Recorded output and `app.log` have the token replaced by `[redacted]`.
+Terminal workflows only read from a forge. Recorded output and `app.log` have the token replaced by `[redacted]`.
 
 ## Adding a test
 
@@ -110,9 +146,11 @@ def draft_comments(ctx):
 
 Every test gets empty data, config and home folders, and a clone of the fixture when it asks; nothing of yours is read.
 
-A screenshot cannot be read by the test. Assert state through the CLI (both use one database), or that a region changed,
-and look at the picture when you write the test. Two things to know about the app: the filter box keeps the keyboard after
-Enter (click elsewhere before a shortcut), and the window is 1480x900, so click coordinates are stable.
+Give each screenshot its spots (`ctx.screenshot(app, step, label, [at(x, y, "#rrggbb", "why"), has(box, colour),
+lacks(box, colour)])`); colours and the places of common things are in `harness/layout.py`. Also assert state through the
+CLI, which uses the same database. To write a test, run it, look at the pictures, then measure with `pixels.py at`. Two
+things to know about the app: the filter box keeps the keyboard after Enter (click elsewhere before a shortcut), and the
+window is 1480x900, so click coordinates are stable. The committed pictures must be taken again when the screen changes.
 
 Harness tests (no app and no forge needed):
 

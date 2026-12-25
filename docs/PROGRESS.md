@@ -43,5 +43,6 @@
 - PER-78: done: the corpus upkeep rule (docs/cli-workflow.md), a stricter catalogue check, `scripts/refresh-corpus.sh`, and CI clippy now runs with `--all-targets`.
 - PER-80: done and tested headless and in Chromium: the manual QA helper (`qa/manual`, see `qa/README.md`). 
 - PER-82: done: the automated QA harness core (`qa/automated/`) with one terminal, one GUI, one hybrid and one forge example, run headless. CI wiring is PER-86.
+- PER-84: done: the gui workflows WF-22 to WF-26 are automated with pixel checks on GitHub and the local GitLab stack; screenshots in `qa/automated/screenshots/`. Fixed five GUI bugs found on the way.
 - PER-81: done: the Setup panel of `qa/manual` (tested headless and in Chromium). Also fixed, tested headless and checked on the local GitLab 19.7 where noted in the PR: file-level threads shown as outdated, partial GitLab publishes losing or duplicating comments, old-side range line codes, the desktop device sign-in ignoring `PERUSAL_CA_FILE`, an empty `PERUSAL_CA_FILE`, and unreadable files judged as outside the diff.
 

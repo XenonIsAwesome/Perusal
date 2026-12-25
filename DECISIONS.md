@@ -372,6 +372,18 @@
 - The GitLab side reads what the corpus stack's `run` command sets (`GITLAB_URL`, `GITLAB_TOKEN`, `GITLAB_PROJECT`, `PERUSAL_CA_FILE`) and does not start the stack itself.
 - An HTTPS remote's port is part of the host (`localhost:8929`), an SSH port is not: `mr find` asked the wrong server before.
 
+## Automated GUI tests (PER-84)
+
+- Pixel checks are spots stated with each screenshot (a colour at a point, or how much of it a box holds), not comparison with reference pictures: corpus text and font rendering differ between hosts and runs.
+- The screenshots and their `pixels.json` are committed under `qa/automated/screenshots/<forge>/`, as the ticket asks, and a unit test keeps them passing.
+- Steps that write to a forge run on the local GitLab, and on the public GitHub only with `PERUSAL_QA_GITHUB_WRITES=1`, into the corpus repository only.
+- What a run cannot check (GraphQL or repository listing refused, the pointer's shape) is printed as NOT CHECKED rather than passed silently.
+- Agents, `gh`, `glab` and the browser opener are stand-ins, so a run needs no account of the person's and opens nothing.
+- Browsing a host's requests follows the configured kind of the host, not whether its name contains "gitlab".
+- A suggestion that changes nothing shows the lines as context instead of an empty box.
+- After publishing a comment or a review the app refreshes at once, so what was posted does not vanish until the next poll.
+- A commit's scope lists the files that commit touched, including ones that are not in the net diff.
+
 ## QA setup helper and GitLab submit fixes (PER-81)
 - The Setup panel runs nothing: a page that could run commands needs protection against other web pages, and copying a line is enough. Its corpus text is read from the corpus at each request, so it does not go stale here.
 - GitLab's bulk publish is not all or nothing: 19.7 answers 204 and keeps the notes it cannot place, and a failing publish does not undo the notes it made. So `submit` asks what was taken (remaining draft notes after success; new discussion notes after a failure) and returns `Partial`; only those drafts are deleted. A note whose body GitLab rewrites (quick actions) could be missed after a failure.

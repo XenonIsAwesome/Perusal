@@ -3,13 +3,16 @@
 import json
 import os
 import shutil
+import struct
 import sys
 import tempfile
 import unittest
+import zlib
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.dirname(HERE))
 
+import pixels  # noqa: E402
 import run  # noqa: E402
 from harness import catalogue, context, forge, terminal  # noqa: E402
 
@@ -142,6 +145,84 @@ class Blocks(unittest.TestCase):
         self.assertIn('[credential "https://lab:8929"]', written)
         self.assertNotIn("s3cret", written)
 
+
+def write_png(path, rows):
+    """An 8-bit RGB PNG of `rows`, each a list of "#rrggbb"."""
+    def chunk(kind, data):
+        return struct.pack(">I", len(data)) + kind + data + struct.pack(">I", zlib.crc32(kind + data))
+
+    raw = b"".join(b"\0" + b"".join(bytes.fromhex(c[1:]) for c in row) for row in rows)
+    header = struct.pack(">IIBBBBB", len(rows[0]), len(rows), 8, 2, 0, 0, 0)
+    with open(path, "wb") as handle:
+        handle.write(b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", header) + chunk(b"IDAT", zlib.compress(raw))
+                     + chunk(b"IEND", b""))
+
+
+class Pixels(unittest.TestCase):
+    GREEN, BLUE, DARK = "#3fb950", "#2f81f7", "#0d1117"
+
+    def setUp(self):
+        self.folder = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, self.folder)
+        write_png(os.path.join(self.folder, "shot.png"), [[self.GREEN, self.DARK], [self.DARK, self.BLUE]])
+
+    def check(self, spots):
+        with open(os.path.join(self.folder, pixels.MANIFEST), "w") as handle:
+            json.dump({"shot.png": spots}, handle)
+        return pixels.check_folder(self.folder)
+
+    def test_the_right_colours_pass(self):
+        checked, wrong = self.check([pixels.at(0, 0, self.GREEN), pixels.at(1, 1, self.BLUE),
+                                     pixels.has((0, 0, 2, 2), self.DARK, least=2),
+                                     pixels.lacks((0, 0, 2, 1), self.BLUE)])
+        self.assertEqual((checked, wrong), (1, []))
+
+    def test_a_wrong_colour_fails_each_kind_of_spot(self):
+        for spot in (pixels.at(0, 0, self.BLUE), pixels.has((0, 0, 2, 2), "#f85149"),
+                     pixels.has((0, 0, 2, 2), self.DARK, least=3), pixels.lacks((0, 0, 2, 2), self.GREEN)):
+            checked, wrong = self.check([spot])
+            self.assertEqual((checked, len(wrong)), (1, 1), spot)
+            self.assertEqual(pixels.main(["check", self.folder]), 1, spot)
+
+    def test_a_screenshot_without_spots_or_a_folder_without_any_fails(self):
+        self.assertEqual(len(self.check([])[1]), 1)
+        os.remove(os.path.join(self.folder, pixels.MANIFEST))
+        self.assertEqual(pixels.main(["check", self.folder]), 1)
+
+
+class Committed(unittest.TestCase):
+    """The screenshots kept in the repository are what the gui tests saw when they passed."""
+
+    KEPT = os.path.join(os.path.dirname(HERE), "screenshots")
+
+    def test_every_gui_workflow_has_them_for_both_forges(self):
+        for name in ("github", "gitlab"):
+            for flow in (f for f in FLOWS.values() if f.type == "gui"):
+                folder = os.path.join(self.KEPT, name, flow.folder)
+                pictures = {n for n in os.listdir(folder) if n.endswith(".png")}
+                with open(os.path.join(folder, pixels.MANIFEST), encoding="utf-8") as handle:
+                    self.assertEqual(set(json.load(handle)), pictures, folder)
+                steps = {int(n[4:6]) for n in pictures}
+                self.assertEqual(steps, set(range(1, flow.steps + 1)), folder)
+
+    def test_they_pass_their_pixel_checks(self):
+        checked, wrong = pixels.check_folder(self.KEPT)
+        self.assertTrue(checked)
+        self.assertEqual(wrong, [])
+
+
+class Writes(unittest.TestCase):
+    def test_only_the_local_gitlab_is_written_to_unless_asked(self):
+        hub = forge.select("github", env={"GH_TOKEN": "t"})
+        lab = forge.select("gitlab", env={"GITLAB_URL": "https://localhost:8929", "GITLAB_TOKEN": "t",
+                                          "GITLAB_PROJECT": "root/perusal-corpus"})
+        before = os.environ.pop("PERUSAL_QA_GITHUB_WRITES", None)
+        self.addCleanup(lambda: before is None or os.environ.__setitem__("PERUSAL_QA_GITHUB_WRITES", before))
+        may = lambda chosen: context.Context.may_write(type("C", (), {"forge": chosen})())
+        self.assertEqual((may(None), may(hub), may(lab)), (False, False, True))
+        os.environ["PERUSAL_QA_GITHUB_WRITES"] = "1"
+        self.addCleanup(os.environ.pop, "PERUSAL_QA_GITHUB_WRITES", None)
+        self.assertTrue(may(hub))
 
 if __name__ == "__main__":
     unittest.main()
