@@ -46,7 +46,13 @@ impl Model {
         title: String,
         remote: Option<String>,
     ) -> Result<Self> {
-        let files = perusal_diff::index_range(&repo, &base_sha, &rev)
+        // every read of the diff uses this commit, so it cannot drift when the branch moves
+        let head = perusal_gitops::git(
+            &repo,
+            &["rev-parse", "--verify", &format!("{rev}^{{commit}}")],
+        )?;
+        let head = head.trim().to_string();
+        let files = perusal_diff::index_range(&repo, &base_sha, &head)
             .map_err(|e| Error::Internal(e.to_string()))?;
         let store = Store::open(&db_path()).map_err(|e| Error::Internal(e.to_string()))?;
         let review = store
@@ -59,12 +65,12 @@ impl Model {
             .filter(|t| !t.is_empty())
             .unwrap_or(title);
         let mut vm = ReviewVm::new(&store, review, files);
-        vm.content_src = Some((repo.clone(), base_sha.clone(), rev.clone()));
-        let graph = GraphVm::load(&repo, &base_sha, &rev, 6).map_err(Error::Internal)?;
+        vm.content_src = Some((repo.clone(), base_sha.clone(), head.clone()));
+        let graph = GraphVm::load(&repo, &base_sha, &head, 6).map_err(Error::Internal)?;
         Ok(Model {
             repo,
             base_sha,
-            head: rev.clone(),
+            head,
             branch: rev,
             store,
             vm,
