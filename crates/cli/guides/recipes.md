@@ -73,7 +73,7 @@ It exits 6 when the host has a newer head than the review.
     perusal-cli comment list --stale
     perusal-cli files --unviewed --json
 
-Repeat the first two lines at your own interval until `review check` says `new_commits` or `force_pushed`; `watch --once`
+Repeat the first two lines at your own interval until `review check` says `new_commits` or `force_pushed` (stop if it says `merged` or `closed`); `watch --once`
 prints what else changed since its last look (threads, checks), and its first run only records a starting point. Do not wait
 with `watch --until new_commits`: a force-push is a `force_pushed` event, so that wait would not end. `review update` moves the pinned head: drafts follow their lines, changed files go back
 to unviewed. A draft listed as stale lost its lines; give it a new place with
