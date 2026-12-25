@@ -224,6 +224,16 @@ impl Built {
     }
 }
 
+/// Whether a failed submit left the review summary on the host, so that it must not be sent again.
+pub fn summary_is_posted(e: &Error) -> bool {
+    match e {
+        Error::PartlyPosted { published, .. } => published.summary,
+        // the approval comes after everything else
+        Error::ApprovalRefused(_) => true,
+        _ => false,
+    }
+}
+
 /// After a failed submit: when the host took part of the review (some comments, or all of them and not the approval),
 /// deletes the drafts it has (unless `keep`) so a retry cannot post them again, and words the error to say what is posted
 /// and what is not. Other errors pass unchanged.
@@ -796,6 +806,12 @@ mod tests {
             assert_eq!(e.kind(), crate::ErrorKind::HostRefused);
             assert_eq!(store.drafts(review).unwrap().len(), 2);
         }
+        assert!(summary_is_posted(&Error::ApprovalRefused("no".into())));
+        assert!(summary_is_posted(&part(Published {
+            summary: true,
+            ..Published::default()
+        })));
+        assert!(!summary_is_posted(&part(Published::default())));
         let inline = Published {
             comments: vec![0],
             ..Published::default()

@@ -185,9 +185,20 @@ impl GitLab {
         let (posted, cause): (Vec<usize>, String) = match sent {
             Ok(_) => {
                 // success can still leave notes behind: GitLab keeps a draft it cannot turn into a comment
-                let Ok(left) = self.draft_ids(r).await else {
-                    return Ok(());
-                };
+                let left = self.draft_ids(r).await.map_err(|e| Error::Partial {
+                    published: Published {
+                        unknown: true,
+                        ..Published::default()
+                    },
+                    cause: format!(
+                        "GitLab answered the publish, but could not be asked whether it kept any comment back: {e}{}",
+                        if s.verdict == Verdict::Approve {
+                            "; the request was not approved"
+                        } else {
+                            ""
+                        }
+                    ),
+                })?;
                 let kept: Vec<usize> = created
                     .iter()
                     .filter(|(_, id)| left.contains(id))
@@ -249,6 +260,11 @@ impl GitLab {
                 }
                 (posted, e.to_string())
             }
+        };
+        let cause = if s.verdict == Verdict::Approve {
+            format!("{cause}; the request was not approved")
+        } else {
+            cause
         };
         let summary = usize::from(!s.summary.is_empty());
         let first_general = s.comments.len() + summary;

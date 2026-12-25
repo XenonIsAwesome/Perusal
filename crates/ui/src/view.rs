@@ -2919,6 +2919,9 @@ impl View {
     }
     /// What to show after a failed submit, with the drafts the host has already deleted.
     fn submit_failed(&mut self, built: &Built, e: perusal_session::Error) -> String {
+        if perusal_session::submit::summary_is_posted(&e) {
+            self.summary.f.clear();
+        }
         let e = perusal_session::submit::settle_failure(
             &self.m.store,
             self.m.vm.review,

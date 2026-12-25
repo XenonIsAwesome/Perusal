@@ -160,6 +160,11 @@ async fn gitlab_submit_publishes() {
         .expect(1)
         .mount(&s)
         .await;
+    Mock::given(method("GET"))
+        .and(path("/projects/g%2Fp/merge_requests/4/draft_notes"))
+        .respond_with(ResponseTemplate::new(200).set_body_json(json!([])))
+        .mount(&s)
+        .await;
     Mock::given(method("POST"))
         .and(path("/projects/g%2Fp/merge_requests/4/approve"))
         .respond_with(ResponseTemplate::new(201))
@@ -615,6 +620,11 @@ async fn removed_line_comments_use_the_old_side() {
         .respond_with(ResponseTemplate::new(204))
         .mount(&g)
         .await;
+    Mock::given(method("GET"))
+        .and(path("/projects/g%2Fp/merge_requests/4/draft_notes"))
+        .respond_with(ResponseTemplate::new(200).set_body_json(json!([])))
+        .mount(&g)
+        .await;
     let c = InlineComment {
         path: "a.rs".into(),
         start_line: 7,
@@ -731,6 +741,11 @@ async fn gitlab_general_comments_are_unpositioned_draft_notes() {
         ))
         .respond_with(ResponseTemplate::new(204))
         .expect(1)
+        .mount(&s)
+        .await;
+    Mock::given(method("GET"))
+        .and(path("/projects/g%2Fp/merge_requests/4/draft_notes"))
+        .respond_with(ResponseTemplate::new(200).set_body_json(json!([])))
         .mount(&s)
         .await;
     let only = Submission {
@@ -1329,6 +1344,7 @@ async fn gitlab_notes_left_as_drafts_after_a_successful_publish_are_reported() {
                 }
             );
             assert!(cause.contains("could not place 2 of 4"), "{cause}");
+            assert!(cause.contains("not approved"), "{cause}");
         }
         e => panic!("{e:?}"),
     }
@@ -1422,6 +1438,34 @@ async fn gitlab_publish_failure_with_nothing_posted_or_everything_posted() {
             partial,
             "{status}: {e:?}"
         );
+    }
+}
+
+#[tokio::test]
+async fn gitlab_kept_notes_that_cannot_be_checked_are_not_success() {
+    let s = MockServer::start().await;
+    numbered_drafts(&s).await;
+    answer(
+        &s,
+        "POST",
+        format!("{MRP}/draft_notes/bulk_publish"),
+        204,
+        json!({}),
+    )
+    .await;
+    answer(&s, "GET", format!("{MRP}/draft_notes"), 429, json!({})).await;
+    Mock::given(method("POST"))
+        .and(path(format!("{MRP}/approve")))
+        .respond_with(ResponseTemplate::new(201))
+        .expect(0)
+        .mount(&s)
+        .await;
+    match submit_err(&s, Verdict::Approve).await {
+        Error::Partial { published, cause } => {
+            assert!(published.unknown);
+            assert!(cause.contains("not approved"), "{cause}");
+        }
+        e => panic!("{e:?}"),
     }
 }
 

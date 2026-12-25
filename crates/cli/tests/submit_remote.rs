@@ -330,6 +330,8 @@ async fn gitlab_endpoints(w: &World, publish: u16, approve: u16) {
         json!({}),
     )
     .await;
+    // nothing was held back by the publish
+    respond(w, "GET", &format!("{GLB}/draft_notes"), 200, json!([])).await;
     respond(
         w,
         "POST",
