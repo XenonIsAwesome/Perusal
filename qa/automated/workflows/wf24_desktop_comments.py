@@ -11,12 +11,15 @@ from pixels import at, has, lacks
 WRITE, PREVIEW, SUGGEST = (427, 690), (499, 690), (1107, 690)
 PUBLISH_NOW = (933, 845)
 # The draft card under line 19 of #1.
-DRAFT_EDIT, DRAFT_DELETE = (1061, 414), (1099, 414)
+DRAFT_EDIT, DRAFT_DELETE, DRAFT_FOLD = (1061, 414), (1099, 414), (417, 414)
+DRAFT_MARK = (398, 380)  # beside the line, once the card is folded
+# In the Drafts panel with two drafts: the first (the answer, on line 4) and the second (the finding, on line 3).
+PANEL_DISCARD_FIRST, PANEL_EDIT_SECOND = (1454, 594), (1422, 666)
 # The first thread card under line 13 of #2, once it is the bot's: its header is at y 495.
 CARD_Y = 495
 RAW_X = {"github": 1027, "gitlab": 993}
-REPLY_X = {"github": 1064, "gitlab": 1030}
-RESOLVE_X, LIKE_X = 1065, 1098
+# The card of a thread of one's own under line 1: its edit and delete buttons put these at the same place on each host.
+REPLY, RESOLVE, LIKE = (962, 314), (997, 314), (1031, 314)
 # Header, quit dialog and finish dialog.
 AI_REVIEW, WINDOW_CLOSE = (1323, 62), (1457, 17)
 CANCEL, DISCARD, KEEP, SUBMIT = (582, 548), (690, 548), (821, 548), (949, 548)
@@ -25,7 +28,9 @@ BAR_COMMENT, OVERVIEW_BAR_COMMENT = (715, 828), (783, 828)
 # What a picture shows, as spots. `DIFF_GREEN` is an added line's number column; `CHIP` the fill behind `inline code`
 # and behind the buttons of the header.
 DIFF_GREEN, CHIP, DRAFT_BADGE, ICON = "#194e33", "#1c2128", "#322e22", "#e6edf3"
-BOT_BELOW = {"github": 710, "gitlab": 650}  # under the bot's thread: a diff line until a reply makes the card taller
+AI_BADGE = "#2b2842"  # the fill behind "AI" in the Drafts panel
+FIRST_TAG, SECOND_TAG = (1230, 585, 60, 18), (1230, 657, 60, 18)
+BOT_BELOW = {"github": 710, "gitlab": 650}  # under the bot's thread: a diff line, so the card ends above it
 SELECTION = [has((390, 380, 700, 18), "#163056", "line 19 is selected", least=800, tolerance=10),
              has((530, 335, 400, 40), ACCENT, "the toolbar over the selection", least=200), CODE_TAB]
 ADD_DRAFT = has((1000, 830, 130, 30), BUTTON, "the composer's green button", least=1500)
@@ -63,7 +68,7 @@ OVERVIEW_COMMENT = {"github": (957, 560), "gitlab": (957, 491)}  # under the des
 
 @workflow("WF-24", forge=True)
 def comments_threads_submit_and_ai(ctx):
-    """Steps 1-5 on #1, #2 and #26; what is posted goes to a throwaway request."""
+    """Steps 1-5 on #1, #2 and #26; what is posted goes to throwaway requests."""
     drafts(ctx)
     thread(ctx)
     ai(ctx)
@@ -90,6 +95,11 @@ def drafts(ctx):
         app.click(560, 380)  # line 19
         ctx.screenshot(app, 1, "a line is selected",
                        SELECTION)
+        app.click(560, 400, modifier="shift")
+        ctx.screenshot(app, 1, "a range is selected",
+                       [has((390, 400, 700, 18), "#163056", "line 20 joins the selection", least=800, tolerance=10),
+                        *SELECTION])
+        app.click(560, 380)
         app.key("c")
         app.type("Name the limit.")
         app.click(*SUGGEST)
@@ -107,6 +117,14 @@ def drafts(ctx):
         ctx.screenshot(app, 1, "a draft card",
                        [DRAFT_CARD, ONE_DRAFT, lacks((390, 400, 740, 140), "#2d1517", "no line is replaced", tolerance=4)])
         ctx.check(draft_bodies(ctx, url)[0].startswith("Name the limit. Please."), f"saved: {draft_bodies(ctx, url)}")
+        app.click(*DRAFT_FOLD)
+        app.move(760, 700)
+        ctx.screenshot(app, 1, "the card collapsed",
+                       [lacks((390, 430, 740, 110), AMBER, "its body is folded away", most=0, tolerance=20), ONE_DRAFT])
+        app.click(*DRAFT_MARK)
+        app.move(760, 700)
+        ctx.screenshot(app, 1, "and expanded again", [has((390, 430, 740, 110), AMBER, "the body is back", least=100,
+                                                         tolerance=20)])
         app.click(*DRAFT_EDIT)
         app.key("Up", "End", "Left", "Left", "BackSpace")
         app.type("1")  # 3600 becomes 3601 in the suggestion
@@ -154,10 +172,9 @@ def cli_threads(ctx, url):
 
 
 def thread(ctx):
-    """Step 3 on #2: reply, react and resolve, then put the thread back as it was."""
+    """Step 3 on #2, whose threads other people wrote: the card, its reply and its raw source."""
     url = ctx.url(2)
     below = BOT_BELOW[ctx.forge.name]
-    marker = "QA reply: agreed."
     with opened(ctx, url) as app:
         app.wait_for([at(396, 500, ACCENT)], timeout=90)  # the threads arrive after the diff
         if ctx.forge.name == "github":
@@ -171,49 +188,66 @@ def thread(ctx):
                        [at(396, 500, ACCENT, "the same card"),
                         lacks((400, 520, 720, 90), CHIP, "the source has no code chips", most=100, tolerance=2)])
         app.click(RAW_X[ctx.forge.name], CARD_Y)
-        if not ctx.may_write():
-            ctx.unchecked("WF-24 step 3 (reply, resolve, react) posts to #2; set PERUSAL_QA_GITHUB_WRITES=1")
-            return
-        resolvable = ctx.forge.resolves_threads()
-        if not resolvable:
-            ctx.unchecked("WF-24 step 3 resolve and resolved state: the host refuses GraphQL to this token (403)")
-        try:
-            app.click(REPLY_X[ctx.forge.name], CARD_Y)
-            app.type(ctx.posted(marker))
-            app.key("ctrl+Return")
-            app.wait_stable(quiet=4, timeout=60)
-            ctx.screenshot(app, 3, "replied",
-                       [at(396, below, ACCENT, "the card grew by the reply"), at(396, 500, ACCENT, "still open")])
-            app.click(LIKE_X, CARD_Y)
-            app.wait_stable(quiet=4, timeout=60)
-            app.move(760, 250)
-            ctx.screenshot(app, 3, "reacted",
-                       [has((1083, 482, 30, 28), ICON, "the like button is lit", least=50), at(396, below, ACCENT, "the reply")])
-            mine = [t for t in cli_threads(ctx, url) if any(marker in c["body"] for c in t["comments"])]
-            ctx.check(len(mine) == 1, f"the reply is on {len(mine)} threads, expected 1")
-            if resolvable:
-                app.click(RESOLVE_X, CARD_Y)
-                app.wait_stable(quiet=4, timeout=60)
-                app.click(397, 459)  # a resolved thread folds into its mark beside line 13
-                app.move(760, 250)
-                ctx.screenshot(app, 3, "resolved",
-                       [at(396, below, SUCCESS, "the card is green"), at(396, 500, SUCCESS, "from top to bottom")])
-                resolved = [t for t in cli_threads(ctx, url) if t["id"] == mine[0]["id"]]
-                ctx.check(resolved[0]["resolved"], "the host does not have the thread resolved")
-        finally:
-            restore_thread(ctx, url, marker)
+    replying(ctx)
 
 
-def restore_thread(ctx, url, marker):
-    for found in cli_threads(ctx, url):
-        replies = [c for c in found["comments"] if marker in c["body"]]
-        if not replies:
-            continue
-        if found["resolved"]:
-            ctx.cli("thread", "unresolve", "-r", url, found["id"], "--yes")
-        ctx.cli("thread", "unreact", "-r", url, found["id"], "--yes")
-        for reply in replies:
-            ctx.cli("thread", "delete", "-r", url, found["id"], "--comment", str(reply["id"]), "--yes")
+def commented_request(ctx, text):
+    """A throwaway request with one thread of its own on line 1 of its only file."""
+    url = ctx.disposable(fresh=True).url
+    ctx.cli("review", "open", url)
+    path = ctx.cli_json("files", "-r", url)[0]["path"]
+    ctx.cli("comment", "add", "-r", url, "--path", path, "--line", "1", ctx.posted(text))
+    ctx.cli("submit", "-r", url, "--verdict", "comment", "--yes")
+    return url
+
+
+def edge(colour, footer):
+    """The left edge of the card under line 1, below where a card with one comment ends. A footer on posted text makes
+    every comment taller."""
+    return (394, 455 if footer else 385, 5, 55), colour
+
+
+def replying(ctx):
+    """Step 3, what posts: reply, react and resolve on a thread of a throwaway request."""
+    if not ctx.may_write():
+        ctx.unchecked("WF-24 step 3 (reply, resolve, react) posts; set PERUSAL_QA_GITHUB_WRITES=1")
+        return
+    url = commented_request(ctx, "QA: should this line be named?")
+    resolvable = ctx.forge.resolves_threads()
+    if not resolvable:
+        ctx.unchecked("WF-24 step 3 resolve and resolved state: the host refuses GraphQL to this token (403)")
+    footer = bool(os.environ.get("PERUSAL_QA_COMMENT_FOOTER"))
+    below, _ = edge(ACCENT, footer)
+    lit = has((1016, 299, 30, 28), ICON, "the like button is lit", least=50)
+    with opened(ctx, url) as app:
+        app.wait_for([at(396, 300, ACCENT)], timeout=90)  # the thread arrives after the diff
+        ctx.screenshot(app, 3, "a thread to answer",
+                       [at(396, 300, ACCENT, "an open thread"), lacks(below, ACCENT, "one comment", most=0),
+                        lacks((1016, 299, 30, 28), ICON, "not liked yet", most=10)])
+        app.click(*REPLY)
+        app.type(ctx.posted("QA reply: agreed."))
+        app.key("ctrl+Return")
+        app.wait_stable(quiet=4, timeout=60)
+        ctx.screenshot(app, 3, "replied",
+                       [has(below, ACCENT, "the card grew by the reply", least=100), at(396, 300, ACCENT, "still open")])
+        app.click(*LIKE)
+        app.wait_stable(quiet=4, timeout=60)
+        app.move(760, 700)
+        ctx.screenshot(app, 3, "reacted", [lit, has(below, ACCENT, "the reply", least=100)])
+        found = cli_threads(ctx, url)
+        ctx.check(len(found) == 1 and len(found[0]["comments"]) == 2, f"expected one thread with a reply: {found}")
+        if resolvable:
+            app.click(*RESOLVE)
+            app.wait_stable(quiet=4, timeout=60)
+            app.move(760, 700)
+            ctx.screenshot(app, 3, "resolved and folded",
+                           [has((460, 271, 600, 16), "#383d1f", "the line is marked", least=5000),
+                            lacks(below, ACCENT, "the card is folded away", most=0)])
+            app.click(398, 280)  # the mark beside the line
+            app.move(760, 700)
+            ctx.screenshot(app, 3, "resolved",
+                           [at(396, 300, SUCCESS, "the card is green"), has(below, SUCCESS, "down to its end", least=100)])
+            ctx.check(cli_threads(ctx, url)[0]["resolved"], "the host does not have the thread resolved")
 
 
 # The fake agent: a finding for a full review, a sentence for a question.
@@ -294,6 +328,7 @@ def closing(ctx):
     app = opened(ctx, url)
     ctx.screenshot(app, 5, "kept for later",
                        TWO_AI_DRAFTS)
+    triage(ctx, app, url)
     app.click(*WINDOW_CLOSE)
     app.click(*DISCARD, settle=False)
     app.wait_exit()
@@ -303,6 +338,25 @@ def closing(ctx):
                        [lacks((390, 330, 740, 200), AMBER, "no draft card", most=20, tolerance=20),
                         lacks((1140, 50, 90, 26), ACCENT, "no draft is counted", tolerance=40), BAR_READY])
     app.close()
+
+
+def triage(ctx, app, url):
+    """Step 4: the finding is edited, the other AI draft discarded; what is left is accepted as a draft."""
+    badges = [has(tag, AI_BADGE, "a draft tagged AI", least=150, tolerance=3) for tag in (FIRST_TAG, SECOND_TAG)]
+    ctx.screenshot(app, 4, "two drafts to triage", badges)
+    app.click(*PANEL_EDIT_SECOND)
+    ctx.screenshot(app, 4, "editing a finding", [ADD_DRAFT])
+    app.type(" Edited.")
+    app.key("ctrl+Return")
+    ctx.screenshot(app, 4, "edited", badges)
+    app.click(*PANEL_DISCARD_FIRST)
+    app.move(760, 700)
+    ctx.screenshot(app, 4, "discarded one",
+                   [has(FIRST_TAG, AI_BADGE, "the edited finding is still tagged AI", least=150, tolerance=3),
+                    lacks(SECOND_TAG, AI_BADGE, "one draft is left", most=0, tolerance=3)])
+    left = ctx.cli_json("comment", "list", "-r", url)
+    ctx.check(len(left) == 1 and left[0]["ai"] and "parameters. Edited." in left[0]["body"],
+              f"expected the edited finding alone: {left}")
 
 
 def submitting(ctx):

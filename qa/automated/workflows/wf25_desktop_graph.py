@@ -126,7 +126,15 @@ def refresh(ctx):
                         has(MOVE_BUTTON, BUTTON, "Move to latest", least=2000), *rows(1, shift=ALONE + 43)])
         app.click(1345, 110)
         ctx.screenshot(app, 4, "moved to latest", [no_banner, *rows(2), ONE_DRAFT])
+        survives(ctx, url, path)
         ctx.activity("push-more", slug)
         app.wait_for([has(BANNER, BANNER_FILL, "the host has the commit", least=3000)])  # or R finds nothing yet
         app.key("r")
         ctx.screenshot(app, 4, "r takes the newer commits", [no_banner, *rows(3), ONE_DRAFT])
+        survives(ctx, url, path)
+
+
+def survives(ctx, url, path):
+    """The draft is still on its line: the new commits did not touch it."""
+    drafts = [(d["where"], d["lines"], d["stale"]) for d in ctx.cli_json("comment", "list", "-r", url)]
+    ctx.check(drafts == [(f"{path}:1", "1", False)], f"the draft moved or went stale: {drafts}")

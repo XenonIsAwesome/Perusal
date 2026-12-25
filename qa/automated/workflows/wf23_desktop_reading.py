@@ -1,7 +1,9 @@
 """WF-23: the files panel, the diff, batches and Markdown, on requests of the corpus."""
 
 from harness.context import workflow
+from harness.corpus import git
 from harness.layout import *  # noqa: F403
+from pixels import at, has, lacks
 
 SORT_INPUT = (945, 462, 465, 50)  # the expression box of the sort menu
 FILTER_BOX = (16, 137, 1247, 38)
@@ -12,11 +14,17 @@ COLOURS_OF_THE_LOGO = ("#b4283c", "#102030", "#fdfcf8")  # fixtures of the corpu
 def files_diff_batches_and_markdown(ctx):
     """Every step of the workflow, each on the corpus request it names."""
     grouping(ctx)
+    other_project(ctx)
     markdown(ctx)
     binaries_and_renames(ctx)
     noisy(ctx)
     languages(ctx)
     marks_and_groups(ctx)
+
+
+# the progress bar's green with one of #24's sixteen files viewed: stepping around must not move it
+ONE_VIEWED = [has(PROGRESS, SUCCESS, "one file is viewed", least=300, tolerance=12),
+              lacks(PROGRESS, SUCCESS, "still only one", most=700, tolerance=12)]
 
 
 def open_request(ctx, number):
@@ -61,8 +69,18 @@ def grouping(ctx):
         app.key("Return")
         ctx.screenshot(app, 1, "changed over 100", [has((0, 240, 379, 600), SURFACE, "no file is left",
                                                         least=379 * 600)])
-        app.key("ctrl+a", "BackSpace", "Return")
+        app.key("ctrl+a")
+        app.type("additions > 2")
+        app.key("Return")
         app.click(760, 700)  # click away: the filter box keeps the keyboard after Enter
+        ctx.screenshot(app, 1, "narrowed to five files", [*rows(5), *selected(0), CODE_TAB])
+        app.key("n", "n")
+        ctx.screenshot(app, 1, "next follows the filter", [*rows(5), *selected(2)])
+        app.key("p")
+        ctx.screenshot(app, 1, "previous follows the filter", [*rows(5), *selected(1)])
+        app.click(700, 155)  # the filter box again
+        app.key("ctrl+a", "BackSpace", "Return")
+        app.click(760, 700)
         app.click(1394, 155)
         app.click(1175, 443)
         app.type("additions desc, path asc")
@@ -73,9 +91,9 @@ def grouping(ctx):
                        [has(SORT_INPUT, ACCENT, "the sort expression is being edited", least=300), *by_additions])
         app.click(760, 700)
         app.key("n")
-        ctx.screenshot(app, 1, "next file", selected(1))
+        ctx.screenshot(app, 1, "next file", selected(2))
         app.key("p")
-        ctx.screenshot(app, 1, "previous file", selected(0))
+        ctx.screenshot(app, 1, "previous file", selected(1))
 
         app.click(1449, 155)
         app.click(1150, 298)
@@ -85,6 +103,14 @@ def grouping(ctx):
         app.click(1449, 155)
         ctx.screenshot(app, 2, "global preset saved",
                        [has((1057, 332, 185, 28), BUTTON, "one preset above the save buttons", least=1500)])
+        app.click(760, 700)
+        app.click(1394, 155)
+        app.click(1175, 488)  # the expression box sits lower once the sort has tiers
+        app.key("ctrl+a")
+        app.type("path desc")  # the project's preset says something else
+        app.key("Return")
+        app.click(760, 700)
+        app.click(1449, 155)
         app.click(1150, 305)
         app.type("mine")
         app.click(1148, 346)  # Save for this project
@@ -103,9 +129,18 @@ def grouping(ctx):
         app.click(760, 700)
         ctx.screenshot(app, 2, "sort cleared", [badge(1, SUCCESS, "depot_test.rs is second again")])
         app.click(1449, 155)
-        app.click(1180, 248)  # apply the first preset
+        app.click(1180, 298)  # the global preset, listed under the project's
         app.click(760, 700)
         ctx.screenshot(app, 2, "preset applied", by_additions)
+        app.click(1449, 155)
+        app.click(1180, 248)  # the project's preset
+        app.click(760, 700)
+        ctx.screenshot(app, 2, "second preset applied", [badge(0, AMBER, "by path, last first: web/src/api.ts leads"),
+                                                         badge(1, AMBER, "then its test")])
+        app.click(1449, 155)
+        app.click(1180, 298)  # and the first again
+        app.click(760, 700)
+        ctx.screenshot(app, 2, "first preset again", by_additions)
         app.key("ctrl+shift+p")
         app.type("ring")
         ctx.screenshot(app, 2, "go to file", [has((431, 130, 618, 36), "#1a2c45", "the best match is picked", least=15000)])
@@ -114,7 +149,9 @@ def grouping(ctx):
         go_to(app, "test_tracker")
         unified_gutter = has((386, 270, 60, 500), "#194e33", "unified: the added line number gutter is at the left", least=500,
                              tolerance=12)
-        ctx.screenshot(app, 3, "unified diff", [has(DIFF, REMOVED, "a removed line", least=3000), CODE_TAB])
+        ctx.screenshot(app, 3, "unified diff", [has(DIFF, REMOVED, "a removed line", least=3000), CODE_TAB,
+                                                has(DIFF, WORD_REMOVED, "the changed word is marked", least=30),
+                                                has(DIFF, WORD_ADDED, "and its replacement", least=30)])
         app.key("u")
         split = [has((386, 270, 370, 500), REMOVED, "the old side is on the left", least=3000),
                  has((762, 270, 368, 500), ADDED, "the new side is on the right", least=3000),
@@ -122,6 +159,18 @@ def grouping(ctx):
         ctx.screenshot(app, 3, "split diff", split)
         app.key("u")
         ctx.screenshot(app, 3, "unified again", [unified_gutter, has(DIFF, REMOVED, "the removed line", least=3000)])
+
+
+def other_project(ctx):
+    """Step 2: a preset saved for one project is not offered in another."""
+    clone = ctx.corpus_clone()
+    git(clone, "remote", "set-head", "origin", "corpus/trunk")  # as a clone of a host whose default branch it is
+    with ctx.app(clone, "corpus/pr/multi-commit") as app:
+        app.wait_for([BAR_READY], timeout=180)
+        app.click(1449, 155)
+        ctx.screenshot(app, 2, "another project has only the global preset",
+                       [has((1057, 332, 185, 28), BUTTON, "one preset above the save buttons", least=1500),
+                        lacks((1057, 390, 185, 28), BUTTON, "the other project's preset is not listed", most=100)])
 
 
 def markdown(ctx):
@@ -171,6 +220,12 @@ def noisy(ctx):
                                                              lacks((386, 295, 744, 450), ADDED, "no lines yet")])
         app.click(1066, 280)  # Show anyway
         ctx.screenshot(app, 5, "expanded with one click", [has(DIFF, ADDED, "the lockfile's lines", least=100000)])
+        go_to(app, "app.min")
+        ctx.screenshot(app, 5, "minified file starts collapsed",
+                       [has((386, 270, 744, 20), HUNK, "the collapsed note", least=9000),
+                        lacks((386, 295, 744, 450), ADDED, "no lines yet")])
+        app.click(1066, 280)
+        ctx.screenshot(app, 5, "minified file expanded", [has(DIFF, ADDED, "its one long line", least=3000)])
 
 
 def languages(ctx):
@@ -189,6 +244,11 @@ def languages(ctx):
 def marks_and_groups(ctx):
     """Step 7 on #24."""
     with open_request(ctx, 24) as app:
+        app.click(200, row(0))  # start from the top of the list
+        app.key("n")
+        ctx.screenshot(app, 7, "next leaves the progress alone",
+                       [*selected(1), lacks(PROGRESS, SUCCESS, "nothing is viewed", tolerance=12)])
+        app.key("p")
         app.key("v")
         eye = has(BAR, SUCCESS, "the eye is on", least=300)
         ctx.screenshot(app, 7, "marked viewed", [has((148, 104, 60, 10), SUCCESS, "the progress bar moved", least=300),
@@ -210,6 +270,6 @@ def marks_and_groups(ctx):
                                                      has((600, 290, 120, 40), ADDED, "a second file beside it", least=500), CODE_TAB])
         app.click(200, row(0))
         app.key("Return")
-        ctx.screenshot(app, 7, "enter goes to the next batch", selected(1))
+        ctx.screenshot(app, 7, "enter goes to the next batch", [*selected(1), *ONE_VIEWED])
         app.key("BackSpace")
-        ctx.screenshot(app, 7, "backspace goes back", selected(0))
+        ctx.screenshot(app, 7, "backspace goes back", [*selected(0), *ONE_VIEWED])

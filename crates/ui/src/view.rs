@@ -1562,7 +1562,6 @@ impl View {
             old_side: false,
         })
     }
-    /// The selected lines as they will look after the change (for suggested edits).
     /// The lines a draft's suggestion would replace. A stale draft's line numbers belong to older code: none.
     fn draft_original(&self, d: &perusal_core::store::Draft) -> Option<String> {
         let (a, b) = d.start_line.zip(d.end_line).filter(|_| !d.stale)?;
@@ -1574,6 +1573,7 @@ impl View {
             .collect();
         (!v.is_empty()).then(|| v.join("\n"))
     }
+    /// The selected lines as they will look after the change (for suggested edits).
     fn selection_new_text(&self) -> Option<String> {
         let s = self.selection()?;
         let t: Vec<String> = s

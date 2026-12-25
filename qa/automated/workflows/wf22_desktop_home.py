@@ -21,7 +21,7 @@ def home_opening_reviews_and_tabs(ctx):
         recent(ctx, app)
 
 
-OPEN, MERGED = "#3fb950", "#a371f7"  # state dots and badges
+OPEN, MERGED, CLOSED = "#3fb950", "#a371f7", "#f85149"  # state dots and badges
 PINNED = "#373327"
 TEXT = "#e6edf3"
 ONBOARDING_BUTTON = (953, 747, 126, 30)  # "Get started"
@@ -136,12 +136,17 @@ def browsing(ctx, app):
     app.wait_stable(quiet=5, timeout=90)
     if ctx.forge.repo_listing_refused():
         ctx.unchecked("WF-22 My reviews listing: the host refuses /user/repos to this token (403), so only the error "
-                 "is shown")
+                 "is shown and the My reviews search is not tried")
         listed = [has((130, 310, 600, 60), "#ed4943", "the refusal is shown", least=200, tolerance=40)]
     else:
         listed = [has((130, 300, 600, 560), OPEN, "my open requests are listed, each marked Open", least=100,
                       tolerance=30)]
     ctx.screenshot(app, 3, "my reviews", listed)
+    if not ctx.forge.repo_listing_refused():
+        app.click(488, 189)
+        app.type("no such thing")
+        ctx.screenshot(app, 3, "search my reviews", [lacks((130, 300, 600, 560), OPEN, "nothing matches")])
+        app.key("ctrl+a", "BackSpace")
     app.click(216, 137)  # Recent reviews
     app.click(488, 189)
     app.type("parcel")
@@ -209,3 +214,11 @@ def recent(ctx, app):
                     has((600, 50, 500, 26), MERGED, "#17 is shown as merged", least=10, tolerance=40),
                     has((14, 308, 16, 16), AMBER, "its first merged change", least=3, tolerance=30),
                     has((14, 338, 16, 16), AMBER, "and its second", least=3, tolerance=30), BAR_READY])
+    app.key("Escape")
+    open_url(app, ctx.url(19))
+    ctx.screenshot(app, 5, "a closed request",
+                   [has((600, 50, 500, 26), "#382328", "#19 is badged Closed", least=400), BAR_READY])
+    app.key("Escape")
+    app.move(700, 700)
+    ctx.screenshot(app, 5, "closed in recent",
+                   [dot(0, OPEN, "the pinned #20"), dot(2, CLOSED, "#19 is closed"), dot(3, MERGED, "#17 is merged")])

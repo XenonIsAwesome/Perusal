@@ -383,6 +383,9 @@
 - A suggestion that changes nothing shows the lines as context instead of an empty box.
 - After publishing a comment or a review the app refreshes at once, so what was posted does not vanish until the next poll.
 - A commit's scope lists the files that commit touched, including ones that are not in the net diff.
+- The CLI's `--saved` lists a saved commit range the same way (`perusal_session::select`), so it agrees with the app.
+- WF-26 checks that zoom is back to 100% after a restart: it lasts for the session by design.
+- WF-24 replies, reacts and resolves on a thread of a throwaway request, so no numbered corpus request is written to.
 
 ## QA setup helper and GitLab submit fixes (PER-81)
 - The Setup panel runs nothing: a page that could run commands needs protection against other web pages, and copying a line is enough. Its corpus text is read from the corpus at each request, so it does not go stale here.

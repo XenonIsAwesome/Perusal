@@ -285,6 +285,13 @@ fn saved_scope(env: &Env) -> Option<HashSet<String>> {
     scope_of_pair(env.repo, &newest, &oldest).ok()
 }
 
+/// The saved commit range as the app's scope view lists it; `None` when nothing is saved, or for a range with no parent.
+fn saved_scope_stats(env: &Env) -> Option<Vec<perusal_diff::FileStat>> {
+    let (_, range) = env.store.position(env.id).ok().flatten()?;
+    let (newest, oldest) = range?;
+    perusal_diff::index_range(env.repo, &format!("{oldest}^"), &newest).ok()
+}
+
 // ---- batches ----
 
 /// Every batch of the view as indexes into `vm.files` (the view model keeps them private).
@@ -310,7 +317,11 @@ pub fn navigation_view(vm: &mut ReviewVm, env: &Env, group: Option<bool>) -> Res
     let (f, s) = env.store.ui(env.id).map_err(db)?.unwrap_or_default();
     vm.filter = f;
     vm.sort = s;
-    vm.commit_scope = saved_scope(env);
+    match saved_scope_stats(env) {
+        // with their stats, so that a file the commits touch and the review's diff no longer shows is listed, as in the app
+        Some(files) => vm.set_commit_scope(Some(files)),
+        None => vm.commit_scope = saved_scope(env),
+    }
     vm.cursor = 0;
     vm.refresh()
         .map_err(|e| bad(format!("the saved view does not apply: {e}")))?;
@@ -531,6 +542,45 @@ mod tests {
             };
             select(&mut l.vm, &env, sel, d)
         }
+    }
+
+    #[test]
+    fn the_saved_scope_lists_what_its_commit_touched() {
+        let repo = sample_repo();
+        let p = repo.path();
+        std::fs::write(p.join("scratch.txt"), "s\n").unwrap();
+        git(p, &["add", "-A"]);
+        git(p, &["commit", "-q", "-m", "scratch"]);
+        let added = perusal_gitops::git(p, &["rev-parse", "HEAD"])
+            .unwrap()
+            .trim()
+            .to_string();
+        git(p, &["rm", "-q", "scratch.txt"]);
+        git(p, &["commit", "-q", "-m", "drop it"]);
+        let data = tempfile::tempdir().unwrap();
+        let store = Store::memory().unwrap();
+        let mut l = open_local(&store, data.path(), p, "feat", &OpenOptions::default()).unwrap();
+        store
+            .set_position(l.id, None, Some((&added, &added)))
+            .unwrap();
+        let (settings, presets) = (Settings::default(), Presets::default());
+        let env = Env {
+            store: &store,
+            id: l.id,
+            repo: &l.repo,
+            base: &l.base,
+            rev: &l.rev,
+            settings: &settings,
+            presets: &presets,
+            project: "proj",
+        };
+        navigation_view(&mut l.vm, &env, Some(false)).unwrap();
+        let batch: Vec<&str> =
+            l.vm.current_batch()
+                .iter()
+                .map(|&i| l.vm.files[i].path.as_str())
+                .collect();
+        assert_eq!(batch, ["scratch.txt"]);
     }
 
     fn sel() -> Selection {

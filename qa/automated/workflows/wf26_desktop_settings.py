@@ -18,14 +18,24 @@ IMPORT_ALL = (996, 257)
 HOST_ROW = {"gitlab": 670, "github": 556}
 NEW_HOST_Y = {"gitlab": 690, "github": 576}
 FILTER = (700, 155)
+# wider than the box, ending in blanks that only show once the field has scrolled to its end
 LONG_FILTER = ('additions > 0 && deletions >= 0 && path != "a" && status != "removed" && additions < 1000 && path != "'
-               + "b" * 60 + '"')
+               + "b" * 60 + '"' + " " * 60)
+TEXT = "#e6edf3"
+FILTER_END = (900, 147, 250, 18)
+FILTER_START = (60, 147, 400, 18)
+CODE_FONT = (998, 720)  # under the UI font, with the default fonts
 
 
 # The underline of each tab, and what a picture shows where.
 UNDERLINE = dict(zip(TABS, (443, 545, 647, 743, 821, 882, 949)))
 ADDED_LIGHT = "#dafbe1"  # an added line in the light theme
 AI_LABEL = (1270, 45, 110, 34)  # where the header's "AI review" is
+SORT_ROOM = (1285, 148, 40, 16)  # the filter box only reaches here without the Sort button
+RIGHT_EDGE = (1090, 600, 40, 200)  # the diff's right end, the right panel's once it is wider
+TAB_BODY = (391, 200, 700, 590)  # under the settings tabs
+# the end of line 19: text with the default code font, bare added fill with a narrower one
+LINE_END = (1010, 371, 110, 18)
 FILES_AREA = (300, 300, 80, 200)  # the Files panel's right edge: the diff once the panel is narrower
 ANSWER_AREA = (390, 200, 720, 590)  # the Accounts tab's list of hosts
 NEXT_FIELD = (943, 245, 120, 35)  # the key button of "Next file"
@@ -54,7 +64,7 @@ def settings_keys_window_and_accounts(ctx):
     ctx.sign_in()
     app = appearance(ctx, url)
     keys(ctx, app)
-    interface(ctx, app)
+    app = interface(ctx, app)
     window(ctx, app)
     accounts(ctx, app)
 
@@ -79,7 +89,8 @@ def appearance(ctx, url):
     app.key("s")
     for number, name in enumerate(TABS, 1):
         app.key(str(number))
-        ctx.screenshot(app, 1, f"tab {name}", [tab(name)])
+        ctx.screenshot(app, 1, f"tab {name}",
+                       [tab(name), lacks(TAB_BODY, SURFACE, "the tab has content", most=700 * 590 - 5000)])
     app.key("1")
     app.click(*THEME)
     app.type("light")
@@ -108,6 +119,10 @@ def appearance(ctx, url):
     app.close()
     ctx.check(config(ctx, "theme") == "light", f"theme: {config(ctx, 'theme')!r}")
     app = started(ctx, url, [at(455, 221, LIGHT["accent"], "Overview, in the light theme")])
+    # zoom is for the session only (DECISIONS.md): the rows are their usual height again
+    app.key("o")
+    ctx.screenshot(app, 1, "zoom is not kept over a restart", green_rows(34000, 37500))
+    app.key("o")
     ctx.screenshot(app, 1, "still light after a restart",
                    [has((0, 400, 370, 200), "#f6f8fa", "a light Files panel", least=60000),
                     at(455, 221, LIGHT["accent"], "Overview")])
@@ -120,6 +135,17 @@ def appearance(ctx, url):
     app.type("Default")
     app.click(FONT_FIRST[0], FONT_FIRST[1] + 18)  # the later steps click where things are with the default font
     ctx.check(config(ctx, "ui_font") in ("", "\"\""), f"the default font is not back: {config(ctx, 'ui_font')!r}")
+    app.click(*CODE_FONT)
+    app.type("DejaVu Serif")
+    app.click(CODE_FONT[0] - 78, CODE_FONT[1] + 70)
+    app.key("Escape", "o")
+    ctx.screenshot(app, 1, "another code font",
+                   [has(LINE_END, "#12261e", "the narrower font ends the line sooner", least=110 * 18), CODE_TAB])
+    ctx.check("Serif" in config(ctx, "code_font"), f"the code font was not saved: {config(ctx, 'code_font')!r}")
+    app.key("o", "s")
+    app.click(*CODE_FONT)
+    app.type("Default")
+    app.click(CODE_FONT[0] - 78, CODE_FONT[1] + 70)
     app.key("Escape")
     ctx.screenshot(app, 1, "dark and the default font again",
                    [has((0, 400, 370, 200), SURFACE, "a dark Files panel", least=60000), OVERVIEW_TAB])
@@ -146,17 +172,80 @@ def keys(ctx, app):
     app.key("Escape", "ctrl+p")
     ctx.screenshot(app, 2, "the command palette",
                    [has((480, 140, 500, 25), "#1a2c45", "the first command is picked", least=8000)])
-    app.key("Escape", "s", "1")
+    app.key("Escape")
+    footer(ctx, app)
+    app.key("s", "1")
     to_end_of_tab(app)
     app.click(*VIM)
     ctx.screenshot(app, 2, "the vim preset on",
                    [has((1055, 250, 35, 22), "#3fb950", "the switch is on", least=200, tolerance=10)])
-    app.key("Escape", "k")
+    app.key("Escape", "e", "k")  # forward with the rebound key, back with vim's
     ctx.screenshot(app, 2, "k moves to the file before",
                    [*selected(0), CODE_TAB])
-    app.key("s")
+    app.key("s", "1")
+    to_end_of_tab(app)
     app.click(*VIM)
+    ctx.screenshot(app, 2, "the vim preset off",
+                   [lacks((1055, 250, 35, 22), "#3fb950", "the switch is off", tolerance=10)])
+    ctx.check(config(ctx, "vim_keys") == "false", f"the vim preset is still on: {config(ctx, 'vim_keys')!r}")
     app.key("Escape")
+
+
+def footer(ctx, app):
+    """The other shortcuts the footer lists (`e`, `p`, `o` and `s` are used above and below)."""
+    app.key("p")
+    ctx.screenshot(app, 2, "p moves to the file before", [*selected(0), CODE_TAB])
+    app.key("v")
+    ctx.screenshot(app, 2, "v marks viewed",
+                   [has((100, 90, 1300, 40), SUCCESS, "the progress bar moved", least=2000, tolerance=30),
+                    has(BAR, SUCCESS, "the eye is on", least=300, tolerance=30)])
+    app.key("v")
+    app.key("Return")
+    ctx.screenshot(app, 2, "enter goes to the next batch", [*selected(1), CODE_TAB])
+    app.key("u")
+    ctx.screenshot(app, 2, "u splits the diff",
+                   [has((386, 270, 370, 300), REMOVED, "the old side is on the left", least=3000),
+                    has((762, 270, 368, 300), ADDED, "the new side is on the right", least=3000),
+                    lacks((386, 270, 370, 300), ADDED, "nothing added on the left", most=200)])
+    app.key("u")
+    app.key("BackSpace")
+    app.key("t")
+    ctx.screenshot(app, 2, "t shows the tree",
+                   [has((30, 262, 40, 20), AMBER, "a folder row", least=5, tolerance=30)])
+    app.key("t")
+    app.key("g")
+    ctx.screenshot(app, 2, "g toggles grouping",
+                   [has((760, 270, 360, 300), REMOVED, "both files of the group are shown", least=1000)])
+    app.key("g")
+    app.key("slash")
+    ctx.screenshot(app, 2, "slash focuses the filter",
+                   [has((16, 137, 1340, 38), ACCENT, "the filter box has the keyboard", least=1500, tolerance=8)])
+    app.click(700, 520)
+    app.click(560, 340)  # a line of the diff
+    app.key("c")
+    ctx.screenshot(app, 2, "c comments on the line",
+                   [has((390, 800, 740, 70), BUTTON, "the composer", least=1500)])
+    app.key("Escape")
+    app.click(560, 340)
+    app.key("a")
+    ctx.screenshot(app, 2, "a asks the AI",
+                   [has((1145, 800, 330, 50), BUTTON, "the question box", least=300),
+                    has((1145, 800, 330, 50), ACCENT, "has the keyboard", least=150, tolerance=10)])
+    app.key("Escape", "Escape")
+    app.click(1178, 221)  # the Review tab of the right panel
+    app.key("f")
+    ctx.screenshot(app, 2, "f finishes the review",
+                   [has((461, 276, 558, 384), BUTTON, "Post review", least=2000)])
+    app.key("Escape")
+    app.key("s")
+    ctx.screenshot(app, 2, "s opens settings",
+                   [tab("appearance")])
+    app.key("Escape")
+    app.key("Escape")
+    ctx.screenshot(app, 2, "escape goes home",
+                   [has((0, 33, 88, 3), ACCENT, "Home is the open tab", least=150)])
+    app.click(196, 17)  # back to the review's tab
+    ctx.unchecked("WF-26 step 2: the footer's m (Markdown) is pressed in WF-23, this request has no Markdown file")
 
 
 def interface(ctx, app):
@@ -173,7 +262,8 @@ def interface(ctx, app):
     app.click(*CUSTOMIZE_DONE)
     app.key("Escape")
     ctx.screenshot(app, 3, "the review without them",
-                   [lacks(AI_LABEL, "#e6edf3", "no AI review button", most=15), BAR_READY])
+                   [lacks(AI_LABEL, "#e6edf3", "no AI review button", most=15),
+                    has(SORT_ROOM, SURFACE, "no Sort button: the filter box is longer", least=600), BAR_READY])
     app.key("s")
     to_end_of_tab(app)
     app.click(*CUSTOMIZE)
@@ -181,18 +271,46 @@ def interface(ctx, app):
     app.click(*CUSTOMIZE_DONE)
     app.key("Escape")
     ctx.screenshot(app, 3, "shown again",
-                   [has(AI_LABEL, "#e6edf3", "the AI review button is back", least=28), BAR_READY])
+                   [has(AI_LABEL, "#e6edf3", "the AI review button is back", least=28),
+                    lacks(SORT_ROOM, SURFACE, "and Sort", most=40), BAR_READY])
+    app.key("s")
+    to_end_of_tab(app)
+    app.click(*CUSTOMIZE)
+    app.click(*HIDE_AI)
+    app.click(*HIDE_SORT)
+    app.click(*CUSTOMIZE_DONE)
+    app.key("Escape")
     app.drag((382, 500), (300, 500))
     app.drag((1138, 500), (1080, 500))
     ctx.screenshot(app, 3, "both sidebars resized",
-                   [has(FILES_AREA, BG, "the diff reaches further left", least=5000)])
+                   [has(FILES_AREA, BG, "the diff reaches further left", least=5000),
+                    has(RIGHT_EDGE, SURFACE, "the right panel reaches further left", least=7000)])
+    app.close()
+    ctx.check(config(ctx, "left_width") != "380" and config(ctx, "right_width") != "340",
+              "the panel widths were not saved")
+    app = started(ctx, ctx.url(1), [BAR_READY])  # on the file it was left on
+    ctx.screenshot(app, 3, "widths and hidden buttons after a restart",
+                   [has(FILES_AREA, BG, "the Files panel is still narrow", least=5000),
+                    lacks(AI_LABEL, "#e6edf3", "AI review is still hidden", most=15), has(SORT_ROOM, SURFACE, "Sort is still hidden", least=600), has(RIGHT_EDGE, SURFACE, "the right panel is still wide",
+                    least=7000)])
     app.drag((300, 500), (382, 500))
     app.drag((1080, 500), (1138, 500))
+    app.key("s")
+    to_end_of_tab(app)
+    app.click(*CUSTOMIZE)
+    app.click(*SHOW_ALL)
+    app.click(*CUSTOMIZE_DONE)
+    app.key("Escape")
     app.click(*FILTER)
     app.type(LONG_FILTER)
     ctx.screenshot(app, 3, "a long filter scrolls",
-                   [has((17, 137, 1350, 38), ACCENT, "the focused filter box", least=1500, tolerance=8)])
+                   [has((17, 137, 1350, 38), ACCENT, "the focused filter box", least=1500, tolerance=8),
+                    lacks(FILTER_END, TEXT, "scrolled to the blank end of the text", tolerance=40),
+                    has(FILTER_START, TEXT, "the field has the text", least=100, tolerance=40)])
     app.key("Home")
+    ctx.screenshot(app, 3, "home scrolls back to the start",
+                   [has(FILTER_END, TEXT, "the start of the text is shown, which is long enough to fill the box", least=200,
+                        tolerance=40)])
     app.drag((60, FILTER[1]), (220, FILTER[1]))
     ctx.screenshot(app, 3, "a selection with the mouse",
                    [has((60, 142, 160, 26), "#1e3f6c", "the selected text", least=1500)])
@@ -200,6 +318,7 @@ def interface(ctx, app):
     app.click(700, 520)
     ctx.screenshot(app, 3, "clicking away leaves the field",
                    [lacks((17, 137, 1350, 38), ACCENT, "no focus ring", tolerance=8)])
+    return app
 
 
 def window(ctx, app):
@@ -230,7 +349,7 @@ def window(ctx, app):
     app.activate()
     ctx.check(app.mapped(), "the window did not come back")
     ctx.screenshot(app, 4, "back from minimized",
-                   [has(window_buttons(app), "#e6edf3", "drawn again", least=5, tolerance=30), CODE_TAB])
+                   [has(window_buttons(app), "#e6edf3", "drawn again", least=5, tolerance=30), OVERVIEW_TAB])
     left = (app.geometry()[2] - 1480) // 2  # the dialog stays in the middle
     app.key("s", "1")
     to_end_of_tab(app)
@@ -238,7 +357,7 @@ def window(ctx, app):
     app.key("Escape")
     ctx.screenshot(app, 4, "without the built-in title bar",
                    [lacks(window_buttons(app), "#e6edf3", "no window buttons of its own", tolerance=30),
-                    CODE_TAB])
+                    OVERVIEW_TAB])
     ctx.check(config(ctx, "custom_titlebar") == "false", "the setting was not saved")
     app.key("s")
     to_end_of_tab(app)
@@ -281,6 +400,6 @@ esac
     ctx.screenshot(app, 5, "gh and glab logins imported",
                    [has(ANSWER_AREA, DANGER, "three unreachable hosts", least=1200, tolerance=40),
                     has((390, 720, 720, 60), SUCCESS, "the notice of the import", least=100, tolerance=30)])
-    hosts = {h["host"] for h in ctx.cli_json("host", "list")}
+    hosts = {h["host"]: h for h in ctx.cli_json("auth", "status", "--offline")["hosts"]}
     for host in ("git.qa.invalid", "ghe.qa.invalid", "gitlab.qa.invalid"):
-        ctx.check(host in hosts, f"{host} is not among the hosts: {sorted(hosts)}")
+        ctx.check(host in hosts and hosts[host]["signed_in"], f"no token is saved for {host}: {hosts.get(host)}")
