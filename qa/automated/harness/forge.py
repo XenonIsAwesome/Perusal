@@ -8,6 +8,7 @@ GitLab:  GITLAB_URL, GITLAB_TOKEN, GITLAB_PROJECT, PERUSAL_CA_FILE: what `script
 
 import json
 import os
+import subprocess
 from dataclasses import dataclass
 
 NAMES = ("github", "gitlab")
@@ -35,6 +36,39 @@ class Forge:
             return f"{self.repo_url}/pull/{request}"
         number = (self.numbers or {}).get(request, request)
         return f"{self.repo_url}/-/merge_requests/{number}"
+
+    @property
+    def host(self):
+        """`github.com`, or `localhost:8929`."""
+        return self.repo_url.split("/")[2]
+
+    @property
+    def project(self):
+        """`owner/repo`, or `group/name`."""
+        return self.repo_url.split("/", 3)[3]
+
+    @property
+    def api(self):
+        """The REST base the providers call."""
+        if self.name == "github":
+            return "https://api.github.com" if self.host == "github.com" else f"https://{self.host}/api/v3"
+        return f"https://{self.host}/api/v4"
+
+    def number(self, request):
+        return request if self.name == "github" else (self.numbers or {}).get(request, request)
+
+    def short_form(self, request):
+        """`github.com/o/r#12`, `localhost:8929/g/p!9`."""
+        return f"{self.host}/{self.project}{'#' if self.name == 'github' else '!'}{self.number(request)}"
+
+    def resolves_threads(self):
+        """Whether a thread's resolved state can be read and changed. GitHub does both through GraphQL only, which some
+        proxies refuse."""
+        if self.name != "github":
+            return True
+        done = subprocess.run(["gh", "api", "graphql", "-f", "query={viewer{login}}"], capture_output=True,
+                              env=dict(os.environ, GH_TOKEN=self.token))
+        return done.returncode == 0
 
     @property
     def secrets(self):

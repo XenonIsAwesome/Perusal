@@ -2,13 +2,18 @@
 `.txt` snapshot of what it printed. asciinema (not vhs) because it is one small distro package, needs no browser or
 ffmpeg, and its recordings are text that can be compared and searched."""
 
+import fcntl
 import json
 import os
 import re
+import select
 import shlex
 import signal
+import struct
 import subprocess
 import tempfile
+import termios
+import time
 
 COLUMNS, ROWS = 120, 40
 ANSI = re.compile(r"\x1b(\[[0-9;:?<>=]*[ -/]*[@-~]|\][^\x07\x1b]*(\x07|\x1b\\)|[PX^_][^\x1b]*\x1b\\|[()][A-Z0-9]|.)")
@@ -37,19 +42,50 @@ def redact(text, secrets):
     return text
 
 
-def record(argv, stem, env, cwd, secrets=(), timeout=120):
-    """Runs `argv`, writes `<stem>.cast` and `<stem>.txt`, returns `(exit code, plain output)`."""
+def _own_terminal():
+    """Makes standard input the controlling terminal: the recorder reads what is typed from `/dev/tty`, not from stdin."""
+    fcntl.ioctl(0, termios.TIOCSCTTY, 0)
+
+
+def _drive(rec, master, inputs, deadline):
+    """Plays the person: for each `(pattern, keys)`, waits until the screen shows `pattern` and types `keys`."""
+    seen, waiting = "", list(inputs)
+    while rec.poll() is None and time.monotonic() < deadline:
+        if select.select([master], [], [], 0.05)[0]:
+            try:
+                seen += os.read(master, 65536).decode(errors="replace")
+            except OSError:  # the recorder closed its side
+                break
+        if waiting and re.search(waiting[0][0], plain(seen)):
+            time.sleep(0.2)  # a prompt is printed before it is read
+            os.write(master, waiting.pop(0)[1].encode())
+            seen = ""
+
+
+def record(argv, stem, env, cwd, secrets=(), timeout=120, inputs=(), display=None):
+    """Runs `argv`, writes `<stem>.cast` and `<stem>.txt`, returns `(exit code, plain output)`. `inputs` are
+    `(pattern, keys)` pairs typed at the terminal the command sees."""
     with tempfile.TemporaryDirectory() as scratch:
         status = os.path.join(scratch, "status")
         raw = os.path.join(scratch, "cast")
         command = f"{shlex.join(argv)}; echo $? > {shlex.quote(status)}"
+        master, slave = os.openpty() if inputs else (None, None)
+        if inputs:
+            fcntl.ioctl(slave, termios.TIOCSWINSZ, struct.pack("HHHH", ROWS, COLUMNS, 0, 0))
         rec = subprocess.Popen(
             ["asciinema", "rec", "--quiet", "--overwrite", "--cols", str(COLUMNS), "--rows", str(ROWS),
              "--command", command, raw],
-            stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.PIPE, cwd=cwd,
-            env=dict(env, SHELL="/bin/sh"), start_new_session=True,
+            stdin=slave if inputs else subprocess.DEVNULL, stdout=slave if inputs else subprocess.PIPE,
+            stderr=subprocess.PIPE, cwd=cwd, env=dict(env, SHELL="/bin/sh"), start_new_session=True,
+            preexec_fn=_own_terminal if inputs else None,
         )
         try:
+            if inputs:
+                os.close(slave)
+                try:
+                    _drive(rec, master, inputs, time.monotonic() + timeout)
+                finally:
+                    os.close(master)
             _, errors = rec.communicate(timeout=timeout)
         except subprocess.TimeoutExpired:
             os.killpg(rec.pid, signal.SIGKILL)  # our own session: the recorder and the command under it
@@ -65,5 +101,5 @@ def record(argv, stem, env, cwd, secrets=(), timeout=120):
     with open(f"{stem}.cast", "w") as handle:
         handle.write(cast)
     with open(f"{stem}.txt", "w") as handle:
-        handle.write(f"$ {redact(shlex.join(argv), secrets)}\n{text}[exit {code}]\n")
+        handle.write(f"$ {redact(display or shlex.join(argv), secrets)}\n{text}[exit {code}]\n")
     return code, text
