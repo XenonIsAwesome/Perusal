@@ -187,6 +187,38 @@ class App:
         found = dict(line.split("=", 1) for line in out.decode().split())
         return tuple(int(found[k]) for k in ("X", "Y", "WIDTH", "HEIGHT"))
 
+    def drag_window(self, start, by):
+        """Drags from `start` (window coordinates) by `by`, in screen coordinates: for moving and resizing the window
+        itself, where window coordinates would move along with it."""
+        x, y, _, _ = self.geometry()
+        self.move(*start)
+        self.xdotool("mousedown", "1")
+        for step in range(1, 9):
+            self.xdotool("mousemove", str(x + start[0] + by[0] * step // 8), str(y + start[1] + by[1] * step // 8))
+            time.sleep(0.05)
+        self.xdotool("mouseup", "1")
+        self.wait_stable()
+
+    def mapped(self):
+        """Whether the window is on the screen: a minimized one is not."""
+        return b"IsViewable" in tool("xwininfo", "-id", self.window, env=self.env)
+
+    def activate(self):
+        """Brings the window back and gives it the keyboard, as a click on its taskbar entry would."""
+        self.xdotool("windowactivate", "--sync", self.window)
+        time.sleep(1)
+
+    def double_click(self, x, y):
+        """Two presses held as long as a hand holds them: a window manager that starts moving the window on the first
+        one has to take the pointer before the button comes up, or it keeps the second press for itself."""
+        self.move(x, y)
+        for _ in range(2):
+            self.xdotool("mousedown", "1")
+            time.sleep(0.12)
+            self.xdotool("mouseup", "1")
+            time.sleep(0.08)
+        self.wait_stable()
+
     def image(self):
         """The window as it is now."""
         self.alive()
@@ -248,5 +280,5 @@ def missing_tools(kind):
     if kind in ("terminal", "hybrid"):
         needed.append("asciinema")
     if kind in ("gui", "hybrid"):
-        needed += ["Xvfb", "xdotool", "xclip", "import", "identify"]
+        needed += ["Xvfb", "xdotool", "xclip", "xwininfo", "import", "identify"]
     return [name for name in needed if not shutil.which(name)]
