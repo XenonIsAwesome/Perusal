@@ -132,7 +132,7 @@ fn presets_round_trip_and_bad_file() {
         },
     );
     p.set_default(None, Some("big"));
-    s::try_save_presets(&p).unwrap();
+    s::update_presets(|disk| *disk = p.clone()).unwrap();
     let back = s::try_load_presets().unwrap();
     assert_eq!(back.global.presets["big"].filter, "additions > 100");
     assert_eq!(back.global.default.as_deref(), Some("big"));
@@ -244,7 +244,7 @@ fn assert_preset_crosses(app_project: &str, cli_project: &str) {
         };
         let mut p = perusal_core::presets::Presets::default();
         p.save(Some(saver), "mine", preset.clone());
-        s::try_save_presets(&p).unwrap();
+        s::update_presets(|disk| *disk = p.clone()).unwrap();
         let loaded = s::try_load_presets().unwrap();
         let found = loaded
             .projects
@@ -309,9 +309,9 @@ fn project_presets_saved_under_a_symlinked_path_are_still_found() {
         "mine",
         Default::default(),
     );
-    s::try_save_presets(&old).unwrap();
+    s::update_presets(|disk| *disk = old.clone()).unwrap();
     let m = s::Model::open_local(&link, "feature", None).unwrap();
-    let (presets, project) = s::project_presets(&m);
+    let (presets, project, _) = s::project_presets(&m);
     assert_eq!(project, dir.display().to_string());
     let key = perusal_core::presets::normalize_remote(&project);
     assert!(presets.projects[&key].presets.contains_key("mine"));

@@ -110,24 +110,55 @@ pub fn save_settings(s: &perusal_app::settings::Settings) {
     let _ = try_save_settings(s);
 }
 
-/// Presets from presets.toml; a missing or broken file gives none.
+/// Presets from presets.toml; a missing or broken file gives none. For reading only: use `try_load_presets` to tell the user why.
 pub fn load_presets() -> perusal_core::presets::Presets {
     try_load_presets().unwrap_or_default()
 }
 /// Presets from presets.toml: a missing file is empty, a file that does not parse is `invalid_input`.
 pub fn try_load_presets() -> Result<perusal_core::presets::Presets> {
-    match std::fs::read_to_string(presets_path()) {
+    let path = presets_path();
+    match std::fs::read_to_string(&path) {
         Ok(s) => perusal_core::presets::Presets::from_toml(&s)
-            .map_err(|e| Error::InvalidInput(format!("presets.toml: {e}"))),
+            .map_err(|e| Error::InvalidInput(format!("{} does not parse: {e}", path.display()))),
         Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(Default::default()),
-        Err(e) => Err(Error::Internal(e.to_string())),
+        Err(e) => Err(Error::Internal(format!(
+            "cannot read {}: {e}",
+            path.display()
+        ))),
     }
 }
-pub fn try_save_presets(p: &perusal_core::presets::Presets) -> Result<()> {
-    write_config(presets_path(), p.to_toml())
+/// The only way presets.toml is written: reads it again, applies `change` and writes the result, holding a lock so that the
+/// app and the CLI cannot undo each other. A file that cannot be read is an error and is left as it is. Returns the presets
+/// as written and what `change` returned.
+pub fn update_presets<T>(
+    change: impl FnOnce(&mut perusal_core::presets::Presets) -> T,
+) -> Result<(perusal_core::presets::Presets, T)> {
+    let dir = config_dir();
+    let failed = |e: std::io::Error| Error::Internal(format!("cannot lock presets.toml: {e}"));
+    std::fs::create_dir_all(&dir).map_err(failed)?;
+    let lock = std::fs::File::create(dir.join("presets.lock")).map_err(failed)?;
+    lock.lock().map_err(failed)?;
+    let mut presets = try_load_presets()?;
+    let out = change(&mut presets);
+    let path = presets_path();
+    replace_file(&path, &presets.to_toml())
+        .map_err(|e| Error::Internal(format!("cannot write {}: {e}", path.display())))?;
+    Ok((presets, out))
 }
-pub fn save_presets(p: &perusal_core::presets::Presets) {
-    let _ = try_save_presets(p);
+/// Writes through a temporary file, so a reader never sees half a file. A symlinked file stays a symlink.
+fn replace_file(path: &std::path::Path, text: &str) -> std::io::Result<()> {
+    let target = match std::fs::canonicalize(path) {
+        Ok(t) => t,
+        // a link to a file that is not there yet: write through it
+        Err(_) if path.is_symlink() => return std::fs::write(path, text),
+        Err(_) => path.to_path_buf(),
+    };
+    let tmp = target.with_extension("toml.tmp");
+    std::fs::write(&tmp, text)?;
+    if let Ok(m) = std::fs::metadata(&target) {
+        std::fs::set_permissions(&tmp, m.permissions())?;
+    }
+    std::fs::rename(&tmp, &target)
 }
 
 pub fn token_store() -> KeyringStore {
