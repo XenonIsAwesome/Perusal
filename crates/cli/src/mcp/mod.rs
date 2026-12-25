@@ -309,16 +309,8 @@ impl Server {
     }
 }
 
-/// The protocol is read from a duplicate of standard input, not through `std::io::stdin`. A command run in process (a post
-/// asks for its confirmation) locks `std::io::stdin`, which a reader waiting for the next message would hold forever.
-fn protocol_input() -> CliResult<tokio::fs::File> {
-    use std::os::fd::AsFd;
-    let fd = std::io::stdin().as_fd().try_clone_to_owned()?;
-    Ok(tokio::fs::File::from_std(std::fs::File::from(fd)))
-}
-
-/// An `ai` run listens for Ctrl+C and SIGTERM to stop its agent, and that listener outlives the run, so the signals would no
-/// longer end the server by themselves. Give a running agent a moment to be stopped, then exit.
+/// An `ai` run takes Ctrl+C and SIGTERM to stop its agent, so one that arrives during a run would not end the server. This
+/// listener, which the run passes the signal on to, gives the agent a moment to be stopped, then exits.
 fn exit_on_signal() {
     use tokio::signal::unix::{signal, SignalKind};
     for kind in [
@@ -566,7 +558,7 @@ pub fn serve(ctx: &mut Ctx, allow: Allow) -> CliResult {
         if allow.ai {
             exit_on_signal();
         }
-        let transport = (protocol_input()?, rmcp::transport::io::stdio().1);
+        let transport = rmcp::transport::io::stdio();
         let running = match Handler(server).serve(transport).await {
             Ok(r) => r,
             // the client closed stdin before initialising: a normal end

@@ -103,12 +103,12 @@ impl Ctx {
     /// Asks before posting as the user or deleting. See [`confirm_with`]. Commands call it after `--dry-run` has been handled.
     pub fn confirm(&mut self, prompt: &str) -> CliResult {
         let interactive = self.tty.stdin && self.tty.stderr;
-        let stdin = std::io::stdin();
         confirm_with(
             prompt,
             self.g.yes,
             interactive,
-            &mut stdin.lock(),
+            // standard input is touched only for an answer: others in the process may be holding it
+            |line| std::io::stdin().read_line(line),
             self.out.stderr(),
         )
     }
@@ -120,5 +120,44 @@ impl Ctx {
         } else {
             Ok(())
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::output::{buffered, Options};
+    use std::sync::mpsc::channel;
+    use std::time::Duration;
+
+    /// PER-47: something else in the process (a reader of a protocol, say) holds standard input while it waits.
+    #[test]
+    fn confirm_leaves_stdin_alone_when_it_does_not_prompt() {
+        let (locked, is_locked) = channel();
+        let (release, released) = channel::<()>();
+        let holder = std::thread::spawn(move || {
+            let _lock = std::io::stdin().lock();
+            locked.send(()).unwrap();
+            let _ = released.recv();
+        });
+        is_locked.recv().unwrap();
+        let (done, result) = channel();
+        std::thread::spawn(move || {
+            for yes in [true, false] {
+                let mut argv = vec!["x"];
+                argv.extend(yes.then_some("--yes"));
+                let m = crate::globals::add(clap::Command::new("x")).get_matches_from(argv);
+                let g = Globals::from_matches(&m);
+                let (out, ..) = buffered(Options::default(), "test");
+                let asked = Ctx::new(g, out, Tty::default()).confirm("Post this");
+                done.send(asked.is_ok()).unwrap();
+            }
+        });
+        for expected in [true, false] {
+            let got = result.recv_timeout(Duration::from_secs(5));
+            assert_eq!(got, Ok(expected), "confirm waited for standard input");
+        }
+        release.send(()).unwrap();
+        holder.join().unwrap();
     }
 }

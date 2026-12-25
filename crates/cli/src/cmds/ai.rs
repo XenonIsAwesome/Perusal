@@ -7,6 +7,7 @@ use crate::meta::{ArgMeta, CommandMetaExt};
 use crate::opened::{open, session_err, Opened};
 use crate::output::{Col, Row};
 use crate::row;
+use crate::signals;
 use clap::{Arg, ArgAction, ArgMatches, Command};
 use perusal_agents::{CtxDraft, CtxThread, GenKind, PromptKind, ReviewContext};
 use perusal_session::ai::{self, About, AgentEvent, AgentSpec, AiError, Replace};
@@ -16,8 +17,6 @@ use perusal_session::Severity;
 use serde_json::{json, Value};
 use std::io::Read;
 use std::path::PathBuf;
-use std::sync::atomic::AtomicBool;
-use std::sync::Arc;
 use std::time::Duration;
 
 const EXITS: &[i32] = &[0, 1, 2, 3, 5, 8];
@@ -222,36 +221,6 @@ fn agent_of(m: &ArgMatches) -> CliResult<(AgentSpec, Option<Duration>)> {
     Ok((spec, timeout))
 }
 
-/// Set by Ctrl+C, SIGTERM or a closed terminal; the runner then ends the agent.
-fn cancel_flag() -> Arc<AtomicBool> {
-    let flag = Arc::new(AtomicBool::new(false));
-    let f = flag.clone();
-    let (ready, wait) = std::sync::mpsc::channel();
-    std::thread::spawn(move || {
-        use tokio::signal::unix::{signal, SignalKind};
-        let Ok(rt) = tokio::runtime::Builder::new_current_thread()
-            .enable_all()
-            .build()
-        else {
-            return;
-        };
-        rt.block_on(async move {
-            let (Ok(mut int), Ok(mut term), Ok(mut hup)) = (
-                signal(SignalKind::interrupt()),
-                signal(SignalKind::terminate()),
-                signal(SignalKind::hangup()),
-            ) else {
-                return;
-            };
-            let _ = ready.send(());
-            tokio::select! { _ = int.recv() => {}, _ = term.recv() => {}, _ = hup.recv() => {} }
-            f.store(true, std::sync::atomic::Ordering::Relaxed);
-        });
-    });
-    let _ = wait.recv();
-    flag
-}
-
 /// Activity goes to stderr; with `--stream`/`--jsonl` partial answers go to stdout too.
 fn on_event(ctx: &mut Ctx, stream: bool, e: AgentEvent) {
     let (kind, text) = match e {
@@ -381,7 +350,7 @@ fn ask(ctx: &mut Ctx, m: &ArgMatches) -> CliResult {
     }
     ctx.require_network("asking an agent")?;
     spec.program().map_err(ai_err)?;
-    let cancel = cancel_flag();
+    let cancel = signals::cancel_on_signal();
     let dir = ai::prepare_snapshot(&o.data_dir, l.id, &l.repo, &l.rev).map_err(session_err)?;
     let stream = m.get_flag("stream") || ctx.g.jsonl;
     ctx.out
@@ -546,7 +515,7 @@ fn review(ctx: &mut Ctx, m: &ArgMatches) -> CliResult {
     }
     ctx.require_network("running an AI review")?;
     spec.program().map_err(ai_err)?;
-    let cancel = cancel_flag();
+    let cancel = signals::cancel_on_signal();
     ctx.out.progress("preparing a read-only copy of the code");
     let dir = ai::prepare_snapshot(&o.data_dir, l.id, &l.repo, &l.rev).map_err(session_err)?;
     let stream = m.get_flag("stream") || ctx.g.jsonl;
@@ -656,7 +625,7 @@ fn generate(ctx: &mut Ctx, m: &ArgMatches) -> CliResult {
     };
     ctx.require_network("asking an agent")?;
     spec.program().map_err(ai_err)?;
-    let cancel = cancel_flag();
+    let cancel = signals::cancel_on_signal();
     let stream = m.get_flag("stream") || ctx.g.jsonl;
     ctx.out
         .progress(&format!("asking {} (Ctrl+C stops it)", spec.agent));
