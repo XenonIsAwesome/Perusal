@@ -555,8 +555,8 @@ impl View {
     fn save_preset(&mut self, project_scope: bool) {
         let name = self.preset_name.f.text.trim().to_string(); if name.is_empty() { return; }
         let pr = Preset { filter: self.filter.f.text.trim().into(), sort: self.sort.f.text.trim().into() };
-        self.presets.save(if project_scope { Some(&self.project) } else { None }, &name, pr);
-        model::save_presets(&self.presets); self.preset_name.f.clear();
+        let _ = model::save_preset(&mut self.presets, project_scope.then_some(self.project.as_str()), &name, pr);
+        self.preset_name.f.clear();
         self.note(NKind::Success, format!("Saved the preset \"{name}\"."), None);
     }
 
@@ -1263,17 +1263,15 @@ impl View {
             let add = |scope_label: &'static str, project: bool, map: Option<&perusal_core::presets::Scope>, items: &mut Vec<AnyElement>, cx: &mut Context<Self>| {
                 let Some(sc) = map else { return };
                 for (name, pr) in sc.presets.iter() {
-                    let (n1, n2, n3) = (name.clone(), name.clone(), name.clone()); let pr2 = pr.clone(); let is_def = sc.default.as_deref() == Some(name.as_str());
+                    let (n1, n2) = (name.clone(), name.clone()); let pr2 = pr.clone(); let is_def = sc.default.as_deref() == Some(name.as_str());
                     items.push(div().id(SharedString::from(format!("pr-{scope_label}-{name}"))).flex().items_center().gap_2().px_3().py(px(6.0)).cursor_pointer().hover(move |x| x.bg(p.hover))
                         .on_mouse_down(MouseButton::Left, cx.listener(|_, _, _, cx| cx.stop_propagation()))
                         .on_click(cx.listener(move |this, _, _, cx| { this.apply_preset(&pr2); this.presets_open = false; cx.notify(); }))
                         .child(div().flex().flex_col().flex_1().min_w_0().child(div().text_sm().font_weight(FontWeight::MEDIUM).child(format!("{name}  ·  {scope_label}"))).child(div().text_xs().text_color(p.muted).truncate().child(format!("{}{}", if pr.filter.is_empty() { "no filter".to_string() } else { pr.filter.clone() }, if pr.sort.is_empty() { String::new() } else { format!("  |  sort {}", pr.sort) }))))
                         .child(icon_btn(SharedString::from(format!("prd-{scope_label}-{n1}")), if is_def { ic::STAR } else { ic::STAR_BORDER }, if is_def { "Default for new reviews (click to clear)" } else { "Make this the default" }, Btn::Ghost, &p).on_click(cx.listener(move |this, _, _, cx| {
-                            let proj = if project { Some(this.project.clone()) } else { None }; let cur_default = if project { this.presets.projects.get(&perusal_core::presets::normalize_remote(&this.project)).and_then(|s| s.default.clone()) } else { this.presets.global.default.clone() };
-                            this.presets.set_default(proj.as_deref(), if cur_default.as_deref() == Some(n1.as_str()) { None } else { Some(n1.as_str()) }); model::save_presets(&this.presets); cx.stop_propagation(); cx.notify(); })))
+                            let _ = model::set_preset_default(&mut this.presets, project.then_some(this.project.as_str()), &n1, !is_def); cx.stop_propagation(); cx.notify(); })))
                         .child(icon_btn(SharedString::from(format!("prx-{scope_label}-{n2}")), ic::DELETE, "Delete this preset", Btn::Ghost, &p).on_click(cx.listener(move |this, _, _, cx| {
-                            let sc = if project { this.presets.projects.get_mut(&perusal_core::presets::normalize_remote(&this.project)) } else { Some(&mut this.presets.global) };
-                            if let Some(sc) = sc { sc.presets.remove(&n2); if sc.default.as_deref() == Some(n3.as_str()) { sc.default = None; } } model::save_presets(&this.presets); cx.stop_propagation(); cx.notify(); }))).into_any_element());
+                            let _ = model::delete_preset(&mut this.presets, project.then_some(this.project.as_str()), &n2); cx.stop_propagation(); cx.notify(); }))).into_any_element());
                 }
             };
             add("project", true, self.presets.projects.get(&perusal_core::presets::normalize_remote(&self.project)), &mut items, cx);

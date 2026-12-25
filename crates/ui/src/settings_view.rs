@@ -246,8 +246,8 @@ impl SettingsView {
         let (f, so) = (self.pfilter.f.text.trim().to_string(), self.psort.f.text.trim().to_string());
         if !f.is_empty() { if let Err(e) = perusal_filter::compile(&f) { self.say(false, format!("The filter is not valid: {e}")); return; } }
         for (e, _) in perusal_filter::parse_tiers(&so) { if let Err(er) = perusal_filter::compile(&e) { self.say(false, format!("The sort is not valid: {er}")); return; } }
-        self.presets.save(self.pscope.as_deref(), &name, perusal_core::presets::Preset { filter: f, sort: so });
-        model::save_presets(&self.presets); self.pname.f.clear(); self.pfilter.f.clear(); self.psort.f.clear(); self.pedit = false;
+        let _ = model::save_preset(&mut self.presets, self.pscope.as_deref(), &name, perusal_core::presets::Preset { filter: f, sort: so });
+        self.pname.f.clear(); self.pfilter.f.clear(); self.psort.f.clear(); self.pedit = false;
         self.say(true, format!("Saved the preset \"{name}\".")); cx.emit(SettingsEvent::Changed); cx.notify();
     }
     fn add_host(&mut self, cx: &mut Context<Self>) {
@@ -551,12 +551,9 @@ impl gpui::Render for SettingsView {
                             .child(div().text_xs().font_family(self.fonts.mono.clone()).text_color(p.muted).truncate().child(format!("sort: {}", if pr.sort.is_empty() { "none" } else { &pr.sort }))))
                         .child(icon_btn(("pe-edit", si * 1000 + pi), ic::EDIT, "Edit this preset", Btn::Ghost, &p).on_click(cx.listener(move |this, _, _, cx| { this.pscope = k1.clone(); this.pname.f.set(&n1); this.pfilter.f.set(&pr2.filter); this.psort.f.set(&pr2.sort); this.pedit = true; cx.notify(); })))
                         .child(icon_btn(("pe-def", si * 1000 + pi), if is_def { ic::STAR } else { ic::STAR_BORDER }, if is_def { "Default for new reviews (click to clear)" } else { "Make this the default" }, Btn::Ghost, &p).on_click(cx.listener(move |this, _, _, cx| {
-                            let cur = match &k2 { Some(k) => this.presets.projects.get(k).and_then(|s| s.default.clone()), None => this.presets.global.default.clone() };
-                            this.presets.set_default(k2.as_deref(), if cur.as_deref() == Some(n2.as_str()) { None } else { Some(n2.as_str()) }); model::save_presets(&this.presets); cx.emit(SettingsEvent::Changed); cx.notify(); })))
+                            let _ = model::set_preset_default(&mut this.presets, k2.as_deref(), &n2, !is_def); cx.emit(SettingsEvent::Changed); cx.notify(); })))
                         .child(icon_btn(("pe-del", si * 1000 + pi), ic::DELETE, "Delete this preset", Btn::Ghost, &p).on_click(cx.listener(move |this, _, _, cx| {
-                            let sc = match &k3 { Some(k) => this.presets.projects.get_mut(k), None => Some(&mut this.presets.global) };
-                            if let Some(sc) = sc { sc.presets.remove(&n3); if sc.default.as_deref() == Some(n3.as_str()) { sc.default = None; } }
-                            model::save_presets(&this.presets); cx.emit(SettingsEvent::Changed); cx.notify(); })))
+                            let _ = model::delete_preset(&mut this.presets, k3.as_deref(), &n3); cx.emit(SettingsEvent::Changed); cx.notify(); })))
                 }).collect();
                 div().flex().flex_col().rounded_md().border_1().border_color(p.border).bg(p.bg).px_3().py_2()
                     .child(div().flex().items_center().gap_2().pb_1().child(icon(if key.is_none() { ic::PUBLIC } else { ic::FOLDER }, 16.0, p.accent)).child(div().text_sm().font_weight(FontWeight::SEMIBOLD).child(if key.is_none() { "Global presets".to_string() } else { format!("Project: {}", scope_label(key)) })))
