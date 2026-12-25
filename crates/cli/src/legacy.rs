@@ -98,14 +98,18 @@ fn open_local(
     let db = |e: &dyn std::fmt::Display| CliError::internal(format!("database: {e}"));
     let store = ctx.open_store()?;
     let key = repo::local_key(repo_dir, branch);
-    let saved = match local::find_review(&store, &key).map_err(crate::opened::session_err)? {
+    let existing = local::find_review(&store, &key).map_err(crate::opened::session_err)?;
+    let saved = match &existing {
         Some(r) => store.pinned_head(r.id).map_err(|e| db(&e))?,
         None => String::new(),
     };
+    // without `--base`, the base the review was opened with, as every other command reads it
+    let remembered = existing.and_then(|_| local::saved_base(&ctx.data_dir(), &key));
+    let base = base.map(String::from).or(remembered);
     // a branch that does not exist is reported by `local_base` below
     let tip = local::commit_of(repo_dir, branch).unwrap_or_else(|| branch.to_string());
     let rev = local::pinned_commit(repo_dir, branch, &saved, &tip);
-    let base_sha = repo::local_base(repo_dir, &rev, base)?;
+    let base_sha = repo::local_base(repo_dir, &rev, base.as_deref())?;
     ctx.out.verbose(&format!(
         "repository {} branch {branch} head {rev} base {base_sha}",
         repo_dir.display()
