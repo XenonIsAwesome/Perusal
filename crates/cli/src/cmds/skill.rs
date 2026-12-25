@@ -41,13 +41,18 @@ fn expand_home(p: &Path, home: Option<&Path>) -> PathBuf {
 }
 
 fn install(ctx: &mut Ctx, dir: Option<&Path>) -> CliResult {
-    let home = std::env::var_os("HOME").map(PathBuf::from).filter(|h| !h.as_os_str().is_empty());
+    let home = std::env::var_os("HOME")
+        .map(PathBuf::from)
+        .filter(|h| !h.as_os_str().is_empty());
     let dir = match dir {
         Some(d) => expand_home(d, home.as_deref()),
         None => home
             .as_deref()
             .map(|h| h.join(CLAUDE_DEFAULT))
-            .ok_or_else(|| CliError::invalid_input("cannot find your home folder to install the skill into").hint("perusal-cli skill --install --dir <folder>"))?,
+            .ok_or_else(|| {
+                CliError::invalid_input("cannot find your home folder to install the skill into")
+                    .hint("perusal-cli skill --install --dir <folder>")
+            })?,
     };
     let file = dir.join("SKILL.md");
     let action = match std::fs::read_to_string(&file) {
@@ -57,11 +62,16 @@ fn install(ctx: &mut Ctx, dir: Option<&Path>) -> CliResult {
     };
     let dry = ctx.g.dry_run;
     if !dry && action != "unchanged" {
-        std::fs::create_dir_all(&dir).map_err(|e| CliError::internal(format!("cannot create {}: {e}", dir.display())))?;
-        std::fs::write(&file, docs::SKILL).map_err(|e| CliError::internal(format!("cannot write {}: {e}", file.display())))?;
+        std::fs::create_dir_all(&dir)
+            .map_err(|e| CliError::internal(format!("cannot create {}: {e}", dir.display())))?;
+        std::fs::write(&file, docs::SKILL)
+            .map_err(|e| CliError::internal(format!("cannot write {}: {e}", file.display())))?;
     }
     let human = match (dry, action) {
-        (true, "unchanged") => format!("{} is already up to date; nothing would change", file.display()),
+        (true, "unchanged") => format!(
+            "{} is already up to date; nothing would change",
+            file.display()
+        ),
         (true, a) => format!("dry run: would write {} (it would be {a})", file.display()),
         (false, "unchanged") => format!("{} is already up to date", file.display()),
         (false, a) => format!("{a} {} ({} bytes)", file.display(), docs::SKILL.len()),
@@ -80,9 +90,15 @@ mod tests {
     #[test]
     fn tilde_means_home_only_at_the_start() {
         let h = Path::new("/home/u");
-        assert_eq!(expand_home(Path::new("~/x/y"), Some(h)), Path::new("/home/u/x/y"));
+        assert_eq!(
+            expand_home(Path::new("~/x/y"), Some(h)),
+            Path::new("/home/u/x/y")
+        );
         assert_eq!(expand_home(Path::new("~"), Some(h)), Path::new("/home/u"));
-        assert_eq!(expand_home(Path::new("/a/~/b"), Some(h)), Path::new("/a/~/b"));
+        assert_eq!(
+            expand_home(Path::new("/a/~/b"), Some(h)),
+            Path::new("/a/~/b")
+        );
         assert_eq!(expand_home(Path::new("~/x"), None), Path::new("~/x"));
     }
 }

@@ -13,9 +13,9 @@ use crate::error::{CliError, CliResult, Code};
 use crate::meta::{ArgMeta, CommandMetaExt};
 use crate::opened::{self, session_err};
 use crate::target::{self, Target};
-use perusal_providers::Kind;
 use clap::{Arg, ArgAction, ArgMatches, Command};
 use perusal_core::store::Store;
+use perusal_providers::Kind;
 use perusal_session::local::{self, OpenOptions};
 use perusal_session::submit::{self, Preflight, Verdict};
 use perusal_session::{DiffIndex, Error as SessionError};
@@ -232,14 +232,20 @@ fn run_remote(
     let vname = submit::verdict_name(verdict);
     // the verdict rules first: a usage error needs no network
     submit::check_host_verdict(mr.kind, verdict).map_err(fail)?;
-    let drafts = op.store.drafts(l.id).map_err(|e| {
-        CliError::internal(format!("database: {e}"))
-    })?;
+    let drafts = op
+        .store
+        .drafts(l.id)
+        .map_err(|e| CliError::internal(format!("database: {e}")))?;
     submit::check_verdict(verdict, summary, drafts.len()).map_err(fail)?;
     let rp = submit::preflight_remote(&op.store, l.id, &mr, code, verdict).map_err(fail)?;
     let pre = &rp.checks;
     let dry = ctx.g.dry_run;
-    warnings(ctx, pre, dry, "they are folded into the summary (as are whole-file and stale ones)");
+    warnings(
+        ctx,
+        pre,
+        dry,
+        "they are folded into the summary (as are whole-file and stale ones)",
+    );
 
     let url = perusal_session::canonical(&mr);
     let bang = if mr.kind == Kind::GitLab { "!" } else { "#" };
@@ -294,12 +300,9 @@ fn run_remote(
     }
 
     ctx.out.progress(&what);
-    ctx.confirm(&format!(
-        "This posts to {place} as {}. Continue",
-        rp.user
-    ))?;
-    let done = submit::submit_remote(&op.store, l.id, &mr, code, verdict, summary, keep)
-        .map_err(fail)?;
+    ctx.confirm(&format!("This posts to {place} as {}. Continue", rp.user))?;
+    let done =
+        submit::submit_remote(&op.store, l.id, &mr, code, verdict, summary, keep).map_err(fail)?;
     data["submitted"] = json!(true);
     data["state"] = json!("submitted");
     data["drafts_deleted"] = json!(done.deleted);
@@ -323,7 +326,11 @@ fn warnings(ctx: &mut Ctx, pre: &Preflight, dry: bool, then: &str) {
             &format!(
                 "{} comment{} on lines outside the diff: {then}",
                 pre.drafts.folded,
-                if pre.drafts.folded == 1 { " is" } else { "s are" }
+                if pre.drafts.folded == 1 {
+                    " is"
+                } else {
+                    "s are"
+                }
             ),
         );
     }

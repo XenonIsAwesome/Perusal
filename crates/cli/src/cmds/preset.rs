@@ -15,7 +15,10 @@ use perusal_session::remote_review;
 use serde_json::{json, Value};
 
 fn name_arg(required: bool, help: &'static str) -> Arg {
-    Arg::new("name").value_name("NAME").required(required).help(help)
+    Arg::new("name")
+        .value_name("NAME")
+        .required(required)
+        .help(help)
 }
 
 fn flag(id: &'static str, help: &'static str) -> Arg {
@@ -130,7 +133,9 @@ fn project_key(ctx: &mut Ctx) -> CliResult<Option<String>> {
             let row = opened::row_of(ctx, &store, t)?;
             match local::parse_local_key(&row.key) {
                 Some((repo, _)) => Some(local::project_of_repo(&repo)),
-                None => Some(remote_review::project_of(&remote_review::mr_of_key(&row.key).map_err(session_err)?)),
+                None => Some(remote_review::project_of(
+                    &remote_review::mr_of_key(&row.key).map_err(session_err)?,
+                )),
             }
         }
     };
@@ -148,7 +153,10 @@ fn preset_err(e: perusal_session::Error) -> CliError {
     let broken = e.kind() == perusal_session::ErrorKind::InvalidInput;
     let e = session_err(e);
     if broken {
-        e.hint(format!("fix or delete {}", perusal_session::presets_path().display()))
+        e.hint(format!(
+            "fix or delete {}",
+            perusal_session::presets_path().display()
+        ))
     } else {
         e
     }
@@ -176,15 +184,27 @@ fn scope<'a>(p: &'a Presets, project: Option<&str>) -> Option<&'a Scope> {
 }
 
 /// A preset by name, the project's own first; `default` is what applies here. `only` restricts the search to one scope.
-fn find(p: &Presets, project: Option<&str>, only: Option<Which>, name: &str) -> CliResult<(Which, String, Preset)> {
+fn find(
+    p: &Presets,
+    project: Option<&str>,
+    only: Option<Which>,
+    name: &str,
+) -> CliResult<(Which, String, Preset)> {
     let project = project.filter(|_| only != Some(Which::Global));
     let scopes = [
         (Which::Project, project.and_then(|k| p.projects.get(k))),
-        (Which::Global, (only != Some(Which::Project)).then_some(&p.global)),
+        (
+            Which::Global,
+            (only != Some(Which::Project)).then_some(&p.global),
+        ),
     ];
     for (w, s) in scopes {
         let Some(s) = s else { continue };
-        let wanted = if name == "default" { s.default.as_deref() } else { Some(name) };
+        let wanted = if name == "default" {
+            s.default.as_deref()
+        } else {
+            Some(name)
+        };
         if let Some((n, pr)) = wanted.and_then(|n| s.presets.get_key_value(n)) {
             return Ok((w, n.clone(), pr.clone()));
         }
@@ -198,13 +218,26 @@ fn find(p: &Presets, project: Option<&str>, only: Option<Which>, name: &str) -> 
 }
 
 fn value(w: Which, name: &str, p: &Preset, s: &Presets, project: Option<&str>) -> Value {
-    let default = scope(s, project.filter(|_| w == Which::Project)).and_then(|s| s.default.as_deref()) == Some(name);
+    let default = scope(s, project.filter(|_| w == Which::Project))
+        .and_then(|s| s.default.as_deref())
+        == Some(name);
     json!({"name": name, "scope": w.word(), "default": default, "filter": p.filter, "sort": p.sort})
 }
 
 fn text(w: Which, name: &str, p: &Preset) -> String {
-    let or_none = |s: &str| if s.is_empty() { "(none)".to_string() } else { s.to_string() };
-    format!("{name} ({})\n  filter  {}\n  sort    {}", w.word(), or_none(&p.filter), or_none(&p.sort))
+    let or_none = |s: &str| {
+        if s.is_empty() {
+            "(none)".to_string()
+        } else {
+            s.to_string()
+        }
+    };
+    format!(
+        "{name} ({})\n  filter  {}\n  sort    {}",
+        w.word(),
+        or_none(&p.filter),
+        or_none(&p.sort)
+    )
 }
 
 fn list(ctx: &mut Ctx, m: &ArgMatches) -> CliResult {
@@ -217,8 +250,14 @@ fn list(ctx: &mut Ctx, m: &ArgMatches) -> CliResult {
     let p = load()?;
     let mut rows = vec![];
     let scopes = [
-        (Which::Project, project.as_deref().and_then(|k| p.projects.get(k))),
-        (Which::Global, (only != Some(Which::Project)).then_some(&p.global)),
+        (
+            Which::Project,
+            project.as_deref().and_then(|k| p.projects.get(k)),
+        ),
+        (
+            Which::Global,
+            (only != Some(Which::Project)).then_some(&p.global),
+        ),
     ];
     for (w, s) in scopes {
         let Some(s) = s else { continue };
@@ -256,7 +295,10 @@ fn show(ctx: &mut Ctx, m: &ArgMatches) -> CliResult {
     };
     let p = load()?;
     let (w, name, pr) = find(&p, project.as_deref(), only, name)?;
-    ctx.out.doc(value(w, &name, &pr, &p, project.as_deref()), text(w, &name, &pr));
+    ctx.out.doc(
+        value(w, &name, &pr, &p, project.as_deref()),
+        text(w, &name, &pr),
+    );
     Ok(())
 }
 
@@ -280,17 +322,34 @@ fn write_scope(ctx: &mut Ctx, m: &ArgMatches) -> CliResult<(Which, Option<String
 }
 
 fn save(ctx: &mut Ctx, m: &ArgMatches) -> CliResult {
-    let name = m.get_one::<String>("name").expect("required").trim().to_string();
+    let name = m
+        .get_one::<String>("name")
+        .expect("required")
+        .trim()
+        .to_string();
     if name.is_empty() || name == "default" {
-        return Err(CliError::invalid_input("a preset needs a name other than `default`, which means \"the one that applies\""));
+        return Err(CliError::invalid_input(
+            "a preset needs a name other than `default`, which means \"the one that applies\"",
+        ));
     }
-    let get = |id: &str| m.get_one::<String>(id).map(|s| s.trim().to_string()).unwrap_or_default();
-    let pr = Preset { filter: get("filter"), sort: get("sort") };
+    let get = |id: &str| {
+        m.get_one::<String>(id)
+            .map(|s| s.trim().to_string())
+            .unwrap_or_default()
+    };
+    let pr = Preset {
+        filter: get("filter"),
+        sort: get("sort"),
+    };
     if pr.filter.is_empty() && pr.sort.is_empty() {
-        return Err(CliError::invalid_input("nothing to save: give --filter, --sort or both"));
+        return Err(CliError::invalid_input(
+            "nothing to save: give --filter, --sort or both",
+        ));
     }
-    perusal_filter::check_filter(&pr.filter).map_err(|e| super::filter::parse_failure(ctx, &pr.filter, e))?;
-    perusal_filter::check_sort(&pr.sort).map_err(|e| super::filter::parse_failure(ctx, &pr.sort, e))?;
+    perusal_filter::check_filter(&pr.filter)
+        .map_err(|e| super::filter::parse_failure(ctx, &pr.filter, e))?;
+    perusal_filter::check_sort(&pr.sort)
+        .map_err(|e| super::filter::parse_failure(ctx, &pr.sort, e))?;
     let (w, project) = write_scope(ctx, m)?;
     let (p, replaced) = edit(ctx, |p| {
         let replaced = scope(p, project.as_deref()).is_some_and(|s| s.presets.contains_key(&name));
@@ -314,15 +373,21 @@ fn delete(ctx: &mut Ctx, m: &ArgMatches) -> CliResult {
     let (w, project) = write_scope(ctx, m)?;
     let p = load()?;
     if !scope(&p, project.as_deref()).is_some_and(|s| s.presets.contains_key(name)) {
-        return Err(CliError::not_found(format!("there is no {} preset named '{name}'", w.word()))
-            .hint("perusal-cli preset list (--project removes a project preset)"));
+        return Err(
+            CliError::not_found(format!("there is no {} preset named '{name}'", w.word()))
+                .hint("perusal-cli preset list (--project removes a project preset)"),
+        );
     }
     if !ctx.g.dry_run {
         ctx.confirm(&format!("Delete the {} preset '{name}'", w.word()))?;
         // `edit` reads the file again: the desktop app may have written it while we were asking
         edit(ctx, |p| p.remove(project.as_deref(), name))?;
     }
-    let verb = if ctx.g.dry_run { "dry run: would delete" } else { "deleted" };
+    let verb = if ctx.g.dry_run {
+        "dry run: would delete"
+    } else {
+        "deleted"
+    };
     ctx.out.doc(
         json!({"name": name, "scope": w.word(), "dry_run": ctx.g.dry_run}),
         format!("{verb} {} preset {name}", w.word()),
@@ -355,7 +420,8 @@ fn default(ctx: &mut Ctx, m: &ArgMatches) -> CliResult {
             return false;
         }
         p.set_default(project.as_deref(), name.map(String::as_str));
-        p.projects.retain(|_, s| !s.presets.is_empty() || s.default.is_some());
+        p.projects
+            .retain(|_, s| !s.presets.is_empty() || s.default.is_some());
         true
     })?;
     if let Some(n) = name.filter(|_| !set) {
@@ -365,8 +431,15 @@ fn default(ctx: &mut Ctx, m: &ArgMatches) -> CliResult {
         Some(n) => format!("{n} is the {} default", w.word()),
         None => format!("cleared the {} default", w.word()),
     };
-    let human = if ctx.g.dry_run { format!("dry run, not saved: {done}") } else { done };
-    ctx.out.doc(json!({"scope": w.word(), "default": name, "dry_run": ctx.g.dry_run}), human);
+    let human = if ctx.g.dry_run {
+        format!("dry run, not saved: {done}")
+    } else {
+        done
+    };
+    ctx.out.doc(
+        json!({"scope": w.word(), "default": name, "dry_run": ctx.g.dry_run}),
+        human,
+    );
     Ok(())
 }
 
@@ -377,15 +450,23 @@ fn show_defaults(ctx: &mut Ctx, only: Option<Which>) -> CliResult {
         None => project_key(ctx)?,
     };
     let p = load()?;
-    let of_project = project.as_deref().and_then(|k| p.projects.get(k)).and_then(|s| s.default.clone());
-    let global = p.global.default.clone().filter(|_| only != Some(Which::Project));
+    let of_project = project
+        .as_deref()
+        .and_then(|k| p.projects.get(k))
+        .and_then(|s| s.default.clone());
+    let global = p
+        .global
+        .default
+        .clone()
+        .filter(|_| only != Some(Which::Project));
     let line = |d: &Option<String>| d.clone().unwrap_or_else(|| "(none)".into());
     let human = match only {
         Some(Which::Project) => format!("project  {}", line(&of_project)),
         Some(Which::Global) => format!("global   {}", line(&global)),
         None => format!("project  {}\nglobal   {}", line(&of_project), line(&global)),
     };
-    ctx.out.doc(json!({"project": of_project, "global": global}), human);
+    ctx.out
+        .doc(json!({"project": of_project, "global": global}), human);
     Ok(())
 }
 
@@ -404,7 +485,11 @@ fn apply(ctx: &mut Ctx, m: &ArgMatches) -> CliResult {
     }
     let mut v = value(w, &name, &pr, &p, Some(&project));
     v["dry_run"] = json!(ctx.g.dry_run);
-    let verb = if ctx.g.dry_run { "dry run: would apply" } else { "applied" };
+    let verb = if ctx.g.dry_run {
+        "dry run: would apply"
+    } else {
+        "applied"
+    };
     ctx.out.doc(v, format!("{verb} {}", text(w, &name, &pr)));
     ctx.out.hint("perusal-cli files --saved");
     Ok(())

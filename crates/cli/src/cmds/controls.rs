@@ -12,7 +12,11 @@ use perusal_session::config;
 use serde_json::json;
 
 fn ids_arg() -> Arg {
-    Arg::new("id").value_name("ID").required(true).num_args(1..).help("Ids from `controls list`")
+    Arg::new("id")
+        .value_name("ID")
+        .required(true)
+        .num_args(1..)
+        .help("Ids from `controls list`")
 }
 
 pub fn command() -> Command {
@@ -24,10 +28,23 @@ pub fn command() -> Command {
         .subcommand(
             Command::new("list")
                 .about("Buttons that can be hidden, with their zone and whether they are hidden")
-                .arg(Arg::new("ai").long("ai").action(ArgAction::SetTrue).help("Only the AI buttons")),
+                .arg(
+                    Arg::new("ai")
+                        .long("ai")
+                        .action(ArgAction::SetTrue)
+                        .help("Only the AI buttons"),
+                ),
         )
-        .subcommand(Command::new("hide").about("Hide buttons (Settings and Home cannot be hidden)").arg(ids_arg()))
-        .subcommand(Command::new("show").about("Show buttons again").arg(ids_arg()))
+        .subcommand(
+            Command::new("hide")
+                .about("Hide buttons (Settings and Home cannot be hidden)")
+                .arg(ids_arg()),
+        )
+        .subcommand(
+            Command::new("show")
+                .about("Show buttons again")
+                .arg(ids_arg()),
+        )
         .subcommand(Command::new("reset").about("Show every button"))
 }
 
@@ -37,7 +54,9 @@ pub fn run(ctx: &mut Ctx, m: &ArgMatches) -> CliResult {
         Some(("hide", s)) => change(ctx, ids(s), true),
         Some(("show", s)) => change(ctx, ids(s), false),
         Some(("reset", _)) => {
-            let all = perusal_session::try_load_settings().map_err(session_err)?.hidden_controls;
+            let all = perusal_session::try_load_settings()
+                .map_err(session_err)?
+                .hidden_controls;
             change(ctx, all, false)
         }
         _ => Err(CliError::invalid_input("controls needs a subcommand")),
@@ -45,7 +64,10 @@ pub fn run(ctx: &mut Ctx, m: &ArgMatches) -> CliResult {
 }
 
 fn ids(m: &ArgMatches) -> Vec<String> {
-    m.get_many::<String>("id").expect("required").cloned().collect()
+    m.get_many::<String>("id")
+        .expect("required")
+        .cloned()
+        .collect()
 }
 
 fn list(ctx: &mut Ctx, only_ai: bool) -> CliResult {

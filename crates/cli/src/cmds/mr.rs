@@ -86,14 +86,24 @@ pub fn run(ctx: &mut Ctx, m: &ArgMatches) -> CliResult {
         Some(("url", s)) => url(ctx, s),
         Some(("open", s)) => open(ctx, s),
         _ => {
-            let args: Vec<&String> = m.get_many::<String>("args").map(|a| a.collect()).unwrap_or_default();
+            let args: Vec<&String> = m
+                .get_many::<String>("args")
+                .map(|a| a.collect())
+                .unwrap_or_default();
             if let [url] = args[..] {
                 if url.starts_with("https://") || url.starts_with("http://") {
-                    return legacy::mr(ctx, url, m.get_one::<String>("api").map(String::as_str), m.get_one::<String>("token").expect("has a default"));
+                    return legacy::mr(
+                        ctx,
+                        url,
+                        m.get_one::<String>("api").map(String::as_str),
+                        m.get_one::<String>("token").expect("has a default"),
+                    );
                 }
             }
-            Err(CliError::invalid_input("mr needs a subcommand: list, show, find, request-review, url or open")
-                .hint("perusal-cli mr list --role reviewer"))
+            Err(CliError::invalid_input(
+                "mr needs a subcommand: list, show, find, request-review, url or open",
+            )
+            .hint("perusal-cli mr list --role reviewer"))
         }
     }
 }
@@ -102,19 +112,32 @@ pub fn run(ctx: &mut Ctx, m: &ArgMatches) -> CliResult {
 
 fn hosts_for(m: &ArgMatches, scope: &Option<(String, String)>) -> CliResult<Vec<HostCfg>> {
     let mut hosts = perusal_session::accounts::hosts();
-    let want = m.get_one::<String>("host").cloned().or_else(|| scope.as_ref().map(|s| s.0.clone()));
+    let want = m
+        .get_one::<String>("host")
+        .cloned()
+        .or_else(|| scope.as_ref().map(|s| s.0.clone()));
     if let (Some(h), Some((sh, _))) = (m.get_one::<String>("host"), scope) {
         if h != sh {
-            return Err(CliError::invalid_input(format!("--host {h} and the scope {sh} name different hosts")));
+            return Err(CliError::invalid_input(format!(
+                "--host {h} and the scope {sh} name different hosts"
+            )));
         }
     }
     if let Some(h) = want {
         if !hosts.iter().any(|x| x.host == h) {
             // a host that is not configured is still tried when the scope names it (token and kind guessed like the desktop app does)
             if scope.is_some() {
-                hosts.push(HostCfg { kind: if h.contains("gitlab") { "gitlab".into() } else { "github".into() }, host: h });
+                hosts.push(HostCfg {
+                    kind: if h.contains("gitlab") {
+                        "gitlab".into()
+                    } else {
+                        "github".into()
+                    },
+                    host: h,
+                });
             } else {
-                return Err(CliError::not_found(format!("{h} is not a configured host")).hint(format!("perusal-cli host add {h}")));
+                return Err(CliError::not_found(format!("{h} is not a configured host"))
+                    .hint(format!("perusal-cli host add {h}")));
             }
         }
     }
@@ -123,7 +146,11 @@ fn hosts_for(m: &ArgMatches, scope: &Option<(String, String)>) -> CliResult<Vec<
 
 fn list(ctx: &mut Ctx, m: &ArgMatches) -> CliResult {
     ctx.require_network("mr list")?;
-    let scope = m.get_one::<String>("scope").map(|s| mr_list::parse_scope(s)).transpose().map_err(session_err)?;
+    let scope = m
+        .get_one::<String>("scope")
+        .map(|s| mr_list::parse_scope(s))
+        .transpose()
+        .map_err(session_err)?;
     let hosts = hosts_for(m, &scope)?;
     let role = RoleArg::parse(m.get_one::<String>("role").expect("default")).expect("validated");
     let q = ListQuery {
@@ -134,11 +161,17 @@ fn list(ctx: &mut Ctx, m: &ArgMatches) -> CliResult {
             Some("all") => StateFilter::All,
             _ => StateFilter::Open,
         },
-        host: m.get_one::<String>("host").cloned().or_else(|| scope.as_ref().map(|s| s.0.clone())),
+        host: m
+            .get_one::<String>("host")
+            .cloned()
+            .or_else(|| scope.as_ref().map(|s| s.0.clone())),
         project: scope.map(|s| s.1),
         author: m.get_one::<String>("author").cloned(),
         assignee: m.get_one::<String>("assignee").cloned(),
-        labels: m.get_many::<String>("label").map(|v| v.cloned().collect()).unwrap_or_default(),
+        labels: m
+            .get_many::<String>("label")
+            .map(|v| v.cloned().collect())
+            .unwrap_or_default(),
         text: m.get_one::<String>("query").cloned(),
         drafts: Drafts::parse(m.get_one::<String>("draft").expect("default")).expect("validated"),
     };
@@ -147,7 +180,13 @@ fn list(ctx: &mut Ctx, m: &ArgMatches) -> CliResult {
         ctx.out.warn("role_fallback", &format!("{h} cannot say reliably which pull requests wait for your review, so this lists every pull request you can review (--role any)"));
     }
     for h in &out.signed_out {
-        ctx.out.warn("signed_out", &format!("{h} was skipped: no token saved ({})", perusal_session::accounts::login_hint(h)));
+        ctx.out.warn(
+            "signed_out",
+            &format!(
+                "{h} was skipped: no token saved ({})",
+                perusal_session::accounts::login_hint(h)
+            ),
+        );
     }
     for (h, e) in &out.failed {
         ctx.out.warn("host_failed", &format!("{h}: {e}"));
@@ -165,7 +204,11 @@ fn list(ctx: &mut Ctx, m: &ArgMatches) -> CliResult {
         })
         .collect();
     fn dim_no(s: &str) -> Paint {
-        if s == "no" { Paint::Dim } else { Paint::Plain }
+        if s == "no" {
+            Paint::Dim
+        } else {
+            Paint::Plain
+        }
     }
     ctx.out.rows(
         vec![
@@ -199,7 +242,8 @@ fn show(ctx: &mut Ctx, m: &ArgMatches) -> CliResult {
     let i = &st.info;
     let state = perusal_session::norm_state(&i.state);
     let unresolved = st.threads.iter().filter(|t| !t.resolved).count();
-    let names = |v: &[perusal_providers::Person]| v.iter().map(|p| p.login.clone()).collect::<Vec<_>>();
+    let names =
+        |v: &[perusal_providers::Person]| v.iter().map(|p| p.login.clone()).collect::<Vec<_>>();
     let mut data = json!({
         "url": url, "host": mr.host, "project": mr.project, "number": mr.number,
         "title": i.title, "state": state, "author": i.author,
@@ -213,14 +257,28 @@ fn show(ctx: &mut Ctx, m: &ArgMatches) -> CliResult {
     let mut human = format!("{}  [{}]  {}\n", s.bold(&i.title), state, url);
     human.push_str(&format!("  author     {}\n", i.author));
     human.push_str(&format!("  branches   {} → {}\n", i.source_ref, i.base_ref));
-    human.push_str(&format!("  head       {}   CI {}\n", i.head_sha.chars().take(7).collect::<String>(), perusal_session::ci_label(&st.ci)));
+    human.push_str(&format!(
+        "  head       {}   CI {}\n",
+        i.head_sha.chars().take(7).collect::<String>(),
+        perusal_session::ci_label(&st.ci)
+    ));
     if !i.reviewers.is_empty() {
-        human.push_str(&format!("  reviewers  {}\n", names(&i.reviewers).join(", ")));
+        human.push_str(&format!(
+            "  reviewers  {}\n",
+            names(&i.reviewers).join(", ")
+        ));
     }
     if !i.assignees.is_empty() {
-        human.push_str(&format!("  assignees  {}\n", names(&i.assignees).join(", ")));
+        human.push_str(&format!(
+            "  assignees  {}\n",
+            names(&i.assignees).join(", ")
+        ));
     }
-    human.push_str(&format!("  threads    {} ({} unresolved)\n", st.threads.len(), unresolved));
+    human.push_str(&format!(
+        "  threads    {} ({} unresolved)\n",
+        st.threads.len(),
+        unresolved
+    ));
     if m.get_flag("description") {
         data["description"] = json!(i.description);
         human.push_str(&format!("\n{}\n", i.description.trim_end()));
@@ -234,14 +292,22 @@ fn show(ctx: &mut Ctx, m: &ArgMatches) -> CliResult {
 
 fn find(ctx: &mut Ctx, m: &ArgMatches) -> CliResult {
     let dir = ctx.repo_dir();
-    let top = crate::repo::top_level(&dir).ok_or_else(|| CliError::invalid_input(format!("{} is not inside a git repository", dir.display())).hint("run it inside the repository, or pass -C DIR"))?;
+    let top = crate::repo::top_level(&dir).ok_or_else(|| {
+        CliError::invalid_input(format!("{} is not inside a git repository", dir.display()))
+            .hint("run it inside the repository, or pass -C DIR")
+    })?;
     let branch = match m.get_one::<String>("branch") {
         Some(b) => b.clone(),
-        None => crate::repo::current_branch(&top).ok_or_else(|| CliError::invalid_input("HEAD is detached, so there is no checked-out branch").hint("perusal-cli mr find --branch <BRANCH>"))?,
+        None => crate::repo::current_branch(&top).ok_or_else(|| {
+            CliError::invalid_input("HEAD is detached, so there is no checked-out branch")
+                .hint("perusal-cli mr find --branch <BRANCH>")
+        })?,
     };
     ctx.require_network("mr find")?;
     let hosts = perusal_session::accounts::hosts();
-    match perusal_session::remote_review::find_branch_mr(&top, &branch, &hosts).map_err(session_err)? {
+    match perusal_session::remote_review::find_branch_mr(&top, &branch, &hosts)
+        .map_err(session_err)?
+    {
         Some((mr, url)) => {
             ctx.out.hint(&format!("perusal-cli review open {url}"));
             ctx.out.doc(
@@ -250,8 +316,10 @@ fn find(ctx: &mut Ctx, m: &ArgMatches) -> CliResult {
             );
             Ok(())
         }
-        None => Err(CliError::not_found(format!("no open request has {branch} as its source branch on the origin host"))
-            .hint("push the branch and open a request, or pass --branch <BRANCH>")),
+        None => Err(CliError::not_found(format!(
+            "no open request has {branch} as its source branch on the origin host"
+        ))
+        .hint("push the branch and open a request, or pass --branch <BRANCH>")),
     }
 }
 
@@ -277,11 +345,18 @@ fn request_review(ctx: &mut Ctx, m: &ArgMatches) -> CliResult {
         return Ok(());
     }
     ctx.require_network("mr request-review")?;
-    ctx.confirm(&format!("Ask {} to review {url} (the host notifies them)", users.join(", ")))?;
+    ctx.confirm(&format!(
+        "Ask {} to review {url} (the host notifies them)",
+        users.join(", ")
+    ))?;
     perusal_session::remote_review::request_review(&mr, &users).map_err(session_err)?;
     ctx.out.doc(
         json!({"dry_run": false, "url": url, "users": users, "requested": users.len()}),
-        format!("{} asked {} to review {url}", ctx.out.style().green("✓"), users.join(", ")),
+        format!(
+            "{} asked {} to review {url}",
+            ctx.out.style().green("✓"),
+            users.join(", ")
+        ),
     );
     Ok(())
 }
@@ -310,13 +385,19 @@ fn open(ctx: &mut Ctx, m: &ArgMatches) -> CliResult {
     let mr = target_of(ctx, m)?;
     let (u, kind) = address(&mr, m.get_flag("ci"), false);
     if ctx.g.dry_run {
-        ctx.out.doc(json!({"dry_run": true, "url": u, "kind": kind}), format!("dry run: would open {u}"));
+        ctx.out.doc(
+            json!({"dry_run": true, "url": u, "kind": kind}),
+            format!("dry run: would open {u}"),
+        );
         return Ok(());
     }
     perusal_session::open_url(&u).map_err(|e| {
         let ce = session_err(e);
         ce.hint(format!("open it yourself: {u}"))
     })?;
-    ctx.out.doc(json!({"dry_run": false, "url": u, "kind": kind}), format!("{} opened {u}", ctx.out.style().green("✓")));
+    ctx.out.doc(
+        json!({"dry_run": false, "url": u, "kind": kind}),
+        format!("{} opened {u}", ctx.out.style().green("✓")),
+    );
     Ok(())
 }

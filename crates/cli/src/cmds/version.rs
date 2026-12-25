@@ -10,7 +10,9 @@ pub const VERSION: &str = env!("CARGO_PKG_VERSION");
 pub const GIT_SHA: &str = env!("PERUSAL_CLI_GIT_SHA");
 
 pub fn command() -> Command {
-    Command::new("version").about("Version, git commit and JSON schema number of this build").guide("admin")
+    Command::new("version")
+        .about("Version, git commit and JSON schema number of this build")
+        .guide("admin")
 }
 
 pub fn run(ctx: &mut Ctx, _m: &ArgMatches) -> CliResult {

@@ -16,11 +16,18 @@ const SAMPLE: usize = 5;
 
 fn expr_arg(name: &'static str, help: &'static str) -> Arg {
     // `-additions` is a valid sort expression, so a leading dash is not an option here
-    Arg::new("expr").value_name(name).required(true).allow_hyphen_values(true).help(help)
+    Arg::new("expr")
+        .value_name(name)
+        .required(true)
+        .allow_hyphen_values(true)
+        .help(help)
 }
 
 fn sort_flag(help: &'static str) -> Arg {
-    Arg::new("sort").long("sort").action(ArgAction::SetTrue).help(help)
+    Arg::new("sort")
+        .long("sort")
+        .action(ArgAction::SetTrue)
+        .help(help)
 }
 
 pub fn command() -> Command {
@@ -83,12 +90,17 @@ pub(crate) fn parse_failure(ctx: &Ctx, src: &str, e: perusal_filter::ParseError)
     } else {
         caret(src, &e)
     };
-    CliError::invalid_input(message).item(item).hint("perusal-cli filter fields")
+    CliError::invalid_input(message)
+        .item(item)
+        .hint("perusal-cli filter fields")
 }
 
 fn caret(src: &str, e: &perusal_filter::ParseError) -> String {
     // one output column per character, so the caret lines up even with newlines or tabs in the expression
-    let shown: String = src.chars().map(|c| if c.is_whitespace() { ' ' } else { c }).collect();
+    let shown: String = src
+        .chars()
+        .map(|c| if c.is_whitespace() { ' ' } else { c })
+        .collect();
     let mut s = format!(
         "{}\n  {shown}\n  {}{} column {}",
         e.message,
@@ -98,7 +110,9 @@ fn caret(src: &str, e: &perusal_filter::ParseError) -> String {
     );
     if !e.suggestions.is_empty() {
         let lead = match e.kind {
-            perusal_filter::ErrorKind::UnexpectedEnd | perusal_filter::ErrorKind::ExpectedParen => "could follow",
+            perusal_filter::ErrorKind::UnexpectedEnd | perusal_filter::ErrorKind::ExpectedParen => {
+                "could follow"
+            }
             _ => "did you mean",
         };
         s.push_str(&format!("\n  {lead}: {}", e.suggestions.join("  ")));
@@ -136,7 +150,8 @@ fn test(ctx: &mut Ctx, m: &ArgMatches) -> CliResult {
     let picked = op.select(ctx, &sel, Fallback::All)?;
     let (matches, total) = (picked.idx.len(), op.local.vm.files.len());
     if ctx.g.count {
-        ctx.out.doc(json!({ "count": matches }), matches.to_string());
+        ctx.out
+            .doc(json!({ "count": matches }), matches.to_string());
         return Ok(());
     }
     let rows: Vec<_> = picked
@@ -164,7 +179,10 @@ fn test(ctx: &mut Ctx, m: &ArgMatches) -> CliResult {
         human.push('\n');
         human.push_str(&render_table(&cols, &rows, ctx.out.style()));
         if rows.len() < matches {
-            human.push_str(&format!("{} of {matches} shown (--limit for more)", rows.len()));
+            human.push_str(&format!(
+                "{} of {matches} shown (--limit for more)",
+                rows.len()
+            ));
         }
     }
     ctx.out.doc(
@@ -180,7 +198,11 @@ fn fields(ctx: &mut Ctx) -> CliResult {
         .map(|(n, t, d)| row! {"name" => n, "type" => t, "description" => d})
         .collect();
     ctx.out.rows(
-        vec![Col::new("name", "FIELD"), Col::new("type", "TYPE"), Col::new("description", "DESCRIPTION")],
+        vec![
+            Col::new("name", "FIELD"),
+            Col::new("type", "TYPE"),
+            Col::new("description", "DESCRIPTION"),
+        ],
         rows,
     );
     Ok(())
@@ -191,7 +213,13 @@ fn functions(ctx: &mut Ctx) -> CliResult {
         .into_iter()
         .map(|(n, d)| row! {"name" => n, "description" => d})
         .collect();
-    ctx.out.rows(vec![Col::new("name", "FUNCTION"), Col::new("description", "DESCRIPTION")], rows);
+    ctx.out.rows(
+        vec![
+            Col::new("name", "FUNCTION"),
+            Col::new("description", "DESCRIPTION"),
+        ],
+        rows,
+    );
     Ok(())
 }
 
@@ -203,13 +231,19 @@ fn suggest(ctx: &mut Ctx, m: &ArgMatches) -> CliResult {
         perusal_filter::complete_at(partial)
     };
     let chars: Vec<char> = partial.chars().collect();
-    let kept: String = chars[..chars.len() - replace.min(chars.len())].iter().collect();
+    let kept: String = chars[..chars.len() - replace.min(chars.len())]
+        .iter()
+        .collect();
     let rows = found
         .into_iter()
         .map(|s| row! {"insert" => s.insert, "kind" => s.kind, "description" => s.detail, "replace" => replace, "result" => format!("{kept}{}", s.insert)})
         .collect();
     ctx.out.rows(
-        vec![Col::new("insert", "INSERT"), Col::new("kind", "KIND"), Col::new("description", "DESCRIPTION")],
+        vec![
+            Col::new("insert", "INSERT"),
+            Col::new("kind", "KIND"),
+            Col::new("description", "DESCRIPTION"),
+        ],
         rows,
     );
     Ok(())

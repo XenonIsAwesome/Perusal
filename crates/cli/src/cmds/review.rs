@@ -18,9 +18,7 @@ use perusal_session::reviews::{self, Kind, ListFilter, Status};
 use serde_json::{json, Value};
 
 fn target_arg(help: &'static str) -> Arg {
-    Arg::new("target")
-        .value_name("TARGET")
-        .help(help)
+    Arg::new("target").value_name("TARGET").help(help)
 }
 
 pub fn command() -> Command {
@@ -160,7 +158,12 @@ fn open_cmd(ctx: &mut Ctx, m: &ArgMatches, is_open: bool) -> CliResult {
         return open_dry_run(ctx, target, &o);
     }
     let op = open(ctx, Some(target), &o)?;
-    let make_current = !m.try_get_one::<bool>("no_use").ok().flatten().copied().unwrap_or(false);
+    let make_current = !m
+        .try_get_one::<bool>("no_use")
+        .ok()
+        .flatten()
+        .copied()
+        .unwrap_or(false);
     let mut st = ctx.state();
     st.opened(op.local.id, make_current);
     ctx.save_state(&mut st)?;
@@ -199,7 +202,10 @@ fn open_dry_run(ctx: &mut Ctx, target: &str, o: &OpenOptions) -> CliResult {
         .map_err(|e| CliError::internal(format!("cannot read the diff: {e}")))?
         .len();
     let t = format!("{}:{branch}", repo.display());
-    let human = format!("dry run: would open {t} (base {}, {files} files)", base.chars().take(7).collect::<String>());
+    let human = format!(
+        "dry run: would open {t} (base {}, {files} files)",
+        base.chars().take(7).collect::<String>()
+    );
     ctx.out.doc(
         json!({"dry_run": true, "target": t, "base": base, "head": rev, "files": files}),
         human,
@@ -234,10 +240,18 @@ fn describe(ctx: &Ctx, op: &Opened, verb: &str, with_target_line: bool) -> CliRe
             Some(r) => out.push_str(&format!(
                 "  target    {}  {} by {} · {} · CI {}\n",
                 op.target(),
-                if r.mr.kind == perusal_providers::Kind::GitHub { "pull request" } else { "merge request" },
+                if r.mr.kind == perusal_providers::Kind::GitHub {
+                    "pull request"
+                } else {
+                    "merge request"
+                },
                 r.host.author,
                 r.host.state,
-                if r.host.ci.is_empty() { "unknown" } else { &r.host.ci },
+                if r.host.ci.is_empty() {
+                    "unknown"
+                } else {
+                    &r.host.ci
+                },
             )),
             None => out.push_str(&format!("  target    {}  local branch\n", op.target())),
         }
@@ -305,7 +319,11 @@ fn open_remote_cmd(ctx: &mut Ctx, m: &ArgMatches, mr: &perusal_providers::MrRef)
     let mut st = ctx.state();
     st.opened(op.local.id, make_current);
     ctx.save_state(&mut st)?;
-    let verb = if op.local.created { "opened review" } else { "reopened review" };
+    let verb = if op.local.created {
+        "opened review"
+    } else {
+        "reopened review"
+    };
     let mut data = op.summary(make_current)?;
     let mut human = describe(ctx, &op, verb, true)?;
     if let Some(r) = &op.local.moved {
@@ -357,7 +375,11 @@ fn remote_row(ctx: &mut Ctx, m: &ArgMatches) -> CliResult<RecentRow> {
     let r = target::resolve(&src)?;
     let store = ctx.open_store()?;
     let row = opened::row_of(ctx, &store, &r.target).map_err(|e| {
-        if e.hint.is_none() { e.hint("perusal-cli review open <URL>") } else { e }
+        if e.hint.is_none() {
+            e.hint("perusal-cli review open <URL>")
+        } else {
+            e
+        }
     })?;
     if !local::is_remote_key(&row.key) {
         return Err(CliError::invalid_input(format!(
@@ -382,7 +404,9 @@ fn status_text(r: &remote_review::CheckReport) -> String {
             r.new_commits,
             if r.new_commits == 1 { "" } else { "s" }
         ),
-        HeadStatus::ForcePushed => format!("force-pushed: the host's head {h} does not contain the pinned {p}"),
+        HeadStatus::ForcePushed => {
+            format!("force-pushed: the host's head {h} does not contain the pinned {p}")
+        }
         HeadStatus::Merged => format!("merged (pinned {p}, host {h})"),
         HeadStatus::Closed => format!("closed without merging (pinned {p}, host {h})"),
     }
@@ -402,15 +426,24 @@ fn check(ctx: &mut Ctx, m: &ArgMatches) -> CliResult {
     let rep = remote_review::check(&store, &ctx.data_dir(), row.id).map_err(session_err)?;
     let text = status_text(&rep);
     if m.get_flag("strict") && rep.status != HeadStatus::UpToDate {
-        return Err(CliError::new(Code::HeadMoved, format!("review #{} is not up to date: {text}", row.id))
-            .hint(match rep.status {
-                HeadStatus::Merged | HeadStatus::Closed => "perusal-cli review discard, or keep the review as it is",
-                _ => "perusal-cli review update",
-            }));
+        return Err(CliError::new(
+            Code::HeadMoved,
+            format!("review #{} is not up to date: {text}", row.id),
+        )
+        .hint(match rep.status {
+            HeadStatus::Merged | HeadStatus::Closed => {
+                "perusal-cli review discard, or keep the review as it is"
+            }
+            _ => "perusal-cli review update",
+        }));
     }
     let human = format!(
         "{} review #{}  {text}  ·  request {}  ·  CI {}",
-        if rep.status == HeadStatus::UpToDate { ctx.out.style().green("✓") } else { ctx.out.style().yellow("!") },
+        if rep.status == HeadStatus::UpToDate {
+            ctx.out.style().green("✓")
+        } else {
+            ctx.out.style().yellow("!")
+        },
         row.id,
         rep.mr_state,
         rep.ci
@@ -443,7 +476,11 @@ fn update(ctx: &mut Ctx, m: &ArgMatches) -> CliResult {
             "{}review #{}: {} {} → {}{}\n",
             if dry { "dry run: would move " } else { "" },
             rep.id,
-            if rep.force_pushed { "force-pushed head" } else { "new commits" },
+            if rep.force_pushed {
+                "force-pushed head"
+            } else {
+                "new commits"
+            },
             short(&rep.from),
             short(&rep.to),
             if dry { "" } else { "  (moved)" }
@@ -452,17 +489,36 @@ fn update(ctx: &mut Ctx, m: &ArgMatches) -> CliResult {
             "  drafts    {} kept · {} need a new place{}\n",
             rep.kept,
             rep.lost.len(),
-            if lost.is_empty() { String::new() } else { format!(" ({})", lost.join(", ")) }
+            if lost.is_empty() {
+                String::new()
+            } else {
+                format!(" ({})", lost.join(", "))
+            }
         ));
         human.push_str(&format!(
             "  viewed    {} kept · {} changed and unmarked{}\n",
             rep.viewed_kept,
             rep.unviewed.len(),
-            if rep.unviewed.is_empty() { String::new() } else { format!(": {}", rep.unviewed.join(", ")) }
+            if rep.unviewed.is_empty() {
+                String::new()
+            } else {
+                format!(": {}", rep.unviewed.join(", "))
+            }
         ));
-        human.push_str(&format!("  files     {} in the review now", opened::thousands(rep.files as u64)));
+        human.push_str(&format!(
+            "  files     {} in the review now",
+            opened::thousands(rep.files as u64)
+        ));
         if !lost.is_empty() && !dry {
-            ctx.out.warn("drafts_need_a_place", &format!("{} draft{} could not follow their lines and stay marked stale: {}", lost.len(), if lost.len() == 1 { "" } else { "s" }, lost.join(", ")));
+            ctx.out.warn(
+                "drafts_need_a_place",
+                &format!(
+                    "{} draft{} could not follow their lines and stay marked stale: {}",
+                    lost.len(),
+                    if lost.len() == 1 { "" } else { "s" },
+                    lost.join(", ")
+                ),
+            );
         }
     }
     ctx.out.doc(
@@ -481,7 +537,9 @@ fn refresh(ctx: &mut Ctx, m: &ArgMatches) -> CliResult {
     let store = ctx.open_store()?;
     let ids = if m.get_flag("all") {
         if m.get_one::<String>("target").is_some() {
-            return Err(CliError::invalid_input("name a review or pass --all, not both"));
+            return Err(CliError::invalid_input(
+                "name a review or pass --all, not both",
+            ));
         }
         remote_review::open_remote_ids(&store).map_err(session_err)?
     } else {
@@ -648,7 +706,10 @@ fn show(ctx: &mut Ctx, m: &ArgMatches) -> CliResult {
     if op.local.vm.manual.is_empty() {
         // nothing to add
     } else {
-        human.push_str(&format!("  groups    {} manual batches\n", op.local.vm.manual.len()));
+        human.push_str(&format!(
+            "  groups    {} manual batches\n",
+            op.local.vm.manual.len()
+        ));
     }
     ctx.out.doc(data, human);
     Ok(())
@@ -687,7 +748,8 @@ fn unuse(ctx: &mut Ctx) -> CliResult {
         Some(id) => format!("no current review any more (#{id} is kept)"),
         None => "there was no current review".into(),
     };
-    ctx.out.doc(json!({"previous": had, "dry_run": ctx.g.dry_run}), human);
+    ctx.out
+        .doc(json!({"previous": had, "dry_run": ctx.g.dry_run}), human);
     Ok(())
 }
 
@@ -807,10 +869,16 @@ fn pin(ctx: &mut Ctx, on: bool) -> CliResult {
         "{}review #{} is {}",
         if ctx.g.dry_run { "dry run: " } else { "" },
         op.local.id,
-        if on { "pinned and will not expire" } else { "unpinned and can expire once submitted or merged" }
+        if on {
+            "pinned and will not expire"
+        } else {
+            "unpinned and can expire once submitted or merged"
+        }
     );
-    ctx.out
-        .doc(json!({"id": op.local.id, "pinned": on, "dry_run": ctx.g.dry_run}), human);
+    ctx.out.doc(
+        json!({"id": op.local.id, "pinned": on, "dry_run": ctx.g.dry_run}),
+        human,
+    );
     Ok(())
 }
 
@@ -849,7 +917,10 @@ fn describe_rows(rows: &[RecentRow]) -> String {
             format!(
                 "{} reviews ({}) with {drafts} draft{} in total",
                 many.len(),
-                many.iter().map(|r| format!("#{}", r.id)).collect::<Vec<_>>().join(", "),
+                many.iter()
+                    .map(|r| format!("#{}", r.id))
+                    .collect::<Vec<_>>()
+                    .join(", "),
                 if drafts == 1 { "" } else { "s" }
             )
         }
@@ -872,14 +943,20 @@ fn discard(ctx: &mut Ctx, m: &ArgMatches) -> CliResult {
             rows.push(r);
         }
     };
-    let named: Vec<String> = m.get_many::<String>("targets").map(|v| v.cloned().collect()).unwrap_or_default();
+    let named: Vec<String> = m
+        .get_many::<String>("targets")
+        .map(|v| v.cloned().collect())
+        .unwrap_or_default();
     for t in &named {
         let src = opened::sources(ctx, Some(t));
         let r = target::resolve(&src)?;
         add(opened::row_of(ctx, &store, &r.target)?, &mut rows);
     }
     if m.get_flag("submitted") {
-        let f = ListFilter { status: Status::Submitted, ..Default::default() };
+        let f = ListFilter {
+            status: Status::Submitted,
+            ..Default::default()
+        };
         for r in reviews::list(&store, &f).map_err(session_err)? {
             add(r, &mut rows);
         }
@@ -889,7 +966,8 @@ fn discard(ctx: &mut Ctx, m: &ArgMatches) -> CliResult {
         add(opened::row_of(ctx, &store, &r.target)?, &mut rows);
     }
     if rows.is_empty() {
-        ctx.out.doc(removed_doc(&rows, ctx.g.dry_run), "nothing to discard");
+        ctx.out
+            .doc(removed_doc(&rows, ctx.g.dry_run), "nothing to discard");
         return Ok(());
     }
     if ctx.g.dry_run {
@@ -928,7 +1006,10 @@ fn expire(ctx: &mut Ctx, m: &ArgMatches) -> CliResult {
         return Ok(());
     }
     if ctx.g.dry_run {
-        ctx.out.doc(doc, format!("dry run: would remove {}", describe_rows(&rows)));
+        ctx.out.doc(
+            doc,
+            format!("dry run: would remove {}", describe_rows(&rows)),
+        );
         return Ok(());
     }
     ctx.confirm(&format!(
@@ -937,6 +1018,7 @@ fn expire(ctx: &mut Ctx, m: &ArgMatches) -> CliResult {
     ))?;
     store.expire(now, days).map_err(db)?;
     forget(ctx, &rows);
-    ctx.out.doc(doc, format!("removed {}", describe_rows(&rows)));
+    ctx.out
+        .doc(doc, format!("removed {}", describe_rows(&rows)));
     Ok(())
 }

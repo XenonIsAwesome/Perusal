@@ -28,13 +28,26 @@ pub fn command() -> Command {
         .guide("files")
         .subcommand_required(true)
         .arg_required_else_help(true)
-        .subcommand(marking("mark", "Mark files viewed (with no PATH: the current batch)"))
-        .subcommand(marking("unmark", "Clear viewed marks (same selectors as mark)"))
-        .subcommand(select::args(Command::new("list").about("Print viewed paths, or with --unviewed the remaining ones")))
+        .subcommand(marking(
+            "mark",
+            "Mark files viewed (with no PATH: the current batch)",
+        ))
+        .subcommand(marking(
+            "unmark",
+            "Clear viewed marks (same selectors as mark)",
+        ))
+        .subcommand(select::args(
+            Command::new("list").about("Print viewed paths, or with --unviewed the remaining ones"),
+        ))
         .subcommand(
             Command::new("progress")
                 .about("Viewed count over total (exit code 0 always)")
-                .arg(Arg::new("exclude_noisy").long("exclude-noisy").action(ArgAction::SetTrue).help("Do not count noisy files, as the progress bar can")),
+                .arg(
+                    Arg::new("exclude_noisy")
+                        .long("exclude-noisy")
+                        .action(ArgAction::SetTrue)
+                        .help("Do not count noisy files, as the progress bar can"),
+                ),
         )
 }
 
@@ -44,7 +57,9 @@ pub fn run(ctx: &mut Ctx, m: &ArgMatches) -> CliResult {
         Some(("unmark", s)) => mark(ctx, s, false),
         Some(("list", s)) => list(ctx, s),
         Some(("progress", s)) => progress(ctx, s),
-        _ => Err(crate::error::CliError::invalid_input("viewed needs a subcommand")),
+        _ => Err(crate::error::CliError::invalid_input(
+            "viewed needs a subcommand",
+        )),
     }
 }
 
@@ -59,7 +74,13 @@ fn mark(ctx: &mut Ctx, m: &ArgMatches, viewed: bool) -> CliResult {
             Some(r.mr.clone())
         }
         (Some(r), true) => {
-            ctx.out.warn("sync_not_supported", &format!("{} keeps no viewed state: the marks stay on this machine", r.mr.host));
+            ctx.out.warn(
+                "sync_not_supported",
+                &format!(
+                    "{} keeps no viewed state: the marks stay on this machine",
+                    r.mr.host
+                ),
+            );
             None
         }
         (None, true) => {
@@ -87,12 +108,22 @@ fn mark(ctx: &mut Ctx, m: &ArgMatches, viewed: bool) -> CliResult {
     if let (Some(mr), false, false) = (&sync_to, dry, changed.is_empty()) {
         match perusal_session::remote_review::sync_viewed(mr, &changed, viewed) {
             Ok(n) => synced = Some(n),
-            Err(e) => ctx.out.warn("sync_failed", &format!("the marks are saved here but {} did not take them: {e}", mr.host)),
+            Err(e) => ctx.out.warn(
+                "sync_failed",
+                &format!(
+                    "the marks are saved here but {} did not take them: {e}",
+                    mr.host
+                ),
+            ),
         }
     }
     let (v, t) = op.progress(false);
     let (v, t) = if dry {
-        let delta = if viewed { changed.len() as isize } else { -(changed.len() as isize) };
+        let delta = if viewed {
+            changed.len() as isize
+        } else {
+            -(changed.len() as isize)
+        };
         ((v as isize + delta).max(0) as usize, t)
     } else {
         (v, t)
@@ -104,7 +135,14 @@ fn mark(ctx: &mut Ctx, m: &ArgMatches, viewed: bool) -> CliResult {
         None => String::new(),
     };
     let verb = if dry { "dry run: would mark" } else { "marked" };
-    let already_note = format!("{}{synced_note}", if already > 0 { format!(", {already} already {word}") } else { String::new() });
+    let already_note = format!(
+        "{}{synced_note}",
+        if already > 0 {
+            format!(", {already} already {word}")
+        } else {
+            String::new()
+        }
+    );
     let mut human = format!(
         "{verb} {n} file{} {word} ({}){already_note}    progress {}",
         if n == 1 { "" } else { "s" },
@@ -136,7 +174,21 @@ fn list(ctx: &mut Ctx, m: &ArgMatches) -> CliResult {
         .file_rows(&idx)
         .into_iter()
         .map(|mut r| {
-            for k in ["flags", "noisy", "generated", "binary", "whitespace_only", "comments", "unresolved", "ai", "hunks", "size", "ext", "language", "old_path"] {
+            for k in [
+                "flags",
+                "noisy",
+                "generated",
+                "binary",
+                "whitespace_only",
+                "comments",
+                "unresolved",
+                "ai",
+                "hunks",
+                "size",
+                "ext",
+                "language",
+                "old_path",
+            ] {
                 r.shift_remove(k);
             }
             r
@@ -159,7 +211,13 @@ fn progress(ctx: &mut Ctx, m: &ArgMatches) -> CliResult {
     let op = open(ctx, None, &OpenOptions::default())?;
     let (v_all, t_all) = op.progress(false);
     let (v_q, t_q) = op.progress(true);
-    let pct = |v: usize, t: usize| if t == 0 { 0.0 } else { (v as f64 * 1000.0 / t as f64).round() / 10.0 };
+    let pct = |v: usize, t: usize| {
+        if t == 0 {
+            0.0
+        } else {
+            (v as f64 * 1000.0 / t as f64).round() / 10.0
+        }
+    };
     let human = if m.get_flag("exclude_noisy") {
         format!("{} (noisy files not counted)", progress_text(v_q, t_q))
     } else if t_q != t_all {
@@ -172,7 +230,11 @@ fn progress(ctx: &mut Ctx, m: &ArgMatches) -> CliResult {
     } else {
         progress_text(v_all, t_all)
     };
-    let (v, t) = if m.get_flag("exclude_noisy") { (v_q, t_q) } else { (v_all, t_all) };
+    let (v, t) = if m.get_flag("exclude_noisy") {
+        (v_q, t_q)
+    } else {
+        (v_all, t_all)
+    };
     ctx.out.doc(
         json!({
             "viewed": v, "total": t, "percent": pct(v, t),

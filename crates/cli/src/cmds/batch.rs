@@ -136,7 +136,12 @@ fn batch_doc(ctx: &Ctx, op: &Opened, extra: Value, headline: &str) -> (Value, St
         Col::new("deletions", "-DEL").right(),
         Col::new("flags", "FLAGS"),
     ];
-    let (adds, dels) = b.iter().fold((0u64, 0u64), |(a, d), &i| (a + u64::from(vm.files[i].additions), d + u64::from(vm.files[i].deletions)));
+    let (adds, dels) = b.iter().fold((0u64, 0u64), |(a, d), &i| {
+        (
+            a + u64::from(vm.files[i].additions),
+            d + u64::from(vm.files[i].deletions),
+        )
+    });
     let s = ctx.out.style();
     let head = format!(
         "{} {} / {}    {} file{}    {} {}   {}\n",
@@ -157,7 +162,10 @@ fn batch_doc(ctx: &Ctx, op: &Opened, extra: Value, headline: &str) -> (Value, St
     text.push_str(&head);
     text.push_str(&render_table(&cols, &rows, s));
     let mut data = batch_row(op, n, of, &b, true);
-    data.insert("rows".into(), Value::Array(rows.into_iter().map(Value::Object).collect()));
+    data.insert(
+        "rows".into(),
+        Value::Array(rows.into_iter().map(Value::Object).collect()),
+    );
     let mut v = Value::Object(data);
     if let (Some(o), Some(e)) = (v.as_object_mut(), extra.as_object()) {
         for (k, x) in e {
@@ -172,7 +180,10 @@ fn show(ctx: &mut Ctx, m: &ArgMatches) -> CliResult {
     if let Some(&n) = m.get_one::<usize>("n") {
         grouping::goto(&mut op.local.vm, n).map_err(session_err)?;
     } else if op.local.vm.batch_count() == 0 {
-        return Err(CliError::not_found("no files in the saved view, so there are no batches").hint("perusal-cli review view --clear"));
+        return Err(
+            CliError::not_found("no files in the saved view, so there are no batches")
+                .hint("perusal-cli review view --clear"),
+        );
     }
     let (data, text) = batch_doc(ctx, &op, json!({}), "");
     ctx.out.doc(data, text);
@@ -193,16 +204,23 @@ fn step(ctx: &mut Ctx, m: &ArgMatches, forward: bool) -> CliResult {
     if mv.all_viewed {
         ctx.out.warn("all_viewed", "every batch is already viewed: nowhere to go (without --unviewed, `batch next` still walks them)");
     } else if mv.at_start {
-        ctx.out.warn("at_first_batch", "this is already the first batch");
+        ctx.out
+            .warn("at_first_batch", "this is already the first batch");
     } else if mv.stayed {
         ctx.out.warn("only_one_batch", "there is only one batch");
     }
     if mv.wrapped {
-        ctx.out.warn("wrapped", "went past the last batch and came back to the first");
+        ctx.out.warn(
+            "wrapped",
+            "went past the last batch and came back to the first",
+        );
     }
     let headline = match (dry, mv.marked.len()) {
         (true, 0) => "dry run: nothing is saved".to_string(),
-        (true, n) => format!("dry run: would mark {n} file{} viewed, nothing is saved", if n == 1 { "" } else { "s" }),
+        (true, n) => format!(
+            "dry run: would mark {n} file{} viewed, nothing is saved",
+            if n == 1 { "" } else { "s" }
+        ),
         (false, 0) => String::new(),
         (false, n) => format!("marked {n} file{} viewed", if n == 1 { "" } else { "s" }),
     };
@@ -216,25 +234,42 @@ fn step(ctx: &mut Ctx, m: &ArgMatches, forward: bool) -> CliResult {
 fn members(op: &Opened, patterns: &[String]) -> CliResult<Vec<usize>> {
     let (idx, missed) = match_paths(&op.local.vm.files, patterns);
     if let Some(m) = missed.first() {
-        return Err(CliError::not_found(format!("'{m}' matches no file of this review")).hint("perusal-cli files --all lists the files"));
+        return Err(
+            CliError::not_found(format!("'{m}' matches no file of this review"))
+                .hint("perusal-cli files --all lists the files"),
+        );
     }
     Ok(idx)
 }
 
 fn group(ctx: &mut Ctx, m: &ArgMatches) -> CliResult {
-    let patterns: Vec<String> = m.get_many::<String>("paths").expect("required").cloned().collect();
+    let patterns: Vec<String> = m
+        .get_many::<String>("paths")
+        .expect("required")
+        .cloned()
+        .collect();
     let mut op = open_nav(ctx, None)?;
     let idx = members(&op, &patterns)?;
-    let g = grouping::group(&mut op.local.vm, &op.store, idx, ctx.g.dry_run).map_err(session_err)?;
+    let g =
+        grouping::group(&mut op.local.vm, &op.store, idx, ctx.g.dry_run).map_err(session_err)?;
     if g.visible < 2 {
         ctx.out.warn("not_in_view", "fewer than two of these files are in the saved view, so no batch shows until the view changes");
     }
     let headline = format!(
         "{}made a manual batch of {} files",
-        if ctx.g.dry_run { "dry run: would have " } else { "" },
+        if ctx.g.dry_run {
+            "dry run: would have "
+        } else {
+            ""
+        },
         g.members.len()
     );
-    let (data, text) = batch_doc(ctx, &op, json!({"grouped": g.members.len(), "dry_run": ctx.g.dry_run}), &headline);
+    let (data, text) = batch_doc(
+        ctx,
+        &op,
+        json!({"grouped": g.members.len(), "dry_run": ctx.g.dry_run}),
+        &headline,
+    );
     ctx.out.doc(data, text);
     Ok(())
 }
@@ -244,18 +279,45 @@ fn ungroup(ctx: &mut Ctx, m: &ArgMatches) -> CliResult {
     let dry = ctx.g.dry_run;
     let (what, dissolved) = if m.get_flag("all") {
         let n = grouping::ungroup_all(&mut op.local.vm, &op.store, dry).map_err(session_err)?;
-        (format!("{n} manual batch{}", if n == 1 { "" } else { "es" }), n)
+        (
+            format!("{n} manual batch{}", if n == 1 { "" } else { "es" }),
+            n,
+        )
     } else {
-        let patterns: Vec<String> = m.get_many::<String>("paths").map(|v| v.cloned().collect()).unwrap_or_default();
-        let idx = if patterns.is_empty() { op.local.vm.current_batch().to_vec() } else { members(&op, &patterns)? };
-        let gone = grouping::ungroup(&mut op.local.vm, &op.store, &idx, dry).map_err(session_err)?;
-        (format!("the manual batch of {} file{}", gone.len(), if gone.len() == 1 { "" } else { "s" }), gone.len())
+        let patterns: Vec<String> = m
+            .get_many::<String>("paths")
+            .map(|v| v.cloned().collect())
+            .unwrap_or_default();
+        let idx = if patterns.is_empty() {
+            op.local.vm.current_batch().to_vec()
+        } else {
+            members(&op, &patterns)?
+        };
+        let gone =
+            grouping::ungroup(&mut op.local.vm, &op.store, &idx, dry).map_err(session_err)?;
+        (
+            format!(
+                "the manual batch of {} file{}",
+                gone.len(),
+                if gone.len() == 1 { "" } else { "s" }
+            ),
+            gone.len(),
+        )
     };
     if dissolved == 0 {
-        ctx.out.warn("no_manual_batch", "none of these files is in a manual batch");
+        ctx.out.warn(
+            "no_manual_batch",
+            "none of these files is in a manual batch",
+        );
     }
-    let human = format!("{}dissolved {what}", if dry { "dry run: would have " } else { "" });
+    let human = format!(
+        "{}dissolved {what}",
+        if dry { "dry run: would have " } else { "" }
+    );
     let batches = op.local.vm.batch_count();
-    ctx.out.doc(json!({"dissolved": dissolved, "batches": batches, "dry_run": dry}), human);
+    ctx.out.doc(
+        json!({"dissolved": dissolved, "batches": batches, "dry_run": dry}),
+        human,
+    );
     Ok(())
 }
