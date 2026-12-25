@@ -731,7 +731,8 @@ impl View {
             let names = mv.unmarked.iter().take(5).cloned().collect::<Vec<_>>().join(", ") + if n > 5 { ", …" } else { "" };
             self.note(NKind::Info, format!("{n} viewed file{} changed since you reviewed {}, so {} unmarked: {names}", if one { "" } else { "s" }, if one { "it" } else { "them" }, if one { "it was" } else { "they were" }), None);
         }
-        if mv.lost > 0 { self.note(NKind::Warning, format!("{} draft{} could not follow {} lines to the new commits and keep the old line numbers.", mv.lost, if mv.lost == 1 { "" } else { "s" }, if mv.lost == 1 { "its" } else { "their" }), None); }
+        let lost = mv.lost.len();
+        if lost > 0 { self.note(NKind::Warning, format!("{lost} draft{} could not follow {} lines to the new commits and keep the old line numbers.", if lost == 1 { "" } else { "s" }, if lost == 1 { "its" } else { "their" }), None); }
     }
     /// Swaps in a freshly opened model of the same review, carrying over the view settings, filter and sort; drafts follow their lines to the new head.
     fn adopt_model(&mut self, mut new: Model) {

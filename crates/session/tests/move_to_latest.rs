@@ -35,7 +35,10 @@ fn drafts_are_moved_once_and_old_side_ones_follow_the_target_branch() {
     git(&origin, &["init", "-q", "--bare", "-b", "main"]);
     git(&origin, &["config", "uploadpack.allowFilter", "true"]);
     git(&work, &["init", "-q", "-b", "main"]);
-    git(&work, &["remote", "add", "origin", origin.to_str().unwrap()]);
+    git(
+        &work,
+        &["remote", "add", "origin", origin.to_str().unwrap()],
+    );
     commit(&work, &[("c.txt", TEN)]);
     git(&work, &["push", "-q", "origin", "main"]);
     git(&work, &["checkout", "-qb", "feat"]);

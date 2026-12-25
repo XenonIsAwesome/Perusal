@@ -38,7 +38,7 @@ impl Store {
             CREATE TABLE IF NOT EXISTS review_ui(review INTEGER PRIMARY KEY, filter TEXT, sort TEXT);
             CREATE TABLE IF NOT EXISTS review_pos(review INTEGER PRIMARY KEY, file TEXT, newest TEXT, oldest TEXT);")?;
         // additive migrations for databases created by earlier versions
-        for alter in ["ALTER TABLE reviews ADD COLUMN mr_state TEXT DEFAULT ''", "ALTER TABLE reviews ADD COLUMN conv INTEGER DEFAULT 0", "ALTER TABLE chat ADD COLUMN conv INTEGER DEFAULT 0", "ALTER TABLE drafts ADD COLUMN old_side INTEGER DEFAULT 0", "ALTER TABLE drafts ADD COLUMN stale INTEGER DEFAULT 0"] { let _ = conn.execute(alter, []); }
+        for alter in ["ALTER TABLE reviews ADD COLUMN mr_state TEXT DEFAULT ''", "ALTER TABLE reviews ADD COLUMN conv INTEGER DEFAULT 0", "ALTER TABLE chat ADD COLUMN conv INTEGER DEFAULT 0", "ALTER TABLE drafts ADD COLUMN old_side INTEGER DEFAULT 0", "ALTER TABLE drafts ADD COLUMN stale INTEGER DEFAULT 0", "ALTER TABLE reviews ADD COLUMN base TEXT DEFAULT ''"] { let _ = conn.execute(alter, []); }
         Ok(Store { conn })
     }
     pub fn memory() -> Result<Self> { Self::open(":memory:") }
@@ -53,6 +53,9 @@ impl Store {
         self.conn.query_row("SELECT id FROM reviews WHERE key=?1", params![key], |r| r.get(0))
     }
     pub fn pinned_head(&self, review: i64) -> Result<String> { self.conn.query_row("SELECT head FROM reviews WHERE id=?1", params![review], |r| r.get(0)) }
+    /// The base commit the review was last read against (empty when not recorded): old-side drafts count its lines.
+    pub fn base_of(&self, review: i64) -> Result<String> { self.conn.query_row("SELECT COALESCE(base,'') FROM reviews WHERE id=?1", params![review], |r| r.get(0)) }
+    pub fn set_base(&self, review: i64, base: &str) -> Result<()> { self.conn.execute("UPDATE reviews SET base=?2 WHERE id=?1", params![review, base])?; Ok(()) }
     /// Re-pins a review without touching its drafts, for a head that stands for the same content.
     pub fn set_head(&self, review: i64, head: &str) -> Result<()> { self.conn.execute("UPDATE reviews SET head=?2 WHERE id=?1", params![review, head])?; Ok(()) }
     /// Remembers the file filter expression and sort of a review (restored when it is opened again).

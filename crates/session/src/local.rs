@@ -210,45 +210,6 @@ pub fn save_base(data_dir: &Path, key: &str, base: Option<&str>) -> Result<()> {
     write_bases(data_dir, &rows)
 }
 
-/// Moves drafts on removed lines, which count lines of the base, from `old_base` to `new_base`. Returns the ids of those
-/// that could not follow and are now marked stale.
-pub(crate) fn move_old_side(
-    store: &Store,
-    review: i64,
-    repo: &Path,
-    old_base: &str,
-    new_base: &str,
-) -> Result<Vec<i64>> {
-    let mut lost = vec![];
-    for d in store.drafts(review).map_err(internal)? {
-        let (true, false, Some(file), Some(a), Some(b)) =
-            (d.old_side, d.stale, &d.file, d.start_line, d.end_line)
-        else {
-            continue;
-        };
-        let old = perusal_gitops::show(repo, old_base, file);
-        let new = perusal_gitops::show(repo, new_base, file);
-        if old == new {
-            continue;
-        }
-        let moved = old
-            .zip(new)
-            .and_then(|(o, n)| perusal_diff::text::reanchor(&o, &n, (a, b)));
-        match moved {
-            Some(lines) => {
-                store
-                    .relocate_draft(review, d.id, file, lines, true)
-                    .map_err(internal)?;
-            }
-            None => {
-                store.set_draft_stale(d.id, true).map_err(internal)?;
-                lost.push(d.id);
-            }
-        }
-    }
-    Ok(lost)
-}
-
 /// Opens (creating it when new) the local review of `branch` in `repo`.
 pub fn open_local(
     store: &Store,
@@ -306,6 +267,17 @@ pub fn open_local(
                 .map_err(Error::Internal)?;
             moved = Some(report);
         }
+    }
+    // a review with no base recorded: what the previous base ref gave for the previous head
+    let fallback = stored_head.as_deref().and_then(|old| {
+        let previous = saved_base(data_dir, &key).unwrap_or_else(|| against.clone());
+        perusal_app::movehead::base_before(repo, &previous, old)
+    });
+    let lost =
+        perusal_app::movehead::follow_base(store, id, repo, &base, &rev, fallback.as_deref())
+            .map_err(Error::Internal)?;
+    if let Some(r) = &mut moved {
+        r.also_lost(lost);
     }
     if o.base.is_some() || existing.is_none() {
         save_base(data_dir, &key, o.base.as_deref())?;

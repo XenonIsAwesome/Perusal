@@ -1222,7 +1222,13 @@ fn the_old_command_forms_keep_the_base_the_review_was_opened_with() {
     git(&e.repo, &["add", "-A"]);
     git(&e.repo, &["commit", "-qm", "only"]);
     e.ok(&["review", "open", &e.target(), "--base", "feature~1", "-q"]);
-    let total = || Store::open(e.db.to_str().unwrap()).unwrap().recent().unwrap()[0].3;
+    let total = || {
+        Store::open(e.db.to_str().unwrap())
+            .unwrap()
+            .recent()
+            .unwrap()[0]
+            .3
+    };
     assert_eq!(total(), 1);
     e.ok(&["view", e.repo.to_str().unwrap(), "feature", "only.txt"]);
     assert_eq!(total(), 1);

@@ -1,6 +1,6 @@
 //! Moving a pinned review to the MR's new head: drafts are re-anchored where their lines survive, viewed marks are
 //! kept only for files whose content did not change, and a force-push is told apart from plain new commits.
-use perusal_core::store::Store;
+use perusal_core::store::{Draft, Store};
 use std::path::Path;
 
 #[derive(Debug, Default, PartialEq)]
@@ -29,6 +29,66 @@ pub fn move_review(store: &Store, review: i64, repo: &Path, old_head: &str, new_
         if content(&p, true) != content(&p, false) { store.set_viewed(review, &p, false).map_err(|e| e.to_string())?; unviewed.push(p); }
     }
     Ok(MoveReport { force_pushed: !is_ancestor(repo, old_head, new_head), kept: before.saturating_sub(lost.len()), lost, unviewed })
+}
+
+/// The merge-base `old_head` had with `against`, for a review that has no base recorded. `None` when `old_head` is already
+/// part of `against` (merged): what it was compared with cannot be told then.
+pub fn base_before(repo: &Path, against: &str, old_head: &str) -> Option<String> {
+    let base = perusal_gitops::merge_base(repo, against, old_head).ok()?;
+    let head = perusal_gitops::git(repo, &["rev-parse", "--verify", "-q", &format!("{old_head}^{{commit}}")]).ok()?;
+    (base.trim() != head.trim()).then(|| base.trim().to_string())
+}
+
+/// Where `path` of `head` is found in `base`: its old name when it was renamed in between.
+fn base_path(repo: &Path, base: &str, head: &str, path: &str) -> String {
+    let out = perusal_gitops::git(repo, &["diff", "--name-status", "-M", "--diff-filter=R", base, head]).unwrap_or_default();
+    out.lines().filter_map(|l| { let mut c = l.split('\t'); c.next()?; Some((c.next()?, c.next()?)) })
+        .find(|(_, new)| *new == path).map_or_else(|| path.to_string(), |(old, _)| old.to_string())
+}
+
+/// A draft and the lines it moves to, `None` when it cannot follow.
+pub type Placed = (Draft, Option<(u32, u32)>);
+
+/// Where the drafts on removed lines go when the base moves from `old_base` to `new_base`: `None` for one that cannot follow.
+/// Drafts that already lost their place are not listed.
+pub fn old_side_moves(store: &Store, review: i64, repo: &Path, old_base: &str, new_base: &str, head: &str) -> Result<Vec<Placed>, String> {
+    let mut out = vec![];
+    for d in store.drafts(review).map_err(|e| e.to_string())? {
+        let (true, false, Some(file), Some(a), Some(b)) = (d.old_side, d.stale, &d.file, d.start_line, d.end_line) else { continue };
+        let old = perusal_gitops::show(repo, old_base, &base_path(repo, old_base, head, file));
+        let new = perusal_gitops::show(repo, new_base, &base_path(repo, new_base, head, file));
+        let to = if old == new { Some((a, b)) } else { old.zip(new).and_then(|(o, n)| perusal_diff::text::reanchor(&o, &n, (a, b))) };
+        out.push((d, to));
+    }
+    Ok(out)
+}
+
+/// The base of `review` is `new_base` now: moves its old-side drafts from the recorded base (else `fallback`), records the new
+/// one and returns the drafts that are newly marked stale. An empty review (`new_base` is `head`) keeps the old record.
+pub fn follow_base(store: &Store, review: i64, repo: &Path, new_base: &str, head: &str, fallback: Option<&str>) -> Result<Vec<i64>, String> {
+    let db = |e: &dyn std::fmt::Display| e.to_string();
+    if new_base == head { return Ok(vec![]); }
+    let recorded = store.base_of(review).map_err(|e| db(&e))?;
+    let old_base = Some(recorded.as_str()).filter(|b| !b.is_empty()).or(fallback);
+    let mut lost = vec![];
+    if let Some(old_base) = old_base.filter(|b| *b != new_base) {
+        for (d, to) in old_side_moves(store, review, repo, old_base, new_base, head)? {
+            match (to, &d.file) {
+                (Some(lines), Some(file)) => { store.relocate_draft(review, d.id, file, lines, true).map_err(|e| db(&e))?; }
+                _ => { store.set_draft_stale(d.id, true).map_err(|e| db(&e))?; lost.push(d.id); }
+            }
+        }
+    }
+    store.set_base(review, new_base).map_err(|e| db(&e))?;
+    Ok(lost)
+}
+
+impl MoveReport {
+    /// Counts drafts that [`follow_base`] could not place.
+    pub fn also_lost(&mut self, ids: Vec<i64>) {
+        self.kept = self.kept.saturating_sub(ids.len());
+        self.lost.extend(ids);
+    }
 }
 
 /// One line for the toast after moving.

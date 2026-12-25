@@ -1,7 +1,7 @@
 //! Opening reviews (local branch or remote MR/PR). Blocking; callers use a background task.
 use crate::remote::{canonical, norm_state, provider, rt};
 use crate::{data_dir, db_path, token_for, Error, Result};
-use perusal_app::{graph::GraphVm, vm::ReviewVm};
+use perusal_app::{graph::GraphVm, movehead, vm::ReviewVm};
 use perusal_core::store::Store;
 use perusal_providers::{Kind, MrRef};
 use std::path::{Path, PathBuf};
@@ -11,7 +11,11 @@ use std::path::{Path, PathBuf};
 #[derive(Debug, Default, Clone)]
 pub struct Moved {
     pub unmarked: Vec<String>,
-    pub lost: usize,
+    /// Drafts newly or still without a place.
+    pub lost: Vec<i64>,
+    /// Drafts that have one.
+    pub kept: usize,
+    pub force_pushed: bool,
 }
 
 pub struct Model {
@@ -89,16 +93,25 @@ impl Model {
         })
     }
 
-    /// The saved review is pinned to the head it was last opened on. When the diff is now read at another head (or, with `old_base`,
-    /// another base): drop the viewed mark of every file that differs (changed content is not reviewed content) and move drafts along
-    /// with their lines. A draft that cannot follow keeps its numbers and is marked stale.
-    fn follow_head(&mut self, old_base: &str) {
+    /// The saved review is pinned to the head it was last opened on. When the diff is now read at another head or base: drop the
+    /// viewed mark of every file that differs (changed content is not reviewed content) and move drafts along with their lines.
+    /// A draft that cannot follow keeps its numbers and is marked stale. `fallback_base` is the old base of a review that has
+    /// none recorded.
+    fn follow_head(&mut self, fallback_base: Option<&str>) {
         let review = self.vm.review;
         let new_head = self.head.clone();
         let Ok(old) = self.store.pinned_head(review) else {
             return;
         };
+        let recorded = self.store.base_of(review).unwrap_or_default();
+        let old_base = Some(recorded.as_str())
+            .filter(|b| !b.is_empty())
+            .or(fallback_base)
+            .unwrap_or(&self.base_sha)
+            .to_string();
+        let old_base = old_base.as_str();
         if old.is_empty() || (old == new_head && old_base == self.base_sha) {
+            let _ = self.store.set_base(review, &self.base_sha);
             return;
         }
         let mut unmarked = vec![];
@@ -120,7 +133,12 @@ impl Model {
                 unmarked.push(path);
             }
         }
-        let mut lost = 0;
+        let anchored = self.store.drafts(review).map_or(0, |d| {
+            d.iter()
+                .filter(|d| d.file.is_some() && d.start_line.is_some())
+                .count()
+        });
+        let mut lost = vec![];
         if old != new_head {
             let repo = self.repo.clone();
             let content = |f: &str, was_old: bool| {
@@ -129,23 +147,28 @@ impl Model {
             lost = self
                 .store
                 .move_head(review, &new_head, &content)
-                .unwrap_or_default()
-                .len();
+                .unwrap_or_default();
         }
-        // a remote review's old-side drafts stay where they are, as before
-        if self.remote.is_none() && old_base != self.base_sha {
-            lost += crate::local::move_old_side(
+        lost.extend(
+            movehead::follow_base(
                 &self.store,
                 review,
                 &self.repo,
-                old_base,
                 &self.base_sha,
+                &new_head,
+                Some(old_base),
             )
-            .map_or(0, |ids| ids.len());
-        }
+            .unwrap_or_default(),
+        );
+        let force_pushed = old != new_head && !movehead::is_ancestor(&self.repo, &old, &new_head);
         self.vm.sync_review_state(&self.store);
         let _ = self.vm.refresh();
-        self.moved = Some(Moved { unmarked, lost });
+        self.moved = Some(Moved {
+            unmarked,
+            kept: anchored.saturating_sub(lost.len()),
+            lost,
+            force_pushed,
+        });
     }
 
     /// Opens a local branch review against `base` (default: the merge-base with the default branch). A saved review is read at
@@ -198,6 +221,7 @@ impl Model {
         } else {
             crate::local::pinned_commit(repo, branch, &saved, &tip)
         };
+        let previous = remembered.clone();
         let base_ref = base.map(String::from).or(remembered);
         let base_sha = perusal_gitops::local_base(repo, &rev, base_ref.as_deref()).map_err(|e| {
             Error::InvalidInput(match (&base_ref, base) {
@@ -220,11 +244,15 @@ impl Model {
             crate::local::save_base(&data_dir(), &key, base)?;
         }
         if crate::local::is_pinned(branch, &saved) {
-            let old_base = shown_base.map_or_else(|| m.base_sha.clone(), String::from);
-            m.follow_head(&old_base);
+            let before = shown_base.map(String::from).or_else(|| {
+                let against = previous.or_else(|| perusal_gitops::default_branch(repo).ok())?;
+                movehead::base_before(repo, &against, &saved)
+            });
+            m.follow_head(before.as_deref());
         } else {
             m.store
                 .set_head(m.vm.review, &m.head)
+                .and_then(|()| m.store.set_base(m.vm.review, &m.base_sha))
                 .map_err(|e| Error::Internal(e.to_string()))?;
         }
         m.behind = (m.head != tip).then_some(tip);
@@ -296,24 +324,34 @@ impl Model {
         m.mr_state = norm_state(&info.state);
         let _ = m.store.set_mr_state(m.vm.review, &m.mr_state);
         m.mr = Some(r);
-        let base = m.base_sha.clone();
-        m.follow_head(&base);
+        let before = m
+            .store
+            .pinned_head(m.vm.review)
+            .ok()
+            .and_then(|old| movehead::base_before(&m.repo, "refs/perusal/base", &old));
+        m.follow_head(before.as_deref());
         Ok(m)
     }
 
-    /// Moves a remote review from `old_head` to the MR's current head: fetches it, re-anchors drafts, drops viewed marks of
-    /// changed files, then reopens the model so the view model reflects the stored state. The string says what happened.
+    /// Moves a remote review from `old_head` to the MR's current head. Opening it does the move (see `follow_head`); the string
+    /// says what happened.
     pub fn move_to_latest(url: &str, old_head: &str) -> Result<(Self, String)> {
-        let m = Self::open_remote(url)?;
+        let mut m = Self::open_remote(url)?;
         if m.branch == old_head {
             return Ok((m, "Already on the latest commit.".into()));
         }
-        let rep =
-            perusal_app::movehead::move_review(&m.store, m.vm.review, &m.repo, old_head, &m.branch)
-                .map_err(Error::Internal)?;
-        let msg = perusal_app::movehead::summary(&rep);
-        drop(m);
-        Ok((Self::open_remote(url)?, msg))
+        // told here, so the view does not announce it a second time
+        let moved = m.moved.take();
+        let msg = movehead::summary(&match moved {
+            Some(mv) => movehead::MoveReport {
+                force_pushed: mv.force_pushed,
+                kept: mv.kept,
+                lost: mv.lost,
+                unviewed: mv.unmarked,
+            },
+            None => Default::default(),
+        });
+        Ok((m, msg))
     }
 
     /// Reopens a review from the recent list using its stored key.

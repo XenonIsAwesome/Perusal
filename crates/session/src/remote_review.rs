@@ -371,6 +371,17 @@ pub fn open_remote(
     if let Some(old) = stored_head.as_deref().filter(|s| *s != pin) {
         moved = Some(movehead::move_review(store, id, &dir, old, &pin).map_err(Error::Internal)?);
     }
+    let fallback = stored_head.as_deref().and_then(|old| {
+        load_state(data_dir, &key)
+            .map(|s| s.base_sha)
+            .filter(|b| !b.is_empty())
+            .or_else(|| movehead::base_before(&dir, BASE_REF, old))
+    });
+    let lost = movehead::follow_base(store, id, &dir, &base, &pin, fallback.as_deref())
+        .map_err(Error::Internal)?;
+    if let Some(r) = &mut moved {
+        r.also_lost(lost);
+    }
     if let Some(t) = &o.title {
         store.rename_review(id, t).map_err(db)?;
     }
@@ -629,6 +640,10 @@ pub fn update(
     let files = perusal_diff::index_range(&dir, &base, &new_head)
         .map_err(|e| Error::Internal(format!("cannot read the diff: {e}")))?;
     let changed = from != new_head;
+    let fallback = load_state(data_dir, &row.key)
+        .map(|s| s.base_sha)
+        .filter(|b| !b.is_empty())
+        .or_else(|| movehead::base_before(&dir, BASE_REF, &from));
     let mut rep = UpdateReport {
         id,
         target: canon,
@@ -645,20 +660,33 @@ pub fn update(
         base: base.clone(),
     };
     if !changed || from.is_empty() {
-        if !dry_run && changed {
-            store.move_head(id, &new_head, &|_, _| None).map_err(db)?;
+        if !dry_run {
+            if changed {
+                store.move_head(id, &new_head, &|_, _| None).map_err(db)?;
+            }
+            // the target branch can move without the head
+            rep.lost =
+                movehead::follow_base(store, id, &dir, &base, &new_head, fallback.as_deref())
+                    .map_err(Error::Internal)?;
         }
         return Ok(rep);
     }
     if dry_run {
-        let p = preview_move(store, id, &dir, &from, &new_head)?;
+        let recorded = store.base_of(id).map_err(db)?;
+        let old_base = Some(recorded).filter(|b| !b.is_empty()).or(fallback);
+        let bases = old_base.as_deref().map(|old| (old, base.as_str()));
+        let p = preview_move(store, id, &dir, &from, &new_head, bases)?;
         rep.force_pushed = p.force_pushed;
         rep.kept = p.kept;
         rep.lost = p.lost;
         rep.unviewed = p.unviewed;
     } else {
-        let m =
+        let mut m =
             movehead::move_review(store, id, &dir, &from, &new_head).map_err(Error::Internal)?;
+        m.also_lost(
+            movehead::follow_base(store, id, &dir, &base, &new_head, fallback.as_deref())
+                .map_err(Error::Internal)?,
+        );
         rep.force_pushed = m.force_pushed;
         rep.kept = m.kept;
         rep.lost = m.lost;
@@ -681,21 +709,24 @@ pub fn preview_move(
     repo: &Path,
     old: &str,
     new: &str,
+    bases: Option<(&str, &str)>,
 ) -> Result<movehead::MoveReport> {
     let content =
         |f: &str, was_old: bool| perusal_gitops::show(repo, if was_old { old } else { new }, f);
-    let (mut kept, mut lost) = (0, vec![]);
+    let (mut kept, mut lost) = (0_usize, vec![]);
     for d in store.drafts(review).map_err(db)? {
         if d.stale {
             lost.push(d.id);
             continue;
         }
-        if d.old_side {
-            continue;
-        }
         let (Some(f), Some(a), Some(b)) = (&d.file, d.start_line, d.end_line) else {
             continue;
         };
+        if d.old_side {
+            // counted as kept unless the moving base leaves it behind (below)
+            kept += 1;
+            continue;
+        }
         let moved = match (content(f, true), content(f, false)) {
             (Some(o), Some(n)) => perusal_diff::text::reanchor(&o, &n, (a, b)),
             _ => None,
@@ -704,6 +735,16 @@ pub fn preview_move(
             kept += 1;
         } else {
             lost.push(d.id);
+        }
+    }
+    if let Some((old_base, new_base)) = bases.filter(|(o, n)| o != n && *n != new) {
+        for (d, to) in movehead::old_side_moves(store, review, repo, old_base, new_base, new)
+            .map_err(Error::Internal)?
+        {
+            if to.is_none() {
+                kept = kept.saturating_sub(1);
+                lost.push(d.id);
+            }
         }
     }
     let unviewed = store
@@ -890,7 +931,7 @@ mod tests {
             perusal_gitops::git(r.path(), &["rev-parse", "feat~1"]).unwrap(),
             perusal_gitops::git(r.path(), &["rev-parse", "feat"]).unwrap(),
         );
-        let p = preview_move(&store, id, r.path(), &old, &new).unwrap();
+        let p = preview_move(&store, id, r.path(), &old, &new, None).unwrap();
         assert_eq!(p.unviewed, ["b.txt"], "b.txt changes in the second commit");
         assert!(!p.force_pushed);
         assert_eq!(

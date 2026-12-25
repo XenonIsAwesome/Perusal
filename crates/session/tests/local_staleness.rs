@@ -80,14 +80,17 @@ fn refresh_moves_drafts_with_their_lines_and_keeps_the_ones_it_cannot_place() {
     assert_eq!(lines(&r, lost), (Some(9), Some(9), true), "kept and marked");
     assert_eq!(r.store.viewed(r.vm.review).unwrap(), ["b.txt"]);
     let moved = r.moved.unwrap();
-    assert_eq!((moved.unmarked, moved.lost), (vec!["a.txt".to_string()], 1));
+    assert_eq!(
+        (moved.unmarked, moved.lost.len()),
+        (vec!["a.txt".to_string()], 1)
+    );
 
     // a second Refresh must not place it by line numbers that belong to the code before the first one
     commit(&repo, &[("a.txt", &format!("top\n{edited}"))]);
     let r = Model::refresh_local(&repo, "feature", &r.base_sha).unwrap();
     assert_eq!(lines(&r, lost), (Some(9), Some(9), true), "still marked");
     assert_eq!(lines(&r, moves), (Some(8), Some(9), false));
-    assert_eq!(r.moved.unwrap().lost, 1);
+    assert_eq!(r.moved.unwrap().lost.len(), 1);
 }
 
 #[test]
@@ -153,7 +156,7 @@ fn a_pinned_commit_that_is_gone_falls_back_to_the_tip_and_keeps_the_drafts() {
 
     assert_eq!(m.head, tip);
     assert_eq!(lines(&m, draft), (Some(3), Some(3), true));
-    assert_eq!(m.moved.unwrap().lost, 1);
+    assert_eq!(m.moved.unwrap().lost.len(), 1);
 }
 
 #[test]
@@ -249,7 +252,7 @@ fn refresh_moves_old_side_drafts_along_with_the_base() {
 
     assert_eq!(lines(&r, moves), (Some(6), Some(6), false));
     assert_eq!(lines(&r, lost), (Some(9), Some(9), true));
-    assert_eq!(r.moved.unwrap().lost, 1);
+    assert_eq!(r.moved.unwrap().lost.len(), 1);
 }
 
 /// `develop` sits between `main` and `feature`: against it, only a.txt and b.txt differ.
@@ -300,7 +303,10 @@ fn review_open_moves_old_side_drafts_along_with_the_base() {
     git(&repo, &["mv", "r.txt", "renamed.txt"]);
     commit(
         &repo,
-        &[("c.txt", "gone\n"), ("renamed.txt", &TEN.replace("l1\n", ""))],
+        &[
+            ("c.txt", "gone\n"),
+            ("renamed.txt", &TEN.replace("l1\n", "")),
+        ],
     );
     let store = Store::memory().unwrap();
     let repin = OpenOptions {
@@ -317,7 +323,10 @@ fn review_open_moves_old_side_drafts_along_with_the_base() {
     let (moves, lost, renamed) = (old("c.txt", 5), old("c.txt", 9), old("renamed.txt", 5));
     git(&repo, &["checkout", "-q", "main"]);
     let edited = format!("top\n{}", TEN.replace("l9\n", "nine\n"));
-    commit(&repo, &[("c.txt", &edited), ("r.txt", &format!("top\n{TEN}"))]);
+    commit(
+        &repo,
+        &[("c.txt", &edited), ("r.txt", &format!("top\n{TEN}"))],
+    );
     git(&repo, &["checkout", "-q", "feature"]);
     git(&repo, &["merge", "-q", "--no-edit", "-X", "ours", "main"]);
 
