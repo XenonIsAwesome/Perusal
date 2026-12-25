@@ -145,3 +145,24 @@ fn a_symlinked_presets_file_stays_a_symlink() {
     assert!(presets_path().is_symlink());
     assert!(std::fs::read_to_string(real).unwrap().contains("mine"));
 }
+
+#[test]
+fn a_save_keeps_comments_and_keys_this_build_does_not_know() {
+    let _env = sandbox();
+    let mut shown = load_presets();
+    save_preset(&mut shown, None, "old", preset("a")).unwrap();
+    let written = std::fs::read_to_string(presets_path()).unwrap();
+    std::fs::write(
+        presets_path(),
+        format!(
+            "# mine\nunknown_key = 1\n{written}\n[global.presets.old.extra]\nnote = \"later\"\n"
+        ),
+    )
+    .unwrap();
+    save_preset(&mut shown, None, "new", preset("b")).unwrap();
+    let text = std::fs::read_to_string(presets_path()).unwrap();
+    for kept in ["# mine", "unknown_key = 1", "note = \"later\""] {
+        assert!(text.contains(kept), "lost {kept}: {text}");
+    }
+    assert_eq!(names(&try_load_presets().unwrap()), ["new", "old"]);
+}

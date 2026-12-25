@@ -300,7 +300,11 @@ fn read_stdin() -> CliResult<String> {
     Ok(s)
 }
 
-fn read_file(p: &std::path::Path) -> CliResult<String> {
+/// The text of a `--...-file` argument; `-` is standard input, as it is for the text arguments.
+pub(crate) fn read_file(p: &std::path::Path) -> CliResult<String> {
+    if p.as_os_str() == "-" {
+        return read_stdin();
+    }
     std::fs::read_to_string(p)
         .map_err(|e| CliError::not_found(format!("cannot read {}: {e}", p.display())))
 }
@@ -687,11 +691,7 @@ fn delete(ctx: &mut Ctx, m: &ArgMatches) -> CliResult {
 
 fn import(ctx: &mut Ctx, m: &ArgMatches) -> CliResult {
     let file = m.get_one::<PathBuf>("file").unwrap();
-    let text = if file.as_os_str() == "-" {
-        read_stdin()?
-    } else {
-        read_file(file)?
-    };
+    let text = read_file(file)?;
     let items = perusal_session::parse_import(&text, m.get_flag("ai")).map_err(|e| {
         let mut item = json!({"index": e.index, "path": e.path});
         if e.index.is_none() {

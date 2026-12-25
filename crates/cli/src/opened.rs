@@ -105,16 +105,27 @@ pub fn sources(ctx: &Ctx, flag: Option<&str>) -> Sources {
     }
 }
 
+/// A saved review by its number; a number that names none says where the numbers are listed.
+fn saved_row(store: &Store, id: i64) -> CliResult<perusal_core::store::RecentRow> {
+    local::find_review_by_id(store, id).map_err(|e| {
+        let e = session_err(e);
+        match e.code {
+            Code::NotFound => e.hint("perusal-cli review list"),
+            _ => e,
+        }
+    })
+}
+
 /// The saved review row a target names, without opening anything (works for remote reviews too).
 pub fn row_of(ctx: &Ctx, store: &Store, t: &Target) -> CliResult<perusal_core::store::RecentRow> {
     match t {
-        Target::Saved(id) => local::find_review_by_id(store, *id).map_err(session_err),
+        Target::Saved(id) => saved_row(store, *id),
         Target::Last => {
             let id = ctx.state().last.ok_or_else(|| {
                 CliError::not_found("no review has been opened yet (@last)")
                     .hint("perusal-cli review open <target>")
             })?;
-            local::find_review_by_id(store, id).map_err(session_err)
+            saved_row(store, id)
         }
         Target::Local { repo, branch } => {
             let (Some(repo), Some(branch)) = (repo, branch) else {
@@ -405,6 +416,17 @@ impl Opened {
         if sel.preset.is_some() {
             self.presets = perusal_session::try_load_presets().map_err(session_err)?;
         }
+        let mut s = self.run_selection(sel, default)?;
+        if self.load_threads_for(ctx, &s.filter, &s.sort) {
+            s = self.run_selection(sel, default)?;
+        }
+        for (c, m) in &s.warnings {
+            ctx.out.warn(c, m);
+        }
+        Ok(s)
+    }
+
+    fn run_selection(&mut self, sel: &Selection, default: Fallback) -> CliResult<Selected> {
         let l = &mut self.local;
         let env = Env {
             store: &self.store,
@@ -416,15 +438,54 @@ impl Opened {
             presets: &self.presets,
             project: &self.project,
         };
-        let s = select::select(&mut l.vm, &env, sel, default).map_err(select_err)?;
-        for (c, m) in &s.warnings {
-            ctx.out.warn(c, m);
+        select::select(&mut l.vm, &env, sel, default).map_err(select_err)
+    }
+
+    /// The host's threads count towards `comments` and `unresolved`. They are not stored, so a filter or sort that names
+    /// either one reads them now. True when the counts changed and the selection has to be made again.
+    fn load_threads_for(&mut self, ctx: &mut Ctx, filter: &str, sort: &str) -> bool {
+        let Some(r) = &self.remote else { return false };
+        let asks = [filter, sort].iter().any(|e| {
+            e.split(|c: char| !(c.is_alphanumeric() || c == '_'))
+                .any(|w| w == "comments" || w == "unresolved")
+        });
+        if !asks {
+            return false;
         }
-        Ok(s)
+        let failed = if ctx.g.offline {
+            "offline".to_string()
+        } else {
+            match perusal_session::threads::fetch(&r.mr) {
+                Ok(threads) => {
+                    let counts: Vec<_> = threads
+                        .iter()
+                        .filter_map(|t| Some((t.path.clone()?, t.comments.len(), t.resolved)))
+                        .collect();
+                    self.local.vm.set_remote_threads(&counts);
+                    self.local.vm.sync_review_state(&self.store);
+                    return true;
+                }
+                Err(e) => e.to_string(),
+            }
+        };
+        ctx.out.warn(
+            "threads_not_loaded",
+            &format!("`comments` and `unresolved` count only your drafts: {failed}"),
+        );
+        false
     }
 
     /// Puts the view model in the state the batch commands walk: the saved view, grouping from the settings (or `group`), the saved position.
-    pub fn navigation(&mut self, group: Option<bool>) -> CliResult {
+    pub fn navigation(&mut self, ctx: &mut Ctx, group: Option<bool>) -> CliResult {
+        self.run_navigation(group)?;
+        let (filter, sort) = (self.local.vm.filter.clone(), self.local.vm.sort.clone());
+        if self.load_threads_for(ctx, &filter, &sort) {
+            self.run_navigation(group)?;
+        }
+        Ok(())
+    }
+
+    fn run_navigation(&mut self, group: Option<bool>) -> CliResult {
         let l = &mut self.local;
         let env = Env {
             store: &self.store,

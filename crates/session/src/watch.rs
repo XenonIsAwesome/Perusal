@@ -467,6 +467,8 @@ mod tests {
             author_avatar: String::new(),
             assignees: vec![],
             reviewers: vec![],
+            labels: vec![],
+            draft: false,
         }
     }
     fn ci(state: Ci) -> CiReport {

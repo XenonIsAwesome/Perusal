@@ -753,8 +753,7 @@ fn prompts(ctx: &mut Ctx, m: &ArgMatches) -> CliResult {
         Some(("set", s)) => {
             let k = kind_of(s);
             let text = match (s.get_one::<String>("file"), s.get_one::<String>("text")) {
-                (Some(f), _) => std::fs::read_to_string(f)
-                    .map_err(|e| CliError::not_found(format!("cannot read {f}: {e}")))?,
+                (Some(f), _) => crate::cmds::comment::read_file(std::path::Path::new(f))?,
                 (None, Some(t)) if t == "-" => read_stdin()?,
                 (None, Some(t)) => t.clone(),
                 (None, None) => {

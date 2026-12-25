@@ -202,8 +202,13 @@ pub fn update_presets<T>(
 ) -> Result<(perusal_core::presets::Presets, T)> {
     let _lock = lock_config("presets")?;
     let mut presets = try_load_presets()?;
+    // the file as written, so that comments and keys this build does not know survive the save
+    let text = std::fs::read_to_string(presets_path()).unwrap_or_default();
+    let on_disk: perusal_core::presets::Presets = toml::from_str(&text).unwrap_or_default();
     let out = change(&mut presets);
-    write_locked(&presets_path(), &presets.to_toml())?;
+    let written = perusal_app::settings::patch_toml(&text, &on_disk, &presets)
+        .unwrap_or_else(|| presets.to_toml());
+    write_locked(&presets_path(), &written)?;
     Ok((presets, out))
 }
 /// Writes through a temporary file, so a reader never sees half a file. A symlinked file stays a symlink.

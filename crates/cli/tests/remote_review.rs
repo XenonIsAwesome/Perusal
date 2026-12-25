@@ -128,7 +128,7 @@ impl World {
             .respond_with(ResponseTemplate::new(200).set_body_json(json!({
                 "title": "Add x", "state": state, "merged": merged, "user": {"login": "bob"},
                 "head": {"sha": head, "ref": "feat"}, "base": {"ref": "main"}, "html_url": URL, "body": "The description.\nSecond line.",
-                "assignees": [], "requested_reviewers": [{"login": "alice"}]
+                "assignees": [], "requested_reviewers": [{"login": "alice"}], "draft": true, "labels": [{"name": "needs-review"}]
             })))
             .mount(&self.server)
             .await;
@@ -515,6 +515,12 @@ async fn check_tells_up_to_date_new_commits_force_pushed_merged_and_closed() {
             .unwrap()
             .len(),
         1
+    );
+    // the list a person reads says it too, not only the filter and the JSON
+    let listed = w.run(&["review", "list"]).await.ok().out;
+    assert!(
+        listed.contains("REQUEST") && listed.contains("merged"),
+        "{listed}"
     );
     w.host(&forced, "closed", false).await;
     assert_eq!(w.json(&["review", "check"]).await["status"], "closed");
@@ -981,6 +987,15 @@ async fn mr_show_reads_the_host_and_the_old_form_still_works() {
         .as_str()
         .unwrap()
         .starts_with("The description."));
+    assert_eq!(
+        (d["draft"].clone(), d["labels"].clone()),
+        (json!(true), json!(["needs-review"]))
+    );
+    let human = w.run(&["mr", "show", URL]).await.ok().out;
+    assert!(
+        human.contains("[open, draft]") && human.contains("needs-review"),
+        "{human}"
+    );
     // a local branch (no current review yet) has no request of its own
     let o = w
         .run(&["-C", &w.work.display().to_string(), "mr", "show", "--json"])
@@ -1228,4 +1243,41 @@ async fn a_merged_request_whose_target_branch_is_gone_still_opens() {
     merged_host(&w, &head, &base).await;
     let v = w.json(&["review", "open", URL]).await;
     assert_eq!(v["files"], 3, "{v}");
+}
+
+/// PER-83: the host's threads count towards `comments` and `unresolved` here as they do in the app.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_filter_on_unresolved_reads_the_hosts_threads() {
+    let w = World::new().await;
+    let head = w.head();
+    w.host(&head, "open", false).await;
+    w.run(&["review", "open", URL]).await.ok();
+    w.server.reset().await;
+    Mock::given(method("GET"))
+        .and(path("/repos/o/r/pulls/5/comments"))
+        .respond_with(ResponseTemplate::new(200).set_body_json(json!([{
+            "id": 1, "path": "b.txt", "line": 4, "side": "RIGHT", "body": "why?",
+            "user": {"login": "bob"}, "created_at": "2026-01-01T00:00:00Z", "commit_id": head
+        }])))
+        .mount(&w.server)
+        .await;
+    let paths = |d: Value| -> Vec<String> {
+        d.as_array()
+            .unwrap()
+            .iter()
+            .map(|r| r["path"].as_str().unwrap().to_string())
+            .collect()
+    };
+    let d = w.json(&["files", "--filter", "unresolved > 0"]).await;
+    assert_eq!(paths(d), ["b.txt"]);
+    let d = w
+        .json(&["files", "--sort", "comments desc, path asc"])
+        .await;
+    assert_eq!(paths(d), ["b.txt", "a.txt", "new.txt"]);
+    let o = w
+        .run(&["files", "--filter", "unresolved > 0", "--offline", "--json"])
+        .await
+        .ok();
+    assert_eq!(o.json()["warnings"][0]["code"], "threads_not_loaded");
+    assert!(paths(o.data()).is_empty());
 }

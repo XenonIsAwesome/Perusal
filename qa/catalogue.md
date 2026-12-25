@@ -117,7 +117,7 @@ PER-33, PER-40, PER-45, PER-46 and PER-73 are lint, format and test-code tickets
    perusal-cli review list
    perusal-cli review rename 'my local review'
    ```
-2. Add a draft, commit on the branch, run `review check`, reopen it, then `review update`.
+2. Add a draft, commit on the branch, list the files (`files`), then reopen it with `review open`. `review check` and `review update` are for requests: on a local review they exit 2.
 3. Merge `corpus/trunk` into a scratch copy of the branch and refresh.
 4. Reopen the review without `--base`.
 5. Move between reviews and keep them:

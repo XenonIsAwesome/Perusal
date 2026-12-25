@@ -415,6 +415,13 @@ impl Provider for GitHub {
             author_avatar: s("/user/avatar_url"),
             assignees: people(&v["assignees"], "login"),
             reviewers: people(&v["requested_reviewers"], "login"),
+            labels: v["labels"]
+                .as_array()
+                .into_iter()
+                .flatten()
+                .filter_map(|l| l["name"].as_str().map(String::from))
+                .collect(),
+            draft: v["draft"].as_bool() == Some(true),
         })
     }
     async fn threads(&self, r: &MrRef) -> Result<Vec<Thread>> {

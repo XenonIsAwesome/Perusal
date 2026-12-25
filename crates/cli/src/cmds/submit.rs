@@ -418,8 +418,7 @@ fn summary_text(m: &ArgMatches) -> CliResult<String> {
             buf
         }
         (Some(s), _) => s.clone(),
-        (None, Some(p)) => std::fs::read_to_string(p)
-            .map_err(|e| CliError::not_found(format!("cannot read {}: {e}", p.display())))?,
+        (None, Some(p)) => crate::cmds::comment::read_file(p)?,
         (None, None) => String::new(),
     };
     Ok(text.trim().to_string())

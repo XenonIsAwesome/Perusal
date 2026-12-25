@@ -246,3 +246,15 @@ async fn host_answers_map_to_exit_codes() {
     let (_s, api) = mock_mr(500, None).await;
     assert_eq!(run_mr(api, &[]).await.status.code(), Some(6));
 }
+
+#[test]
+fn a_review_number_that_names_nothing_says_where_the_numbers_are() {
+    let h = tempfile::tempdir().unwrap();
+    let o = cli(h.path())
+        .args(["--json", "review", "show", "#999"])
+        .assert()
+        .code(3)
+        .get_output()
+        .clone();
+    assert_eq!(json(&o.stdout)["error"]["hint"], "perusal-cli review list");
+}
