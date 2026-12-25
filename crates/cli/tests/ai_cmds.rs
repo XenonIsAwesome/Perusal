@@ -537,6 +537,8 @@ fn a_commit_selection_that_moved_since_is_not_anchored_on_lines() {
     );
 }
 
+/// Some sandboxes' `tar` unpacks a link that leads outside the folder as a plain file, so a `tar` in front of the real one
+/// makes the marker a symlink to `victim` itself, whatever was unpacked.
 #[test]
 fn a_marker_symlink_in_the_branch_is_not_written_through() {
     let e = env();
@@ -545,6 +547,27 @@ fn a_marker_symlink_in_the_branch_is_not_written_through() {
     std::os::unix::fs::symlink(&victim, e.repo.join(".perusal-snapshot")).unwrap();
     git(&e.repo, &["add", "-A"]);
     git(&e.repo, &["commit", "-qm", "symlink"]);
-    e.json(&["ai", "ask", "hello"]);
+    // only the commit keeps it: left in the checkout it marks the repo as a snapshot, and `ai` refuses to run there
+    std::fs::remove_file(e.repo.join(".perusal-snapshot")).unwrap();
+    let bin = e.home.path().join("tar-bin");
+    let planted = bin.join("planted");
+    std::fs::create_dir(&bin).unwrap();
+    // called as `tar -x -C <folder>`; `${PATH#*:}` drops this script's own folder
+    let script = format!(
+        "#!/bin/sh\nPATH=\"${{PATH#*:}}\" tar \"$@\" || exit\nln -sfn '{}' \"$3/.perusal-snapshot\" && : > '{}'\n",
+        victim.display(),
+        planted.display()
+    );
+    std::fs::write(bin.join("tar"), script).unwrap();
+    std::fs::set_permissions(bin.join("tar"), std::fs::Permissions::from_mode(0o755)).unwrap();
+    let path = std::env::var_os("PATH").unwrap();
+    let path = std::env::join_paths(std::iter::once(bin).chain(std::env::split_paths(&path)));
+    e.cmd(&["ai", "ask", "hello"])
+        .env("PATH", path.unwrap())
+        .assert()
+        .success();
+    assert!(planted.exists(), "the stand-in tar did not run");
     assert_eq!(std::fs::read_to_string(&victim).unwrap(), "keep me");
+    let marker = PathBuf::from(e.read("cwd").trim()).join(".perusal-snapshot");
+    assert!(marker.symlink_metadata().unwrap().is_file());
 }

@@ -3,8 +3,6 @@
 mod common;
 use common::remote::*;
 use serde_json::{json, Value};
-use wiremock::matchers::{method, path};
-use wiremock::{Mock, ResponseTemplate};
 
 fn ids(v: &Value) -> Vec<String> {
     v.as_array()
