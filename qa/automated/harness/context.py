@@ -15,6 +15,7 @@ import json
 import os
 import re
 import subprocess
+import sys
 from dataclasses import dataclass
 from urllib.parse import urlsplit
 
@@ -168,6 +169,36 @@ class Context:
         """Something the run could not check here; printed with the result."""
         if text not in self.notes:
             self.notes.append(text)
+
+    def may_write(self):
+        """Whether this run may change the corpus on the forge (post, push, open requests). The local GitLab stack is a
+        throwaway; the public GitHub repository only with `PERUSAL_QA_GITHUB_WRITES=1`."""
+        return self.forge is not None and (self.forge.name == "gitlab"
+                                           or os.environ.get("PERUSAL_QA_GITHUB_WRITES") == "1")
+
+    def activity(self, *args):
+        """`scripts/corpus.py activity ...` of the corpus checkout, on the selected forge."""
+        self.check(self.may_write(), "this run may not change the corpus on the forge")
+        done = subprocess.run([sys.executable, "-B", os.path.join("scripts", "corpus.py"), "--forge", self.forge.name,
+                               "activity", *args], cwd=self.corpus.checkout(), capture_output=True, text=True,
+                              timeout=600)
+        self.check(done.returncode == 0, f"corpus.py activity {' '.join(args)}: {done.stderr.strip()[-600:]}")
+        return done.stdout
+
+    def disposable_request(self):
+        """A new throwaway request of the corpus: `(slug, url)`. Remove it with `drop_request(slug)`."""
+        found = re.search(r"^(tmp-\d+): (\S+)$", self.activity("disposable"), re.MULTILINE)
+        self.check(found, "corpus.py did not say which request it made")
+        return found.group(1), found.group(2)
+
+    def drop_request(self, slug):
+        """Closes a disposable request and deletes the two branches it was made of."""
+        self.activity("close", slug)
+        branches = [f"corpus/pr/{slug}", f"corpus/base/{slug}"]
+        done = subprocess.run(["git", "-C", self.corpus.checkout(), "push", "--quiet", f"{self.forge.repo_url}.git",
+                               "--delete", *branches], env=self.env, capture_output=True, text=True, timeout=120)
+        if done.returncode:
+            self.note(f"the branches {' and '.join(branches)} are left on the host: {done.stderr.strip()[-200:]}")
 
     def script(self, name, body):
         """A shell script on the app's PATH."""

@@ -42,15 +42,17 @@ def badge(index, colour, why):
     return has((14, row(index) - 8, 16, 16), colour, why, least=3, tolerance=30)
 
 
-def rows(count):
-    """Exactly `count` files are listed: a status badge in the last row and the bare panel below it."""
-    badge = (14, row(count - 1) - 8, 16, 16)
-    top = row(count) - 12
+def rows(count, shift=0):
+    """Exactly `count` files are listed: a status badge in the last row and the bare panel below it. A banner above
+    the panels moves the rows down by `shift`."""
+    badge = (14, row(count - 1) + shift - 8, 16, 16)
+    top = row(count) + shift - 12
     below = (0, top, 379, 866 - top)
     return [lacks(badge, SURFACE, f"a status badge in row {count}", most=100),
             has(below, SURFACE, f"no file after row {count}", least=below[2] * below[3])]
 
 
+ONE_DRAFT = has((1140, 50, 90, 26), ACCENT, "one draft is counted", least=5, tolerance=40)  # on a remote request
 BAR_READY = has(BAR, BUTTON, "the floating bar with Finish review", least=500)
 CODE_TAB = at(578, 221, ACCENT, "Changes is the open tab")
 OVERVIEW_TAB = at(455, 221, ACCENT, "Overview is the open tab")

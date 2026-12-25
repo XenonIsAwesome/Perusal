@@ -143,7 +143,7 @@ def markdown(ctx):
         app.key("ctrl+Return")
         ctx.screenshot(app, 3, "block draft saved",
                        [has((394, 240, 730, 620), AMBER, "the draft card's edge", least=200),
-                        has((1140, 50, 90, 26), ACCENT, "one draft is counted", least=5, tolerance=40)])
+                        ONE_DRAFT])
         ctx.check(len(ctx.cli_json("comment", "list", "-r", ctx.url(23))) == 1, "the block comment was not saved")
 
 
