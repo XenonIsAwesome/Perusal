@@ -400,6 +400,7 @@ pub fn open_remote(
             title,
             created: existing.is_none(),
             moved,
+            behind: None,
             vm,
         },
         mr: mr.clone(),

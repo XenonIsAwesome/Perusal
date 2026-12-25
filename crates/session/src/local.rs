@@ -27,6 +27,8 @@ pub struct Local {
     pub created: bool,
     /// Set when this call moved the pinned head (drafts re-anchored, viewed marks of changed files dropped).
     pub moved: Option<MoveReport>,
+    /// The branch's commit now, when it is no longer the one the review was read at.
+    pub behind: Option<String>,
     pub vm: ReviewVm,
 }
 
@@ -272,6 +274,7 @@ pub fn open_local(
         title,
         created: existing.is_none(),
         moved,
+        behind: None,
         vm,
     })
 }

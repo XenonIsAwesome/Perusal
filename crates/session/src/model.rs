@@ -35,6 +35,8 @@ pub struct Model {
     pub info: Option<perusal_providers::MrInfo>,
     /// Set when this open found the request on a newer head than the saved review.
     pub moved: Option<Moved>,
+    /// Local reviews: the branch's commit now, when it is no longer the one the review is pinned to.
+    pub behind: Option<String>,
 }
 
 impl Model {
@@ -82,6 +84,7 @@ impl Model {
             mr_state: String::new(),
             info: None,
             moved: None,
+            behind: None,
         })
     }
 
@@ -149,6 +152,11 @@ impl Model {
             format!("{branch} (local)"),
             None,
         )
+    }
+
+    /// The Refresh of a local review: `base` is the base of the diff on screen.
+    pub fn refresh_local(repo: &Path, branch: &str, base: &str) -> Result<Self> {
+        Self::open_local(repo, branch, Some(base))
     }
 
     /// Opens a remote MR/PR: host API for metadata, a partial clone cache for code.
