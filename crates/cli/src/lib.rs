@@ -21,6 +21,7 @@ pub mod output;
 pub mod paths;
 pub mod repo;
 pub mod select;
+pub mod signals;
 pub mod state;
 pub mod target;
 pub mod wizard;

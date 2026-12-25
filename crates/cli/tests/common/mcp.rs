@@ -61,6 +61,34 @@ impl Client {
         s.flush().unwrap();
     }
 
+    /// Starts a tool call without waiting for its answer.
+    #[allow(dead_code)]
+    pub fn begin(&mut self, tool: &str, args: Value) {
+        self.id += 1;
+        self.send(json!({"jsonrpc": "2.0", "id": self.id, "method": "tools/call", "params": {"name": tool, "arguments": args}}));
+    }
+
+    /// Sends the server a signal and returns the status it exits with.
+    #[allow(dead_code)]
+    pub fn signal(&mut self, name: &str) -> std::process::ExitStatus {
+        let sent = Command::new("kill")
+            .args([format!("-{name}"), self.child.id().to_string()])
+            .status()
+            .unwrap();
+        assert!(sent.success());
+        let end = std::time::Instant::now() + std::time::Duration::from_secs(20);
+        loop {
+            if let Some(status) = self.child.try_wait().unwrap() {
+                return status;
+            }
+            assert!(
+                std::time::Instant::now() < end,
+                "SIG{name} did not stop the server"
+            );
+            std::thread::sleep(std::time::Duration::from_millis(50));
+        }
+    }
+
     /// Sends a request and returns the whole response message.
     pub fn request(&mut self, method: &str, params: Value) -> Value {
         self.id += 1;

@@ -3,14 +3,15 @@
 //! On a terminal it asks `Post this ...? [y/N]` on stderr. Without one it refuses with `needs_confirmation` (exit 7) unless `--yes` /
 //! `PERUSAL_YES=1` was given. `--dry-run` commands never reach it: they print what would happen and stop first.
 use crate::error::{CliError, CliResult, Code};
-use std::io::{BufRead, Write};
+use std::io::Write;
 
+/// `read_line` is called only after the question was asked.
 /// `prompt` is the question without the `[y/N]` suffix, e.g. `Post this review to github.com/acme/web#12 as sam-r`.
 pub fn confirm_with(
     prompt: &str,
     yes: bool,
     interactive: bool,
-    input: &mut dyn BufRead,
+    read_line: impl FnOnce(&mut String) -> std::io::Result<usize>,
     err: &mut dyn Write,
 ) -> CliResult {
     if yes {
@@ -26,7 +27,7 @@ pub fn confirm_with(
     write!(err, "{prompt}? [y/N] ")?;
     err.flush()?;
     let mut line = String::new();
-    input.read_line(&mut line)?;
+    read_line(&mut line)?;
     if matches!(line.trim().to_ascii_lowercase().as_str(), "y" | "yes") {
         Ok(())
     } else {
@@ -58,7 +59,7 @@ mod tests {
             "Post this review to github.com/o/r#1",
             yes,
             tty,
-            &mut typed.as_bytes(),
+            |line| std::io::BufRead::read_line(&mut typed.as_bytes(), line),
             &mut err,
         );
         (r, String::from_utf8(err).unwrap())
@@ -101,7 +102,7 @@ mod tests {
             "This posts to h/o/r #1 as me. Continue",
             false,
             false,
-            &mut "".as_bytes(),
+            |_| Ok(0),
             &mut Vec::new(),
         )
         .unwrap_err();

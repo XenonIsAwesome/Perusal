@@ -369,7 +369,15 @@ fn ai_tools_run_the_users_agent_and_only_write_drafts() {
     assert_eq!(drafts["data"][0]["ai"], true, "{drafts}");
     let e = c.err("ai_ask", json!({"question": "-"}));
     assert_eq!(e["code"], "invalid_input");
-    c.close();
+    // PER-48: the run takes the signal to stop its agent and passes it on, so the server still ends
+    std::fs::write(h.path().join("mode"), "sleep").unwrap();
+    c.begin("ai_ask", json!({"question": "And now?"}));
+    let end = std::time::Instant::now() + std::time::Duration::from_secs(20);
+    while !h.path().join("child").exists() {
+        assert!(std::time::Instant::now() < end, "the agent never started");
+        std::thread::sleep(std::time::Duration::from_millis(50));
+    }
+    assert_eq!(c.signal("TERM").code(), Some(130));
 }
 
 #[test]

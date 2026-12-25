@@ -156,7 +156,7 @@ pub fn inside_snapshot(dirs: &[PathBuf]) -> Option<PathBuf> {
     let from_env = std::env::var_os(SNAPSHOT_ENV).is_some_and(|v| !v.is_empty());
     for d in dirs {
         let d = d.canonicalize().unwrap_or_else(|_| d.clone());
-        if let Some(a) = d.ancestors().find(|a| a.join(MARKER).exists()) {
+        if let Some(a) = d.ancestors().find(|a| a.join(MARKER).is_file()) {
             return Some(a.to_path_buf());
         }
     }
@@ -239,11 +239,17 @@ fn publish(temp: &Path, dest: &Path, sha: &str) -> std::io::Result<()> {
     }
 }
 
-/// Writes the marker as a new file: the branch may ship a symlink of that name, which a plain write would follow.
+/// Writes the marker as a new file: the branch may ship a symlink of that name, which a plain write would follow, or a folder,
+/// which makes way for the marker (this is our copy, not the repository).
 fn write_marker(dir: &Path, sha: &str) -> std::io::Result<()> {
     use std::io::Write;
     let path = dir.join(MARKER);
-    match std::fs::remove_file(&path) {
+    let removed = if path.symlink_metadata().is_ok_and(|m| m.is_dir()) {
+        std::fs::remove_dir_all(&path)
+    } else {
+        std::fs::remove_file(&path)
+    };
+    match removed {
         Err(e) if e.kind() != std::io::ErrorKind::NotFound => return Err(e),
         _ => {}
     }
@@ -779,6 +785,23 @@ mod tests {
         );
         std::fs::write(d.path().join(MARKER), "1").unwrap();
         assert!(inside_snapshot(&[inner]).is_some());
+    }
+
+    /// PER-62: a repository that tracks a folder of the marker's name is neither a snapshot nor in the way of one.
+    #[test]
+    fn a_folder_named_like_the_marker_is_replaced_and_marks_nothing() {
+        let d = tempfile::tempdir().unwrap();
+        std::fs::create_dir(d.path().join(MARKER)).unwrap();
+        std::fs::write(d.path().join(MARKER).join("notes"), "x").unwrap();
+        assert!(
+            inside_snapshot(&[d.path().to_path_buf()]).is_none()
+                || std::env::var_os(SNAPSHOT_ENV).is_some()
+        );
+        write_marker(d.path(), "abc").unwrap();
+        assert_eq!(
+            std::fs::read_to_string(d.path().join(MARKER)).unwrap(),
+            "abc"
+        );
     }
 
     #[cfg(unix)]

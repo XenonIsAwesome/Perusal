@@ -4353,6 +4353,7 @@ dependencies = [
  "clap",
  "clap_complete",
  "inquire",
+ "libc",
  "perusal-agents",
  "perusal-app",
  "perusal-core",
