@@ -1,5 +1,5 @@
 //! `perusal-cli theme`: built-in and custom themes (`perusal_session::themes`).
-use crate::cmds::config::{edit, read, save, RESTART};
+use crate::cmds::config::{edit, read, RESTART};
 use crate::ctx::Ctx;
 use crate::error::{CliError, CliResult};
 use crate::meta::CommandMetaExt;
@@ -112,11 +112,7 @@ fn docs(ctx: &mut Ctx) -> CliResult {
 fn choose(ctx: &mut Ctx, m: &ArgMatches) -> CliResult {
     let name = m.get_one::<String>("name").expect("required");
     themes::require_usable(name).map_err(session_err)?;
-    let mut s = edit()?;
-    let was = std::mem::replace(&mut s.theme, name.clone());
-    if was != *name {
-        save(ctx, &s)?;
-    }
+    let (_, s, was) = edit(ctx, |s| Ok(std::mem::replace(&mut s.theme, name.clone())))?;
     if s.follow_os {
         ctx.out.warn(
             "follow_os",

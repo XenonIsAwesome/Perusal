@@ -290,3 +290,7 @@
 - PER-56: the app's star acts on what was shown: it does not make a preset deleted elsewhere the default, and unstarring does not clear a default chosen elsewhere.
 - PER-57: a `presets.toml` that does not parse is kept in place rather than renamed to a backup, so the user can fix the file they know; every write refuses until then. CLI commands that only use presets for a default warn (`presets_unreadable`) and go on.
 - PER-56, PER-57: rustfmt applied only to the `session` and `cli` crates; `core` and `ui` are not rustfmt-clean on the base branch.
+- PER-59: `settings.toml` is written only by `perusal_session::update_settings` (same lock-and-replace helpers as presets, on `settings.lock`); the whole-struct `try_save_settings`/`save_settings` are gone so nothing can bypass it. A file that does not load (same typed parse the loader uses) or cannot be read is left in place, and a change that changes nothing writes nothing.
+- PER-59: the app keeps its many in-place edits and saves the difference from what it last saw (`Settings::merged`, a three-way merge; hosts, rules, hidden buttons and maps merge entry by entry). Rewriting every control as a closure was rejected as much larger. A refused save still applies for the running app and is retried with the next change.
+- PER-59: with a `settings.toml` that does not load, the app does not start first-run setup (it would look like the settings were gone).
+- PER-59: rustfmt applied only to the `session` and `cli` crates; `app` and `ui` are not rustfmt-clean on the base branch.

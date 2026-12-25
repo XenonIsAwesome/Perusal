@@ -125,8 +125,8 @@ impl View {
             "ask_ai" if !self.settings.ai_on() => {}
             "ask_ai" => { self.ai_ctx = self.selection(); self.tab = RightTab::Ai; self.right_open = true; self.focus = Some(Fid::Ask); }
             "focus_filter" => { self.focus = Some(Fid::Filter); self.sug_for = Fid::Filter; self.update_suggestions(); }
-            "toggle_grouping" => { self.settings.group_related = !self.settings.group_related; self.save_settings(); self.m.vm.grouping = self.settings.group_related; let _ = self.m.vm.refresh(); self.reload(); }
-            "toggle_tree" => self.toggle_tree(),
+            "toggle_grouping" => { self.settings.group_related = !self.settings.group_related; self.save_settings(cx); self.m.vm.grouping = self.settings.group_related; let _ = self.m.vm.refresh(); self.reload(); }
+            "toggle_tree" => self.toggle_tree(cx),
             "toggle_split" => { let m = if self.diff_mode == DiffMode::Unified { DiffMode::Split } else { DiffMode::Unified }; self.set_diff_mode(m); }
             "toggle_markdown" => { if self.m.vm.current_batch().iter().any(|&i| markdown::is_markdown(&self.m.vm.files[i].path)) { self.md_rendered = !self.md_rendered; self.shown = None; self.clear_selection(); } }
             "toggle_panes" => { let on = !self.batch_panes; self.set_batch_panes(on); }

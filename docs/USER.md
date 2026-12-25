@@ -141,6 +141,8 @@ order shown in the tree and expands folders to reveal the current file.
 
 ## Settings
 Open **Settings** in the review header (or press `s`). Everything is saved to `~/.config/perusal/settings.toml`.
+
+A save reads the file again and applies only what you changed, so changes made meanwhile by `perusal-cli` or another window are kept; the panel reads the file each time it opens. If the file does not load (it is not TOML, or a value does not fit its setting) or cannot be read, the app and the CLI use the defaults and leave it exactly as it is. The app says why (at start, in Settings and when a save is refused) and skips first-run setup; changes you make then last until you quit. `perusal-cli` refuses commands that would change the file (exit 2 for a file that does not load), and commands that use it warn `settings_unreadable`. Fix or delete the file to save again.
 - **Appearance:** theme (the four built-ins plus any valid file in `~/.config/perusal/themes/`), and an option to follow the OS light/dark setting with a chosen pair.
 - **Review:** group related files automatically, and List or Tree for the Files panel.
 - **Diff:** default diff view (Unified or Split), whether batched files open in split panes or one column, the pane layout, and whether Markdown files open as a source diff or rendered. Both can still be switched per file in the file header (`u` toggles Unified/Split, `m` toggles Markdown Diff/Preview).

@@ -1,5 +1,5 @@
 //! `perusal-cli controls`: the review-screen buttons the user may hide (Settings, Interface, Customize in the app).
-use crate::cmds::config::{edit, read, save, RESTART};
+use crate::cmds::config::{edit, read, RESTART};
 use crate::ctx::Ctx;
 use crate::error::{CliError, CliResult};
 use crate::meta::CommandMetaExt;
@@ -37,7 +37,7 @@ pub fn run(ctx: &mut Ctx, m: &ArgMatches) -> CliResult {
         Some(("hide", s)) => change(ctx, ids(s), true),
         Some(("show", s)) => change(ctx, ids(s), false),
         Some(("reset", _)) => {
-            let all = edit()?.hidden_controls;
+            let all = perusal_session::try_load_settings().map_err(session_err)?.hidden_controls;
             change(ctx, all, false)
         }
         _ => Err(CliError::invalid_input("controls needs a subcommand")),
@@ -82,11 +82,7 @@ fn list(ctx: &mut Ctx, only_ai: bool) -> CliResult {
 }
 
 fn change(ctx: &mut Ctx, ids: Vec<String>, hide: bool) -> CliResult {
-    let mut s = edit()?;
-    let changed = config::set_hidden(&mut s, &ids, hide).map_err(session_err)?;
-    if !changed.is_empty() {
-        save(ctx, &s)?;
-    }
+    let (_, s, changed) = edit(ctx, |s| config::set_hidden(s, &ids, hide))?;
     let word = if hide { "hidden" } else { "shown" };
     let human = if changed.is_empty() {
         format!("nothing to change: already {word}")

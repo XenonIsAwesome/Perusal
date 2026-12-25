@@ -128,6 +128,7 @@ fn kind_arg() -> Arg {
 }
 
 pub fn run(ctx: &mut Ctx, m: &ArgMatches) -> CliResult {
+    crate::cmds::config::warn_unreadable(ctx);
     // an agent that Perusal started must not start another one
     let mut dirs = vec![std::env::current_dir().unwrap_or_else(|_| PathBuf::from("."))];
     dirs.push(ctx.repo_dir());

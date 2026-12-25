@@ -29,6 +29,8 @@ enum Acc { Unknown, Out, In(String), Bad(String) }
 
 pub struct SettingsView {
     pub settings: Settings, pal: Pal, fonts: Fonts,
+    /// settings.toml as this panel last saw it, and why it is not being saved.
+    saved: Settings, settings_error: Option<String>,
     agent_path: Input, cmd: Input, model: Input, label: Input, pat: Input, host_in: Input, token: Input, client: Input, rule_gen: Input, pname: Input, pfilter: Input, psort: Input, effort_in: Input,
     model_custom: bool, effort_custom: bool, agent_models: Vec<String>, models_for: String, dd_query: String, dd_for: Option<u8>, stab: u8, editing_rule: Option<String>, presets: perusal_core::presets::Presets, presets_error: Option<String>, pscope: Option<String>, pedit: bool, gen_busy: bool, gen_cancel: std::sync::Arc<std::sync::atomic::AtomicBool>,
     focus: Option<F>, rules_open: bool, dd: Option<u8>, rule_err: Option<String>, new_kind: &'static str,
@@ -48,7 +50,7 @@ impl SettingsView {
         let theme = theme::load(&settings.theme, Some(&model::themes_dir()));
         let mut v = SettingsView { pal: Pal::new(&theme), fonts, agent_path: Input::new(&settings.agent_path), cmd: Input::new(&settings.agent_command), model: Input::new(&settings.model), label: Input::new(""), pat: Input::new(""), host_in: Input::new(""), token: Input::new(""), client: Input::new(""), rule_gen: Input::new(""), pname: Input::new(""), pfilter: Input::new(""), psort: Input::new(""), effort_in: Input::new(&settings.effort),
             model_custom: !settings.model.is_empty() && !model_suggestions(&settings.agent).contains(&settings.model.as_str()), effort_custom: !settings.effort.is_empty() && !effort_suggestions(&settings.agent).contains(&settings.effort.as_str()), agent_models: vec![], models_for: String::new(), dd_query: String::new(), dd_for: None, stab: 0, editing_rule: None, presets: Default::default(), presets_error: None, pscope: None, pedit: false, gen_busy: false, gen_cancel: Default::default(),
-            focus: None, controls_open: false, egg: false, rules_open: false, dd: None, rule_err: None, new_kind: "github", accounts: vec![], token_host: None, client_host: None, device: None, msg: None, busy: false, onboarding: onboarding.then_some(0), rebind: None, keys: model::load_keymap(settings.vim_keys).0, key_msg: None, settings };
+            focus: None, controls_open: false, egg: false, rules_open: false, dd: None, rule_err: None, new_kind: "github", accounts: vec![], token_host: None, client_host: None, device: None, msg: None, busy: false, onboarding: onboarding.then_some(0), rebind: None, keys: model::load_keymap(settings.vim_keys).0, key_msg: None, saved: settings.clone(), settings_error: model::try_load_settings().err().map(|e| e.to_string()), settings };
         if onboarding {
             let a = perusal_app::settings::pick_installed_agent(&v.settings.agent, |k| on_path(agent_program(k)));
             if a != v.settings.agent { v.settings.agent = a; v.changed(cx); }
@@ -76,7 +78,17 @@ impl SettingsView {
         cx.spawn(async move |this, cx| { let r = task.await; let _ = this.update(cx, |t, cx| { match r { Ok(v) => t.agent_models = v, Err(e) => t.say(false, format!("Could not list opencode's models: {e}")) } cx.notify(); }); }).detach();
     }
     pub fn set_pal(&mut self, p: Pal) { self.pal = p; }
-    fn changed(&mut self, cx: &mut Context<Self>) { model::save_settings(&self.settings); cx.emit(SettingsEvent::Changed); cx.notify(); }
+    /// Saves what changed in the panel and takes in what changed elsewhere. When the file cannot be saved, the change still
+    /// applies to this run, the panel says why, and the next change tries again.
+    fn changed(&mut self, cx: &mut Context<Self>) {
+        let before = self.settings.clone();
+        self.settings_error = model::save_settings_changes(&mut self.saved, &mut self.settings).err().map(|e| e.to_string());
+        // a text box still holding the old value would write it back over a change made elsewhere
+        for (input, old, new) in [(&mut self.agent_path, &before.agent_path, &self.settings.agent_path), (&mut self.cmd, &before.agent_command, &self.settings.agent_command), (&mut self.model, &before.model, &self.settings.model), (&mut self.effort_in, &before.effort, &self.settings.effort)] {
+            if old != new { input.f.set(new); }
+        }
+        cx.emit(SettingsEvent::Changed); cx.notify();
+    }
     fn say(&mut self, ok: bool, m: impl Into<String>) { self.msg = Some((ok, m.into())); }
 
     // ---- accounts
@@ -160,9 +172,10 @@ impl SettingsView {
     }
     fn blur(&mut self) { self.focus = None; self.dd = None; }
     fn commit_text(&mut self, cx: &mut Context<Self>) {
-        let (c, m) = (self.cmd.f.text.trim().to_string(), self.model.f.text.trim().to_string());
         let ap = self.agent_path.f.text.trim().to_string();
         if ap != self.settings.agent_path { self.settings.agent_path = ap; self.changed(cx); }
+        // read after that save, which may have taken in changes made elsewhere
+        let (c, m) = (self.cmd.f.text.trim().to_string(), self.model.f.text.trim().to_string());
         let e = if self.effort_custom { self.effort_in.f.text.trim().to_string() } else { self.settings.effort.clone() };
         let m = if self.model_custom { m } else { self.settings.model.clone() };
         if c != self.settings.agent_command || m != self.settings.model || e != self.settings.effort { self.settings.agent_command = c; self.settings.model = m; self.settings.effort = e; self.changed(cx); }
@@ -687,7 +700,7 @@ impl gpui::Render for SettingsView {
             let scroll = div().flex().flex_col().flex_1().min_h_0().child(tab_bar)
                 .child(div().id("settings-scroll").flex_1().min_h_0().overflow_y_scroll().px_5().pb_4().child(content));
             let footer = div().flex().items_center().justify_end().gap_2().px_5().py_3().border_t_1().border_color(p.border).bg(p.surface)
-                .child(div().flex_1().text_xs().text_color(p.muted).child("Changes are saved as you make them."))
+                .child(div().flex_1().text_xs().text_color(p.muted).child(if self.settings_error.is_none() { "Changes are saved as you make them." } else { "" }))
                 .child(icon_text_btn("set-done", ic::CHECK, "Done", Btn::Primary, &p).on_click(cx.listener(|this, _, _, cx| { this.commit_text(cx); cx.emit(SettingsEvent::Close); })));
             ("Settings", scroll.into_any_element(), footer.into_any_element())
         };
@@ -696,6 +709,8 @@ impl gpui::Render for SettingsView {
         let card = div().id("settings-card").text_color(p.fg).text_size(px(14.0)).flex().flex_col().w(px(if onboarding { 720.0 } else { 740.0 })).h(px(if onboarding { 680.0 } else { 800.0 })).max_h(relative(0.94)).rounded_lg().border_1().border_color(p.border).bg(p.surface).shadow_lg().occlude().overflow_hidden()
             .on_mouse_down(MouseButton::Left, cx.listener(|this, _, _, cx| { this.commit_text(cx); this.blur(); cx.notify(); }))
             .child(div().flex().items_center().px_5().py_3().border_b_1().border_color(p.border).child(div().text_lg().font_weight(FontWeight::SEMIBOLD).child(title)))
+            .children(self.settings_error.clone().map(|e| { let m = format!("Changes made here are not saved. {e}"); div().flex().items_start().gap_2().px_5().py_2().border_b_1().border_color(p.danger).bg(p.danger.opacity(0.1)).text_sm().text_color(p.danger)
+                .child(icon(ic::ERROR_OUTLINE, 17.0, p.danger)).child(div().flex_1().min_w_0().child(m.clone())).child(kit::copy_btn("set-file-err-copy", m, &p)) }))
             .child(body).child(footer);
         if self.controls_open { return self.controls_editor(cx); }
         deferred(div().absolute().top_0().left_0().size_full().flex().items_center().justify_center().bg(gpui::black().opacity(0.55)).occlude()

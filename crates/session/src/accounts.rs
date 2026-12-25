@@ -3,7 +3,7 @@
 //! Tokens use the app's store (`token_store`: the OS keychain through `secret-tool`, else a 0600 file, never the database),
 //! so signing in here signs the desktop app in and the other way round. `PERUSAL_TOKEN` stays the fallback for every host.
 //! A token is never returned inside an error, a message or a row; only `resolve_token` hands it out, and only to code that sends it to its host.
-use crate::{config_dir, load_settings, token_store, try_save_settings, Error, Result};
+use crate::{config_dir, load_settings, token_store, update_settings, Error, Result};
 use perusal_app::settings::HostCfg;
 use perusal_providers::auth::TokenStore;
 use perusal_providers::{Kind, MrRef};
@@ -190,8 +190,7 @@ pub fn hosts() -> Vec<HostCfg> {
 pub fn add_host(host: &str, kind: &str) -> Result<bool> {
     let host = normalize_host(host)?;
     let kind = kind_name(kind)?;
-    let mut s = load_settings();
-    let new = match s.hosts.iter_mut().find(|h| h.host == host) {
+    let (_, new) = update_settings(|s| match s.hosts.iter_mut().find(|h| h.host == host) {
         Some(h) => {
             if h.kind != kind && is_builtin(&host) {
                 return Err(Error::InvalidInput(format!(
@@ -200,17 +199,16 @@ pub fn add_host(host: &str, kind: &str) -> Result<bool> {
                 )));
             }
             h.kind = kind.into();
-            false
+            Ok(false)
         }
         None => {
             s.hosts.push(HostCfg {
-                host,
+                host: host.clone(),
                 kind: kind.into(),
             });
-            true
+            Ok(true)
         }
-    };
-    try_save_settings(&s)?;
+    })?;
     Ok(new)
 }
 
@@ -228,13 +226,15 @@ pub fn remove_host(host: &str) -> Result<()> {
             "{host} is always available and cannot be removed"
         )));
     }
-    let mut s = load_settings();
-    let before = s.hosts.len();
-    s.hosts.retain(|h| h.host != host);
-    if s.hosts.len() == before {
-        return Err(Error::NotFound(format!("{host} is not a configured host")));
-    }
-    try_save_settings(&s)
+    update_settings(|s| {
+        let before = s.hosts.len();
+        s.hosts.retain(|h| h.host != host);
+        if s.hosts.len() == before {
+            return Err(Error::NotFound(format!("{host} is not a configured host")));
+        }
+        Ok(())
+    })?;
+    Ok(())
 }
 
 /// The kind of a configured host, or `None` when it is not configured.

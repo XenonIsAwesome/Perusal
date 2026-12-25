@@ -58,6 +58,7 @@ pub fn run(ctx: &mut Ctx, m: &ArgMatches) -> CliResult {
 }
 
 fn list(ctx: &mut Ctx) -> CliResult {
+    crate::cmds::config::warn_unreadable(ctx);
     let rows: Vec<Row> = accounts::hosts()
         .into_iter()
         .map(|h| {

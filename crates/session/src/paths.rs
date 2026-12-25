@@ -1,5 +1,6 @@
 //! Where things live on disk, plus the settings, presets, keymap and token loaders.
 use crate::{Error, Result};
+use perusal_app::settings::Settings;
 use perusal_providers::auth::{FileStore, KeyringStore, TokenStore};
 use std::path::PathBuf;
 
@@ -98,19 +99,69 @@ pub fn save_mine_state(s: &perusal_app::mine::Saved) {
     let _ = write_config(config_dir().join("ui_state.toml"), s.to_toml());
 }
 
-/// Settings from settings.toml; a missing or unreadable file gives the defaults.
-pub fn load_settings() -> perusal_app::settings::Settings {
-    std::fs::read_to_string(settings_path())
-        .map(|s| perusal_app::settings::Settings::from_toml(&s))
-        .unwrap_or_default()
+/// Settings from settings.toml; a missing or broken file gives the defaults. For reading only: use `try_load_settings` to tell the
+/// user why.
+pub fn load_settings() -> Settings {
+    try_load_settings().unwrap_or_else(|_| Settings::from_toml(""))
 }
-/// Writes settings.toml, reporting a failure.
-pub fn try_save_settings(s: &perusal_app::settings::Settings) -> Result<()> {
-    write_config(settings_path(), s.to_toml())
+/// Settings from settings.toml: a missing file is the defaults, a file that does not load is `invalid_input`.
+pub fn try_load_settings() -> Result<Settings> {
+    let path = settings_path();
+    match std::fs::read_to_string(&path) {
+        Ok(s) => Settings::parse(&s).map_err(|e| {
+            Error::InvalidInput(format!(
+                "{} does not load ({}), so the app is using the defaults and the file was not changed: fix or delete it",
+                path.display(),
+                e.message()
+            ))
+        }),
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(Settings::from_toml("")),
+        Err(e) => Err(cannot_read(&path, e)),
+    }
 }
-/// Like `try_save_settings` but best effort (the desktop app saves on every change and never blocks on it).
-pub fn save_settings(s: &perusal_app::settings::Settings) {
-    let _ = try_save_settings(s);
+/// The only way settings.toml is written: reads it again, applies `change` and writes the result, holding a lock so that the
+/// app and the CLI cannot undo each other. Nothing is written when the file does not load, when `change` fails or when it
+/// changes nothing. Returns the settings as they now are and what `change` returned.
+pub fn update_settings<T>(
+    change: impl FnOnce(&mut Settings) -> Result<T>,
+) -> Result<(Settings, T)> {
+    let _lock = lock_config("settings")?;
+    let before = try_load_settings()?;
+    let mut settings = before.clone();
+    let out = change(&mut settings)?;
+    if settings != before {
+        write_locked(&settings_path(), &settings.to_toml())?;
+    }
+    Ok((settings, out))
+}
+/// The desktop app's save: applies what changed from `saved` (the file as the caller last saw it) to `shown` (the copy on
+/// screen) onto what is on disk now, then makes both match the file. On an error nothing is written and both are left alone,
+/// so the next save still carries the change.
+pub fn save_settings_changes(saved: &mut Settings, shown: &mut Settings) -> Result<()> {
+    let (now, ()) = update_settings(|disk| {
+        *disk = Settings::merged(saved, shown, disk);
+        Ok(())
+    })?;
+    *saved = now.clone();
+    *shown = now;
+    Ok(())
+}
+
+/// Holds `<name>.lock` in the config folder until dropped, so that writers of `<name>.toml` take turns.
+fn lock_config(name: &str) -> Result<std::fs::File> {
+    let dir = config_dir();
+    let failed = |e: std::io::Error| Error::Internal(format!("cannot lock {name}.toml: {e}"));
+    std::fs::create_dir_all(&dir).map_err(failed)?;
+    let lock = std::fs::File::create(dir.join(format!("{name}.lock"))).map_err(failed)?;
+    lock.lock().map_err(failed)?;
+    Ok(lock)
+}
+fn cannot_read(path: &std::path::Path, e: std::io::Error) -> Error {
+    Error::Internal(format!("cannot read {}: {e}", path.display()))
+}
+fn write_locked(path: &std::path::Path, text: &str) -> Result<()> {
+    replace_file(path, text)
+        .map_err(|e| Error::Internal(format!("cannot write {}: {e}", path.display())))
 }
 
 /// Presets from presets.toml; a missing or broken file gives none. For reading only: use `try_load_presets` to tell the user why.
@@ -124,10 +175,7 @@ pub fn try_load_presets() -> Result<perusal_core::presets::Presets> {
         Ok(s) => perusal_core::presets::Presets::from_toml(&s)
             .map_err(|e| Error::InvalidInput(format!("{} does not parse: {e}", path.display()))),
         Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(Default::default()),
-        Err(e) => Err(Error::Internal(format!(
-            "cannot read {}: {e}",
-            path.display()
-        ))),
+        Err(e) => Err(cannot_read(&path, e)),
     }
 }
 /// The only way presets.toml is written: reads it again, applies `change` and writes the result, holding a lock so that the
@@ -136,16 +184,10 @@ pub fn try_load_presets() -> Result<perusal_core::presets::Presets> {
 pub fn update_presets<T>(
     change: impl FnOnce(&mut perusal_core::presets::Presets) -> T,
 ) -> Result<(perusal_core::presets::Presets, T)> {
-    let dir = config_dir();
-    let failed = |e: std::io::Error| Error::Internal(format!("cannot lock presets.toml: {e}"));
-    std::fs::create_dir_all(&dir).map_err(failed)?;
-    let lock = std::fs::File::create(dir.join("presets.lock")).map_err(failed)?;
-    lock.lock().map_err(failed)?;
+    let _lock = lock_config("presets")?;
     let mut presets = try_load_presets()?;
     let out = change(&mut presets);
-    let path = presets_path();
-    replace_file(&path, &presets.to_toml())
-        .map_err(|e| Error::Internal(format!("cannot write {}: {e}", path.display())))?;
+    write_locked(&presets_path(), &presets.to_toml())?;
     Ok((presets, out))
 }
 /// Writes through a temporary file, so a reader never sees half a file. A symlinked file stays a symlink.

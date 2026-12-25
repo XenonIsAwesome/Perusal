@@ -1,5 +1,5 @@
 //! `perusal-cli notify`: which events raise a desktop notification. The desktop app and `watch` send them; `test` sends one from here.
-use crate::cmds::config::{edit, read, save, RESTART};
+use crate::cmds::config::{edit, read, RESTART};
 use crate::ctx::Ctx;
 use crate::error::{CliError, CliResult};
 use crate::meta::CommandMetaExt;
@@ -70,11 +70,7 @@ fn list(ctx: &mut Ctx) -> CliResult {
 fn set(ctx: &mut Ctx, m: &ArgMatches) -> CliResult {
     let event = m.get_one::<String>("event").expect("required");
     let on = m.get_one::<String>("state").expect("required") == "on";
-    let mut s = edit()?;
-    let changed = config::set_event(&mut s, event, on).map_err(session_err)?;
-    if changed {
-        save(ctx, &s)?;
-    }
+    let (_, s, changed) = edit(ctx, |s| config::set_event(s, event, on))?;
     if on && !s.desktop_notifications {
         ctx.out.warn("notifications_off", "the master switch is off (perusal-cli notify set all on)");
     }
