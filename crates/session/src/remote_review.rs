@@ -352,8 +352,17 @@ pub fn open_remote(
     let base = if fetched {
         base_for(&dir, &pin)?
     } else {
-        Some(host.base_sha.clone())
-            .filter(|b| !b.is_empty())
+        // The saved state may be older than what the app did since, so it comes last: the review's record for the pinned
+        // commit, what the cache says for another one (unless that commit is already merged, where it says nothing).
+        let known = match &existing {
+            Some(e) if stored_head.as_deref() == Some(pin.as_str()) => {
+                Some(store.base_of(e.id).map_err(db)?).filter(|b| !b.is_empty())
+            }
+            Some(_) => base_for(&dir, &pin).ok().filter(|b| *b != pin),
+            None => None,
+        };
+        known
+            .or_else(|| Some(host.base_sha.clone()).filter(|b| !b.is_empty()))
             .map_or_else(|| base_for(&dir, &pin), Ok)?
     };
     host.base_sha = base.clone();
@@ -370,6 +379,17 @@ pub fn open_remote(
     let mut moved = None;
     if let Some(old) = stored_head.as_deref().filter(|s| *s != pin) {
         moved = Some(movehead::move_review(store, id, &dir, old, &pin).map_err(Error::Internal)?);
+    }
+    let fallback = stored_head.as_deref().and_then(|old| {
+        load_state(data_dir, &key)
+            .map(|s| s.base_sha)
+            .filter(|b| !b.is_empty())
+            .or_else(|| movehead::base_before(&dir, BASE_REF, old))
+    });
+    let lost = movehead::follow_base(store, id, &dir, &base, &pin, fallback.as_deref())
+        .map_err(Error::Internal)?;
+    if let Some(r) = &mut moved {
+        r.also_lost(lost);
     }
     if let Some(t) = &o.title {
         store.rename_review(id, t).map_err(db)?;
@@ -629,6 +649,10 @@ pub fn update(
     let files = perusal_diff::index_range(&dir, &base, &new_head)
         .map_err(|e| Error::Internal(format!("cannot read the diff: {e}")))?;
     let changed = from != new_head;
+    let fallback = load_state(data_dir, &row.key)
+        .map(|s| s.base_sha)
+        .filter(|b| !b.is_empty())
+        .or_else(|| movehead::base_before(&dir, BASE_REF, &from));
     let mut rep = UpdateReport {
         id,
         target: canon,
@@ -645,20 +669,49 @@ pub fn update(
         base: base.clone(),
     };
     if !changed || from.is_empty() {
-        if !dry_run && changed {
-            store.move_head(id, &new_head, &|_, _| None).map_err(db)?;
+        if dry_run && !changed && base != new_head {
+            let recorded = store.base_of(id).map_err(db)?;
+            let old_base = Some(recorded).filter(|b| !b.is_empty()).or(fallback);
+            if let Some(old) = old_base.filter(|b| *b != base) {
+                rep.lost = movehead::old_side_moves(store, id, &dir, &old, &base, &new_head)
+                    .map_err(Error::Internal)?
+                    .into_iter()
+                    .filter_map(|(d, to)| to.is_none().then_some(d.id))
+                    .collect();
+            }
+        } else if !dry_run {
+            if changed {
+                store.move_head(id, &new_head, &|_, _| None).map_err(db)?;
+            }
+            // the target branch can move without the head
+            rep.lost =
+                movehead::follow_base(store, id, &dir, &base, &new_head, fallback.as_deref())
+                    .map_err(Error::Internal)?;
+            if base != new_head {
+                if let Some(mut st) = load_state(data_dir, &row.key) {
+                    st.base_sha = base;
+                    save_state(data_dir, &row.key, &st)?;
+                }
+            }
         }
         return Ok(rep);
     }
     if dry_run {
-        let p = preview_move(store, id, &dir, &from, &new_head)?;
+        let recorded = store.base_of(id).map_err(db)?;
+        let old_base = Some(recorded).filter(|b| !b.is_empty()).or(fallback);
+        let bases = old_base.as_deref().map(|old| (old, base.as_str()));
+        let p = preview_move(store, id, &dir, &from, &new_head, bases)?;
         rep.force_pushed = p.force_pushed;
         rep.kept = p.kept;
         rep.lost = p.lost;
         rep.unviewed = p.unviewed;
     } else {
-        let m =
+        let mut m =
             movehead::move_review(store, id, &dir, &from, &new_head).map_err(Error::Internal)?;
+        m.also_lost(
+            movehead::follow_base(store, id, &dir, &base, &new_head, fallback.as_deref())
+                .map_err(Error::Internal)?,
+        );
         rep.force_pushed = m.force_pushed;
         rep.kept = m.kept;
         rep.lost = m.lost;
@@ -681,17 +734,24 @@ pub fn preview_move(
     repo: &Path,
     old: &str,
     new: &str,
+    bases: Option<(&str, &str)>,
 ) -> Result<movehead::MoveReport> {
     let content =
         |f: &str, was_old: bool| perusal_gitops::show(repo, if was_old { old } else { new }, f);
-    let (mut kept, mut lost) = (0, vec![]);
+    let (mut kept, mut lost) = (0_usize, vec![]);
     for d in store.drafts(review).map_err(db)? {
-        if d.old_side {
+        if d.stale {
+            lost.push(d.id);
             continue;
         }
         let (Some(f), Some(a), Some(b)) = (&d.file, d.start_line, d.end_line) else {
             continue;
         };
+        if d.old_side {
+            // counted as kept unless the moving base leaves it behind (below)
+            kept += 1;
+            continue;
+        }
         let moved = match (content(f, true), content(f, false)) {
             (Some(o), Some(n)) => perusal_diff::text::reanchor(&o, &n, (a, b)),
             _ => None,
@@ -700,6 +760,16 @@ pub fn preview_move(
             kept += 1;
         } else {
             lost.push(d.id);
+        }
+    }
+    if let Some((old_base, new_base)) = bases.filter(|(o, n)| o != n && *n != new) {
+        for (d, to) in movehead::old_side_moves(store, review, repo, old_base, new_base, new)
+            .map_err(Error::Internal)?
+        {
+            if to.is_none() {
+                kept = kept.saturating_sub(1);
+                lost.push(d.id);
+            }
         }
     }
     let unviewed = store
@@ -886,7 +956,7 @@ mod tests {
             perusal_gitops::git(r.path(), &["rev-parse", "feat~1"]).unwrap(),
             perusal_gitops::git(r.path(), &["rev-parse", "feat"]).unwrap(),
         );
-        let p = preview_move(&store, id, r.path(), &old, &new).unwrap();
+        let p = preview_move(&store, id, r.path(), &old, &new, None).unwrap();
         assert_eq!(p.unviewed, ["b.txt"], "b.txt changes in the second commit");
         assert!(!p.force_pushed);
         assert_eq!(
@@ -896,6 +966,173 @@ mod tests {
         );
         let m = movehead::move_review(&store, id, r.path(), &old, &new).unwrap();
         assert_eq!((m.kept, m.lost, m.unviewed), (p.kept, p.lost, p.unviewed));
+    }
+
+    /// PER-67: the line numbers of a draft that lost its place belong to older code, so no later move may map them.
+    #[test]
+    fn a_draft_that_lost_its_place_stays_marked_through_later_head_moves() {
+        use crate::local::tests_support::git;
+        let data = tempfile::tempdir().unwrap();
+        let store = Store::memory().unwrap();
+        let mr =
+            perusal_providers::parse_mr_url("https://github.com/o/r/pull/1").expect("a request");
+        let dir = cache_for(data.path(), &mr);
+        std::fs::create_dir_all(&dir).unwrap();
+        git(&dir, &["init", "-q"]);
+        let commit = |text: &str| {
+            std::fs::write(dir.join("f"), text).unwrap();
+            git(&dir, &["add", "-A"]);
+            git(&dir, &["commit", "-qm", "c"]);
+            perusal_gitops::git(&dir, &["rev-parse", "HEAD"]).unwrap()
+        };
+        let base = commit("x\n");
+        git(&dir, &["update-ref", BASE_REF, &base]);
+        let first = commit("a\nb\nc\n");
+        let key = format!("remote:{}", canonical(&mr));
+        let id = store.open_review(&key, "t", &first, 1).unwrap();
+        let draft = store
+            .add_draft(id, Some("f"), Some((2, 2)), "d", false)
+            .unwrap();
+        let second = commit("a\nB\nc\n");
+        let third = commit("top\na\nB\nc\n");
+
+        let r = update(&store, data.path(), id, Some(&second), false, true).unwrap();
+        assert_eq!(r.lost, [draft]);
+        for dry_run in [true, false] {
+            let r = update(&store, data.path(), id, Some(&third), dry_run, true).unwrap();
+            assert_eq!((r.kept, r.lost), (0, vec![draft]), "dry run: {dry_run}");
+        }
+        let d = store.draft(id, draft).unwrap().unwrap();
+        assert_eq!((d.start_line, d.stale), (Some(2), true));
+    }
+
+    /// Drafts on removed lines count lines of the base, so they follow it when the target branch moves; the preview agrees.
+    #[test]
+    fn old_side_drafts_follow_the_target_branch_and_the_preview_counts_them() {
+        use crate::local::tests_support::git;
+        const TEN: &str = "l1\nl2\nl3\nl4\nl5\nl6\nl7\nl8\nl9\nl10\n";
+        let data = tempfile::tempdir().unwrap();
+        let store = Store::memory().unwrap();
+        let mr =
+            perusal_providers::parse_mr_url("https://github.com/o/r/pull/2").expect("a request");
+        let dir = cache_for(data.path(), &mr);
+        std::fs::create_dir_all(&dir).unwrap();
+        git(&dir, &["init", "-q", "-b", "main"]);
+        let commit = |name: &str, text: &str| {
+            std::fs::write(dir.join(name), text).unwrap();
+            git(&dir, &["add", "-A"]);
+            git(&dir, &["commit", "-qm", "c"]);
+            perusal_gitops::git(&dir, &["rev-parse", "HEAD"]).unwrap()
+        };
+        let base = commit("c.txt", TEN);
+        git(&dir, &["update-ref", BASE_REF, &base]);
+        git(&dir, &["checkout", "-qb", "feat"]);
+        let first = commit("c.txt", "gone\n");
+        let key = format!("remote:{}", canonical(&mr));
+        let id = store.open_review(&key, "t", &first, 1).unwrap();
+        // the first `update` records the base the drafts are counted against
+        update(&store, data.path(), id, Some(&first), false, true).unwrap();
+        let old = |line| {
+            store
+                .add_draft_side(id, Some("c.txt"), Some((line, line)), "d", false, true)
+                .unwrap()
+        };
+        let (moves, lost) = (old(5), old(9));
+        git(&dir, &["checkout", "-q", "main"]);
+        let target = commit("c.txt", &format!("top\n{}", TEN.replace("l9\n", "nine\n")));
+        git(&dir, &["update-ref", BASE_REF, &target]);
+        git(&dir, &["checkout", "-q", "feat"]);
+        git(&dir, &["merge", "-q", "--no-edit", "-X", "ours", "main"]);
+        let second = perusal_gitops::git(&dir, &["rev-parse", "HEAD"]).unwrap();
+
+        for dry_run in [true, false] {
+            let r = update(&store, data.path(), id, Some(&second), dry_run, true).unwrap();
+            assert_eq!((r.kept, r.lost), (1, vec![lost]), "dry run: {dry_run}");
+        }
+        let d = store.draft(id, moves).unwrap().unwrap();
+        assert_eq!((d.start_line, d.stale), (Some(6), false));
+    }
+
+    /// The target can move under an unchanged head: the preview and the update agree, and later offline reads keep the drafts.
+    #[test]
+    fn a_target_that_moves_under_an_unchanged_head_is_followed_and_stays_followed() {
+        use crate::local::tests_support::git;
+        const TEN: &str = "l1\nl2\nl3\nl4\nl5\nl6\nl7\nl8\nl9\nl10\n";
+        let data = tempfile::tempdir().unwrap();
+        let store = Store::memory().unwrap();
+        let mr =
+            perusal_providers::parse_mr_url("https://github.com/o/r/pull/3").expect("a request");
+        let dir = cache_for(data.path(), &mr);
+        std::fs::create_dir_all(&dir).unwrap();
+        git(&dir, &["init", "-q", "-b", "main"]);
+        let commit = |text: &str| {
+            std::fs::write(dir.join("c.txt"), text).unwrap();
+            git(&dir, &["add", "-A"]);
+            git(&dir, &["commit", "-qm", "c"]);
+            perusal_gitops::git(&dir, &["rev-parse", "HEAD"]).unwrap()
+        };
+        let base = commit(TEN);
+        git(&dir, &["update-ref", BASE_REF, &base]);
+        git(&dir, &["checkout", "-qb", "feat"]);
+        let first = commit(&format!("top\n{}", TEN.replace("l9\n", "nine\n")));
+        let head = commit("gone\n");
+        let key = format!("remote:{}", canonical(&mr));
+        let id = store.open_review(&key, "t", &head, 1).unwrap();
+        let state = HostState {
+            host_head: head.clone(),
+            base_sha: base.clone(),
+            ..Default::default()
+        };
+        save_state(data.path(), &key, &state).unwrap();
+        let old = |line| {
+            store
+                .add_draft_side(id, Some("c.txt"), Some((line, line)), "d", false, true)
+                .unwrap()
+        };
+        let (moves, lost) = (old(5), old(9));
+        git(&dir, &["update-ref", BASE_REF, &first]);
+
+        for dry_run in [true, false] {
+            let r = update(&store, data.path(), id, Some(&head), dry_run, true).unwrap();
+            assert_eq!(r.lost, [lost], "dry run: {dry_run}");
+        }
+        assert_eq!(load_state(data.path(), &key).unwrap().base_sha, first);
+
+        // another front end recorded the base; an offline read with an older saved state must not move drafts back
+        save_state(data.path(), &key, &state).unwrap();
+        let o = RemoteOpenOptions {
+            offline: true,
+            ..Default::default()
+        };
+        open_remote(&store, data.path(), &mr, &o).unwrap();
+        let d = store.draft(id, moves).unwrap().unwrap();
+        assert_eq!((d.start_line, d.stale), (Some(6), false));
+
+        // nor may a saved state decide the base of another commit than the pinned one
+        let o = RemoteOpenOptions {
+            offline: true,
+            head: Some(first.clone() + "~0"),
+            ..Default::default()
+        };
+        git(&dir, &["update-ref", BASE_REF, &base]);
+        let r = open_remote(&store, data.path(), &mr, &o).unwrap();
+        assert_eq!(r.local.base, base);
+        save_state(
+            data.path(),
+            &key,
+            &HostState {
+                base_sha: first.clone(),
+                ..state.clone()
+            },
+        )
+        .unwrap();
+        let o = RemoteOpenOptions {
+            offline: true,
+            head: Some(head.clone()),
+            ..Default::default()
+        };
+        let r = open_remote(&store, data.path(), &mr, &o).unwrap();
+        assert_eq!(r.local.base, base);
     }
 
     #[test]

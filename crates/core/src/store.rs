@@ -38,7 +38,7 @@ impl Store {
             CREATE TABLE IF NOT EXISTS review_ui(review INTEGER PRIMARY KEY, filter TEXT, sort TEXT);
             CREATE TABLE IF NOT EXISTS review_pos(review INTEGER PRIMARY KEY, file TEXT, newest TEXT, oldest TEXT);")?;
         // additive migrations for databases created by earlier versions
-        for alter in ["ALTER TABLE reviews ADD COLUMN mr_state TEXT DEFAULT ''", "ALTER TABLE reviews ADD COLUMN conv INTEGER DEFAULT 0", "ALTER TABLE chat ADD COLUMN conv INTEGER DEFAULT 0", "ALTER TABLE drafts ADD COLUMN old_side INTEGER DEFAULT 0", "ALTER TABLE drafts ADD COLUMN stale INTEGER DEFAULT 0"] { let _ = conn.execute(alter, []); }
+        for alter in ["ALTER TABLE reviews ADD COLUMN mr_state TEXT DEFAULT ''", "ALTER TABLE reviews ADD COLUMN conv INTEGER DEFAULT 0", "ALTER TABLE chat ADD COLUMN conv INTEGER DEFAULT 0", "ALTER TABLE drafts ADD COLUMN old_side INTEGER DEFAULT 0", "ALTER TABLE drafts ADD COLUMN stale INTEGER DEFAULT 0", "ALTER TABLE reviews ADD COLUMN base TEXT DEFAULT ''"] { let _ = conn.execute(alter, []); }
         Ok(Store { conn })
     }
     pub fn memory() -> Result<Self> { Self::open(":memory:") }
@@ -53,6 +53,9 @@ impl Store {
         self.conn.query_row("SELECT id FROM reviews WHERE key=?1", params![key], |r| r.get(0))
     }
     pub fn pinned_head(&self, review: i64) -> Result<String> { self.conn.query_row("SELECT head FROM reviews WHERE id=?1", params![review], |r| r.get(0)) }
+    /// The base commit the review was last read against (empty when not recorded): old-side drafts count its lines.
+    pub fn base_of(&self, review: i64) -> Result<String> { self.conn.query_row("SELECT COALESCE(base,'') FROM reviews WHERE id=?1", params![review], |r| r.get(0)) }
+    pub fn set_base(&self, review: i64, base: &str) -> Result<()> { self.conn.execute("UPDATE reviews SET base=?2 WHERE id=?1", params![review, base])?; Ok(()) }
     /// Re-pins a review without touching its drafts, for a head that stands for the same content.
     pub fn set_head(&self, review: i64, head: &str) -> Result<()> { self.conn.execute("UPDATE reviews SET head=?2 WHERE id=?1", params![review, head])?; Ok(()) }
     /// Remembers the file filter expression and sort of a review (restored when it is opened again).
@@ -183,10 +186,12 @@ impl Store {
         Ok(out)
     }
     /// Moves a review to a new head, re-anchoring drafts via `content(file, which)` where which = old/new head.
-    /// Returns ids of drafts that could not be re-anchored (flagged for manual placement).
+    /// Returns ids of drafts that could not be re-anchored (flagged for manual placement). A draft already flagged is left
+    /// as it is and reported again: its line numbers belong to older code, so mapping them could put it on unrelated lines.
     pub fn move_head(&self, review: i64, new_head: &str, content: &dyn Fn(&str, bool) -> Option<String>) -> Result<Vec<i64>> {
         let mut lost = Vec::new();
         for d in self.drafts(review)? {
+            if d.stale { lost.push(d.id); continue; }
             if d.old_side { continue; }
             let (Some(f), Some(a), Some(b)) = (&d.file, d.start_line, d.end_line) else { continue };
             let moved = match (content(f, true), content(f, false)) {
@@ -388,13 +393,15 @@ mod tests {
         other.execute_batch("ROLLBACK").unwrap(); s.vacuum().unwrap();
         drop((s, other)); for e in ["", "-wal", "-shm"] { let _ = std::fs::remove_file(format!("{ds}{e}")); }
     }
-    #[test] fn moving_the_head_flags_lost_drafts_stale_and_clears_the_flag_for_moved_ones() {
+    #[test] fn moving_the_head_flags_lost_drafts_stale_and_never_places_them_again() {
         let s = Store::memory().unwrap(); let r = s.open_review("k", "t", "h", 1).unwrap();
         let keep = s.add_draft(r, Some("f"), Some((3, 3)), "keep", false).unwrap(); let gone = s.add_draft(r, Some("f"), Some((2, 2)), "gone", false).unwrap();
         s.set_draft_stale(keep, true).unwrap();
         let lost = s.move_head(r, "h2", &|_, was_old| Some(if was_old { "a\nb\nc\n".into() } else { "x\na\nB\nc\n".to_string() })).unwrap();
-        assert_eq!(lost, vec![gone]); let ds = s.drafts(r).unwrap();
-        assert!(!ds.iter().find(|d| d.id == keep).unwrap().stale && ds.iter().find(|d| d.id == gone).unwrap().stale);
+        assert_eq!(lost, vec![keep, gone]); let ds = s.drafts(r).unwrap();
+        // `keep` had already lost its place: its numbers belong to older code, so they are not mapped again
+        let kept = ds.iter().find(|d| d.id == keep).unwrap();
+        assert_eq!((kept.start_line, kept.stale, ds.iter().find(|d| d.id == gone).unwrap().stale), (Some(3), true, true));
     }
     /// A database made before drafts had `old_side` and `stale` still opens, keeps its drafts, and takes new ones.
     #[test] fn an_old_schema_database_is_migrated_in_place() {

@@ -175,7 +175,12 @@ impl View {
         v.new_head = v.m.behind.clone();
         v.report_moved(); v
     }
-    pub fn key_id(&self) -> String { self.m.remote.clone().map(|u| format!("remote:{u}")).unwrap_or_else(|| format!("local:{}#{}", self.m.repo.display(), self.m.branch)) }
+    pub fn key_of(m: &Model) -> String { m.remote.clone().map(|u| format!("remote:{u}")).unwrap_or_else(|| format!("local:{}#{}", m.repo.display(), m.branch)) }
+    /// The review of this tab was opened again. A new head or base is already recorded for it, so the tab has to show that diff.
+    pub fn reopened(&mut self, m: Model, cx: &mut Context<Self>) {
+        if m.base_sha == self.m.base_sha && m.branch == self.m.branch { return; }
+        self.adopt_model(m); self.flush(cx); cx.notify();
+    }
     fn current_file(&self) -> Option<usize> { self.m.vm.current_batch().first().copied() }
     fn save_groups(&self) { let _ = self.m.store.save_groups(self.m.vm.review, &self.m.vm.manual_paths()); }
     /// Saves what changed on this screen; a change made elsewhere is kept. A file that does not load is left as it is.
@@ -731,22 +736,34 @@ impl View {
             let names = mv.unmarked.iter().take(5).cloned().collect::<Vec<_>>().join(", ") + if n > 5 { ", …" } else { "" };
             self.note(NKind::Info, format!("{n} viewed file{} changed since you reviewed {}, so {} unmarked: {names}", if one { "" } else { "s" }, if one { "it" } else { "them" }, if one { "it was" } else { "they were" }), None);
         }
-        if mv.lost > 0 { self.note(NKind::Warning, format!("{} draft{} could not follow {} lines to the new commits and keep the old line numbers.", mv.lost, if mv.lost == 1 { "" } else { "s" }, if mv.lost == 1 { "its" } else { "their" }), None); }
+        let lost = mv.lost.len();
+        if lost > 0 { self.note(NKind::Warning, format!("{lost} draft{} could not follow {} lines to the new commits and keep the old line numbers.", if lost == 1 { "" } else { "s" }, if lost == 1 { "its" } else { "their" }), None); }
     }
     /// Swaps in a freshly opened model of the same review, carrying over the view settings, filter and sort; drafts follow their lines to the new head.
     fn adopt_model(&mut self, mut new: Model) {
         let tip = |m: &Model| m.graph.rows.iter().find(|r| r.in_mr).map(|r| r.sha.clone()).unwrap_or_default();
         let (old_tip, old_n) = (tip(&self.m), self.m.graph.rows.iter().filter(|r| r.in_mr).count());
+        let old_base = self.m.base_sha.clone();
         new.vm.dir_order = self.m.vm.dir_order; new.vm.grouping = self.m.vm.grouping; new.vm.rules = self.m.vm.rules.clone(); new.vm.mark_on_next = self.m.vm.mark_on_next; new.vm.hide_whitespace = self.m.vm.hide_whitespace;
         let (f, s) = (self.m.vm.filter.clone(), self.m.vm.sort.clone()); let _ = new.vm.set_filter(&f); let _ = new.vm.set_sort(&s);
         new.vm.sync_review_state(&new.store); let _ = new.vm.refresh();
         let (new_tip, new_n) = (tip(&new), new.graph.rows.iter().filter(|r| r.in_mr).count());
-        self.m = new; self.snap.head = self.m.branch.clone(); self.new_head = self.m.behind.clone(); self.head_dismissed = false;
+        self.m = new;
+        // the host's threads stay on screen, so the new file list counts them too
+        self.count_threads();
+        self.snap.head = self.m.branch.clone(); self.new_head = self.m.behind.clone(); self.head_dismissed = false;
         self.collapsed_files.clear(); self.forced.clear(); self.multi.clear(); self.clear_selection(); self.reload();
         self.report_moved();
         if old_tip != new_tip {
             self.note(NKind::Success, format!("Refreshed: now {new_n} commit{} (was {old_n}). Drafts were kept.", if new_n == 1 { "" } else { "s" }), None);
-        } else { self.note(NKind::Info, "Already up to date.", None); }
+        } else if old_base != self.m.base_sha { self.note(NKind::Success, "The diff is now against another base.", None); }
+        else { self.note(NKind::Info, "Already up to date.", None); }
+    }
+    /// Puts the host's threads into the per-file comment counts.
+    fn count_threads(&mut self) {
+        let counts: Vec<(String, usize, bool)> = self.threads.iter().filter_map(|t| Some((t.path.clone()?, t.comments.len(), t.resolved))).collect();
+        // no row rebuild here: the rows may still belong to the model being replaced
+        self.m.vm.set_remote_threads(&counts); self.m.vm.sync_review_state(&self.m.store); let _ = self.m.vm.refresh();
     }
     fn apply_remote(&mut self, s: model::RemoteState, cx: &mut Context<Self>) {
         let now = Snapshot { state: model::norm_state(&s.info.state), head: s.info.head_sha.clone(), ci: Some(model::ci_label(&s.ci).to_string()).filter(|c| c != "none") };
@@ -768,8 +785,7 @@ impl View {
         if s.me.is_some() { self.me = s.me.clone(); }
         if s.threads != self.threads {
             self.threads = s.threads;
-            let counts: Vec<(String, usize, bool)> = self.threads.iter().filter_map(|t| Some((t.path.clone()?, t.comments.len(), t.resolved))).collect();
-            self.m.vm.set_remote_threads(&counts); self.resync();
+            self.count_threads(); self.rebuild_rows();
         } else { self.threads = s.threads; }
         self.refresh_likes(false, cx);
     }
