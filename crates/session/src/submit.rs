@@ -717,6 +717,17 @@ mod tests {
     }
 
     #[test]
+    fn both_sides_of_a_renamed_file_can_be_shown() {
+        let d = renamed_repo();
+        let ix = DiffIndex::new(d.path(), "main", "feature");
+        let (old, new) = ix.sides("b.txt");
+        assert!(old.starts_with("line 1\n"), "{old:?}");
+        assert!(new.starts_with("top\n"), "{new:?}");
+        let (old, new) = ix.sides("moved.txt");
+        assert_eq!(old, new);
+    }
+
+    #[test]
     fn gitlab_has_no_request_changes() {
         let e = check_host_verdict(Kind::GitLab, Verdict::RequestChanges).unwrap_err();
         assert_eq!(e.kind(), crate::ErrorKind::InvalidInput);

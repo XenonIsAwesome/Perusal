@@ -331,6 +331,15 @@ impl DiffIndex {
         }
     }
 
+    /// The text of `path` on both sides, as a side-by-side view shows it (empty where the file does not exist).
+    pub fn sides(&self, path: &str) -> (String, String) {
+        let new = perusal_gitops::show(&self.repo, &self.head, path);
+        (
+            self.base_text(path).unwrap_or_default(),
+            new.unwrap_or_default(),
+        )
+    }
+
     fn rows(&self, path: &str) -> std::cell::Ref<'_, Option<Rows>> {
         if !self.files.borrow().contains_key(path) {
             let old = self.base_text(path);

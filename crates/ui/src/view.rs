@@ -274,12 +274,13 @@ impl View {
         self.md_srcs.clear(); self.md_olds.clear();
         let mut rows: Vec<Row> = Vec::new();
         let mk = |fi: usize, kind: RowKind| Row { fi, kind, ord: None, new_line: None, marks: vec![] };
+        // with a commit or range selected in the graph the diff shows only that range's changes
+        let (old_rev, new_rev) = self.diff_revs();
+        let ix = perusal_session::DiffIndex::new(&self.m.repo, &old_rev, &new_rev);
         for &fi in &batch {
             let f = self.m.vm.files[fi].clone();
-            // with a commit or range selected in the graph the diff shows only that range's changes
-            let (old_rev, new_rev) = self.diff_revs();
-            let old = perusal_gitops::show(&self.m.repo, &old_rev, &f.path).unwrap_or_default();
-            let new = perusal_gitops::show(&self.m.repo, &new_rev, &f.path).unwrap_or_default();
+            // a renamed file's old side is under its old name
+            let (old, new) = ix.sides(&f.path);
             if batch.len() > 1 { rows.push(mk(fi, RowKind::FileHeader)); if self.file_collapsed(fi) { continue; } }
             if f.symlink {
                 let t = |s: &str| s.trim().to_string();
@@ -297,7 +298,7 @@ impl View {
             if !f.symlink && perusal_diff::image::looks_like_image(&f.path) {
                 // pictures are shown (old next to new, whatever the diff mode) instead of a text diff; anything unreadable keeps the usual note
                 // a renamed picture's old side lives at its old path; blobs over the size cap are not loaded (the note is shown instead)
-                let old_path = f.old_path.as_deref().unwrap_or(&f.path);
+                let old_path = ix.renamed_from(&f.path).unwrap_or(&f.path);
                 let load = |rev: &str, path: &str| -> Option<Option<Vec<u8>>> {
                     match perusal_gitops::blob_size(&self.m.repo, rev, path) { None => Some(None), Some(0) => Some(None), Some(n) if n > perusal_diff::image::MAX_BYTES => None, Some(_) => Some(perusal_gitops::show_bytes(&self.m.repo, rev, path)) }
                 };

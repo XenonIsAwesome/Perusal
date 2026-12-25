@@ -171,7 +171,12 @@ pub fn show_bytes(dir: &Path, rev: &str, path: &str) -> Option<Vec<u8>> {
 /// True when what a review shows for `path` differs between two states of the request: the file at the old and new head, or at the old and
 /// new merge-base (a moved target branch changes the diff too). Used to drop the "viewed" mark of a file that changed under the reviewer.
 pub fn file_changed_between(dir: &Path, old_base: &str, old_head: &str, new_base: &str, new_head: &str, path: &str) -> bool {
-    show(dir, old_head, path) != show(dir, new_head, path) || show(dir, old_base, path) != show(dir, new_base, path)
+    // a renamed file is under its old name in the base
+    let in_base = |base: &str, head: &str| {
+        let old = renames(dir, base, head).into_iter().find(|(_, new)| new == path);
+        show(dir, base, old.as_ref().map_or(path, |(old, _)| old))
+    };
+    show(dir, old_head, path) != show(dir, new_head, path) || in_base(old_base, old_head) != in_base(new_base, new_head)
 }
 
 #[cfg(test)]
@@ -191,6 +196,18 @@ mod tests {
         assert!(!file_changed_between(&d, &base, &h1, &base, &h2, "keep"));  // untouched
         assert!(file_changed_between(&d, &base, &h1, &base, &h2, "new"));    // appeared
         assert!(!file_changed_between(&d, &base, &h2, &base, &h2, "edit"));  // same state
+        let _ = std::fs::remove_dir_all(&d);
+    }
+    #[test] fn a_renamed_file_is_compared_under_its_old_name_in_each_base() {
+        let d = std::env::temp_dir().join(format!("perusal-fcr-{}", std::process::id())); let _ = std::fs::remove_dir_all(&d); std::fs::create_dir_all(&d).unwrap();
+        let g = |a: &[&str]| { git(&d, ["-c", "user.name=t", "-c", "user.email=t@t"].iter().chain(a).copied().collect::<Vec<_>>().as_slice()).unwrap() };
+        let rev = || g(&["rev-parse", "HEAD"]).trim().to_string();
+        let body: String = (1..=20).map(|i| format!("line {i}\n")).collect();
+        g(&["init", "-q", "-b", "main"]); std::fs::write(d.join("a"), &body).unwrap(); g(&["add", "-A"]); g(&["commit", "-qm", "base"]); let base = rev();
+        g(&["checkout", "-qb", "pr"]); g(&["mv", "a", "b"]); g(&["commit", "-qm", "rename"]); let head = rev();
+        g(&["checkout", "-q", "main"]); std::fs::write(d.join("a"), body.replace("line 3\n", "three\n")).unwrap(); g(&["commit", "-qam", "target moves"]); let moved = rev();
+        assert!(file_changed_between(&d, &base, &head, &moved, &head, "b"));  // the old side changed
+        assert!(!file_changed_between(&d, &base, &head, &base, &head, "b"));
         let _ = std::fs::remove_dir_all(&d);
     }
     #[test] fn clone_fetch_and_commits() {
