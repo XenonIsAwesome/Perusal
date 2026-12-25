@@ -14,12 +14,13 @@ perusal-cli mr https://github.com/o/r/pull/3       # needs PERUSAL_TOKEN
 ```
 The CLI shares the desktop app's database (`~/.local/share/perusal/perusal.sqlite`, or `$XDG_DATA_HOME/perusal`, `--home`/`PERUSAL_HOME`; `--db`/`PERUSAL_DB` override the file), so a review opened in either shows up in the other. Drafts and viewed marks persist across crashes. The base of a local review is the merge-base with the repository's default branch (`origin/HEAD`, else `main`, `master` or `develop`); `--base` overrides it.
 
-These seven commands are the first CLI's form and stay as hidden aliases while the full CLI is built; each prints a one-line pointer to its new form on stderr (`--quiet` hides it). `gen` and `bench` are now `dev gen` and `dev bench`.
+The first CLI's forms (`files <repo> <branch>`, `view`, `draft`, `export`, `mr <URL>`, `gen` and `bench`) stay as hidden aliases for one release; each prints a one-line pointer to its new form on stderr (`--quiet` hides it). `gen` and `bench` are now `dev gen` and `dev bench`.
 
-Local branch reviews from the command line (`--json` on any of them prints one stable JSON document):
+Reviews from the command line, of a local branch or of a pull or merge request (`--json` on any of them prints one stable JSON document):
 
 ```
 perusal-cli review open ~/src/app:feature --title 'Login'   # also makes it the current review
+perusal-cli review open https://github.com/o/r/pull/3       # asks the host once: fetches the code and pins the head
 perusal-cli review list --unfinished                        # the Recent list; review show / use / rename / pin / discard / expire
 perusal-cli files summary                                   # totals, progress, biggest directories (--by dir|ext|language|status)
 perusal-cli review view --filter '!noisy && !generated' --sort 'changed desc'   # the saved view the app restores
@@ -31,7 +32,7 @@ perusal-cli submit --verdict comment --summary 'Two fixes needed.' --dry-run --j
 perusal-cli submit --verdict approve --out review.md         # local branch: write the Markdown export, mark the review submitted, delete the drafts
 ```
 
-Every command that takes files accepts the same selecting options: `PATH...`, `--filter`, `--sort`, `--preset`, `--saved`, `--commit`, `--range`, `--batch`, `--all`, `--hide-ws`, `--unviewed` and `--exclude-noisy` (see `perusal-cli guide files`). Removing things (`review discard`, `review expire`, `rules remove`) asks first; without a terminal it exits 7 unless `--yes` is given, and `--dry-run` lists what would go. Pull and merge request URLs are not supported by these commands yet (exit 1, `not_implemented`). `submit` on a local branch writes the same Markdown the app's Finish review writes (stdout or `--out`), deletes the drafts unless `--keep-drafts`, and marks the review submitted; it asks for nothing because nothing leaves the machine. A comment needs a summary or a draft, request-changes needs a summary (exit 2 otherwise). New drafts or viewed marks reopen a submitted review. Not submitting is "Keep for later". On a pull or merge request `submit` posts to the host as you: GitHub gets one review call (general comments follow it as conversation comments), GitLab draft notes and one bulk publish, removed again if that fails. It first checks that the pinned head is still the host's, that the token can write, and (GitHub) that you are not approving your own request; `--dry-run` stops there. It asks before posting (without a terminal: exit 7 unless `--yes`). Comments on lines outside the diff, on whole files or stale ones join the summary. If GitLab refuses the approval after publishing, or a GitHub general comment fails after the review, do not submit again: the posted drafts are deleted (unless `--keep-drafts`).
+Every command that takes files accepts the same selecting options: `PATH...`, `--filter`, `--sort`, `--preset`, `--saved`, `--commit`, `--range`, `--batch`, `--all`, `--hide-ws`, `--unviewed` and `--exclude-noisy` (see `perusal-cli guide files`). Removing things (`review discard`, `review expire`, `rules remove`) asks first; without a terminal it exits 7 unless `--yes` is given, and `--dry-run` lists what would go. A pull or merge request works like a local branch once `review open <URL>` has saved it: the commands above read the saved state and the cached code, and `review check`, `review update` and `review refresh` ask the host again. Before that they exit 3 and name the `review open` to run. `submit` on a local branch writes the same Markdown the app's Finish review writes (stdout or `--out`), deletes the drafts unless `--keep-drafts`, and marks the review submitted; it asks for nothing because nothing leaves the machine. A comment needs a summary or a draft, request-changes needs a summary (exit 2 otherwise). New drafts or viewed marks reopen a submitted review. Not submitting is "Keep for later". On a pull or merge request `submit` posts to the host as you: GitHub gets one review call (general comments follow it as conversation comments; with nothing but general comments and the verdict `comment` there is no review call), GitLab draft notes and one bulk publish, removed again if that fails. GitLab has no `request-changes` (exit 2). It first checks that the pinned head is still the host's, that the token can write (where the host reports its scopes), and (GitHub) that you are not approving or requesting changes on your own request; `--dry-run` stops there. It asks before posting (without a terminal: exit 7 unless `--yes`). Comments on lines outside the diff, on whole files or stale ones join the summary. If GitLab refuses the approval after publishing, or a GitHub general comment fails after the review, do not submit again: the posted drafts are deleted (unless `--keep-drafts`).
 
 ### AI from the terminal (`ai`)
 
@@ -57,7 +58,7 @@ perusal-cli version               # version, git commit, JSON schema number
 perusal-cli mcp install           # prints a prompt an agent follows to register `perusal-cli mcp` in its own config (edits nothing)
 ```
 
-The skill and the guides are embedded in the binary (`crates/cli/skill/SKILL.md`, `crates/cli/guides/*.md`), so they always match the commands you can run. A guide is a placeholder until its commands exist.
+The skill and the guides are embedded in the binary (`crates/cli/skill/SKILL.md`, `crates/cli/guides/*.md`), so they always match the commands you can run.
 
 ### Settings from the terminal
 
@@ -71,7 +72,7 @@ perusal-cli mcp tools             # the tools it offers (`--json`: input schemas
 claude mcp add perusal -- perusal-cli mcp
 ```
 
-It uses the same database as the app, so drafts an agent writes show up there. The tools cover opening and reading a review and writing local drafts, ending at a dry run of submit; no tool posts to a host (`--allow-post` adds nothing yet). Waiting and streaming commands stay on the command line. `perusal-cli guide mcp` lists the tools, resources and prompts.
+It uses the same database as the app, so drafts an agent writes show up there. The tools cover opening and reading a review and writing local drafts, ending at a dry run of submit. No tool posts to a host unless the server is started with `--allow-post`, which adds `submit`, `comment_publish`, the thread actions and a few host reads; each post needs `confirm: true`, and a client that can ask you does. `--allow-ai` adds `ai_ask` and `ai_review`. Waiting and streaming commands stay on the command line. `perusal-cli guide mcp` lists the tools, resources and prompts.
 
 ### Checks and watching (`ci`, `watch`)
 ```
@@ -97,13 +98,13 @@ perusal-cli commits list | commits files SHA | commits scope [SHA|OLD..NEW | --c
 `perusal-cli --wizard` opens a searchable command picker (type to filter, arrows, Enter; your last wizard commands are listed first). `perusal-cli files --wizard` starts at that command, and a group such as `thread --wizard` asks for the subcommand. It asks for the required inputs, then the common options, then offers one checklist for the rest; reviews, changed files, presets and verdicts are picked from lists (a verdict the host would refuse is greyed out with the reason). After each step it shows the command being built. Nothing runs before the final `Run this command?`; for a command that posts, that question says where and as whom, and your yes is the confirmation. `--wizard --print` prints the command and stops; `--wizard --dry-run` runs it as a dry run. Ctrl+C (or Esc) cancels with exit 130. It needs a terminal: scripts and agents get exit 2 `needs_terminal` and should use `commands --json`. The history is `wizard_history.json` in the data folder.
 
 ### Options every command accepts
-`-r/--review TARGET` (`PERUSAL_REVIEW`), `-C/--repo DIR`, `--json` (`PERUSAL_FORMAT=json`), `--jsonl`, `--fields a,b,c`, `--limit N`, `--offset N`, `--count`, `-q/--quiet`, `-v/--verbose`, `--color auto|always|never` (`NO_COLOR`), `--no-pager`, `--yes` (`PERUSAL_YES=1`), `--dry-run`, `--wizard` (`--print`), `--offline` (`PERUSAL_OFFLINE=1`), `--db PATH`, `--home DIR`. Commands that are not built yet exit 1 with `not_implemented`.
+`-r/--review TARGET` (`PERUSAL_REVIEW`), `-C/--repo DIR`, `--json` (`PERUSAL_FORMAT=json`), `--jsonl`, `--fields a,b,c`, `--limit N`, `--offset N`, `--count`, `-q/--quiet`, `-v/--verbose`, `--color auto|always|never` (`NO_COLOR`), `--no-pager`, `--yes` (`PERUSAL_YES=1`), `--dry-run`, `--wizard` (`--print`), `--offline` (`PERUSAL_OFFLINE=1`), `--db PATH`, `--home DIR`.
 
 `filter check EXPR` (`--sort` for a sort) says what is wrong and where (exit 2; `--json` puts `{code, column, length, message, suggestions}` in `error.item`), `filter test EXPR` counts and samples the matches in the current review (`--limit`, default 5), `filter fields|functions|reference` describe the language, and `filter suggest PARTIAL` completes it. `preset list|show|save|delete|default|apply|resolve` manage the presets of the app's presets menu (`presets.toml`): global, or `--project` for the review's repository. `perusal-cli guide filter` has the details.
 
 A target is a URL (`https://github.com/o/r/pull/12`, `https://git.acme.dev/g/p/-/merge_requests/9`), a short form (`github.com/o/r#12`, `git.acme.dev/g/p!9`), `path:branch`, `:branch`, `.`, `#14` (a saved review) or `@last`. Without `-r` the CLI uses `PERUSAL_REVIEW`, then the current review (`cli_state.toml` in the data folder), then the repository and branch of the working directory; otherwise it exits 2 and lists these choices.
 
-Output is a table on a terminal (colour, pager) or one JSON envelope with `--json`: `{schema, ok, command, review, data, page, warnings, hints, error}`; progress and prompts go to stderr. Errors read `error[code] message` with a `next:` hint and use these exit codes: 1 internal/not_implemented, 2 invalid_input/needs_terminal, 3 not_found, 4 auth_required, 5 offline/rate_limited, 6 head_moved/host_refused, 7 needs_confirmation, 8 agent_missing/agent_failed, 9 empty, 10 ci_failed, 11 timeout. A command that posts or deletes asks `[y/N]` on a terminal and exits 7 without one unless `--yes`.
+Output is a table on a terminal (colour, pager) or one JSON envelope with `--json`: `{schema, ok, command, review, data, page, warnings, hints, error}`; progress and prompts go to stderr. Errors read `error[code] message` with a `next:` hint and use these exit codes: 1 internal/not_implemented, 2 invalid_input/needs_terminal, 3 not_found, 4 auth_required, 5 offline/rate_limited, 6 head_moved/host_refused/approval_refused, 7 needs_confirmation, 8 agent_missing/agent_failed, 9 empty, 10 ci_failed, 11 timeout. A command that posts or deletes asks `[y/N]` on a terminal and exits 7 without one unless `--yes`.
 
 ## Filter language
 

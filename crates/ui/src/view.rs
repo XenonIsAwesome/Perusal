@@ -933,7 +933,20 @@ impl View {
         let (mut comments, mut general) = (vec![], vec![]);
         for d in drafts {
             match (&d.file, d.start_line, d.end_line) {
-                (Some(f), Some(a), Some(b)) if d.old_side => comments.push(InlineComment { path: f.clone(), start_line: a, end_line: b, body: d.body, start_old: a, end_old: b, old_side: true }),
+                (Some(f), Some(a), Some(b)) if d.old_side => {
+                    // as for new-side lines below; a file the base does not have (renamed) is left to the host
+                    let refused = self.m.mr.is_some() && perusal_gitops::show(&self.m.repo, &self.m.base_sha, f).is_some_and(|old| {
+                        let new = perusal_gitops::show(&self.m.repo, &self.m.head, f).unwrap_or_default();
+                        let shown: HashSet<u32> = diff_lines(&old, &new, 3).iter().filter_map(|l| l.old_no).collect();
+                        !(a..=b).all(|n| shown.contains(&n))
+                    });
+                    if refused {
+                        let at = if a == b { format!("{f}:{a}") } else { format!("{f}:{a}-{b}") };
+                        summary.push_str(&format!("\n\n**{at} (old)**: {}", d.body));
+                    } else {
+                        comments.push(InlineComment { path: f.clone(), start_line: a, end_line: b, body: d.body, start_old: a, end_old: b, old_side: true })
+                    }
+                }
                 (Some(f), Some(a), Some(b)) => {
                     let (old, new) = (perusal_gitops::show(&self.m.repo, &self.m.base_sha, f).unwrap_or_default(), perusal_gitops::show(&self.m.repo, &self.m.head, f).unwrap_or_default());
                     let (start_old, end_old) = (perusal_diff::text::old_line_for_new(&old, &new, a), perusal_diff::text::old_line_for_new(&old, &new, b));

@@ -4,14 +4,18 @@ use std::path::{Path, PathBuf};
 
 /// Data folder: `--home`/`PERUSAL_HOME`, else `$XDG_DATA_HOME/perusal`, else `~/.local/share/perusal`.
 pub fn data_dir(home: Option<&Path>) -> PathBuf {
-    let d = home
-        .map(Path::to_path_buf)
+    let d = data_dir_path(home);
+    let _ = std::fs::create_dir_all(&d);
+    d
+}
+
+/// [`data_dir`] without creating it, for callers that only look (tab completion).
+pub fn data_dir_path(home: Option<&Path>) -> PathBuf {
+    home.map(Path::to_path_buf)
         .or_else(|| env_path("PERUSAL_HOME"))
         .or_else(|| env_path("XDG_DATA_HOME").map(|p| p.join("perusal")))
         .or_else(|| env_path("HOME").map(|h| h.join(".local/share/perusal")))
-        .unwrap_or_else(|| PathBuf::from("."));
-    let _ = std::fs::create_dir_all(&d);
-    d
+        .unwrap_or_else(|| PathBuf::from("."))
 }
 
 /// Database file: `--db`/`PERUSAL_DB`, else `perusal.sqlite` in the data folder. Never the current directory.

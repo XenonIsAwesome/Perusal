@@ -268,6 +268,13 @@ impl DiffIndex {
         Some(DiffIndex::new(&dir, &base, head))
     }
 
+    /// Whether a host would refuse these old-side lines inline. A path the base does not have (a renamed file, under its new
+    /// name) is left to the host: the old lines are under the old name, which this index does not follow.
+    pub fn refuses_old(&self, path: &str, lines: (u32, u32)) -> bool {
+        self.place(path, Some(lines), true) != Placement::Commentable
+            && perusal_gitops::show(&self.repo, &self.base, path).is_some()
+    }
+
     fn rows(&self, path: &str) -> std::cell::Ref<'_, Option<Rows>> {
         if !self.files.borrow().contains_key(path) {
             let old = perusal_gitops::show(&self.repo, &self.base, path);

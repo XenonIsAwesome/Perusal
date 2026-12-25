@@ -316,7 +316,10 @@ fn completion_reads_the_database_named_by_home_and_db_on_the_line() {
 fn completion_creates_no_folder() {
     let w = World::new(2);
     let typo = w.home.path().join("typo");
-    complete(&w, &["--home", &typo.display().to_string(), "gui", "open", ""]);
+    complete(
+        &w,
+        &["--home", &typo.display().to_string(), "gui", "open", ""],
+    );
     complete(&w, &["gui", "open", ""]);
     assert!(!typo.exists());
     assert!(!w.home.path().join(".local").exists());

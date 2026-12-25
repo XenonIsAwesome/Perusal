@@ -581,10 +581,7 @@ fn a_tracked_folder_named_like_the_marker_does_not_stop_ai_runs() {
     git(&e.repo, &["add", "-A"]);
     git(&e.repo, &["commit", "-qm", "folder"]);
     assert_eq!(e.ok(&["ai", "ask", "q"])["answer"], "All good.");
-    assert_eq!(
-        e.ok(&["ai", "review", "--prompt-only"])["prompt"].is_string(),
-        true
-    );
+    assert!(e.ok(&["ai", "review", "--prompt-only"])["prompt"].is_string());
     // the copy the agent got is marked, so it still cannot call back
     assert!(e.read("files").contains(".perusal-snapshot"));
 }

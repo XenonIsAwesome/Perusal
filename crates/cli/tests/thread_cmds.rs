@@ -438,7 +438,10 @@ async fn publish_preview_shows_the_side_each_comment_is_posted_on() {
         .iter()
         .map(|c| c["side"].clone())
         .collect();
-    assert_eq!(sides, [json!("new"), json!("old"), Value::Null, Value::Null]);
+    assert_eq!(
+        sides,
+        [json!("new"), json!("old"), Value::Null, Value::Null]
+    );
 
     let text = w.run(&args).await.ok().out;
     for line in [

@@ -56,7 +56,7 @@ pub fn check_verdict(verdict: Verdict, summary: &str, comments: usize) -> Result
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub struct DraftCounts {
     pub total: usize,
-    /// Comments on lines of the diff (and every old-side comment): they go inline.
+    /// Comments on lines of the diff: they go inline.
     pub inline: usize,
     /// Comments without a file.
     pub general: usize,
@@ -81,7 +81,13 @@ fn slot(d: &Draft, diff: Option<&DiffIndex>) -> Slot {
         (None, _) => Slot::General,
         (Some(_), None) => Slot::Folded,
         (Some(_), Some(_)) if d.stale => Slot::Folded,
-        (Some(_), Some(_)) if d.old_side => Slot::Inline,
+        (Some(f), Some(a)) if d.old_side => {
+            let lines = (a, d.end_line.unwrap_or(a));
+            match diff {
+                Some(ix) if ix.refuses_old(f, lines) => Slot::Folded,
+                _ => Slot::Inline,
+            }
+        }
         (Some(f), Some(a)) => {
             let lines = Some((a, d.end_line.unwrap_or(a)));
             match diff.map(|ix| ix.place(f, lines, false)) {
@@ -605,11 +611,13 @@ mod tests {
             draft(Some("a.txt"), Some((20, 20)), false, false), // outside
             draft(Some("a.txt"), Some((12, 20)), false, false), // a range that sticks out
             draft(Some("gone.txt"), Some((1, 1)), false, false), // file not in the review
-            draft(Some("a.txt"), Some((20, 20)), true, false), // old side is never folded
+            draft(Some("a.txt"), Some((20, 20)), true, false), // old side, outside
+            draft(Some("a.txt"), Some((10, 10)), true, false), // old side, the removed line
+            draft(Some("new-name"), Some((3, 3)), true, false), // no file at the base: a rename, left to the host
             draft(None, None, false, false),
         ];
         let c = count_drafts(&ds, Some(&ix));
-        assert_eq!((c.inline, c.folded, c.general, c.total), (2, 3, 1, 6));
+        assert_eq!((c.inline, c.folded, c.general, c.total), (3, 4, 1, 8));
     }
 
     #[test]
@@ -646,6 +654,20 @@ mod tests {
             (s.general.len(), b.general_ids, b.review_ids),
             (1, vec![4], vec![1, 2, 3, 5])
         );
+    }
+
+    #[test]
+    fn a_submission_folds_an_old_side_line_outside_the_diff() {
+        let (d, _ix) = repo();
+        let mut ds = vec![
+            draft(Some("a.txt"), Some((10, 10)), true, false),
+            draft(Some("a.txt"), Some((20, 20)), true, false),
+        ];
+        ds[1].id = 2;
+        let b = build_submission(&ds, (d.path(), "main", "feature"), Verdict::Comment, "");
+        assert_eq!(b.submission.comments.len(), 1);
+        assert_eq!(b.submission.comments[0].start_line, 10);
+        assert_eq!(b.submission.summary, "**a.txt:20 (old)**: b");
     }
 
     #[test]

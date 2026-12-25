@@ -1,12 +1,13 @@
 //! `comment publish` (post drafts now) and `comment relocate` (give a draft a new anchor). The rules (which drafts a host
 //! takes, the current-head check) are in `perusal_session::threads`; this file parses, asks and prints.
-use super::{clean_path, db, find, lines_of, open, place_text, Opened};
+use super::{clean_path, db, find, lines_of, open, place_text, side_name, Opened};
 use crate::cmds::thread::gate;
 use crate::ctx::Ctx;
 use crate::error::{CliError, CliResult};
 use crate::meta::CommandMetaExt;
 use crate::opened::{self, session_err};
 use clap::{Arg, ArgAction, ArgMatches, Command};
+use perusal_providers::NewComment;
 use perusal_session::{threads, DiffIndex, Placement};
 use serde_json::{json, Value};
 
@@ -89,21 +90,27 @@ pub(super) fn publish(ctx: &mut Ctx, m: &ArgMatches) -> CliResult {
     threads::require_current_head(&mr, &head).map_err(session_err)?;
     let me = threads::me(&mr).map_err(session_err)?;
     let url = perusal_session::canonical(&mr);
+    // the side comes from the comment that will be sent, so the preview cannot disagree with the post
+    let side = |c: &NewComment| match c {
+        NewComment::Inline(c) => Some(side_name(c.old_side)),
+        NewComment::General(_) => None,
+    };
     let preview: Vec<Value> = drafts
         .iter()
-        .map(|d| {
-            json!({"id": d.id, "path": d.file, "start_line": d.start_line, "end_line": d.end_line, "body": d.body})
+        .zip(&comments)
+        .map(|(d, c)| {
+            json!({"id": d.id, "path": d.file, "start_line": d.start_line, "end_line": d.end_line, "side": side(c), "body": d.body})
         })
         .collect();
     let text = drafts
         .iter()
-        .map(|d| {
-            format!(
-                "  #{}  {}\n{}\n",
-                d.id,
-                place_text(d.file.as_deref(), lines_of(d), d.old_side),
-                indent(&d.body)
-            )
+        .zip(&comments)
+        .map(|(d, c)| {
+            let mut place = place_text(d.file.as_deref(), lines_of(d), d.old_side);
+            if d.file.is_some() && side(c).is_none() {
+                place += " (posted as a general comment)";
+            }
+            format!("  #{}  {place}\n{}\n", d.id, indent(&d.body))
         })
         .collect::<String>();
     let n = drafts.len();
@@ -208,7 +215,7 @@ pub(super) fn relocate(ctx: &mut Ctx, m: &ArgMatches) -> CliResult {
             .hint(format!("perusal-cli diff '{path}'")))
         }
     }
-    let data = json!({"id": id, "path": path, "start_line": lines.0, "end_line": lines.1, "side": if old { "old" } else { "new" }, "relocated": !ctx.g.dry_run});
+    let data = json!({"id": id, "path": path, "start_line": lines.0, "end_line": lines.1, "side": side_name(old), "relocated": !ctx.g.dry_run});
     if ctx.g.dry_run {
         ctx.out
             .doc(data, format!("dry run: would move draft #{id} to {what}\n"));
