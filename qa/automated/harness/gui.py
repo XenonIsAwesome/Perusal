@@ -142,7 +142,11 @@ class App:
             self.wait_stable()
 
     def type(self, text):
-        self.xdotool("type", "--clearmodifiers", "--delay", "20", text)
+        for number, line in enumerate(text.split("\n")):
+            if number:
+                self.xdotool("key", "--clearmodifiers", "Return")  # `type` would send Linefeed, which no one presses
+            if line:
+                self.xdotool("type", "--clearmodifiers", "--delay", "20", "--", line)
         self.wait_stable()
 
     def paste(self, text):
@@ -220,6 +224,13 @@ class App:
         colours = int(tool("identify", "-format", "%k", path))
         if colours < 16:
             raise GuiError(f"{os.path.basename(path)} is blank ({colours} colours); see {self.log}")
+
+    def wait_exit(self, timeout=90):
+        """Waits for the app to quit by itself, as after its quit prompt."""
+        try:
+            self.process.wait(timeout=timeout)
+        except subprocess.TimeoutExpired:
+            raise GuiError(f"the app is still running {timeout} s after it was told to quit; see {self.log}")
 
     def close(self):
         if self.process.poll() is None:

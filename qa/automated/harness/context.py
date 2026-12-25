@@ -176,6 +176,11 @@ class Context:
         return self.forge is not None and (self.forge.name == "gitlab"
                                            or os.environ.get("PERUSAL_QA_GITHUB_WRITES") == "1")
 
+    def posted(self, text):
+        """A comment the test posts, with the footer the person running it wants on posted text."""
+        footer = os.environ.get("PERUSAL_QA_COMMENT_FOOTER", "")
+        return f"{text}\n\n{footer}" if footer else text
+
     def activity(self, *args):
         """`scripts/corpus.py activity ...` of the corpus checkout, on the selected forge."""
         self.check(self.may_write(), "this run may not change the corpus on the forge")
@@ -198,7 +203,7 @@ class Context:
         done = subprocess.run(["git", "-C", self.corpus.checkout(), "push", "--quiet", f"{self.forge.repo_url}.git",
                                "--delete", *branches], env=self.env, capture_output=True, text=True, timeout=120)
         if done.returncode:
-            self.note(f"the branches {' and '.join(branches)} are left on the host: {done.stderr.strip()[-200:]}")
+            self.note(f"the branches {' and '.join(branches)} are left on the host: {done.stderr.strip().splitlines()[0]}")
 
     def script(self, name, body):
         """A shell script on the app's PATH."""

@@ -2987,6 +2987,7 @@ impl View {
                         let _ = t.m.store.delete_draft(id);
                         t.note(NKind::Success, "Comment published.", None);
                         t.resync();
+                        t.refresh_now(cx); // the draft is gone: show the host's copy, not a gap until the next poll
                     }
                     Err(e) => {
                         let e = t.submit_failed(&built, e);
@@ -3054,6 +3055,7 @@ impl View {
                     "Review posted to the host. Your drafts were cleared.",
                     Some("posted"),
                 );
+                self.refresh_now(cx);
             }
             Err(e) => self.submit_msg = Some((false, e)),
         }

@@ -54,6 +54,22 @@ class Forge:
         except urllib.error.URLError:
             return False
 
+    def graphql_refused(self):
+        """Whether the host refuses GraphQL to this token: GitHub's thread resolved state and Resolve need it."""
+        if self.name != "github" or not self.repo_url.startswith("https://github.com/"):
+            return False
+        request = urllib.request.Request("https://api.github.com/graphql",
+                                         data=json.dumps({"query": "{viewer{login}}"}).encode(),
+                                         headers={"Authorization": f"Bearer {self.token}",
+                                                  "User-Agent": "perusal-qa"})
+        try:
+            with urllib.request.urlopen(request, timeout=30):
+                return False
+        except urllib.error.HTTPError as error:
+            return error.code == 403
+        except urllib.error.URLError:
+            return False
+
     @property
     def secrets(self):
         return [self.token] if self.token else []
