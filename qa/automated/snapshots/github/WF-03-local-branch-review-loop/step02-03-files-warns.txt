@@ -2,5 +2,5 @@ $ perusal-cli files
 STATUS  PATH                            +ADD  -DEL  FLAGS
 added   services/ingest/notify.py         11     0  viewed,c1
 added   services/ingest/test_notify.py     8     0  viewed
-warning[branch_moved] corpus/pr/multi-commit is at 10b02c4 but this review reads 920abc6; `perusal-cli review open $SANDBOX/corpus:corpus/pr/multi-commit` takes the new commits
+warning[branch_moved] corpus/pr/multi-commit is at fe025ec but this review reads 920abc6; `perusal-cli review open $SANDBOX/corpus:corpus/pr/multi-commit` takes the new commits
 [exit 0]

@@ -1,5 +1,8 @@
 $ perusal-cli mr list localhost:8929/root/perusal-corpus --role any --state all
 PROJECT               #  TITLE                                                         AUTHOR  STATE   DRAFT  UPDATED                   URL
+root/perusal-corpus  33  qa: disposable request tmp-20261225170750                     root    closed  no     2026-12-25T17:07:56.560Z  https://localhost:8929/root/perusal-corpus/-/merge_requests/33
+root/perusal-corpus  32  qa: disposable request tmp-20261225170728                     root    closed  no     2026-12-25T17:07:35.698Z  https://localhost:8929/root/perusal-corpus/-/merge_requests/32
+root/perusal-corpus  31  qa: disposable request tmp-20261225170714                     root    closed  no     2026-12-25T17:07:22.840Z  https://localhost:8929/root/perusal-corpus/-/merge_requests/31
 root/perusal-corpus  30  qa: disposable request tmp-20261225165119                     root    closed  no     2026-12-25T16:51:25.029Z  https://localhost:8929/root/perusal-corpus/-/merge_requests/30
 root/perusal-corpus  29  qa: disposable request tmp-20261225165033                     root    closed  no     2026-12-25T16:50:40.988Z  https://localhost:8929/root/perusal-corpus/-/merge_requests/29
 root/perusal-corpus  28  qa: disposable request tmp-20261225165019                     root    closed  no     2026-12-25T16:50:28.103Z  https://localhost:8929/root/perusal-corpus/-/merge_requests/28
@@ -27,8 +30,5 @@ root/perusal-corpus   7  records: re-check and archive the old entries (10,000 f
 root/perusal-corpus   6  data: refresh the depot tables                                root    open    no     2026-12-25T16:07:17.024Z  https://localhost:8929/root/perusal-corpus/-/merge_requests/6
 root/perusal-corpus   5  assets: new logo, photos and fixtures                         root    open    no     2026-12-25T16:07:16.600Z  https://localhost:8929/root/perusal-corpus/-/merge_requests/5
 root/perusal-corpus   4  Reorganise: routes, pricing and brand folders                 root    open    no     2026-12-25T16:07:14.213Z  https://localhost:8929/root/perusal-corpus/-/merge_requests/4
-root/perusal-corpus   3  Remove the spreadsheet importer and unused helpers            root    open    no     2026-12-25T16:07:12.130Z  https://localhost:8929/root/perusal-corpus/-/merge_requests/3
-root/perusal-corpus   2  ingest: weight surcharge and depot names                      root    open    no     2026-12-25T16:07:09.916Z  https://localhost:8929/root/perusal-corpus/-/merge_requests/2
-root/perusal-corpus   1  ingest: a parcel is stuck at exactly the limit                root    open    no     2026-12-25T16:07:08.865Z  https://localhost:8929/root/perusal-corpus/-/merge_requests/1
 next: perusal-cli review open <URL>
 [exit 0]

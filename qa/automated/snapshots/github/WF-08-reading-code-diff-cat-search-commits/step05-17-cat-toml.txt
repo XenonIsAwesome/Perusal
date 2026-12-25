@@ -1,0 +1,4 @@
+$ perusal-cli cat samples/app.toml --lines 1-20
+[a]
+b = 1
+[exit 0]

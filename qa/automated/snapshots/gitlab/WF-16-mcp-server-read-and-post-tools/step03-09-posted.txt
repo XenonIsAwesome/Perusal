@@ -1,7 +1,7 @@
 $ perusal-cli thread list --state all
 ID                                        WHERE    STATE  BY    REPLIES  COMMENT
-006403059f82367c886810c48333b904e566e4a8  general  open   root        0  MCP summary qa 1798218471
-c47d842a59a618203742714226482f7097dd0f4c  general  open   root        0  Sent over MCP (qa 1798218471).
-1a1a9a7189c85709c40675fff5e33a85576d3d51  general  open   root        0  Added while you decide (qa 1798218471).
+04d70fc832dda1039fafd5d615cf21afddbef7be  general  open   root        0  MCP summary qa 1798219388
+963c1687a261e600238c4a7decf1e7edd1a4f41a  general  open   root        0  Sent over MCP (qa 1798219388).
+ee1f1fcde51da3ab16440c94ed917829d8a79577  general  open   root        0  Added while you decide (qa 1798219388).
 next: perusal-cli thread show <ID>
 [exit 0]

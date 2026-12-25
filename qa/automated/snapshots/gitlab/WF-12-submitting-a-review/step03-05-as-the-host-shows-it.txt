@@ -1,6 +1,6 @@
 $ perusal-cli thread list --state all
 ID                                        WHERE                                  STATE  BY    REPLIES  COMMENT
-eb7547914f26adda7e2ffe8d8a9401016f51a115  docs/qa-activity/20261225T170728.md:1  open   root        0  Submitted (qa 1798218450).
-b07be1066929461fca3b3558af2cfd2ca7580e68  general                                open   root        0  Summary qa 1798218450
+ecee2268d07b88ad7312261f5781ce709148bb72  docs/qa-activity/20261225T172240.md:1  open   root        0  Submitted (qa 1798219362).
+529f6bffa86ba512e31bff41f79ab4b39f0c26bf  general                                open   root        0  Summary qa 1798219362
 next: perusal-cli thread show <ID>
 [exit 0]

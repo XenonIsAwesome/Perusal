@@ -1,3 +1,0 @@
-$ perusal-cli comment publish 1 --yes
-✓ posted 1 comment to https://localhost:8929/root/perusal-corpus/-/merge_requests/31 as root
-[exit 0]

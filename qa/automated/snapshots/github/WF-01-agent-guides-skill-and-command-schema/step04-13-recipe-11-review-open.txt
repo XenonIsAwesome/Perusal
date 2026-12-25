@@ -53,7 +53,7 @@ opening https://github.com/XenonIsAwesome/perusal-corpus/pull/1
       "target_branch": "corpus/trunk",
       "head": "d99a6aa98a2a0b4b856aed92b2228f5bba897b01",
       "behind": false,
-      "fetched_at": 1798218020
+      "fetched_at": 1798219527
     },
     "created": false,
     "fetched": true

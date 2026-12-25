@@ -1,5 +1,5 @@
 $ mcp-client <<< (perusal-cli mcp)
 perusal mcp 0.1.0: 26 tools on stdio
-> tools/call submit {"confirm": true, "summary": "MCP summary qa 1798218214"}
+> tools/call submit {"confirm": true, "summary": "MCP summary qa 1798219744"}
 < isError {"command": "submit", "error": {"code": "needs_allow_post", "exit": 7, "hint": "only the user can turn it on: add --allow-post to the arguments of the perusal server (`perusal-cli mcp --allow-post`, see `perusal-cli mcp install --allow-post`) and reload the session", "message": "submit is off: this server was started without --allow-post, so it was not run", "retryable": false}, "hints": [], "ok": false, "schema": 1, "warnings": []}
 [exit 0]

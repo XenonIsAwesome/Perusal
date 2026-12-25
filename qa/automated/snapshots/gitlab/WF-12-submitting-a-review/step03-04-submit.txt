@@ -1,5 +1,5 @@
-$ perusal-cli submit --summary 'Summary qa 1798218450' --keep-drafts --yes
+$ perusal-cli submit --summary 'Summary qa 1798219362' --keep-drafts --yes
 --verdict comment: 1 inline · 0 general · 0 folded into the summary
-✓ posted the review to localhost:8929/root/perusal-corpus !32 as root (1 comment); review marked submitted (drafts kept)
+✓ posted the review to localhost:8929/root/perusal-corpus !36 as root (1 comment); review marked submitted (drafts kept)
 warning[progress] 0 of 1 files viewed (allowed)
 [exit 0]

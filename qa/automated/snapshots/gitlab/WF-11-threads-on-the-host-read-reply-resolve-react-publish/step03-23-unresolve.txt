@@ -1,0 +1,3 @@
+$ perusal-cli thread unresolve a9fe6cc84b68cb96c56a9e5ad1bd291b93e39bc7 --yes
+✓ reopened thread a9fe6cc84b68cb96c56a9e5ad1bd291b93e39bc7
+[exit 0]

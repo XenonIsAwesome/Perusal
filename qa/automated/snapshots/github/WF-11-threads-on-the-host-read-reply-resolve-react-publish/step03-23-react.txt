@@ -1,0 +1,3 @@
+$ perusal-cli thread react 5056290127 --emoji rocket --yes
+✓ added rocket on comment 5056290127
+[exit 0]

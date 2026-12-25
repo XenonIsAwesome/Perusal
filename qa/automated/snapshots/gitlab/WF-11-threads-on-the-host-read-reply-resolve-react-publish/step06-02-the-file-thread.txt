@@ -1,0 +1,6 @@
+$ perusal-cli thread show b37533a2b720bdcd31998246adfddaa1a566a357
+thread b37533a2b720bdcd31998246adfddaa1a566a357  services/ingest/tracker_moved.py  open
+
+root  (comment 79)
+  About the whole file (qa 1798219341).
+[exit 0]

@@ -1,0 +1,4 @@
+$ perusal-cli comment add 'Kept back (qa 1798219362).'
+✓ draft #3  general
+next: perusal-cli comment list
+[exit 0]

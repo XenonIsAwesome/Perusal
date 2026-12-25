@@ -1,4 +1,4 @@
-$ perusal-cli submit --verdict approve --summary 'qa 1798218184' --yes
+$ perusal-cli submit --verdict approve --summary 'qa 1798219715' --yes
 error[host_refused] GitHub does not let you approve your own pull request
   next: use --verdict comment on your own pull request
 [exit 6]

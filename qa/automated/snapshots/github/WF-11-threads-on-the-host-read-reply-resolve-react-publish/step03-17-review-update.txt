@@ -1,0 +1,7 @@
+$ perusal-cli review update
+review #3: new commits 64d8662 → 720fc3c  (moved)
+  drafts    0 kept · 1 need a new place (#1)
+  viewed    0 kept · 0 changed and unmarked
+  files     2 in the review now
+warning[drafts_need_a_place] 1 draft could not follow their lines and stay marked stale: #1
+[exit 0]

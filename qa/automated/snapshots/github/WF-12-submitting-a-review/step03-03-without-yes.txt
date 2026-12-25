@@ -1,4 +1,4 @@
-$ perusal-cli submit --summary 'Summary qa 1798218184' < /dev/null
+$ perusal-cli submit --summary 'Summary qa 1798219715' < /dev/null
 --verdict comment: 1 inline · 0 general · 0 folded into the summary
 error[needs_confirmation] this posts to github.com/XenonIsAwesome/perusal-corpus #31 as XenonIsAwesome. Continue and stdin is not a terminal
   next: add --yes if the user asked for exactly this action, or --dry-run to preview it

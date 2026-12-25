@@ -1,0 +1,4 @@
+$ perusal-cli thread unreact a9fe6cc84b68cb96c56a9e5ad1bd291b93e39bc7 --emoji rocket
+Remove your reaction rocket from comment 74 (root) on https://localhost:8929/root/perusal-corpus/-/merge_requests/35 as root? [y/N] n
+error[needs_confirmation] not confirmed, nothing was changed
+[exit 7]

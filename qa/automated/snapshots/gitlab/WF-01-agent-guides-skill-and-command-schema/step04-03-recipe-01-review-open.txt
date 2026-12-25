@@ -47,7 +47,7 @@ opening https://localhost:8929/root/perusal-corpus/-/merge_requests/1
       "target_branch": "corpus/trunk",
       "head": "d99a6aa98a2a0b4b856aed92b2228f5bba897b01",
       "behind": false,
-      "fetched_at": 1798218356
+      "fetched_at": 1798219239
     },
     "created": false,
     "fetched": true

@@ -1,3 +1,0 @@
-$ perusal-cli thread delete 5056187533 --yes
-✓ deleted comment 5056187814
-[exit 0]

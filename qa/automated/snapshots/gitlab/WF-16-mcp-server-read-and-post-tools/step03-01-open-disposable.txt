@@ -1,8 +1,8 @@
-$ perusal-cli review open https://localhost:8929/root/perusal-corpus/-/merge_requests/33
-opening https://localhost:8929/root/perusal-corpus/-/merge_requests/33
-✓ opened review #3  qa: disposable request tmp-20261225170750
-  target    https://localhost:8929/root/perusal-corpus/-/merge_requests/33  merge request by root · open · CI none
-  base      029a73b (merge-base with corpus/base/tmp-20261225170750)   head 3278931
+$ perusal-cli review open https://localhost:8929/root/perusal-corpus/-/merge_requests/37
+opening https://localhost:8929/root/perusal-corpus/-/merge_requests/37
+✓ opened review #3  qa: disposable request tmp-20261225172307
+  target    https://localhost:8929/root/perusal-corpus/-/merge_requests/37  merge request by root · open · CI none
+  base      029a73b (merge-base with corpus/base/tmp-20261225172307)   head d2effeb
   files     1   +1 -0    noisy 0 · generated 0 · binary 0
   progress  0 / 1 viewed · 0 drafts
   this is now the current review, so the next commands need no --review

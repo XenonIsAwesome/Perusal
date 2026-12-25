@@ -1,5 +1,5 @@
-$ perusal-cli submit --summary 'Summary qa 1798218450' < /dev/null
+$ perusal-cli submit --summary 'Summary qa 1798219362' < /dev/null
 --verdict comment: 1 inline · 0 general · 0 folded into the summary
-error[needs_confirmation] this posts to localhost:8929/root/perusal-corpus !32 as root. Continue and stdin is not a terminal
+error[needs_confirmation] this posts to localhost:8929/root/perusal-corpus !36 as root. Continue and stdin is not a terminal
   next: add --yes if the user asked for exactly this action, or --dry-run to preview it
 [exit 7]

@@ -1,0 +1,23 @@
+$ perusal-cli doctor
+✓ git                    git version 2.43.0
+✓ database               $SANDBOX/perusal/perusal.sqlite (writable)
+✓ folders                data folder $SANDBOX/perusal (cache, snapshots, exports are created on use)
+✓ token-files            0 token file(s), mode 0600
+! keychain               no secret-tool (or PERUSAL_NO_KEYRING is set): tokens are kept in 0600 files
+    fix: install libsecret-tools to use the keychain
+✓ host:github.com        https://api.github.com answers (http 200)
+- token:github.com       not signed in
+    fix: perusal-cli auth login github.com --token-stdin
+✓ host:gitlab.com        https://gitlab.com/api/v4 answers (http 404)
+- token:gitlab.com       not signed in
+    fix: perusal-cli auth login gitlab.com --token-stdin
+✓ host:localhost:8929    https://localhost:8929/api/v4 answers (http 404)
+- token:localhost:8929   not signed in
+    fix: perusal-cli auth login localhost:8929 --token-stdin
+✓ agent:claude           Claude Code: /opt/node22/bin/claude
+- agent:gemini           Gemini CLI: not installed
+- agent:codex            Codex: not installed
+- agent:opencode         opencode: not installed
+✓ terminal               stdin tty, stdout tty, stderr tty; colour on; TERM=xterm-256color; UTF-8 locale
+no problems found
+[exit 0]

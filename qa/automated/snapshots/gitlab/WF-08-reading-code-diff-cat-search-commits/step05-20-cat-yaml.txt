@@ -1,0 +1,4 @@
+$ perusal-cli cat samples/app.yaml --lines 1-20
+a:
+  - b: 1  # c
+[exit 0]

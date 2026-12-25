@@ -1,0 +1,4 @@
+$ perusal-cli cat samples/app.html --lines 1-20
+<!doctype html>
+<p class="a">hi <!-- c --></p>
+[exit 0]

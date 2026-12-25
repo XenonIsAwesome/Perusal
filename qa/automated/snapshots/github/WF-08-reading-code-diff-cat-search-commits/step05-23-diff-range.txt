@@ -1,0 +1,27 @@
+$ perusal-cli diff --range 1cf522b2..920abc6f --max-lines 40
+commits 1cf522b2..920abc6f
+== services/ingest/notify.py  added  +11 -0
+@@ -0,0 +1,11 @@
+    1 + import logging
+    2 +
+    3 + log = logging.getLogger(__name__)
+    4 +
+    5 +
+    6 + def message(parcel, state):
+    7 +     return f"{parcel} is {state}"
+    8 +
+    9 +
+   10 + def notify(parcel, state):
+   11 +     log.info(message(parcel, state))
+
+== services/ingest/test_notify.py  added  +8 -0
+@@ -0,0 +1,8 @@
+  1 + import unittest
+  2 +
+  3 + from notify import message
+  4 +
+  5 +
+  6 + class NotifyTest(unittest.TestCase):
+  7 +     def test_message(self):
+  8 +         self.assertEqual(message("A1", "lost"), "A1 is lost")
+[exit 0]

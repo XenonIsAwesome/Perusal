@@ -1,4 +1,4 @@
-$ perusal-cli comment add 'Sent over MCP (qa 1798218471).'
+$ perusal-cli comment add 'Sent over MCP (qa 1798219388).'
 ✓ draft #3  general
 next: perusal-cli comment list
 [exit 0]

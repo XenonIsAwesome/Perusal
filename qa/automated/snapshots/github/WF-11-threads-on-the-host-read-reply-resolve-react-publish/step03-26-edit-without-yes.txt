@@ -1,0 +1,4 @@
+$ perusal-cli thread edit 5056290127 'Edited (qa 1798219668).'
+Replace your comment 5056291053 on https://github.com/XenonIsAwesome/perusal-corpus/pull/31 as XenonIsAwesome? [y/N] n
+error[needs_confirmation] not confirmed, nothing was changed
+[exit 7]
