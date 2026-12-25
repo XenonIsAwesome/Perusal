@@ -358,6 +358,12 @@
 - File sizes come from one `git cat-file --batch-check` over the blob ids of the diff (a deleted file: the old size). In a partial clone the blobs of pure renames are fetched in one request.
 - An empty `X-OAuth-Scopes` header counts as "scopes not reported": GitHub App user tokens send it although they can write. A classic token with no scopes looks the same, so it now passes the preflight and GitHub refuses the write itself.
 
+## Manual QA helper (PER-80)
+- `qa/manual` is a Rust crate serving one page on loopback: it needs no new toolchain, renders with the `pulldown-cmark` already used, and `cargo test --workspace` covers it. A GPUI app would be slower to build and could not be tested headless.
+- The server keeps no state: the page holds the progress in session storage and in save files, and the queue logic is in Rust where it is tested.
+- It is a workspace member but not a default member, so `cargo build` and the packages do not include it.
+- Saved results are matched to workflows by title only, because removing a workflow renumbers and reuses ids; a retitled workflow is checked again.
+
 ## Automated QA harness (PER-82)
 - `qa/automated` is Python 3 with the standard library only, like the corpus tooling; tests are one file per catalogue workflow.
 - Terminal recorder: asciinema, not vhs (one distro package, no ttyd, ffmpeg or browser; casts are text).

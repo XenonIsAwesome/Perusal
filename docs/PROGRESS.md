@@ -41,4 +41,5 @@
 - CLI E2 final pass (PER-32): done and tested headless: guides `recipes` and `admin` (every line of both is run against mock hosts), an open-to-submit loop on GitHub and GitLab mocks, the cached file index (warm `files --limit 20` on 10,000 files about 80 ms, release build), `dev bench` checks it, USER.md, README, AGENTS.md, CHANGELOG.md. A real host is unverified.
 - PER-79: done: the QA catalogue (`qa/`) with a format test, and three fixes tested headless: merged requests show the changes they merged, file sizes are filled in (files over 1 MB are noisy), and an empty token scopes header is no longer refused.
 - PER-78: done: the corpus upkeep rule (docs/cli-workflow.md), a stricter catalogue check, `scripts/refresh-corpus.sh`, and CI clippy now runs with `--all-targets`.
+- PER-80: done and tested headless and in Chromium: the manual QA helper (`qa/manual`, see `qa/README.md`). The branch, build and corpus setup helper is PER-81.
 - PER-82: done: the automated QA harness core (`qa/automated/`) with one terminal, one GUI, one hybrid and one forge example, run headless. CI wiring is PER-86.
