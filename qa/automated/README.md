@@ -12,7 +12,7 @@ python3 qa/automated/run.py run --all --forge gitlab              # everything, 
 
 ## What you need
 
-The build packages are those of `.github/workflows/ci.yml`. On top of them, on Ubuntu 22.04 or 24.04:
+The build packages are those of `.github/workflows/ci.yml`. On top of them, on Ubuntu 24.04 (the asciinema of 22.04 has no `--cols`, so there install a newer one, e.g. with pipx):
 
 ```sh
 sudo apt-get install -y git python3 asciinema xvfb xdotool imagemagick mesa-vulkan-drivers fonts-dejavu-core
