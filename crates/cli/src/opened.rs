@@ -241,7 +241,7 @@ pub fn open(ctx: &mut Ctx, flag: Option<&str>, o: &OpenOptions) -> CliResult<Ope
             Opened {
                 store,
                 settings: perusal_session::load_settings(),
-                presets: perusal_session::load_presets(),
+                presets: presets_or_warn(ctx),
                 project,
                 data_dir,
                 local,
@@ -269,7 +269,7 @@ pub fn open(ctx: &mut Ctx, flag: Option<&str>, o: &OpenOptions) -> CliResult<Ope
             };
             let rr =
                 remote_review::open_remote(&store, &data_dir, &mr, &ro).map_err(session_err)?;
-            from_remote(store, data_dir, rr)
+            from_remote(ctx, store, data_dir, rr)
         }
     };
     let mut st = ctx.state();
@@ -285,11 +285,20 @@ pub fn open(ctx: &mut Ctx, flag: Option<&str>, o: &OpenOptions) -> CliResult<Ope
     Ok(op)
 }
 
-fn from_remote(store: Store, data_dir: PathBuf, rr: RemoteReview) -> Opened {
+/// The saved presets. A file that cannot be read gives none, with a warning: the review's default preset is not applied.
+fn presets_or_warn(ctx: &mut Ctx) -> Presets {
+    perusal_session::try_load_presets().unwrap_or_else(|e| {
+        ctx.out
+            .warn("presets_unreadable", &format!("presets are ignored: {e}"));
+        Presets::default()
+    })
+}
+
+fn from_remote(ctx: &mut Ctx, store: Store, data_dir: PathBuf, rr: RemoteReview) -> Opened {
     Opened {
         store,
         settings: perusal_session::load_settings(),
-        presets: perusal_session::load_presets(),
+        presets: presets_or_warn(ctx),
         project: remote_review::project_of(&rr.mr),
         data_dir,
         remote: Some(Remote {
@@ -323,7 +332,7 @@ pub fn open_remote_url(ctx: &mut Ctx, mr: &MrRef, o: &RemoteOpenOptions) -> CliR
             ce
         }
     })?;
-    let op = from_remote(store, data_dir, rr);
+    let op = from_remote(ctx, store, data_dir, rr);
     let mut st = ctx.state();
     if st.last != Some(op.local.id) {
         st.last = Some(op.local.id);

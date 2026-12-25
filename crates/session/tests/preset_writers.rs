@@ -41,7 +41,10 @@ fn saving_keeps_what_was_saved_elsewhere() {
     let mut shown = load_presets();
     elsewhere(|p| p.save(None, "from-cli", preset("a")));
     save_preset(&mut shown, None, "from-app", preset("b")).unwrap();
-    assert_eq!(names(&try_load_presets().unwrap()), ["from-app", "from-cli"]);
+    assert_eq!(
+        names(&try_load_presets().unwrap()),
+        ["from-app", "from-cli"]
+    );
     // and the app now shows both
     assert_eq!(names(&shown), ["from-app", "from-cli"]);
 }
@@ -117,4 +120,28 @@ fn no_edit_replaces_a_file_that_does_not_parse() {
         let message = r.unwrap_err().to_string();
         assert!(message.contains("presets.toml"), "{message}");
     }
+}
+
+#[test]
+fn writers_at_the_same_time_all_survive() {
+    let _env = sandbox();
+    std::thread::scope(|s| {
+        for i in 0..16 {
+            s.spawn(move || {
+                save_preset(&mut Presets::default(), None, &format!("p{i}"), preset("a")).unwrap()
+            });
+        }
+    });
+    assert_eq!(try_load_presets().unwrap().global.presets.len(), 16);
+}
+
+#[test]
+fn a_symlinked_presets_file_stays_a_symlink() {
+    let (_lock, d) = sandbox();
+    let real = d.path().join("dotfiles.toml");
+    std::fs::write(&real, "").unwrap();
+    std::os::unix::fs::symlink(&real, presets_path()).unwrap();
+    save_preset(&mut Presets::default(), None, "mine", preset("a")).unwrap();
+    assert!(presets_path().is_symlink());
+    assert!(std::fs::read_to_string(real).unwrap().contains("mine"));
 }

@@ -30,7 +30,7 @@ enum Acc { Unknown, Out, In(String), Bad(String) }
 pub struct SettingsView {
     pub settings: Settings, pal: Pal, fonts: Fonts,
     agent_path: Input, cmd: Input, model: Input, label: Input, pat: Input, host_in: Input, token: Input, client: Input, rule_gen: Input, pname: Input, pfilter: Input, psort: Input, effort_in: Input,
-    model_custom: bool, effort_custom: bool, agent_models: Vec<String>, models_for: String, dd_query: String, dd_for: Option<u8>, stab: u8, editing_rule: Option<String>, presets: perusal_core::presets::Presets, pscope: Option<String>, pedit: bool, gen_busy: bool, gen_cancel: std::sync::Arc<std::sync::atomic::AtomicBool>,
+    model_custom: bool, effort_custom: bool, agent_models: Vec<String>, models_for: String, dd_query: String, dd_for: Option<u8>, stab: u8, editing_rule: Option<String>, presets: perusal_core::presets::Presets, presets_error: Option<String>, pscope: Option<String>, pedit: bool, gen_busy: bool, gen_cancel: std::sync::Arc<std::sync::atomic::AtomicBool>,
     focus: Option<F>, rules_open: bool, dd: Option<u8>, rule_err: Option<String>, new_kind: &'static str,
     accounts: Vec<(String, String, Acc)>, token_host: Option<String>, client_host: Option<String>, device: Option<(String, DeviceCode)>, msg: Option<(bool, String)>, busy: bool,
     /// First-run setup: the step shown (0 welcome, 1 accounts, 2 agent, 3 done). `None` is the normal Settings panel.
@@ -47,13 +47,23 @@ impl SettingsView {
     pub fn new(settings: Settings, fonts: Fonts, onboarding: bool, cx: &mut Context<Self>) -> Self {
         let theme = theme::load(&settings.theme, Some(&model::themes_dir()));
         let mut v = SettingsView { pal: Pal::new(&theme), fonts, agent_path: Input::new(&settings.agent_path), cmd: Input::new(&settings.agent_command), model: Input::new(&settings.model), label: Input::new(""), pat: Input::new(""), host_in: Input::new(""), token: Input::new(""), client: Input::new(""), rule_gen: Input::new(""), pname: Input::new(""), pfilter: Input::new(""), psort: Input::new(""), effort_in: Input::new(&settings.effort),
-            model_custom: !settings.model.is_empty() && !model_suggestions(&settings.agent).contains(&settings.model.as_str()), effort_custom: !settings.effort.is_empty() && !effort_suggestions(&settings.agent).contains(&settings.effort.as_str()), agent_models: vec![], models_for: String::new(), dd_query: String::new(), dd_for: None, stab: 0, editing_rule: None, presets: model::load_presets(), pscope: None, pedit: false, gen_busy: false, gen_cancel: Default::default(),
+            model_custom: !settings.model.is_empty() && !model_suggestions(&settings.agent).contains(&settings.model.as_str()), effort_custom: !settings.effort.is_empty() && !effort_suggestions(&settings.agent).contains(&settings.effort.as_str()), agent_models: vec![], models_for: String::new(), dd_query: String::new(), dd_for: None, stab: 0, editing_rule: None, presets: Default::default(), presets_error: None, pscope: None, pedit: false, gen_busy: false, gen_cancel: Default::default(),
             focus: None, controls_open: false, egg: false, rules_open: false, dd: None, rule_err: None, new_kind: "github", accounts: vec![], token_host: None, client_host: None, device: None, msg: None, busy: false, onboarding: onboarding.then_some(0), rebind: None, keys: model::load_keymap(settings.vim_keys).0, key_msg: None, settings };
         if onboarding {
             let a = perusal_app::settings::pick_installed_agent(&v.settings.agent, |k| on_path(agent_program(k)));
             if a != v.settings.agent { v.settings.agent = a; v.changed(cx); }
         }
-        v.refresh_accounts(cx); v
+        v.reload_presets(); v.refresh_accounts(cx); v
+    }
+    fn reload_presets(&mut self) {
+        match model::try_load_presets() { Ok(p) => { self.presets = p; self.presets_error = None; } Err(e) => { self.presets = Default::default(); self.presets_error = Some(e.to_string()); } }
+    }
+    /// Reports a change to the presets that was not saved; true when it was.
+    fn presets_written(&mut self, r: model::Result<()>, cx: &mut Context<Self>) -> bool {
+        self.presets_error = r.err().map(|e| e.to_string());
+        match &self.presets_error { Some(e) => { let m = format!("The presets were not changed. {e}"); self.say(false, m); } None => cx.emit(SettingsEvent::Changed) }
+        cx.notify();
+        self.presets_error.is_none()
     }
     /// Loads the model list of the selected agent (opencode only) in the background.
     fn fetch_models(&mut self, cx: &mut Context<Self>) {
@@ -188,7 +198,7 @@ impl SettingsView {
     /// Switches the settings tab (reloading what the Presets and Keyboard tabs show).
     fn select_tab(&mut self, i: u8) {
         self.stab = i; self.dd = None; self.msg = None;
-        if i == 4 { self.presets = model::load_presets(); }
+        if i == 4 { self.reload_presets(); }
         if i == 6 { self.keys = model::load_keymap(self.settings.vim_keys).0; self.rebind = None; self.key_msg = None; }
     }
     pub fn key(&mut self, ev: &gpui::KeyDownEvent, cx: &mut Context<Self>) {
@@ -246,9 +256,11 @@ impl SettingsView {
         let (f, so) = (self.pfilter.f.text.trim().to_string(), self.psort.f.text.trim().to_string());
         if !f.is_empty() { if let Err(e) = perusal_filter::compile(&f) { self.say(false, format!("The filter is not valid: {e}")); return; } }
         for (e, _) in perusal_filter::parse_tiers(&so) { if let Err(er) = perusal_filter::compile(&e) { self.say(false, format!("The sort is not valid: {er}")); return; } }
-        let _ = model::save_preset(&mut self.presets, self.pscope.as_deref(), &name, perusal_core::presets::Preset { filter: f, sort: so });
+        let r = model::save_preset(&mut self.presets, self.pscope.as_deref(), &name, perusal_core::presets::Preset { filter: f, sort: so });
+        // a failure keeps the form filled in, to try again
+        if !self.presets_written(r, cx) { return; }
         self.pname.f.clear(); self.pfilter.f.clear(); self.psort.f.clear(); self.pedit = false;
-        self.say(true, format!("Saved the preset \"{name}\".")); cx.emit(SettingsEvent::Changed); cx.notify();
+        self.say(true, format!("Saved the preset \"{name}\"."));
     }
     fn add_host(&mut self, cx: &mut Context<Self>) {
         let h = self.host_in.f.text.trim().trim_start_matches("https://").trim_end_matches('/').to_lowercase();
@@ -551,9 +563,9 @@ impl gpui::Render for SettingsView {
                             .child(div().text_xs().font_family(self.fonts.mono.clone()).text_color(p.muted).truncate().child(format!("sort: {}", if pr.sort.is_empty() { "none" } else { &pr.sort }))))
                         .child(icon_btn(("pe-edit", si * 1000 + pi), ic::EDIT, "Edit this preset", Btn::Ghost, &p).on_click(cx.listener(move |this, _, _, cx| { this.pscope = k1.clone(); this.pname.f.set(&n1); this.pfilter.f.set(&pr2.filter); this.psort.f.set(&pr2.sort); this.pedit = true; cx.notify(); })))
                         .child(icon_btn(("pe-def", si * 1000 + pi), if is_def { ic::STAR } else { ic::STAR_BORDER }, if is_def { "Default for new reviews (click to clear)" } else { "Make this the default" }, Btn::Ghost, &p).on_click(cx.listener(move |this, _, _, cx| {
-                            let _ = model::set_preset_default(&mut this.presets, k2.as_deref(), &n2, !is_def); cx.emit(SettingsEvent::Changed); cx.notify(); })))
+                            let r = model::set_preset_default(&mut this.presets, k2.as_deref(), &n2, !is_def); this.presets_written(r, cx); })))
                         .child(icon_btn(("pe-del", si * 1000 + pi), ic::DELETE, "Delete this preset", Btn::Ghost, &p).on_click(cx.listener(move |this, _, _, cx| {
-                            let _ = model::delete_preset(&mut this.presets, k3.as_deref(), &n3); cx.emit(SettingsEvent::Changed); cx.notify(); })))
+                            let r = model::delete_preset(&mut this.presets, k3.as_deref(), &n3); this.presets_written(r, cx); })))
                 }).collect();
                 div().flex().flex_col().rounded_md().border_1().border_color(p.border).bg(p.bg).px_3().py_2()
                     .child(div().flex().items_center().gap_2().pb_1().child(icon(if key.is_none() { ic::PUBLIC } else { ic::FOLDER }, 16.0, p.accent)).child(div().text_sm().font_weight(FontWeight::SEMIBOLD).child(if key.is_none() { "Global presets".to_string() } else { format!("Project: {}", scope_label(key)) })))
@@ -648,7 +660,8 @@ impl gpui::Render for SettingsView {
                         .child(seg_icon("md-rnd", ic::VISIBILITY, "Rendered", s.markdown == MdMode::Rendered, &p).on_click(cx.listener(|this, _, _, cx| { this.settings.markdown = MdMode::Rendered; this.changed(cx); }))).into_any_element())),
                 4 => div().flex().flex_col().gap_3().child(section("Filter and sort presets"))
                     .child(div().text_xs().text_color(p.muted).child("Presets set a filter and a sort in one click. A project's default wins over the global default when a review opens. Save new ones from the bookmark button in a review, or add them here."))
-                    .children(preset_groups).child(preset_form).children(self.msg.clone().map(|(ok, m)| div().flex().items_start().gap_1().text_sm().text_color(if ok { p.success } else { p.danger }).child(div().flex_1().min_w_0().child(m.clone())).children((!ok).then(|| kit::copy_btn("preset-err-copy", m, &p))))),
+                    .children(self.presets_error.clone().map(|e| div().text_sm().text_color(p.danger).child(e)))
+                    .children(preset_groups.into_iter().filter(|_| self.presets_error.is_none())).child(preset_form).children(self.msg.clone().map(|(ok, m)| div().flex().items_start().gap_1().text_sm().text_color(if ok { p.success } else { p.danger }).child(div().flex_1().min_w_0().child(m.clone())).children((!ok).then(|| kit::copy_btn("preset-err-copy", m, &p))))),
                 5 => div().flex().flex_col().child(section("AI features"))
                     .child(row("Disable AI features", "Hide AI review, Ask AI and every Generate with AI button and shortcut, for a review screen without any AI. Nothing else is changed", div().id("sw-ai").cursor_pointer().child(switch(!s.ai_enabled, &p)).on_click(cx.listener(|this, _, _, cx| {
                         let on = !this.settings.ai_enabled; let first_off = this.settings.set_ai(on); this.changed(cx); if first_off { this.egg = true; cx.notify(); } })).into_any_element()))

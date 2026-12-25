@@ -106,7 +106,7 @@ pub struct View {
     tab: RightTab, chat: Vec<(String, String)>, ai_ctx: Option<Selection>, ai_notice: Option<String>,
     ai_job: Option<Job>, ai_events: Arc<Mutex<Vec<AgentEvent>>>, ai_cancel: Arc<AtomicBool>, ai_started: Option<Instant>, ai_activity: Vec<String>, ai_partial: String,
     verdict: Verdict, submit_busy: bool, submit_msg: Option<(bool, String)>,
-    threads: Vec<Thread>, ci: String, snap: Snapshot, local_mr: Option<String>, notices: Vec<(NKind, String, Option<&'static str>)>, presets: Presets, project: String,
+    threads: Vec<Thread>, ci: String, snap: Snapshot, local_mr: Option<String>, notices: Vec<(NKind, String, Option<&'static str>)>, presets: Presets, presets_error: Option<String>, project: String,
 }
 
 fn image_format(k: perusal_diff::image::ImageKind) -> gpui::ImageFormat {
@@ -148,7 +148,7 @@ impl View {
     pub fn new(mut m: Model, settings: Settings, fonts: Fonts) -> Self {
         let theme = theme::load(&settings.theme, Some(&model::themes_dir()));
         m.vm.dir_order = settings.files_tree; m.vm.grouping = settings.group_related; m.vm.rules = settings.group_rules.clone(); m.vm.mark_on_next = false; m.vm.hide_whitespace = settings.hide_whitespace;
-        let (presets, project) = model::project_presets(&m);
+        let (presets, project, presets_error) = model::project_presets(&m);
         let (mut f0, mut s0) = (String::new(), String::new());
         if let Some(d) = presets.effective_default(&project) { f0 = d.filter.clone(); s0 = d.sort.clone(); let _ = m.vm.set_filter(&f0); let _ = m.vm.set_sort(&s0); }
         // what the user last typed in this review wins over the preset default (even when they cleared it)
@@ -169,8 +169,9 @@ impl View {
             tree: settings.files_tree, collapsed: HashSet::new(), trows: vec![], multi: BTreeSet::new(), last_clicked: None, sug: vec![], sug_replace: 0, sug_idx: None, sug_for: Fid::Filter,
             left_open: settings.left_open, right_open: settings.right_open, left_w: settings.left_width, right_w: settings.right_width, resizing: None, commits_h: settings.commits_height, resizing_cd: None, commits_open: true, drafts_open: true, page: if m.info.is_some() && settings.first_view == perusal_app::settings::FirstView::Overview { Page::Overview } else { Page::Code }, info: m.info.clone(), hover_c: None, auto_c: HashSet::new(),
             tab: RightTab::Review, chat, ai_ctx: None, ai_notice: None, ai_job: None, ai_events: Arc::new(Mutex::new(vec![])), ai_cancel: Arc::new(AtomicBool::new(false)), ai_started: None, ai_activity: vec![], ai_partial: String::new(),
-            verdict: Verdict::Comment, submit_busy: false, submit_msg: None, threads: vec![], ci: String::new(), snap: Snapshot { state: mr_state, ..Default::default() }, local_mr: None, notices: vec![], presets, project, settings, m };
+            presets_error, verdict: Verdict::Comment, submit_busy: false, submit_msg: None, threads: vec![], ci: String::new(), snap: Snapshot { state: mr_state, ..Default::default() }, local_mr: None, notices: vec![], presets, project, settings, m };
         if let Some(e) = key_err { v.note(NKind::Warning, e, None); }
+        if let Some(e) = v.presets_error.clone() { v.note(NKind::Error, format!("Your presets are not loaded. {e}"), None); }
         v.report_moved(); v
     }
     pub fn key_id(&self) -> String { self.m.remote.clone().map(|u| format!("remote:{u}")).unwrap_or_else(|| format!("local:{}#{}", self.m.repo.display(), self.m.branch)) }
@@ -204,7 +205,7 @@ impl View {
         if diff_changed { self.diff_mode = s.diff_mode; }
         self.settings.left_width = self.left_w; self.settings.right_width = self.right_w;
         let ws = s.hide_whitespace != self.settings.hide_whitespace;
-        self.presets = model::project_presets(&self.m).0;
+        (self.presets, _, self.presets_error) = model::project_presets(&self.m);
         if panes_changed.0 { self.batch_panes = s.batch_view == BatchView::Panes; }
         // a changed preset replaces a hand-made layout, otherwise the setting would seem to do nothing
         if panes_changed.1 { self.arrangement = s.pane_arrangement; self.layout = Layout::new(self.panes.len(), s.pane_arrangement); }
@@ -555,9 +556,15 @@ impl View {
     fn save_preset(&mut self, project_scope: bool) {
         let name = self.preset_name.f.text.trim().to_string(); if name.is_empty() { return; }
         let pr = Preset { filter: self.filter.f.text.trim().into(), sort: self.sort.f.text.trim().into() };
-        let _ = model::save_preset(&mut self.presets, project_scope.then_some(self.project.as_str()), &name, pr);
-        self.preset_name.f.clear();
-        self.note(NKind::Success, format!("Saved the preset \"{name}\"."), None);
+        let r = model::save_preset(&mut self.presets, project_scope.then_some(self.project.as_str()), &name, pr);
+        // a failure keeps the typed name, to try again
+        if self.presets_written(r) { self.preset_name.f.clear(); self.note(NKind::Success, format!("Saved the preset \"{name}\"."), None); }
+    }
+    /// Notes why a change to the presets was not saved.
+    fn presets_written(&mut self, r: model::Result<()>) -> bool {
+        self.presets_error = r.err().map(|e| e.to_string());
+        if let Some(e) = &self.presets_error { self.note(NKind::Error, format!("The presets were not changed. {e}"), None); }
+        self.presets_error.is_none()
     }
 
     // ---------- actions
@@ -1269,27 +1276,28 @@ impl View {
                         .on_click(cx.listener(move |this, _, _, cx| { this.apply_preset(&pr2); this.presets_open = false; cx.notify(); }))
                         .child(div().flex().flex_col().flex_1().min_w_0().child(div().text_sm().font_weight(FontWeight::MEDIUM).child(format!("{name}  ·  {scope_label}"))).child(div().text_xs().text_color(p.muted).truncate().child(format!("{}{}", if pr.filter.is_empty() { "no filter".to_string() } else { pr.filter.clone() }, if pr.sort.is_empty() { String::new() } else { format!("  |  sort {}", pr.sort) }))))
                         .child(icon_btn(SharedString::from(format!("prd-{scope_label}-{n1}")), if is_def { ic::STAR } else { ic::STAR_BORDER }, if is_def { "Default for new reviews (click to clear)" } else { "Make this the default" }, Btn::Ghost, &p).on_click(cx.listener(move |this, _, _, cx| {
-                            let _ = model::set_preset_default(&mut this.presets, project.then_some(this.project.as_str()), &n1, !is_def); cx.stop_propagation(); cx.notify(); })))
+                            let r = model::set_preset_default(&mut this.presets, project.then_some(this.project.as_str()), &n1, !is_def); this.presets_written(r); this.flush(cx); cx.stop_propagation(); cx.notify(); })))
                         .child(icon_btn(SharedString::from(format!("prx-{scope_label}-{n2}")), ic::DELETE, "Delete this preset", Btn::Ghost, &p).on_click(cx.listener(move |this, _, _, cx| {
-                            let _ = model::delete_preset(&mut this.presets, project.then_some(this.project.as_str()), &n2); cx.stop_propagation(); cx.notify(); }))).into_any_element());
+                            let r = model::delete_preset(&mut this.presets, project.then_some(this.project.as_str()), &n2); this.presets_written(r); this.flush(cx); cx.stop_propagation(); cx.notify(); }))).into_any_element());
                 }
             };
             add("project", true, self.presets.projects.get(&perusal_core::presets::normalize_remote(&self.project)), &mut items, cx);
             add("global", false, Some(&self.presets.global), &mut items, cx);
-            let empty = items.is_empty();
+            let empty = items.is_empty() && self.presets_error.is_none();
+            let broken = self.presets_error.clone().map(|e| div().px_3().py_2().text_xs().text_color(p.danger).child(e));
             deferred(div().absolute().top(px(42.0)).right_0().w(px(420.0)).rounded_md().border_1().border_color(p.border).bg(p.surface).shadow_lg().occlude().overflow_hidden()
                 .on_mouse_down(MouseButton::Left, cx.listener(|_, _, _, cx| cx.stop_propagation()))
                 .child(div().px_3().py_2().border_b_1().border_color(p.border).text_sm().font_weight(FontWeight::SEMIBOLD).child("Filter and sort presets"))
-                .child(div().id("preset-list").max_h(px(280.0)).overflow_y_scroll().flex().flex_col().when(empty, |d| d.child(div().px_3().py_3().text_sm().text_color(p.muted).child("No presets yet. Save the current filter and sort below."))).children(items))
+                .child(div().id("preset-list").max_h(px(280.0)).overflow_y_scroll().flex().flex_col().when(empty, |d| d.child(div().px_3().py_3().text_sm().text_color(p.muted).child("No presets yet. Save the current filter and sort below."))).children(broken).children(items))
                 .child(div().flex().flex_col().gap_2().p_3().border_t_1().border_color(p.border)
                     .child(self.winp(Fid::Preset, div().id("pr-name").flex().items_center().px_3().py(px(6.0)).rounded_md().border_1().border_color(if self.focus == Some(Fid::Preset) { p.accent } else { p.border }).bg(p.bg).child(input_text(&self.preset_name, self.focus == Some(Fid::Preset), "Name this preset", &p, false, 1)), cx))
-                    .child(div().flex().gap_2().child(icon_text_btn("pr-save-proj", ic::BOOKMARK, "Save for this project", Btn::Primary, &p).on_click(cx.listener(|this, _, _, cx| { this.save_preset(true); cx.stop_propagation(); cx.notify(); })))
-                        .child(icon_text_btn("pr-save-glob", ic::BOOKMARK_BORDER, "Save globally", Btn::Secondary, &p).on_click(cx.listener(|this, _, _, cx| { this.save_preset(false); cx.stop_propagation(); cx.notify(); })))))).with_priority(15)
+                    .child(div().flex().gap_2().child(icon_text_btn("pr-save-proj", ic::BOOKMARK, "Save for this project", Btn::Primary, &p).on_click(cx.listener(|this, _, _, cx| { this.save_preset(true); this.flush(cx); cx.stop_propagation(); cx.notify(); })))
+                        .child(icon_text_btn("pr-save-glob", ic::BOOKMARK_BORDER, "Save globally", Btn::Secondary, &p).on_click(cx.listener(|this, _, _, cx| { this.save_preset(false); this.flush(cx); cx.stop_propagation(); cx.notify(); })))))).with_priority(15)
         });
         let err = self.error.clone();
         div().flex().flex_col().w_full().px_4().py_2().bg(p.bg).border_b_1().border_color(p.border).gap_1()
             .child(div().relative().w_full().flex().items_center().gap_2().child(fbox).when(!self.settings.hidden("gen_filter"), |d| d.child(ai_filter)).when(!self.settings.hidden("whitespace"), |d| d.child(ws_btn)).when(!self.settings.hidden("sort"), |d| d.child(sort_btn))
-                .when(!self.settings.hidden("presets"), |d| d.child(icon_btn("presets", ic::BOOKMARK, "Filter and sort presets", if self.presets_open { Btn::Secondary } else { Btn::Ghost }, &p).on_click(cx.listener(|this, _, _, cx| { model::toggle_presets_menu(&this.m, &mut this.presets_open, &mut this.presets); this.sug.clear(); cx.stop_propagation(); cx.notify(); }))))
+                .when(!self.settings.hidden("presets"), |d| d.child(icon_btn("presets", ic::BOOKMARK, "Filter and sort presets", if self.presets_open { Btn::Secondary } else { Btn::Ghost }, &p).on_click(cx.listener(|this, _, _, cx| { model::toggle_presets_menu(&this.m, &mut this.presets_open, &mut this.presets, &mut this.presets_error); this.sug.clear(); cx.stop_propagation(); cx.notify(); }))))
                 .children(dropdown).children(presets_menu).children(sort_pop).children(filter_pop))
             .children((self.tree && !self.m.vm.sort.is_empty()).then(|| div().flex().items_center().gap_2().text_xs().text_color(p.warn).child(icon(ic::WARNING, 14.0, p.warn)).child("Sorting does not apply while files are shown as a directory tree. Switch to the flat list to use it.")))
             .children(err.map(|e| div().flex().items_center().gap_1().text_xs().text_color(p.danger).child(div().min_w_0().truncate().child(e.clone())).child(kit::copy_btn("filter-err-copy", e, &p))))
