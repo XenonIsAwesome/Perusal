@@ -20,7 +20,7 @@
     "branch": "feature",
     "base": "<SHA>",
     "base_ref": null,
-    "head": "feature",
+    "head": "<SHA>",
     "files": 6,
     "additions": 24,
     "deletions": 24,

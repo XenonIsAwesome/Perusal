@@ -121,7 +121,7 @@ pub struct Check {
 /// What `submit` looks at before it does anything (and all that `--dry-run` does).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Preflight {
-    /// The pinned head is still the host's head. A local review follows its branch, so there is nothing to compare: `n/a`.
+    /// The pinned head is still the host's head. A local review has no host, so there is nothing to compare: `n/a`.
     pub head_current: Check,
     pub drafts: DraftCounts,
     pub viewed: u32,
@@ -147,7 +147,7 @@ pub fn preflight_local(store: &Store, review: i64, diff: Option<&DiffIndex>) -> 
     Ok(Preflight {
         head_current: Check {
             status: "n/a",
-            detail: "a local review follows its branch".into(),
+            detail: "a local review has no host to compare with".into(),
         },
         drafts: count_drafts(&drafts, diff),
         viewed,

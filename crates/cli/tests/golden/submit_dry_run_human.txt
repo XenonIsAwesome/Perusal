@@ -1,5 +1,5 @@
 Preflight
-  ✓ head_current  n/a, a local review follows its branch
+  ✓ head_current  n/a, a local review has no host to compare with
   ✓ drafts        4 → 2 inline · 1 general · 1 folded into the summary
   ! progress      0 of 2 files viewed (allowed)
 
