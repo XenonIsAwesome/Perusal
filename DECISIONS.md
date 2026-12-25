@@ -310,3 +310,8 @@
 
 - Old-side drafts: `reviews.base` (new, added by migration) records the merge-base a review was last read against, and `movehead::follow_base` moves old-side drafts from it on every open and update, app and CLI, local and remote, following renames. A review with none recorded falls back to the merge-base its previous head had with the target, and leaves drafts alone when that cannot be told.
 - `Model::move_to_latest` no longer calls `move_review` after `open_remote`, which had already moved the drafts; the second pass mapped placed drafts again.
+- A merged review (the base is the head) has no diff to compare against, so its viewed marks and recorded base are left as they are.
+- An offline CLI read of a request takes the base from `reviews.base` before the saved host state, which the app does not update.
+- An old-side draft whose file is in neither base (a rewrite git no longer sees as a rename) is marked stale when the base moves.
+- Opening an already-open local review with another base swaps the tab's diff, since the base is recorded for the review.
+

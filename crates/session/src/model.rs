@@ -103,15 +103,20 @@ impl Model {
         let Ok(old) = self.store.pinned_head(review) else {
             return;
         };
+        // a merged review has nothing left to diff: its base says nothing, so it is neither compared nor recorded
+        let empty = self.base_sha == new_head;
         let recorded = self.store.base_of(review).unwrap_or_default();
         let old_base = Some(recorded.as_str())
             .filter(|b| !b.is_empty())
             .or(fallback_base)
+            .filter(|_| !empty)
             .unwrap_or(&self.base_sha)
             .to_string();
         let old_base = old_base.as_str();
         if old.is_empty() || (old == new_head && old_base == self.base_sha) {
-            let _ = self.store.set_base(review, &self.base_sha);
+            if !empty {
+                let _ = self.store.set_base(review, &self.base_sha);
+            }
             return;
         }
         let mut unmarked = vec![];
@@ -252,8 +257,12 @@ impl Model {
         } else {
             m.store
                 .set_head(m.vm.review, &m.head)
-                .and_then(|()| m.store.set_base(m.vm.review, &m.base_sha))
                 .map_err(|e| Error::Internal(e.to_string()))?;
+            if m.base_sha != m.head {
+                m.store
+                    .set_base(m.vm.review, &m.base_sha)
+                    .map_err(|e| Error::Internal(e.to_string()))?;
+            }
         }
         m.behind = (m.head != tip).then_some(tip);
         Ok(m)

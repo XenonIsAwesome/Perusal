@@ -352,8 +352,16 @@ pub fn open_remote(
     let base = if fetched {
         base_for(&dir, &pin)?
     } else {
-        Some(host.base_sha.clone())
+        // the review's own record first: the app may have moved it since this state was saved
+        let recorded = match &existing {
+            Some(e) if stored_head.as_deref() == Some(pin.as_str()) => {
+                store.base_of(e.id).map_err(db)?
+            }
+            _ => String::new(),
+        };
+        Some(recorded)
             .filter(|b| !b.is_empty())
+            .or_else(|| Some(host.base_sha.clone()).filter(|b| !b.is_empty()))
             .map_or_else(|| base_for(&dir, &pin), Ok)?
     };
     host.base_sha = base.clone();
@@ -660,7 +668,17 @@ pub fn update(
         base: base.clone(),
     };
     if !changed || from.is_empty() {
-        if !dry_run {
+        if dry_run && !changed && base != new_head {
+            let recorded = store.base_of(id).map_err(db)?;
+            let old_base = Some(recorded).filter(|b| !b.is_empty()).or(fallback);
+            if let Some(old) = old_base.filter(|b| *b != base) {
+                rep.lost = movehead::old_side_moves(store, id, &dir, &old, &base, &new_head)
+                    .map_err(Error::Internal)?
+                    .into_iter()
+                    .filter_map(|(d, to)| to.is_none().then_some(d.id))
+                    .collect();
+            }
+        } else if !dry_run {
             if changed {
                 store.move_head(id, &new_head, &|_, _| None).map_err(db)?;
             }
@@ -668,6 +686,12 @@ pub fn update(
             rep.lost =
                 movehead::follow_base(store, id, &dir, &base, &new_head, fallback.as_deref())
                     .map_err(Error::Internal)?;
+            if base != new_head {
+                if let Some(mut st) = load_state(data_dir, &row.key) {
+                    st.base_sha = base;
+                    save_state(data_dir, &row.key, &st)?;
+                }
+            }
         }
         return Ok(rep);
     }

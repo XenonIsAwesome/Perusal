@@ -180,9 +180,9 @@ impl Root {
             Ok(m) => {
                 let fonts = self.fonts.clone(); let settings = self.settings.clone();
                 let title = m.title.clone();
+                let key = View::key_of(&m);
+                if let Some(i) = self.tabs.iter().position(|t| t.key == key) { self.tabs[i].view.update(cx, |v, cx| v.reopened(m, cx)); self.active = Some(i); self.msg = None; cx.notify(); return; }
                 let v = cx.new(|_| View::new(m, settings, fonts));
-                let key = v.read(cx).key_id();
-                if let Some(i) = self.tabs.iter().position(|t| t.key == key) { self.active = Some(i); self.msg = None; cx.notify(); return; }
                 let sub = Self::subscribe_view(&v, cx);
                 v.update(cx, |v, cx| v.start_polling(cx));
                 self.tabs.push(TabItem { key, title, ci: String::new(), view: v, _sub: sub }); self.active = Some(self.tabs.len() - 1); self.msg = None; self.token_host = None; self.refresh_recent();

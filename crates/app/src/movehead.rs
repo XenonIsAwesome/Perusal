@@ -41,9 +41,10 @@ pub fn base_before(repo: &Path, against: &str, old_head: &str) -> Option<String>
 
 /// Where `path` of `head` is found in `base`: its old name when it was renamed in between.
 fn base_path(repo: &Path, base: &str, head: &str, path: &str) -> String {
-    let out = perusal_gitops::git(repo, &["diff", "--name-status", "-M", "--diff-filter=R", base, head]).unwrap_or_default();
-    out.lines().filter_map(|l| { let mut c = l.split('\t'); c.next()?; Some((c.next()?, c.next()?)) })
-        .find(|(_, new)| *new == path).map_or_else(|| path.to_string(), |(old, _)| old.to_string())
+    // `-z`: names come unquoted, whatever characters they hold
+    let out = perusal_gitops::git(repo, &["diff", "--name-status", "-z", "-M", "--diff-filter=R", base, head]).unwrap_or_default();
+    let fields: Vec<&str> = out.split('\0').collect();
+    fields.as_chunks::<3>().0.iter().find(|r| r[2] == path).map_or_else(|| path.to_string(), |r| r[1].to_string())
 }
 
 /// A draft and the lines it moves to, `None` when it cannot follow.
@@ -57,7 +58,7 @@ pub fn old_side_moves(store: &Store, review: i64, repo: &Path, old_base: &str, n
         let (true, false, Some(file), Some(a), Some(b)) = (d.old_side, d.stale, &d.file, d.start_line, d.end_line) else { continue };
         let old = perusal_gitops::show(repo, old_base, &base_path(repo, old_base, head, file));
         let new = perusal_gitops::show(repo, new_base, &base_path(repo, new_base, head, file));
-        let to = if old == new { Some((a, b)) } else { old.zip(new).and_then(|(o, n)| perusal_diff::text::reanchor(&o, &n, (a, b))) };
+        let to = old.zip(new).and_then(|(o, n)| if o == n { Some((a, b)) } else { perusal_diff::text::reanchor(&o, &n, (a, b)) });
         out.push((d, to));
     }
     Ok(out)

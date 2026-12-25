@@ -270,7 +270,9 @@ pub fn open_local(
     }
     // a review with no base recorded: what the previous base ref gave for the previous head
     let fallback = stored_head.as_deref().and_then(|old| {
-        let previous = saved_base(data_dir, &key).unwrap_or_else(|| against.clone());
+        // not `against`: that may be a base only given now
+        let previous =
+            saved_base(data_dir, &key).or_else(|| perusal_gitops::default_branch(repo).ok())?;
         perusal_app::movehead::base_before(repo, &previous, old)
     });
     let lost =

@@ -175,7 +175,12 @@ impl View {
         v.new_head = v.m.behind.clone();
         v.report_moved(); v
     }
-    pub fn key_id(&self) -> String { self.m.remote.clone().map(|u| format!("remote:{u}")).unwrap_or_else(|| format!("local:{}#{}", self.m.repo.display(), self.m.branch)) }
+    pub fn key_of(m: &Model) -> String { m.remote.clone().map(|u| format!("remote:{u}")).unwrap_or_else(|| format!("local:{}#{}", m.repo.display(), m.branch)) }
+    /// The review of this tab was opened again. Another base is already recorded for it, so the tab has to show that diff.
+    pub fn reopened(&mut self, m: Model, cx: &mut Context<Self>) {
+        if m.remote.is_some() || m.base_sha == self.m.base_sha { return; }
+        self.adopt_model(m); self.flush(cx); cx.notify();
+    }
     fn current_file(&self) -> Option<usize> { self.m.vm.current_batch().first().copied() }
     fn save_groups(&self) { let _ = self.m.store.save_groups(self.m.vm.review, &self.m.vm.manual_paths()); }
     /// Saves what changed on this screen; a change made elsewhere is kept. A file that does not load is left as it is.
@@ -738,6 +743,7 @@ impl View {
     fn adopt_model(&mut self, mut new: Model) {
         let tip = |m: &Model| m.graph.rows.iter().find(|r| r.in_mr).map(|r| r.sha.clone()).unwrap_or_default();
         let (old_tip, old_n) = (tip(&self.m), self.m.graph.rows.iter().filter(|r| r.in_mr).count());
+        let old_base = self.m.base_sha.clone();
         new.vm.dir_order = self.m.vm.dir_order; new.vm.grouping = self.m.vm.grouping; new.vm.rules = self.m.vm.rules.clone(); new.vm.mark_on_next = self.m.vm.mark_on_next; new.vm.hide_whitespace = self.m.vm.hide_whitespace;
         let (f, s) = (self.m.vm.filter.clone(), self.m.vm.sort.clone()); let _ = new.vm.set_filter(&f); let _ = new.vm.set_sort(&s);
         new.vm.sync_review_state(&new.store); let _ = new.vm.refresh();
@@ -747,7 +753,8 @@ impl View {
         self.report_moved();
         if old_tip != new_tip {
             self.note(NKind::Success, format!("Refreshed: now {new_n} commit{} (was {old_n}). Drafts were kept.", if new_n == 1 { "" } else { "s" }), None);
-        } else { self.note(NKind::Info, "Already up to date.", None); }
+        } else if old_base != self.m.base_sha { self.note(NKind::Success, "The diff is now against another base.", None); }
+        else { self.note(NKind::Info, "Already up to date.", None); }
     }
     fn apply_remote(&mut self, s: model::RemoteState, cx: &mut Context<Self>) {
         let now = Snapshot { state: model::norm_state(&s.info.state), head: s.info.head_sha.clone(), ci: Some(model::ci_label(&s.ci).to_string()).filter(|c| c != "none") };
