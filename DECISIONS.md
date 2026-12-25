@@ -363,3 +363,11 @@
 - The server keeps no state: the page holds the progress in session storage and in save files, and the queue logic is in Rust where it is tested.
 - It is a workspace member but not a default member, so `cargo build` and the packages do not include it.
 - Saved results are matched to workflows by title only, because removing a workflow renumbers and reuses ids; a retitled workflow is checked again.
+
+## Automated QA harness (PER-82)
+- `qa/automated` is Python 3 with the standard library only, like the corpus tooling; tests are one file per catalogue workflow.
+- Terminal recorder: asciinema, not vhs (one distro package, no ttyd, ffmpeg or browser; casts are text).
+- A private Xvfb with no window manager, and `import -window` on the app's window: nothing else can be in a picture.
+- Local-branch workflows run on perusal-corpus rebuilt offline (`corpus.py build`); only workflows that open a request need a forge, chosen with `--forge github|gitlab`.
+- The GitLab side reads what the corpus stack's `run` command sets (`GITLAB_URL`, `GITLAB_TOKEN`, `GITLAB_PROJECT`, `PERUSAL_CA_FILE`) and does not start the stack itself.
+- An HTTPS remote's port is part of the host (`localhost:8929`), an SSH port is not: `mr find` asked the wrong server before.
