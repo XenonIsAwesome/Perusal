@@ -82,6 +82,15 @@ fn reword(e: Error, message: String) -> Error {
     }
 }
 
+/// What `host` speaks: the kind it was configured with (a self-hosted GitLab need not say so in its name), else guessed.
+fn host_kind_in(hosts: &[HostCfg], host: &str) -> Kind {
+    if perusal_app::hosts::kind_of(hosts, host) == "gitlab" {
+        Kind::GitLab
+    } else {
+        Kind::GitHub
+    }
+}
+
 /// Open MRs of `host/project` (for the browse list): (number, title, url).
 pub fn list_remote(target: &str) -> Result<Vec<(u64, String, String)>> {
     let t = target
@@ -91,13 +100,8 @@ pub fn list_remote(target: &str) -> Result<Vec<(u64, String, String)>> {
     let (host, project) = t.split_once('/').ok_or_else(|| {
         Error::InvalidInput("use the form host/owner/repo, e.g. github.com/rust-lang/rust".into())
     })?;
-    let kind = if host.contains("gitlab") {
-        Kind::GitLab
-    } else {
-        Kind::GitHub
-    };
     let r = MrRef {
-        kind,
+        kind: host_kind_in(&crate::accounts::hosts(), host),
         host: host.into(),
         project: project.into(),
         number: 0,
@@ -557,6 +561,16 @@ mod tests {
         assert_eq!(norm_state("opened"), "open");
         assert_eq!(norm_state("merged"), "merged");
         assert_eq!(norm_state("locked"), "closed");
+    }
+    #[test]
+    fn a_configured_host_keeps_its_kind_when_browsing() {
+        let hosts = [HostCfg {
+            host: "code.example.com:8929".into(),
+            kind: "gitlab".into(),
+        }];
+        assert_eq!(host_kind_in(&hosts, "code.example.com:8929"), Kind::GitLab);
+        assert_eq!(host_kind_in(&hosts, "github.example.com"), Kind::GitHub);
+        assert_eq!(host_kind_in(&[], "gitlab.example.com"), Kind::GitLab);
     }
     #[test]
     fn list_remote_rejects_a_bare_host() {

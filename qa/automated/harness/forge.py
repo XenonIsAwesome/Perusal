@@ -8,6 +8,8 @@ GitLab:  GITLAB_URL, GITLAB_TOKEN, GITLAB_PROJECT, PERUSAL_CA_FILE: what `script
 
 import json
 import os
+import urllib.error
+import urllib.request
 from dataclasses import dataclass
 
 NAMES = ("github", "gitlab")
@@ -35,6 +37,22 @@ class Forge:
             return f"{self.repo_url}/pull/{request}"
         number = (self.numbers or {}).get(request, request)
         return f"{self.repo_url}/-/merge_requests/{number}"
+
+    def repo_listing_refused(self):
+        """Whether the host refuses the list of your repositories, which My reviews starts from, to this token (some
+        proxies allow a token only the repositories they were set up with)."""
+        if self.name != "github" or not self.repo_url.startswith("https://github.com/"):
+            return False
+        request = urllib.request.Request("https://api.github.com/user/repos?per_page=1",
+                                         headers={"Authorization": f"Bearer {self.token}",
+                                                  "User-Agent": "perusal-qa"})
+        try:
+            with urllib.request.urlopen(request, timeout=30):
+                return False
+        except urllib.error.HTTPError as error:
+            return error.code == 403
+        except urllib.error.URLError:
+            return False
 
     @property
     def secrets(self):

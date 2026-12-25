@@ -145,6 +145,13 @@ class App:
         self.xdotool("type", "--clearmodifiers", "--delay", "20", text)
         self.wait_stable()
 
+    def paste(self, text):
+        """Puts `text` on the clipboard and presses Ctrl+V, as a person pasting a URL would."""
+        # xclip stays behind to serve the clipboard, so it must not hold a pipe of ours; it ends with the X server.
+        subprocess.run(["xclip", "-selection", "clipboard", "-i"], input=text.encode(), env=self.env, check=True,
+                       stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=30)
+        self.key("ctrl+v")
+
     def move(self, x, y):
         self.xdotool("mousemove", "--window", self.window, str(x), str(y))
         time.sleep(0.2)  # the app has to see the pointer arrive before a button goes down
@@ -230,5 +237,5 @@ def missing_tools(kind):
     if kind in ("terminal", "hybrid"):
         needed.append("asciinema")
     if kind in ("gui", "hybrid"):
-        needed += ["Xvfb", "xdotool", "import", "identify"]
+        needed += ["Xvfb", "xdotool", "xclip", "import", "identify"]
     return [name for name in needed if not shutil.which(name)]

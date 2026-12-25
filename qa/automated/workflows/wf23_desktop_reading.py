@@ -32,11 +32,6 @@ def go_to(app, name):
     app.key("Return")
 
 
-def badge(index, colour, why):
-    """The status letter of the `index`th row: green added, amber modified."""
-    return has((14, row(index) - 8, 16, 16), colour, why, least=3, tolerance=30)
-
-
 def grouping(ctx):
     """Steps 1 and 2 on #24."""
     with open_request(ctx, 24) as app:

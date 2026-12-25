@@ -37,6 +37,11 @@ def selected(index):
             at(370, row(index) - 10, SELECTED, f"row {index + 1} is highlighted")]
 
 
+def badge(index, colour, why):
+    """The status letter of the `index`th row: green added, amber modified."""
+    return has((14, row(index) - 8, 16, 16), colour, why, least=3, tolerance=30)
+
+
 def rows(count):
     """Exactly `count` files are listed: a status badge in the last row and the bare panel below it."""
     badge = (14, row(count - 1) - 8, 16, 16)
