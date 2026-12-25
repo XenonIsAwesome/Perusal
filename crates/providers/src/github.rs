@@ -449,6 +449,7 @@ impl Provider for GitHub {
                     path: c["path"].as_str().map(String::from),
                     line,
                     old_line: line.filter(|_| c["side"] == "LEFT"),
+                    file_level: c["subject_type"] == "file",
                     resolvable: true,
                     resolved: false,
                     comments: vec![(who, body)],
@@ -479,6 +480,7 @@ impl Provider for GitHub {
                     path: None,
                     line: None,
                     old_line: None,
+                    file_level: false,
                     resolvable: false,
                     resolved: false,
                     comments: vec![(

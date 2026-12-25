@@ -65,6 +65,9 @@ pub fn session_err(e: SessionError) -> CliError {
             CliError::new(Code::HeadMoved, m).hint("perusal-cli review update")
         }
         SessionError::HostRefused(m) => CliError::new(Code::HostRefused, m),
+        SessionError::PartlyPosted { message, .. } => {
+            CliError::new(Code::HostRefused, message).hint("perusal-cli thread list")
+        }
         SessionError::ApprovalRefused(m) => {
             CliError::new(Code::ApprovalRefused, m).hint("perusal-cli thread list")
         }

@@ -372,6 +372,11 @@
 - The GitLab side reads what the corpus stack's `run` command sets (`GITLAB_URL`, `GITLAB_TOKEN`, `GITLAB_PROJECT`, `PERUSAL_CA_FILE`) and does not start the stack itself.
 - An HTTPS remote's port is part of the host (`localhost:8929`), an SSH port is not: `mr find` asked the wrong server before.
 
+## QA setup helper and GitLab submit fixes (PER-81)
+- The Setup panel runs nothing: a page that could run commands needs protection against other web pages, and copying a line is enough. Its corpus text is read from the corpus at each request, so it does not go stale here.
+- GitLab's bulk publish is not all or nothing: 19.7 answers 204 and keeps the notes it cannot place, and a failing publish does not undo the notes it made. So `submit` asks what was taken (remaining draft notes after success; new discussion notes after a failure) and returns `Partial`; only those drafts are deleted. A note whose body GitLab rewrites (quick actions) could be missed after a failure.
+- A file git cannot read (partial clone without credentials) makes a comment's place unknown, not "outside the diff".
+
 ## Terminal workflow tests (PER-83)
 - Recorded output is committed as `.txt` under `qa/automated/snapshots/<forge>/`, with sandbox paths named and long output cut; the `.cast` files stay in `results/`.
 - Posting steps run on a `tmp-*` request the test makes with `corpus.py activity disposable`; a numbered corpus request only gets reads, drafts and dry runs. On GitHub a closed one is reopened and reused, so runs do not pile up where branches cannot be deleted.

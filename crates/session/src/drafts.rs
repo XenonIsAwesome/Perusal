@@ -204,7 +204,7 @@ pub enum Placement {
     OutsideDiff,
     /// The file is not changed by this review at all.
     FileNotInDiff,
-    /// There is no code to compare against (a remote review whose clone is not cached).
+    /// There is no code to compare against (a remote review whose clone is not cached, or lacks the file).
     Unknown,
 }
 
@@ -225,8 +225,10 @@ pub struct DiffIndex {
     base: String,
     head: String,
     files: RefCell<HashMap<String, Option<Rows>>>,
+    /// Files of `files` whose content (or rename) git could not tell.
+    unreadable: RefCell<HashSet<String>>,
     /// `(old name, new name)` of the renamed files, read once when first needed.
-    renames: OnceCell<Vec<(String, String)>>,
+    renames: OnceCell<Option<Vec<(String, String)>>>,
 }
 
 struct Rows {
@@ -244,6 +246,7 @@ impl DiffIndex {
             base: base.into(),
             head: head.into(),
             files: RefCell::new(HashMap::new()),
+            unreadable: RefCell::new(HashSet::new()),
             renames: OnceCell::new(),
         }
     }
@@ -288,9 +291,32 @@ impl DiffIndex {
         self.base == base && self.head == head
     }
 
-    fn renames(&self) -> &[(String, String)] {
+    /// `None` when git could not compare the two revisions.
+    fn read_renames(&self) -> Option<&[(String, String)]> {
         self.renames
-            .get_or_init(|| perusal_gitops::renames(&self.repo, &self.base, &self.head))
+            .get_or_init(|| perusal_gitops::try_renames(&self.repo, &self.base, &self.head).ok())
+            .as_deref()
+    }
+
+    fn renames(&self) -> &[(String, String)] {
+        self.read_renames().unwrap_or_default()
+    }
+
+    fn base_name<'a>(&'a self, path: &'a str) -> &'a str {
+        self.renamed_from(path).unwrap_or(path)
+    }
+
+    /// Whether the revision has the file, whether or not its content can be read here.
+    fn is_listed(&self, rev: &str, path: &str) -> bool {
+        // the old name of a renamed file has no content of its own (see `base_text`)
+        let gone = rev == self.base
+            && self
+                .renames()
+                .iter()
+                .any(|(old, new)| old == path && new != path);
+        !gone
+            && perusal_gitops::git(&self.repo, &["ls-tree", "--name-only", rev, "--", path])
+                .is_ok_and(|listed| !listed.is_empty())
     }
 
     /// The name `path` had before this review's changes, when it was renamed.
@@ -321,8 +347,11 @@ impl DiffIndex {
         let old = self.base_text(path).unwrap_or_default();
         let new = perusal_gitops::show(&self.repo, &self.head, path).unwrap_or_default();
         let (a, b) = lines;
-        let (start_old, end_old) = if old_side {
-            (a, b)
+        let (start_other, end_other) = if old_side {
+            (
+                perusal_diff::text::new_line_for_old(&old, &new, a),
+                perusal_diff::text::new_line_for_old(&old, &new, b),
+            )
         } else {
             (
                 perusal_diff::text::old_line_for_new(&old, &new, a),
@@ -339,8 +368,8 @@ impl DiffIndex {
             start_line: a,
             end_line: b,
             body,
-            start_old,
-            end_old,
+            start_other,
+            end_other,
             old_side,
             old_path: self.renamed_from(path).map(String::from),
             end_pair,
@@ -360,6 +389,12 @@ impl DiffIndex {
         if !self.files.borrow().contains_key(path) {
             let old = self.base_text(path);
             let new = perusal_gitops::show(&self.repo, &self.head, path);
+            if self.read_renames().is_none()
+                || (old.is_none() && self.is_listed(&self.base, self.base_name(path)))
+                || (new.is_none() && self.is_listed(&self.head, path))
+            {
+                self.unreadable.borrow_mut().insert(path.to_string());
+            }
             let rows = if old == new && self.renamed_from(path).is_none() {
                 None // unchanged (or absent on both sides): not part of the review
             } else {
@@ -388,7 +423,7 @@ impl DiffIndex {
 
     /// Whether the file changes in this review.
     pub fn has_file(&self, path: &str) -> bool {
-        self.rows(path).is_some()
+        self.rows(path).is_some() || self.unreadable.borrow().contains(path)
     }
 
     /// The code a comment points at: `(line number, text)` for each anchored line, from the head (new side) or the base (old side).
@@ -412,6 +447,10 @@ impl DiffIndex {
     /// Judges an anchor. `lines: None` is a comment on the file as a whole.
     pub fn place(&self, path: &str, lines: Option<(u32, u32)>, old_side: bool) -> Placement {
         let rows = self.rows(path);
+        // a file git cannot read here would make every line of it look outside the diff
+        if self.unreadable.borrow().contains(path) {
+            return Placement::Unknown;
+        }
         let Some(rows) = rows.as_ref() else {
             return Placement::FileNotInDiff;
         };

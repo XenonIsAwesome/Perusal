@@ -20,6 +20,10 @@
   #error { color: #d33; }
   li button { margin-left: .5rem; padding: 0 .5rem; }
   #report { white-space: pre-wrap; }
+  .code { position: relative; }
+  .code pre { padding-right: 4.5rem; }
+  .code button { position: absolute; top: .3rem; right: .3rem; font-size: .8rem; padding: 0 .4rem; }
+  #branch { font: inherit; width: 20rem; max-width: 100%; }
 </style>
 </head>
 <body>
@@ -38,8 +42,8 @@
 <details id="setup">
   <summary>Setup</summary>
   <div id="setup-text"></div>
-  <!-- PER-81: the branch, build and corpus setup helper goes here. -->
-  <p><em>A helper that prepares the branch, build and corpus will be added here (PER-81). Until then, follow the commands above.</em></p>
+  <p><label>Branch under test <input id="branch" placeholder="this checkout's branch" spellcheck="false"></label></p>
+  <div id="setup-helper"></div>
 </details>
 
 <main id="workflow" hidden>
@@ -69,6 +73,7 @@
 <script>
 "use strict";
 const KEY = "perusal-qa-progress";
+const BRANCH_KEY = "perusal-qa-branch";
 const $ = (id) => document.getElementById(id);
 let view = null;
 let showSummary = false;
@@ -88,7 +93,7 @@ async function send(session, action) {
     const response = await fetch("/api/state", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ session, action }),
+      body: JSON.stringify({ session, action, branch: $("branch").value }),
     });
     const reply = await response.json();
     if (!response.ok) throw new Error(reply.error);
@@ -120,6 +125,19 @@ function html(element, value) {
     link.target = "_blank";
     link.rel = "noreferrer";
   }
+  for (const pre of element.querySelectorAll("pre")) {
+    const box = document.createElement("div");
+    box.className = "code";
+    const copy = document.createElement("button");
+    copy.textContent = "Copy";
+    copy.onclick = async () => {
+      await navigator.clipboard.writeText(pre.textContent);
+      copy.textContent = "Copied";
+      setTimeout(() => { copy.textContent = "Copy"; }, 1500);
+    };
+    pre.replaceWith(box);
+    box.append(pre, copy);
+  }
 }
 
 function render() {
@@ -130,6 +148,7 @@ function render() {
   $("progress").value = done;
   $("counts").textContent = `${done} of ${view.total} checked: ${view.working} working, ${view.not_working} not working`;
   html($("setup-text"), view.setup);
+  html($("setup-helper"), view.helper);
   const summary = showSummary || !current;
   $("workflow").hidden = summary;
   $("summary").hidden = !summary;
@@ -190,6 +209,11 @@ for (const id of ["working", "not-working", "skip"]) {
     go();
   };
 }
+$("branch").value = localStorage.getItem(BRANCH_KEY) ?? "";
+$("branch").onchange = () => {
+  localStorage.setItem(BRANCH_KEY, $("branch").value);
+  if (view) send(view.session, null);
+};
 $("summary-toggle").onclick = () => { showSummary = !showSummary; render(); };
 $("save").onclick = () => {
   download(`perusal-qa-${today()}.json`, "application/json", JSON.stringify(view.session, null, 2));

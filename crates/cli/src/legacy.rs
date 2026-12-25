@@ -204,7 +204,8 @@ pub fn mr(ctx: &mut Ctx, url: &str, api: Option<&str>, token: &str) -> CliResult
     ctx.require_network("mr")?;
     let r = perusal_providers::parse_mr_url(url)
         .map_err(|e| CliError::invalid_input(format!("{url}: {e}")))?;
-    let http = perusal_providers::auth::client(None).map_err(CliError::internal)?;
+    let ca = perusal_providers::auth::ca_file();
+    let http = perusal_providers::auth::client(ca.as_deref()).map_err(CliError::internal)?;
     let p: Box<dyn Provider> = match r.kind {
         Kind::GitHub => Box::new(GitHub {
             http,

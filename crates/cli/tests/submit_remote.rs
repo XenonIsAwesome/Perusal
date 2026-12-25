@@ -330,6 +330,8 @@ async fn gitlab_endpoints(w: &World, publish: u16, approve: u16) {
         json!({}),
     )
     .await;
+    // nothing was held back by the publish
+    respond(w, "GET", &format!("{GLB}/draft_notes"), 200, json!([])).await;
     respond(
         w,
         "POST",
@@ -439,4 +441,52 @@ async fn gitlab_has_no_request_changes_and_out_is_local_only() {
         w.run(args).await.fails(2, "");
     }
     assert!(w.writes().await.is_empty());
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn gitlab_deletes_only_the_drafts_it_published() {
+    let w = World::gitlab().await;
+    prepared(&w, GL).await;
+    // draft notes 1 (inline), 2 (summary with the folded comment), 3 (general): GitLab keeps the general one
+    let next = std::sync::atomic::AtomicU64::new(1);
+    Mock::given(method("POST"))
+        .and(path(format!("{GLB}/draft_notes")))
+        .respond_with(move |_: &wiremock::Request| {
+            let id = next.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+            ResponseTemplate::new(201).set_body_json(json!({ "id": id }))
+        })
+        .with_priority(1)
+        .mount(&w.server)
+        .await;
+    respond(
+        &w,
+        "POST",
+        &format!("{GLB}/draft_notes/bulk_publish"),
+        204,
+        json!({}),
+    )
+    .await;
+    respond(
+        &w,
+        "GET",
+        &format!("{GLB}/draft_notes"),
+        200,
+        json!([{"id": 3}]),
+    )
+    .await;
+    accept(&w.server, "DELETE", &format!("{GLB}/draft_notes/3")).await;
+    let o = w
+        .run(&["submit", "--summary", "s", "--yes"])
+        .await
+        .fails(6, "Part of the review is posted");
+    assert!(
+        o.err.contains("The 2 posted drafts have been deleted")
+            && o.err.contains("The summary is posted"),
+        "{}",
+        o.err
+    );
+    let left = w.run(&["comment", "list", "--json"]).await.ok().data();
+    assert_eq!(left.as_array().unwrap().len(), 1, "{left}");
+    assert_eq!(left[0]["body"], "General note.");
+    assert_eq!(state(&w).await, "open");
 }

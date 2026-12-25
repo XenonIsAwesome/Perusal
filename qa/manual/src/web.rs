@@ -1,6 +1,7 @@
 //! The requests of the page. [`handle`] is the whole server without the sockets.
 use crate::catalogue::{self, Catalogue};
 use crate::session::{Action, Session, Verdict};
+use crate::setup;
 use pulldown_cmark::{html, Event, Options, Parser, Tag, TagEnd};
 use serde::Deserialize;
 use serde_json::{json, Value};
@@ -35,21 +36,31 @@ struct Request {
     session: Option<Value>,
     #[serde(default)]
     action: Option<Action>,
+    /// The branch under test, as typed into the Setup panel.
+    #[serde(default)]
+    branch: Option<String>,
 }
 
 /// `catalogue_path` is read on every request, so edits and branch switches show up on the next click.
-pub fn handle(method: &str, url: &str, body: &str, catalogue_path: &Path, commit: &str) -> Reply {
+pub fn handle(
+    method: &str,
+    url: &str,
+    body: &str,
+    catalogue_path: &Path,
+    paths: &setup::Paths,
+    commit: &str,
+) -> Reply {
     match (method, url.split('?').next().unwrap_or_default()) {
         ("GET", "/") => reply(200, "text/html; charset=utf-8", PAGE),
         ("POST", "/api/state") => match std::fs::read_to_string(catalogue_path) {
-            Ok(src) => state(&catalogue::parse(&src), body, commit),
+            Ok(src) => state(&catalogue::parse(&src), body, paths, commit),
             Err(e) => error(500, format!("{}: {e}", catalogue_path.display())),
         },
         _ => error(404, "not found"),
     }
 }
 
-fn state(cat: &Catalogue, body: &str, commit: &str) -> Reply {
+fn state(cat: &Catalogue, body: &str, paths: &setup::Paths, commit: &str) -> Reply {
     if cat.workflows.is_empty() {
         return error(500, "the catalogue has no workflows");
     }
@@ -77,7 +88,7 @@ fn state(cat: &Catalogue, body: &str, commit: &str) -> Reply {
             "id": item.id,
             "title": item.title,
             "note": item.note,
-            "html": render(&w.body),
+            "html": render(&format!("{}\n{}", setup::workflow_requests(paths, &w.body), w.body)),
         }))
     });
     let view = json!({
@@ -85,6 +96,7 @@ fn state(cat: &Catalogue, body: &str, commit: &str) -> Reply {
         "current": current,
         "commit": commit,
         "setup": render(&cat.setup),
+        "helper": render(&setup::guide(paths, request.branch.as_deref())),
         "total": session.items.len(),
         "working": session.count(Some(Verdict::Working)),
         "not_working": session.count(Some(Verdict::NotWorking)),
@@ -125,8 +137,23 @@ mod tests {
         path
     }
 
+    /// Folders that do not exist: the Setup panel says so and the workflows carry no links.
+    fn nowhere() -> setup::Paths {
+        setup::Paths {
+            repo: "/nonexistent/repo".into(),
+            corpus: "/nonexistent/corpus".into(),
+        }
+    }
+
     fn post(path: &Path, body: Value) -> (u16, Value) {
-        let r = handle("POST", "/api/state", &body.to_string(), path, "abc");
+        let r = handle(
+            "POST",
+            "/api/state",
+            &body.to_string(),
+            path,
+            &nowhere(),
+            "abc",
+        );
         (r.status, serde_json::from_str(&r.body).unwrap())
     }
 
@@ -177,6 +204,16 @@ mod tests {
     }
 
     #[test]
+    fn the_setup_panel_comes_with_the_typed_branch() {
+        let path = catalogue_file("panel", "## WF-01: a\n\nx\n");
+        let (status, view) = post(&path, json!({"branch": "cli/y"}));
+        assert_eq!(status, 200);
+        let helper = view["helper"].as_str().unwrap();
+        assert!(helper.contains("git switch cli/y"), "{helper}");
+        std::fs::remove_file(path).unwrap();
+    }
+
+    #[test]
     fn bad_requests_are_refused() {
         let path = catalogue_file("bad", "## WF-01: a\n\nx\n");
         for body in [
@@ -188,7 +225,10 @@ mod tests {
             assert_eq!(status, 400);
             assert!(view["error"].is_string());
         }
-        assert_eq!(handle("GET", "/nope", "", &path, "").status, 404);
+        assert_eq!(
+            handle("GET", "/nope", "", &path, &nowhere(), "").status,
+            404
+        );
         std::fs::remove_file(&path).unwrap();
         assert_eq!(post(&path, json!({})).0, 500);
     }

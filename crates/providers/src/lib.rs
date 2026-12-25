@@ -275,9 +275,10 @@ pub struct InlineComment {
     pub start_line: u32,
     pub end_line: u32,
     pub body: String,
-    /// Old-side line numbers paired with `start_line`/`end_line` (GitLab line codes need them); 0 when unknown.
-    pub start_old: u32,
-    pub end_old: u32,
+    /// The position of `start_line`/`end_line` on the other side of the diff (GitLab line codes need both): the old-side
+    /// number for a new-side comment, the new-side one for an old-side comment. 0 when unknown.
+    pub start_other: u32,
+    pub end_other: u32,
     /// Line numbers are on the old side of the diff (a comment on a removed line).
     pub old_side: bool,
     /// The file's name before this change, when it was renamed (`path` is the new one).
@@ -306,6 +307,8 @@ pub struct Thread {
     pub old_line: Option<u32>,
     /// Whether the host can resolve it at all (general conversation comments usually cannot).
     pub resolvable: bool,
+    /// A comment on the file as a whole: it names a file and never had a line.
+    pub file_level: bool,
     pub comments: Vec<(String, String)>,
     /// Host ids of `comments`, same order (used to react to, edit or delete a single comment).
     pub comment_ids: Vec<String>,
@@ -331,6 +334,18 @@ pub enum NewComment {
     General(String),
 }
 
+/// What a `submit` that did not finish left on the host, as positions in the [`Submission`].
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct Published {
+    /// Indexes of `comments` that are posted.
+    pub comments: Vec<usize>,
+    pub summary: bool,
+    /// Indexes of `general` that are posted.
+    pub general: Vec<usize>,
+    /// The host could not be asked what it took: anything may be posted.
+    pub unknown: bool,
+}
+
 #[derive(Debug)]
 pub enum Error {
     Unauthorized,
@@ -338,6 +353,11 @@ pub enum Error {
     Offline(String),
     Unsupported(&'static str),
     Http(u16, String),
+    /// Part of a review is posted and the rest is not; retrying everything would post that part twice.
+    Partial {
+        published: Published,
+        cause: String,
+    },
 }
 
 impl std::fmt::Display for Error {
@@ -349,6 +369,9 @@ impl std::fmt::Display for Error {
             Error::Offline(e) => write!(f, "offline or unreachable: {e}"),
             Error::Unsupported(w) => write!(f, "not supported by this host: {w}"),
             Error::Http(c, b) => write!(f, "http {c}: {b}"),
+            Error::Partial { cause, .. } => {
+                write!(f, "only part of the review was posted: {cause}")
+            }
         }
     }
 }
@@ -407,9 +430,11 @@ pub fn explain_submit_error(kind: &Kind, verdict: Verdict, e: &Error) -> String 
     };
     let (code, body) = match e {
         Error::Http(c, b) => (*c, b.as_str()),
-        Error::RateLimited(_) | Error::Offline(_) | Error::Unauthorized | Error::Unsupported(_) => {
-            return e.to_string()
-        }
+        Error::RateLimited(_)
+        | Error::Offline(_)
+        | Error::Unauthorized
+        | Error::Unsupported(_)
+        | Error::Partial { .. } => return e.to_string(),
     };
     let host = match kind {
         Kind::GitHub => "GitHub",
@@ -509,7 +534,7 @@ impl Error {
             Error::RateLimited(s) => Action::RetryAfter(s.unwrap_or(60)),
             Error::Offline(_) => Action::WorkOffline,
             Error::Unsupported(_) => Action::HideControl,
-            Error::Http(..) => Action::ShowMessage,
+            Error::Http(..) | Error::Partial { .. } => Action::ShowMessage,
         }
     }
 }
@@ -520,7 +545,7 @@ pub type Result<T> = std::result::Result<T, Error>;
 pub trait Provider: Send + Sync {
     async fn mr_info(&self, r: &MrRef) -> Result<MrInfo>;
     async fn threads(&self, r: &MrRef) -> Result<Vec<Thread>>;
-    /// Posts everything or nothing.
+    /// Posts everything or nothing; where the host cannot promise that, fails with [`Error::Partial`].
     async fn submit(&self, r: &MrRef, s: &Submission) -> Result<()>;
     async fn ci(&self, r: &MrRef, head_sha: &str) -> Result<Ci>;
     /// `ci` with the job list.
