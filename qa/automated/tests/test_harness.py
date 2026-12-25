@@ -1,0 +1,147 @@
+"""Tests of the harness itself (no app, no forge): `python3 -m unittest discover -s qa/automated/tests`."""
+
+import json
+import os
+import shutil
+import sys
+import tempfile
+import unittest
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, os.path.dirname(HERE))
+
+import run  # noqa: E402
+from harness import catalogue, context, forge, terminal  # noqa: E402
+
+with open(run.CATALOGUE, encoding="utf-8") as handle:
+    FLOWS = catalogue.parse(handle.read())
+
+
+class Catalogue(unittest.TestCase):
+    def test_reads_every_workflow(self):
+        self.assertEqual(list(FLOWS), [f"WF-{n:02}" for n in range(1, len(FLOWS) + 1)])
+        three = FLOWS["WF-03"]
+        self.assertEqual((three.type, three.corpus, three.steps), ("terminal", (8, 24), 6))
+        self.assertEqual(three.folder, "WF-03-local-branch-review-loop")
+
+    def test_refuses_an_unknown_type(self):
+        with self.assertRaises(ValueError):
+            catalogue.parse("## WF-01: x\n\n- Type: web\n- Corpus: #1\n")
+
+    def test_every_test_names_a_workflow_and_each_type_has_an_example(self):
+        tests = run.load_tests()
+        self.assertFalse(set(tests) - set(FLOWS))
+        self.assertEqual({FLOWS[i].type for i in tests}, set(catalogue.TYPES))
+
+
+class Selection(unittest.TestCase):
+    def select(self, *argv):
+        return run.select_ids(run.parser().parse_args(["run", *argv]), FLOWS)
+
+    def test_by_id_type_or_all(self):
+        self.assertEqual(self.select("wf-03", "WF-03"), (["WF-03"], True))
+        ids, named = self.select("--type", "gui")
+        self.assertTrue(ids and not named and all(FLOWS[i].type == "gui" for i in ids))
+        self.assertEqual(len(self.select("--all")[0]), len(FLOWS))
+
+    def test_refuses_nothing_both_or_unknown(self):
+        for argv in ([], ["WF-03", "--all"], ["WF-99"]):
+            with self.assertRaises(ValueError):
+                self.select(*argv)
+
+
+class Forges(unittest.TestCase):
+    def test_github_from_the_environment(self):
+        hub = forge.select("github", env={"GH_TOKEN": "t"})
+        self.assertEqual(hub.request_url(4), "https://github.com/XenonIsAwesome/perusal-corpus/pull/4")
+        self.assertEqual(hub.secrets, ["t"])
+
+    def test_gitlab_from_what_the_stack_sets(self):
+        env = {"GITLAB_URL": "https://localhost:8929", "GITLAB_TOKEN": "t", "GITLAB_PROJECT": "root/perusal-corpus"}
+        lab = forge.select("gitlab", env=env)
+        self.assertEqual(lab.request_url(4), "https://localhost:8929/root/perusal-corpus/-/merge_requests/4")
+
+    def test_unconfigured_forges_say_what_to_set(self):
+        with self.assertRaisesRegex(forge.ForgeUnavailable, "PERUSAL_QA_GITHUB_TOKEN"):
+            forge.select("github", env={})
+        with self.assertRaisesRegex(forge.ForgeUnavailable, "gitlab_stack.py"):
+            forge.select("gitlab", env={})
+        with self.assertRaisesRegex(forge.ForgeUnavailable, "HTTPS"):
+            forge.select("gitlab", env={"GITLAB_URL": "http://x", "GITLAB_TOKEN": "t", "GITLAB_PROJECT": "a/b"})
+
+    def test_gitlab_numbers_follow_the_scenario_names(self):
+        with tempfile.TemporaryDirectory() as corpus:
+            for name, pulls in [("pulls.json", {"a": 1, "b": 2}), ("pulls.gitlab.json", {"a": 2, "b": 1})]:
+                with open(os.path.join(corpus, name), "w") as handle:
+                    json.dump({"pulls": pulls}, handle)
+            self.assertEqual(forge.gitlab_numbers(corpus), {1: 2, 2: 1})
+            self.assertEqual(forge.gitlab_numbers(os.path.join(corpus, "absent")), {})
+
+
+class Outputs(unittest.TestCase):
+    def test_plain_drops_escape_codes_and_overwritten_text(self):
+        raw = "\x1b]0;title\x07\x1b[1;32mok\x1b[0m\r\n 10%\r100%  \r\n\x1b[?25h"
+        self.assertEqual(terminal.plain(raw), "ok\n100%\n")
+
+    def test_cast_output_keeps_only_what_was_written_to_the_screen(self):
+        cast = '{"version": 2}\n[0.1, "o", "a"]\n[0.2, "i", "x"]\n[0.3, "o", "b"]\n'
+        self.assertEqual(terminal.cast_output(cast), "ab")
+
+    @unittest.skipUnless(shutil.which("asciinema"), "asciinema is not installed")
+    def test_record_names_the_files_keeps_the_exit_code_and_hides_the_token(self):
+        with tempfile.TemporaryDirectory() as folder:
+            stem = os.path.join(folder, "step01-01-x")
+            code, text = terminal.record(["sh", "-c", "echo s3cret; exit 7"], stem, dict(os.environ), folder, ["s3cret"])
+            self.assertEqual((code, text), (7, "[redacted]\n"))
+            for suffix in (".txt", ".cast"):
+                with open(stem + suffix) as handle:
+                    self.assertNotIn("s3cret", handle.read())
+
+    @unittest.skipUnless(shutil.which("asciinema"), "asciinema is not installed")
+    def test_record_stops_a_command_that_hangs(self):
+        with tempfile.TemporaryDirectory() as folder:
+            with self.assertRaises(terminal.CommandTimeout):
+                terminal.record(["sleep", "30"], os.path.join(folder, "s"), dict(os.environ), folder, timeout=2)
+
+
+class Blocks(unittest.TestCase):
+    def make(self, ident, **kwargs):
+        sandbox = tempfile.TemporaryDirectory()
+        self.addCleanup(sandbox.cleanup)
+        return context.Context(FLOWS[ident], os.path.join(sandbox.name, "out"), sandbox.name, "/nowhere", None, **kwargs)
+
+    def test_files_are_named_by_step_and_order(self):
+        ctx = self.make("WF-03")
+        names = [os.path.basename(ctx._stem(1, label)) for label in ("Review open!", "files summary")]
+        self.assertEqual(names, ["step01-01-review-open", "step01-02-files-summary"])
+        with self.assertRaises(context.CheckFailed):
+            ctx._stem(7, "no such step")
+
+    def test_a_test_records_only_what_its_type_allows(self):
+        with self.assertRaises(context.CheckFailed):
+            self.make("WF-03").app()
+        with self.assertRaises(context.CheckFailed):
+            self.make("WF-23").terminal(1, "x", ["true"])
+        ctx = self.make("WF-21")
+        ctx.artifacts = ["a.txt"]
+        with self.assertRaises(context.CheckFailed):
+            ctx.verify_artifacts()
+
+    def test_the_users_own_settings_do_not_reach_a_test(self):
+        os.environ["PERUSAL_DB"] = "/real.sqlite"
+        self.addCleanup(os.environ.pop, "PERUSAL_DB")
+        ctx = self.make("WF-03")
+        self.assertNotIn("PERUSAL_DB", ctx.env)
+        self.assertNotIn("GH_TOKEN", ctx.env)
+        self.assertTrue(ctx.env["PERUSAL_HOME"].startswith(ctx.sandbox))
+
+    def test_git_gets_the_forge_token_from_the_environment_only(self):
+        ctx = self.make("WF-08", forge=forge.Forge("gitlab", "https://lab:8929/a/b", "s3cret"))
+        with open(os.path.join(ctx.env["HOME"], ".gitconfig")) as handle:
+            written = handle.read()
+        self.assertIn('[credential "https://lab:8929"]', written)
+        self.assertNotIn("s3cret", written)
+
+
+if __name__ == "__main__":
+    unittest.main()

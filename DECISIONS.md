@@ -357,3 +357,11 @@
 - `PERUSAL_HOME` moves data and cache only, so the catalogue also sets `XDG_CONFIG_HOME`; the in-process wizard tests now do too (they failed for anyone with a saved preset).
 - File sizes come from one `git cat-file --batch-check` over the blob ids of the diff (a deleted file: the old size). In a partial clone the blobs of pure renames are fetched in one request.
 - An empty `X-OAuth-Scopes` header counts as "scopes not reported": GitHub App user tokens send it although they can write. A classic token with no scopes looks the same, so it now passes the preflight and GitHub refuses the write itself.
+
+## Automated QA harness (PER-82)
+- `qa/automated` is Python 3 with the standard library only, like the corpus tooling; tests are one file per catalogue workflow.
+- Terminal recorder: asciinema, not vhs (one distro package, no ttyd, ffmpeg or browser; casts are text).
+- A private Xvfb with no window manager, and `import -window` on the app's window: nothing else can be in a picture.
+- Local-branch workflows run on perusal-corpus rebuilt offline (`corpus.py build`); only workflows that open a request need a forge, chosen with `--forge github|gitlab`.
+- The GitLab side reads what the corpus stack's `run` command sets (`GITLAB_URL`, `GITLAB_TOKEN`, `GITLAB_PROJECT`, `PERUSAL_CA_FILE`) and does not start the stack itself.
+- An HTTPS remote's port is part of the host (`localhost:8929`), an SSH port is not: `mr find` asked the wrong server before.

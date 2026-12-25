@@ -6,7 +6,8 @@
 | [corpus-FEATURES.md](corpus-FEATURES.md) | A copy of `FEATURES.md` of [perusal-corpus](https://github.com/XenonIsAwesome/perusal-corpus), the fixture repository |
 | [migrated.md](migrated.md) | Which workflow covers each item of the older checklists |
 
-The manual QA helper will live in `qa/manual` and the automated harness in `qa/automated`; both read `catalogue.md`.
+The manual QA helper will live in `qa/manual`; the automated harness is in [`automated`](automated/README.md). Both read
+`catalogue.md`.
 
 ## Format
 
