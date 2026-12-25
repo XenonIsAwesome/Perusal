@@ -1,0 +1,234 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Perusal manual QA</title>
+<style>
+  :root { color-scheme: light dark; font-family: system-ui, sans-serif; }
+  body { max-width: 56rem; margin: 0 auto; padding: 0 1rem 4rem; line-height: 1.5; }
+  header { display: flex; flex-wrap: wrap; gap: .5rem; align-items: center; }
+  h1 { font-size: 1.2rem; margin-right: auto; }
+  button { font: inherit; padding: .35rem .8rem; cursor: pointer; }
+  progress { width: 100%; }
+  pre { overflow-x: auto; padding: .6rem; border: 1px solid #8886; border-radius: 4px; }
+  table { border-collapse: collapse; } td, th { border: 1px solid #8886; padding: .2rem .5rem; }
+  details { margin: .5rem 0; }
+  textarea { width: 100%; box-sizing: border-box; font: inherit; }
+  .bar { position: sticky; bottom: 0; background: Canvas; border-top: 1px solid #8886; padding: .6rem 0; }
+  .note { white-space: pre-wrap; border-left: 3px solid #d90; padding-left: .6rem; }
+  #error { color: #d33; }
+  li button { margin-left: .5rem; padding: 0 .5rem; }
+  #report { white-space: pre-wrap; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Perusal manual QA <small id="commit"></small></h1>
+  <button id="summary-toggle">Summary</button>
+  <button id="save">Save progress</button>
+  <button id="load">Load progress</button>
+  <button id="restart">Start over</button>
+  <input type="file" id="file" accept="application/json,.json" hidden>
+</header>
+<progress id="progress" value="0" max="1"></progress>
+<div id="counts"></div>
+<p id="error" role="alert"></p>
+
+<details id="setup">
+  <summary>Setup</summary>
+  <div id="setup-text"></div>
+  <!-- PER-81: the branch, build and corpus setup helper goes here. -->
+  <p><em>A helper that prepares the branch, build and corpus will be added here (PER-81). Until then, follow the commands above.</em></p>
+</details>
+
+<main id="workflow" hidden>
+  <h2 id="title"></h2>
+  <div id="body"></div>
+  <div id="note" class="note" hidden></div>
+  <div id="editor" hidden>
+    <textarea id="note-text" rows="4" aria-label="Note"></textarea>
+    <button id="note-save">Save note</button>
+    <button id="note-cancel">Cancel</button>
+  </div>
+  <div class="bar">
+    <button id="working">Working</button>
+    <button id="not-working">Not working</button>
+    <button id="add-note">Add note</button>
+    <button id="skip">Skip</button>
+  </div>
+</main>
+
+<section id="summary" hidden>
+  <h2>Summary</h2>
+  <button id="export">Export results</button>
+  <ul id="results"></ul>
+  <pre id="report"></pre>
+</section>
+
+<script>
+"use strict";
+const KEY = "perusal-qa-progress";
+const $ = (id) => document.getElementById(id);
+let view = null;
+let showSummary = false;
+let busy = false;
+let unsaved = false; // changes not yet in a file
+
+function stored() {
+  const text = sessionStorage.getItem(KEY);
+  return text === null ? null : JSON.parse(text);
+}
+
+// Every change goes through the server, which reads the catalogue again; the result is stored at once.
+async function send(session, action) {
+  if (busy) return false;
+  busy = true;
+  try {
+    const response = await fetch("/api/state", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ session, action }),
+    });
+    const reply = await response.json();
+    if (!response.ok) throw new Error(reply.error);
+    const moved = view?.current?.id !== reply.current?.id;
+    view = reply;
+    sessionStorage.setItem(KEY, JSON.stringify(view.session));
+    $("error").textContent = "";
+    if (moved) $("editor").hidden = true;
+    render();
+    if (moved) scrollTo(0, 0);
+    return true;
+  } catch (e) {
+    $("error").textContent = e.message;
+    return false;
+  } finally {
+    busy = false;
+  }
+}
+
+async function act(action) {
+  if (await send(view.session, action)) unsaved = true;
+}
+
+function html(element, value) {
+  if (element.dataset.html === value) return;
+  element.dataset.html = value;
+  element.innerHTML = value;
+  for (const link of element.querySelectorAll("a")) {
+    link.target = "_blank";
+    link.rel = "noreferrer";
+  }
+}
+
+function render() {
+  const done = view.working + view.not_working;
+  const current = view.current;
+  $("commit").textContent = view.commit;
+  $("progress").max = view.total;
+  $("progress").value = done;
+  $("counts").textContent = `${done} of ${view.total} checked: ${view.working} working, ${view.not_working} not working`;
+  html($("setup-text"), view.setup);
+  const summary = showSummary || !current;
+  $("workflow").hidden = summary;
+  $("summary").hidden = !summary;
+  $("summary-toggle").textContent = showSummary ? "Back to workflows" : "Summary";
+  $("summary-toggle").hidden = !current;
+  if (current) {
+    $("title").textContent = `${current.id}: ${current.title}`;
+    html($("body"), current.html);
+    $("note").textContent = current.note;
+    $("note").hidden = !current.note;
+    $("add-note").textContent = current.note ? "Edit note" : "Add note";
+  }
+  $("report").textContent = view.report;
+  $("results").replaceChildren(...view.session.items.filter((x) => x.verdict).map((x) => {
+    const li = document.createElement("li");
+    li.textContent = `${x.verdict === "working" ? "✔" : "✘"} ${x.id}: ${x.title}`;
+    const again = document.createElement("button");
+    again.textContent = "Check again";
+    again.onclick = () => { showSummary = false; act({ type: "reopen", id: x.id }); };
+    li.append(again);
+    return li;
+  }));
+}
+
+function download(name, type, text) {
+  const link = document.createElement("a");
+  link.href = URL.createObjectURL(new Blob([text], { type }));
+  link.download = name;
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(link.href), 1000);
+}
+
+const today = () => new Date().toISOString().slice(0, 10);
+const verdict = (value) => () => act({ type: "verdict", id: view.current.id, verdict: value });
+
+$("working").onclick = verdict("working");
+$("not-working").onclick = verdict("not_working");
+$("skip").onclick = () => act({ type: "skip", id: view.current.id });
+$("add-note").onclick = () => {
+  $("editor").hidden = false;
+  $("note-text").value = view.current.note;
+  $("note-text").focus();
+};
+$("note-cancel").onclick = () => { $("editor").hidden = true; };
+$("note-save").onclick = async () => {
+  await act({ type: "note", id: view.current.id, text: $("note-text").value });
+  $("editor").hidden = $("error").textContent === "";
+};
+// A verdict or skip while a note is being written would drop it, so it is saved first.
+for (const id of ["working", "not-working", "skip"]) {
+  const go = $(id).onclick;
+  $(id).onclick = async () => {
+    if (!$("editor").hidden && $("note-text").value.trim() !== view.current.note) {
+      await act({ type: "note", id: view.current.id, text: $("note-text").value });
+      if ($("error").textContent) return;
+    }
+    $("editor").hidden = true;
+    go();
+  };
+}
+$("summary-toggle").onclick = () => { showSummary = !showSummary; render(); };
+$("save").onclick = () => {
+  download(`perusal-qa-${today()}.json`, "application/json", JSON.stringify(view.session, null, 2));
+  unsaved = false;
+};
+$("export").onclick = () => download(`perusal-qa-results-${today()}.md`, "text/markdown", view.report);
+$("load").onclick = () => $("file").click();
+$("file").onchange = async () => {
+  const file = $("file").files[0];
+  $("file").value = "";
+  if (!file) return;
+  if (unsaved && !confirm("Replace the current progress? It has changes that are not saved to a file.")) return;
+  try {
+    const session = JSON.parse(await file.text());
+    // without a session the server would start a new run
+    if (session === null) throw new Error("this is not a QA progress file");
+    if (await send(session, null)) unsaved = false;
+  } catch (e) {
+    $("error").textContent = `${file.name}: ${e.message}`;
+  }
+};
+$("restart").onclick = async () => {
+  if (!confirm("Discard all verdicts and notes and start over?")) return;
+  showSummary = false;
+  if (await send(null, null)) unsaved = false;
+};
+addEventListener("beforeunload", (e) => { if (unsaved) e.preventDefault(); });
+
+// Stored progress that cannot be read is left alone, so it is not silently replaced.
+(async () => {
+  try {
+    const session = stored();
+    if (await send(session, null)) {
+      unsaved = view.session.items.some((x) => x.verdict || x.note);
+    }
+  } catch (e) {
+    $("error").textContent = `Stored progress cannot be read (${e.message}). Use "Load progress" or "Start over".`;
+  }
+})();
+</script>
+</body>
+</html>
