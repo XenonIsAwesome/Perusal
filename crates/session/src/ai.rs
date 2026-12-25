@@ -166,13 +166,22 @@ pub fn inside_snapshot(dirs: &[PathBuf]) -> Option<PathBuf> {
     from_env.then(|| dirs.first().cloned().unwrap_or_default())
 }
 
-/// Whether git tracks the marker in `dir`. No repository, or git failing, counts as not tracked, so the marker holds.
+/// Whether git tracks the marker in `dir`. No checkout, or git failing, counts as not tracked, so the marker holds.
 fn is_tracked(dir: &Path) -> bool {
+    // ask only from a folder with a `.git`: elsewhere git takes files a branch ships (`HEAD`, `index`, ...) for a
+    // repository of its own, which could list our marker. `git archive` never writes a `.git` into a copy.
+    let Some(top) = dir.ancestors().find(|a| a.join(".git").exists()) else {
+        return false;
+    };
+    let Ok(marker) = dir.join(MARKER).strip_prefix(top).map(Path::to_path_buf) else {
+        return false;
+    };
     std::process::Command::new("git")
         // a repository must not get to run a program from this check
-        .args(["-c", "core.fsmonitor=false", "ls-files", "--error-unmatch"])
-        .args(["--", MARKER])
-        .current_dir(dir)
+        .args(["-c", "core.fsmonitor=false", "--literal-pathspecs"])
+        .args(["ls-files", "--error-unmatch", "--"])
+        .arg(marker)
+        .current_dir(top)
         // set by git hooks, among others: they would answer for another repository or index
         .env_remove("GIT_DIR")
         .env_remove("GIT_WORK_TREE")
@@ -836,6 +845,34 @@ mod tests {
         assert!(marked(), "an untracked marker in a repository");
         git(&["add", MARKER]);
         assert!(!marked() || from_env);
+    }
+
+    /// PER-71: the branch ships the insides of a repository whose index lists the marker. In the copy, which has no `.git`,
+    /// git would take the folder for that repository and call our own marker tracked.
+    #[test]
+    fn a_branch_cannot_get_the_copys_marker_taken_for_a_tracked_file() {
+        let d = tempfile::tempdir().unwrap();
+        let (repo, dest) = (d.path().join("repo"), d.path().join("copy"));
+        std::fs::create_dir(&repo).unwrap();
+        let git = |args: &[&str]| {
+            let id = ["-c", "user.name=t", "-c", "user.email=t@t"];
+            perusal_gitops::git(&repo, &[&id[..], args].concat()).unwrap()
+        };
+        git(&["init", "-q"]);
+        std::fs::write(repo.join(MARKER), "1").unwrap();
+        git(&["add", MARKER]);
+        std::fs::copy(repo.join(".git/index"), repo.join("index")).unwrap();
+        for dir in ["objects", "refs"] {
+            std::fs::create_dir(repo.join(dir)).unwrap();
+            std::fs::write(repo.join(dir).join("keep"), "").unwrap();
+        }
+        std::fs::write(repo.join("HEAD"), "ref: refs/heads/main\n").unwrap();
+        let config = "[core]\n\tbare = false\n\tworktree = .\n";
+        std::fs::write(repo.join("config"), config).unwrap();
+        git(&["add", "-A"]);
+        git(&["commit", "-qm", "a repository inside"]);
+        export_snapshot(&repo, "HEAD", &dest).unwrap();
+        assert!(inside_snapshot(&[dest]).is_some());
     }
 
     #[cfg(unix)]
