@@ -310,3 +310,76 @@ fn a_filter_change_keeps_comments_and_unknown_keys() {
     }
     assert_eq!(perusal_session::load_mine_state(), shown);
 }
+
+/// Lists with comments, written by hand in the ways TOML allows.
+const LISTS: [&str; 6] = [
+    "[\n    \"A\", # first\n    \"B\" # second\n]",
+    "[\n    \"A\", # first\n    \"B\", # second\n]",
+    "[\n    \"A\" # first\n    , \"B\"\n]",
+    "[ # head\n    \"A\", \"B\", # tail\n    \"C\"]",
+    "[\"A\", # first\n \"B\", \"C\"]",
+    "[\n    # about A\n    \"A\",\n    # about B\n    \"B\"\n    # end\n]",
+];
+
+/// Every list of up to two of `names`, in order, and one with a new entry.
+fn choices(names: &[&str; 4]) -> Vec<Vec<String>> {
+    let mut out: Vec<Vec<&str>> = vec![vec![], vec![names[3]]];
+    for a in &names[..3] {
+        out.push(vec![a]);
+        out.push(vec![a, names[3]]);
+        for b in &names[..3] {
+            if a < b {
+                out.push(vec![a, b]);
+            }
+        }
+    }
+    out.iter()
+        .map(|v| v.iter().map(|s| s.to_string()).collect())
+        .collect()
+}
+
+#[test]
+fn removing_list_entries_never_writes_a_file_that_does_not_parse() {
+    let _env = sandbox();
+    let ui = config_dir().join("ui_state.toml");
+    let names = ["sort", "presets", "refresh", "fullscreen"];
+    for layout in LISTS {
+        let list = layout
+            .replace('A', names[0])
+            .replace('B', names[1])
+            .replace('C', names[2]);
+        for want in choices(&names) {
+            std::fs::write(&ui, format!("labels = {list}\n")).unwrap();
+            let seen = perusal_session::load_mine_state();
+            let shown = Saved {
+                labels: want.clone(),
+                ..seen.clone()
+            };
+            save_mine_changes(&seen, &shown).unwrap();
+            let now = Saved::parse(&read(&ui))
+                .unwrap_or_else(|e| panic!("{list:?} -> {want:?}: {e}\n{}", read(&ui)));
+            let sorted = |v: &[String]| {
+                let mut v = v.to_vec();
+                v.sort();
+                v
+            };
+            assert_eq!(sorted(&now.labels), sorted(&want), "{list:?}");
+
+            let path = perusal_session::settings_path();
+            std::fs::write(&path, format!("hidden_controls = {list}\n")).unwrap();
+            let (changed, ()) = update_settings(|s| {
+                s.hidden_controls = want.clone();
+                Ok(())
+            })
+            .unwrap();
+            let now = perusal_session::try_load_settings()
+                .unwrap_or_else(|e| panic!("{list:?} -> {want:?}: {e}\n{}", read(&path)));
+            assert_eq!(
+                sorted(&now.hidden_controls),
+                sorted(&changed.hidden_controls),
+                "{list:?} -> {want:?}\n{}",
+                read(&path)
+            );
+        }
+    }
+}

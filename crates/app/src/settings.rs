@@ -269,9 +269,11 @@ fn patch_tables(old: &mut ArrayOfTables, before: &[toml::Value], after: &[toml::
 fn remove_value(list: &mut Array, i: usize) {
     let gone = list.remove(i);
     let Some((comments, _)) = gone.decor().prefix().and_then(|p| p.as_str()).filter(|p| p.contains('#')).and_then(|p| p.rsplit_once('\n')) else { return };
+    // whatever follows a comment has to start on a new line, or the comment swallows it
+    let join = |rest: &str| format!("{comments}{}{rest}", if rest.trim_start_matches([' ', '\t']).starts_with(['\r', '\n']) { "" } else { "\n" });
     match list.get_mut(i) {
-        Some(next) => { let rest = next.decor().prefix().and_then(|p| p.as_str()).unwrap_or_default().to_string(); next.decor_mut().set_prefix(format!("{comments}{rest}")); }
-        None => { let rest = list.trailing().as_str().unwrap_or_default().to_string(); list.set_trailing(format!("{comments}{rest}")); }
+        Some(next) => { let rest = next.decor().prefix().and_then(|p| p.as_str()).unwrap_or_default().to_string(); next.decor_mut().set_prefix(join(&rest)); }
+        None => { let rest = list.trailing().as_str().unwrap_or_default().to_string(); list.set_trailing(join(&rest)); }
     }
 }
 
