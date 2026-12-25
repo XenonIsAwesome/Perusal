@@ -71,7 +71,7 @@ mod tests { use super::*;
         Item { title: "t", host: "h", project: "p", number: 1, author, state: "open", kind, assignees, reviewers: vec![], labels, description: "", draft: false, me: Some("me1") }
     }
     #[test] fn or_within_and_between() {
-        let items = vec![it("al", vec!["bo"], vec!["bug"], "github"), it("me1", vec!["cy"], vec!["ui"], "gitlab"), it("al", vec!["me1"], vec!["bug", "ui"], "gitlab")];
+        let items = [it("al", vec!["bo"], vec!["bug"], "github"), it("me1", vec!["cy"], vec!["ui"], "gitlab"), it("al", vec!["me1"], vec!["bug", "ui"], "gitlab")];
         let mut s = Sel::default();
         assert_eq!(items.iter().filter(|i| passes(i, None, &s, "", None)).count(), 3);
         s.toggle(Dim::Author, ME); s.toggle(Dim::Author, "al");
