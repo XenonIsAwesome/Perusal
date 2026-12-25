@@ -80,6 +80,9 @@ def main(argv):
             print(f"< error {short(reply['error'])}")
         else:
             print(f"< {answer_of(reply['result'])}")
+            if step.get("save"):
+                with open(step["save"], "w") as handle:
+                    json.dump(reply["result"].get("structuredContent"), handle)
     server.process.stdin.close()
     server.process.wait(timeout=60)
 

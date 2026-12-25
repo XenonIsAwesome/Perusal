@@ -1,8 +1,11 @@
 """WF-08: reading code: diffs, removed code and the old side, commits and scopes."""
 
+import os
+import subprocess
+
 from harness.context import workflow
 
-LANGUAGES = [".rs", ".py", ".ts", ".go"]
+LANGUAGES = [".rs", ".py", ".ts", ".go"]  # at least these must be in the request
 
 
 @workflow("WF-08", forge=True)
@@ -32,17 +35,25 @@ def reading_code(ctx):
     ctx.record(4, "commits files", "commits", "files", sha, expect=[r"(?m)^(added|modified|removed|renamed)"])
 
     ctx.record(5, "review open languages", "review", "open", ctx.url(25), timeout=300)
-    paths = [f["path"] for f in ctx.cli_json("files", "--all")]
-    for suffix in LANGUAGES:
-        path = next((p for p in paths if p.endswith(suffix)), None)
-        if path:
-            ctx.record(5, f"cat {suffix[1:]}", "cat", path, "--lines", "1-20")
-    commits = [c for c in ctx.cli_json("commits", "list") if c["in_review"]]
-    ctx.record(5, "diff one commit", "diff", "--commit", commits[0]["sha"], "--max-lines", "40")
-    ctx.record(5, "diff range", "diff", "--range", f"{commits[-1]['sha']}..{commits[0]['sha']}",
-               "--max-lines", "40", expect_exit=(0, 2))
-    ctx.record(5, "diff range other way", "diff", "--range", f"{commits[0]['sha']}..{commits[-1]['sha']}",
-               "--max-lines", "40", expect_exit=(0, 2))
+    by_language = {}
+    for found in ctx.cli_json("files", "--all"):
+        if not found["binary"] and found["status"] != "deleted":
+            by_language.setdefault(found["language"] or found["ext"], found["path"])
+    ctx.check(all(s in {os.path.splitext(p)[1] for p in by_language.values()} for s in LANGUAGES),
+              f"not every language is there: {sorted(by_language)}")
+    for language, path in sorted(by_language.items()):
+        ctx.record(5, f"cat {language}", "cat", path, "--lines", "1-20")
+
+    # one commit and a range of several, on the request with more than one commit
+    ctx.record(5, "review open commits", "review", "open", ctx.url(8), timeout=300)
+    shas = [c["sha"] for c in ctx.cli_json("commits", "list") if c["in_review"]]
+    ctx.check(len(shas) > 1, f"no range to take: {shas}")
+    ctx.record(5, "diff one commit", "diff", "--commit", shas[0], "--max-lines", "40", expect=[r"(?m)^@@ "])
+    oldest, newest = shas[-1], shas[0]
+    if subprocess.run(["git", "-C", ctx.cli_json("review", "show")["repo"], "merge-base", "--is-ancestor", oldest,
+                       newest]).returncode:
+        oldest, newest = newest, oldest
+    ctx.record(5, "diff range", "diff", "--range", f"{oldest}..{newest}", "--max-lines", "40", expect=[r"(?m)^@@ "])
 
     # step 6: colour and columns on a terminal
     ctx.record(6, "review open colour", "review", "open", ctx.url(1), timeout=300)

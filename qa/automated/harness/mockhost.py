@@ -13,7 +13,8 @@ import urllib.request
 
 class MockHost:
     """`with MockHost(forge.api) as mock:` then `env={"PERUSAL_API_BASE": mock.url}`. A rule is
-    `(method, path pattern, status, headers, body)`; `status` None keeps the host's answer and only adds `headers`."""
+    `(method, path pattern, status, headers, body)`; `status` None keeps the host's answer and only adds `headers`.
+    A callable `status` is run first (to do something on the host) and returns the status to answer with."""
 
     def __init__(self, upstream, rules=()):
         self.upstream, self.rules = upstream.rstrip("/"), list(rules)
@@ -34,7 +35,9 @@ class MockHost:
                 rule = next((r for r in mock.rules
                              if r[0] == self.command and re.search(r[1], self.path.split("?")[0])), None)
                 if rule and rule[2] is not None:
-                    return self.reply(rule[2], dict(rule[3]), json.dumps(rule[4]).encode())
+                    status = rule[2](self.path) if callable(rule[2]) else rule[2]
+                    sent = b"" if status == 204 else json.dumps(rule[4]).encode()
+                    return self.reply(status, dict(rule[3]), sent)
                 sent = {k: v for k, v in self.headers.items()
                         if k.lower() not in ("host", "content-length", "accept-encoding", "connection")}
                 request = urllib.request.Request(mock.upstream + self.path, data=data, headers=sent,

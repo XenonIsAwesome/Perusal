@@ -55,12 +55,23 @@ def output_exit_codes_and_signals(ctx):
     wait = f"perusal-cli ci wait {ctx.url(12)} --timeout 5m"  # that request stays pending
     for name, code in (("INT", 130), ("TERM", 143), ("HUP", 129)):
         ctx.shell(4, f"sig{name} ci wait", f"timeout --preserve-status -s {name} 6 {wait}", expect_exit=code)
-    before = ctx.cli_json("review", "list")
+    # an open stopped half way, in a home of its own: what it leaves must be nothing, and the next open must work
+    home = ctx.env["PERUSAL_HOME"]
+
+    def saved_in_other():
+        ctx.env["PERUSAL_HOME"] = ctx.path("other")
+        try:
+            return ctx.cli_json("review", "list", "--status", "all")
+        finally:
+            ctx.env["PERUSAL_HOME"] = home
+
     ctx.shell(4, "interrupted open", f"rm -rf other && mkdir other && PERUSAL_HOME=$PWD/other "
                                       f"timeout --preserve-status -s INT 1 perusal-cli review open {url}",
               expect_exit=130)
-    ctx.shell(4, "open after interrupt", f"PERUSAL_HOME=$PWD/other perusal-cli review open {url}", timeout=900)
-    ctx.check(ctx.cli_json("review", "list") == before, "the interrupted runs changed the saved reviews")
+    ctx.check(saved_in_other() == [], f"the interrupted open saved a review: {saved_in_other()}")
+    ctx.shell(4, "open after interrupt", f"PERUSAL_HOME=$PWD/other perusal-cli review open {url}", timeout=900,
+              expect=[r"files\s+10,000"])
+    ctx.check(len(saved_in_other()) == 1, "the open after the interrupt did not save one review")
     ctx.shell(4, "empty stdin body", "printf '' | perusal-cli comment add --body-file -", expect_exit=2,
               expect=[r"needs text"])
     ctx.check(not ctx.cli_json("comment", "list"), "an empty comment was saved")

@@ -48,12 +48,20 @@ def mcp_server(ctx):
         tool("submit_dry_run", summary="qa"),
     ], ["-C", repo], expect=[r"From the MCP client", r"isError|submit_dry_run"], absent=[r"< error", r"isError \{"])
     session(2, "pull request review", [
-        tool("review_open", target=ctx.url(2)), tool("files_summary"), tool("files_list"), tool("diff", max_lines=20),
+        tool("review_open", target=ctx.url(2)), tool("files_summary"),
+        dict(tool("files_list"), save=ctx.path("mcp-files.json")),
+        dict(tool("files_list", filter="bogus >"), save=ctx.path("mcp-error.json")), tool("diff", max_lines=20),
         tool("comment_add", body="A general note from MCP (qa)."), tool("submit_dry_run", summary="qa"),
         {"method": "resources/read", "params": {"uri": "perusal://review/current"}},
-    ], expect=[r"rates\.py"], absent=[r"< error", r"isError \{"])
+    ], expect=[r"rates\.py"], absent=[r"< error"])
+    with open(ctx.path("mcp-files.json")) as handle:
+        over_mcp = json.load(handle)["data"]
     cli = ctx.cli_json("files", "--review", ctx.url(2))
-    ctx.check([f["path"] for f in cli] == sorted(f["path"] for f in cli), "the CLI and MCP list files differently")
+    ctx.check(over_mcp and over_mcp == cli, f"MCP and `files --json` differ: {over_mcp} / {cli}")
+    with open(ctx.path("mcp-error.json")) as handle:
+        over_mcp = json.load(handle)["error"]
+    cli = json.loads(ctx.cli("files", "--review", ctx.url(2), "--filter", "bogus >", "--json", expect_exit=2))["error"]
+    ctx.check((over_mcp["code"], over_mcp["exit"]) == (cli["code"], cli["exit"]), f"{over_mcp} / {cli}")
 
     # step 3: posting is opt-in twice
     made = ctx.disposable()

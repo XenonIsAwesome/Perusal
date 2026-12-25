@@ -22,7 +22,7 @@ esac
 
 @workflow("WF-17", forge=True)
 def sign_in_hosts_and_doctor(ctx):
-    """Steps 1, 3 and 4; step 2 (the desktop app's settings and the keychain) is the GUI tests' part."""
+    """Steps 1, 3, 4 and part of 5; step 2 (the desktop app's settings and the keychain) is the GUI tests' part."""
     host, kind, token = ctx.forge.host, ctx.forge.name, ctx.forge.token
     tools = os.path.join(ctx.sandbox, "tools")
     os.makedirs(tools)
@@ -108,3 +108,8 @@ def sign_in_hosts_and_doctor(ctx):
     signed_out(4, "sign out")
     ctx.record(4, "open while signed out", "review", "open", ctx.url(1), expect_exit=4,
                expect=[r"auth login"], timeout=300)
+
+    # step 5: an empty PERUSAL_CA_FILE is as good as none; the desktop app's browser sign-in is the GUI tests' part
+    ctx.record(5, "doctor with an empty CA file", "doctor", env={"PERUSAL_CA_FILE": ""},
+               absent=[r"(?m)^\S+\s+ca\s"])
+    ctx.note(5, "app sign-in", "the desktop app's browser sign-in against the private CA is the GUI tests' part")

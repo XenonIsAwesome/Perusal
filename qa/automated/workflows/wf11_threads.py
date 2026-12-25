@@ -1,6 +1,7 @@
 """WF-11: threads on the host. Reading and dry runs on corpus request #2; everything that posts goes to a disposable
 request the test makes (and removes)."""
 
+import os
 import re
 import time
 
@@ -17,7 +18,7 @@ def bodies(thread):
 
 @workflow("WF-11", forge=True)
 def threads_on_the_host(ctx):
-    """Steps 1 to 4; step 5 (a GitLab merge request) is the whole test run with --forge gitlab."""
+    """Steps 1 to 4 and 6; step 5 (a GitLab merge request) is the whole test run with --forge gitlab."""
     ctx.record(1, "review open", "review", "open", ctx.url(2), timeout=300)
     ctx.record(1, "all threads", "thread", "list", "--state", "all", expect=[r"(?i)resolved|bot"])
     ctx.record(1, "unresolved", "thread", "list", "--unresolved")
@@ -68,16 +69,36 @@ def threads_on_the_host(ctx):
     ctx.record(3, "publish renamed dry run", "comment", "publish", draft, "--dry-run")
     ctx.record(3, "drop the renamed draft", "comment", "delete", draft, "--yes")
 
-    # posting, on a request made for this test
+    # posting, on a request made for this test, which also renames a file
     made = ctx.disposable()
+    push = os.path.join(ctx.sandbox, "push")
+    made.rename(ctx.env, push)
     ctx.record(3, "review open disposable", "review", "open", made.url, timeout=300)
-    path = ctx.cli_json("files", "--all")[0]["path"]
+    moved = next(f for f in ctx.cli_json("files", "--all") if f["status"] == "renamed")
+    path, old_path = moved["path"], moved["old_path"]
+    rows = ctx.cli_json("diff", path)["files"][0]["rows"]
+    changed = next(r["new_no"] for r in rows if r.get("new_no") and not r.get("old_no"))
+    unchanged = next(r["new_no"] for r in rows if r.get("new_no") and r.get("old_no") and r["new_no"] > changed - 3)
     mark = f"qa {int(time.time())}"
-    ctx.record(3, "draft", "comment", "add", "--path", path, "--line", "1", f"Published by itself ({mark}).")
-    draft = ctx.cli_json("comment", "list")[-1]["id"]
-    ctx.record(3, "publish dry run", "comment", "publish", str(draft), "--dry-run", expect=[r"(?i)new|line|:1"])
-    ctx.record(3, "publish", "comment", "publish", str(draft), "--yes", timeout=300)
-    thread = next(t for t in threads(ctx) if mark in t["comments"][0]["body"])["id"]
+    for label, line, body in (("renamed file", changed, f"Published by itself ({mark})."),
+                              ("unchanged line", unchanged, f"On an unchanged line ({mark}).")):
+        ctx.record(3, f"draft on the {label}", "comment", "add", "--path", path, "--line", str(line), body)
+        draft = str(ctx.cli_json("comment", "list")[-1]["id"])
+        ctx.record(3, f"publish dry run, {label}", "comment", "publish", draft, "--dry-run",
+                   expect=[rf":{line} \(new side\)"])
+        ctx.record(3, f"publish, {label}", "comment", "publish", draft, "--yes", timeout=300)
+    thread = next(t for t in threads(ctx) if f"Published by itself ({mark})" in t["comments"][0]["body"])["id"]
+
+    # a draft the request moves away from under
+    ctx.record(3, "draft that will go stale", "comment", "add", "--path", path, "--line", str(changed),
+               f"Goes stale ({mark}).")
+    draft = str(ctx.cli_json("comment", "list")[-1]["id"])
+    made.change_line(ctx.env, push, path, changed)
+    ctx.record(3, "review update", "review", "update", timeout=300)
+    ctx.check(ctx.cli_json("comment", "list")[-1]["stale"], "the draft on the changed line is not stale")
+    ctx.record(3, "relocate the stale draft", "comment", "relocate", draft, "--line", str(changed))
+    ctx.check(not ctx.cli_json("comment", "list")[-1]["stale"], "relocating left the draft stale")
+    ctx.record(3, "drop it", "comment", "delete", draft, "--yes")
 
     # step 4: a person at a terminal is asked; "no" posts nothing
     ctx.record(4, "prompt answered no", "thread", "reply", thread, f"Not posted ({mark}).", expect_exit=7,
@@ -95,3 +116,10 @@ def threads_on_the_host(ctx):
             continue
         ctx.record(3, f"{label} without yes", *args, expect_exit=7, inputs=[(r"\[y/N\]", "n\r")], timeout=60)
         ctx.record(3, label, *args, "--yes", timeout=120)
+
+    # step 6: a comment on a whole file is listed by its path
+    made.file_comment(path, old_path, f"About the whole file ({mark}).")
+    ctx.record(6, "thread list", "thread", "list", "--state", "all", expect=[re.escape(path)])
+    whole = next(t for t in threads(ctx) if any(f"About the whole file ({mark})" in b for b in bodies(t)))
+    shown = ctx.record(6, "the file thread", "thread", "show", whole["id"], expect=[re.escape(path)])
+    ctx.check(whole["path"] == path and "outdated" not in shown.lower(), f"not listed by its path: {whole}")

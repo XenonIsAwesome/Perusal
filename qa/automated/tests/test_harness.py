@@ -88,11 +88,14 @@ class Outputs(unittest.TestCase):
         self.assertEqual(terminal.cast_output(cast), "ab")
 
     @unittest.skipUnless(shutil.which("asciinema"), "asciinema is not installed")
-    def test_record_names_the_files_keeps_the_exit_code_and_hides_the_token(self):
+    def test_record_keeps_the_exit_code_and_refuses_a_printed_token(self):
         with tempfile.TemporaryDirectory() as folder:
             stem = os.path.join(folder, "step01-01-x")
-            code, text = terminal.record(["sh", "-c", "echo s3cret; exit 7"], stem, dict(os.environ), folder, ["s3cret"])
-            self.assertEqual((code, text), (7, "[redacted]\n"))
+            code, text = terminal.record(["sh", "-c", "echo plain; exit 7"], stem, dict(os.environ), folder, ["s3cret"])
+            self.assertEqual((code, text), (7, "plain\n"))
+            # a printed token fails the test that recorded it, and is not kept
+            with self.assertRaises(terminal.SecretLeaked):
+                terminal.record(["sh", "-c", "echo s3cret"], stem, dict(os.environ), folder, ["s3cret"])
             for suffix in (".txt", ".cast"):
                 with open(stem + suffix) as handle:
                     self.assertNotIn("s3cret", handle.read())

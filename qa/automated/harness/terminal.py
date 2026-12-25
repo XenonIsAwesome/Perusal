@@ -36,6 +36,10 @@ def cast_output(cast):
     return "".join(data for _, kind, data in map(json.loads, lines) if kind == "o")
 
 
+class SecretLeaked(Exception):
+    """A command printed a token. The saved files are redacted, so this is the only trace."""
+
+
 def redact(text, secrets):
     for secret in secrets:
         text = text.replace(secret, "[redacted]")
@@ -96,10 +100,14 @@ def record(argv, stem, env, cwd, secrets=(), timeout=120, inputs=(), display=Non
         with open(status) as handle:
             code = int(handle.read())
         with open(raw) as handle:
-            cast = redact(handle.read(), secrets)
+            raw_cast = handle.read()
+        leaked = any(secret in raw_cast or secret in plain(cast_output(raw_cast)) for secret in secrets)
+        cast = redact(raw_cast, secrets)
     text = redact(plain(cast_output(cast)), secrets)
     with open(f"{stem}.cast", "w") as handle:
         handle.write(cast)
     with open(f"{stem}.txt", "w") as handle:
         handle.write(f"$ {redact(display or shlex.join(argv), secrets)}\n{text}[exit {code}]\n")
+    if leaked:
+        raise SecretLeaked(f"a token is in the output, see {stem}.txt (redacted there)")
     return code, text

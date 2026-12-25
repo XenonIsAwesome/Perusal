@@ -22,6 +22,12 @@ def draft_notes(ctx, number):
         return json.load(got)
 
 
+def posted(ctx, body):
+    """How many comments of the request's threads hold `body`."""
+    listed = ctx.cli_json("thread", "list", "--state", "all")
+    return sum(body in comment["body"] for thread in listed for comment in thread["comments"])
+
+
 @workflow("WF-12", forge=True)
 def submitting(ctx):
     """Steps 1 to 6; step 6 (GitLab's bulk publish) runs with --forge gitlab."""
@@ -71,7 +77,7 @@ def submitting(ctx):
     # step 3: post on a request made for this test
     made = ctx.disposable()
     ctx.record(3, "review open disposable", "review", "open", made.url, timeout=300)
-    path = ctx.cli_json("files", "--all")[0]["path"]
+    path = next(f["path"] for f in ctx.cli_json("files", "--all") if f["status"] == "added")
     mark = f"qa {int(time.time())}"
     ctx.record(3, "draft", "comment", "add", "--path", path, "--line", "1", f"Submitted ({mark}).")
     ctx.shell(3, "without yes", f"perusal-cli submit --summary 'Summary {mark}' < /dev/null", expect_exit=7)
@@ -99,6 +105,30 @@ def submitting(ctx):
                    expect_exit=(5, 6), timeout=300)
     ctx.check(len(ctx.cli_json("comment", "list")) == before, "a failed publish lost drafts")
     ctx.check(draft_notes(ctx, made.number) == [], "a failed publish left draft notes on the host")
+    # the rolled back drafts are still here, and submitting again posts each once
+    ctx.record(6, "submit again", "submit", "--summary", f"Again {mark}", "--yes", timeout=300)
+    ctx.check(posted(ctx, f"Rolled back ({mark}).") == 1, "the comment is not on the host exactly once")
+
+    # a publish that takes only part: the host publishes the first note and says the bulk publish worked
+    ctx.record(6, "a comment on a line", "comment", "add", "--path", path, "--line", "1", f"Taken ({mark}).")
+    ctx.record(6, "a general comment", "comment", "add", f"Kept back ({mark}).")
+
+    def only_the_first(_path):
+        first = draft_notes(ctx, made.number)[0]["id"]
+        made._call("PUT", f"/merge_requests/{made.number}/draft_notes/{first}/publish")
+        return 204
+
+    part = ("POST", r"/draft_notes/bulk_publish$", only_the_first, {}, None)
+    with MockHost(ctx.forge.api, [part]) as mock:
+        ctx.record(6, "publish takes part", "submit", "--yes", env={"PERUSAL_API_BASE": mock.url}, expect_exit=6,
+                   timeout=300)
+    left = [d["body"] for d in ctx.cli_json("comment", "list")]
+    ctx.check(left == [f"Kept back ({mark})."], f"after a partial publish these drafts are left: {left}")
+    ctx.record(6, "submit the rest", "submit", "--yes", timeout=300)
+    for body in (f"Taken ({mark}).", f"Kept back ({mark})."):
+        ctx.check(posted(ctx, body) == 1, f"{body!r} is on the host {posted(ctx, body)} times")
+
+    ctx.record(6, "one more draft", "comment", "add", f"Then refused ({mark}).")
     refuse = ("POST", r"/approve$", 401, {"Content-Type": "application/json"}, {"message": "401 Unauthorized"})
     with MockHost(ctx.forge.api, [refuse]) as mock:
         ctx.record(6, "approval refused", "submit", "--verdict", "approve", "--summary", f"Refused {mark}", "--yes",

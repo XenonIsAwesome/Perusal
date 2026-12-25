@@ -98,6 +98,10 @@ def ai_commands(ctx):
     fake.forget("calls", "answer.1", "answer.2")
     fake.say("answer", '{"sort": "changed desc"}')
     ctx.record(3, "generate sort", "ai", "generate", "sort", "largest changes first", expect=[r"changed desc"])
+    fake.say("answer", '{"label": "Go with tests (qa)", "pattern": "^(?P<stem>.+?)(_test)?\\\\.go$"}')
+    ctx.record(3, "generate rule", "ai", "generate", "rule", "group Go files with their tests", "--apply",
+               expect=[r"Go with tests \(qa\)"])
+    ctx.check("Go with tests (qa)" in json.dumps(ctx.cli_json("config", "list")), "the rule was not saved")
     fake.forget("calls")
     fake.say("answer", "I could not do that.")
     ctx.record(3, "generate fails", "ai", "generate", "filter", "nonsense", expect_exit=8, expect=[r"agent_failed"])

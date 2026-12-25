@@ -37,15 +37,22 @@ def packaging_and_qa_build(ctx):
     ctx.check(database != real_db and not os.path.exists(real_db), "the QA build touched the real database")
     release = os.path.join(target, "release")
     with_db = {"PERUSAL_DB": database}
-    ctx.record(1, "cli opens the request", "review", "open", ctx.url(1), env=with_db, timeout=300)
     ctx.shell(1, "desktop opens the request", LAUNCH.format(binary=f"{release}/perusal", arg=ctx.url(1)),
               env=with_db, timeout=60, expect=[r"exit 124"])
+    # the database was empty, so the request in it is the desktop app's doing
+    ctx.record(1, "what the desktop opened", "review", "list", env=with_db,
+               expect=[rf"[#!]{ctx.forge.number(1)}\b|perusal-corpus"])
+    ctx.record(1, "cli opens the request", "review", "open", ctx.url(1), env=with_db, timeout=300)
 
     # step 2: the scripts write to target/ of their checkout
     os.symlink(target, os.path.join(clone, "target"))
     prebuilt = dict(build, PERUSAL_PREBUILT="1")
+    # nothing an earlier build left may stand in for what this one makes
+    stale = f"rm -rf {target}/perusal_*.deb {target}/perusal-*.rpm {target}/Perusal.AppDir {target}/deb-root"
+    subprocess.run(["sh", "-c", stale], check=True)
     for kind in ("deb", "rpm", "appimage", "flatpak"):
-        shell(2, f"build {kind}", f"packaging/build-{kind}.sh 2>&1 | tail -n 15", env=prebuilt)
+        shell(2, f"build {kind}", f"packaging/build-{kind}.sh > {kind}.log 2>&1; code=$?; tail -n 15 {kind}.log; "
+              "exit $code", env=prebuilt)
     shell(2, "build extension", "extension/build.sh", expect=[r"perusal-chromium\.zip", r"perusal-firefox\.zip"])
 
     for kind, unpack in (("deb", "dpkg-deb -x target/perusal_*_amd64.deb {into}"),
