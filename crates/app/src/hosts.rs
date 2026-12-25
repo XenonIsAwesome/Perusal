@@ -1,19 +1,30 @@
 //! Pure helpers about git hosts: parsing remotes, guessing a host's kind, reading CLI login output.
 use crate::settings::HostCfg;
 
-/// (host, project) from a git remote URL: https, ssh:// and scp-style (git@host:owner/repo.git).
+/// (host, project) from a git remote URL: https, ssh:// and scp-style (git@host:owner/repo.git). An http(s) port is kept
+/// (it is the port of the web and API too, as on a self-hosted `localhost:8929`); the default one and SSH ports are not.
 pub fn parse_remote(url: &str) -> Option<(String, String)> {
     let u = url.trim();
-    let (host, path) = if let Some(rest) = u.strip_prefix("git@") {
-        rest.split_once(':')?
+    let (host, path, web) = if let Some(rest) = u.strip_prefix("git@") {
+        let (host, path) = rest.split_once(':')?;
+        (host, path, None)
     } else {
-        let r = ["https://", "http://", "ssh://", "git://"]
-            .iter()
-            .find_map(|p| u.strip_prefix(p))?;
+        let (scheme, r) = u.split_once("://")?;
+        let default_port = match scheme {
+            "https" => Some(":443"),
+            "http" => Some(":80"),
+            "ssh" | "git" => None,
+            _ => return None,
+        };
         let r = r.split_once('@').map(|x| x.1).unwrap_or(r);
-        r.split_once('/')?
+        let (host, path) = r.split_once('/')?;
+        (host, path, default_port)
     };
-    let host = host.split(':').next()?.to_lowercase();
+    let host = match web {
+        Some(default) => host.strip_suffix(default).unwrap_or(host),
+        None => host.split(':').next()?,
+    }
+    .to_lowercase();
     let project = path.trim_matches('/').trim_end_matches(".git").to_string();
     (!host.is_empty() && project.contains('/')).then_some((host, project))
 }
@@ -98,6 +109,27 @@ pub fn token_page(host: &str, kind: &str) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn an_https_remote_keeps_the_web_port() {
+        for url in [
+            "https://localhost:8929/root/proj.git",
+            "https://oauth2@LocalHost:8929/root/proj",
+        ] {
+            assert_eq!(
+                parse_remote(url),
+                Some(("localhost:8929".into(), "root/proj".into())),
+                "{url}"
+            );
+        }
+        // the default port is not part of the host's name, and an SSH port says nothing about the web one
+        for url in ["https://git.x:443/o/r", "ssh://git@git.x:2222/o/r"] {
+            assert_eq!(
+                parse_remote(url),
+                Some(("git.x".into(), "o/r".into())),
+                "{url}"
+            );
+        }
+    }
     #[test]
     fn remotes_and_kinds() {
         assert_eq!(
