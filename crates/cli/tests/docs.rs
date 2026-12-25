@@ -159,6 +159,26 @@ fn the_checks_themselves_catch_a_bad_line() {
 }
 
 #[test]
+fn no_document_is_still_a_placeholder() {
+    for (name, text) in documents() {
+        for stale in ["written in the task", "written in task", "Placeholder:"] {
+            assert!(!text.contains(stale), "{name} still says '{stale}'");
+        }
+    }
+}
+
+/// With every group built, no command line may lean on the tolerance for stubs.
+#[test]
+fn no_command_line_in_the_documents_names_a_stub() {
+    let root = root();
+    for (name, text) in documents() {
+        for argv in docs::invocations(text) {
+            assert!(!is_stub(resolve(&root, &argv)), "{name}: {argv:?}");
+        }
+    }
+}
+
+#[test]
 fn skill_and_guides_list_the_same_subjects() {
     let in_skill = docs::skill_subjects(SKILL);
     let guides: Vec<String> = docs::subjects().into_iter().map(String::from).collect();
