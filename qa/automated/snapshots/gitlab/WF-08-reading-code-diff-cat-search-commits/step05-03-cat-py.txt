@@ -1,0 +1,5 @@
+$ perusal-cli cat samples/app.py --lines 1-20
+def f(x: int) -> str:
+    """Doc string."""
+    return f"{x}"  # note
+[exit 0]

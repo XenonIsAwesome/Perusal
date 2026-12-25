@@ -1,0 +1,3 @@
+$ perusal-cli thread edit 5056187533 'Edited (qa 1798218149).' --yes
+✓ edited comment 5056187814
+[exit 0]

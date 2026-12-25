@@ -1,0 +1,4 @@
+$ perusal-cli comment add --path docs/qa-activity/20261225T162115.md --line 1 'Published by itself (qa 1798218149).'
+✓ draft #1  docs/qa-activity/20261225T162115.md:1 (new side) · commentable
+next: perusal-cli comment list
+[exit 0]

@@ -1,0 +1,47 @@
+$ perusal-cli files summary --json
+{
+  "schema": 1,
+  "ok": true,
+  "command": "files summary",
+  "review": {
+    "id": 1,
+    "target": "https://github.com/XenonIsAwesome/perusal-corpus/pull/1",
+    "head": "d99a6aa"
+  },
+  "data": {
+    "by": "dir",
+    "depth": 2,
+    "filter": "",
+    "totals": {
+      "files": 2,
+      "additions": 4,
+      "deletions": 1,
+      "viewed": 0,
+      "noisy": 0,
+      "generated": 0,
+      "binary": 0,
+      "whitespace_only": 0
+    },
+    "progress": {
+      "viewed": 0,
+      "total": 2
+    },
+    "groups": [
+      {
+        "key": "services/ingest/",
+        "files": 2,
+        "additions": 4,
+        "deletions": 1,
+        "viewed": 0,
+        "noisy": 0
+      }
+    ],
+    "groups_total": 1,
+    "groups_more": 0
+  },
+  "warnings": [],
+  "hints": [
+    "perusal-cli files --filter '<expr>' --sort 'changed desc'"
+  ]
+}
+[exit 0]

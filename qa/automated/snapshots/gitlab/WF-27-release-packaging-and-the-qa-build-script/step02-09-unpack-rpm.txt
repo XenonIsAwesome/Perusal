@@ -1,0 +1,4 @@
+$ cd $SANDBOX/unpacked-rpm && rpm2cpio "$(ls $SANDBOX/perusal-clone/target/perusal-*.rpm | tail -n 1)" | cpio -idm && ls $SANDBOX/unpacked-rpm/usr/bin
+205877 blocks
+perusal  perusal-cli
+[exit 0]

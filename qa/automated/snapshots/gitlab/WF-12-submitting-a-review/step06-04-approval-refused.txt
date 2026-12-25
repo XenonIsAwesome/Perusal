@@ -1,0 +1,5 @@
+$ perusal-cli submit --verdict approve --summary 'Refused qa 1798218450' --yes
+--verdict approve: 1 inline · 0 general · 0 folded into the summary
+error[approval_refused] Your comments were posted, but GitLab refused the approval: you may be the author, may have approved already, or may not be an eligible approver. Do not submit again, it would post the comments twice; delete your local drafts instead. (GitLab said: 401 unauthorized) The local drafts that were posted have been deleted.
+  next: perusal-cli thread list
+[exit 6]

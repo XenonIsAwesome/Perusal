@@ -1,0 +1,2 @@
+NOT RUN: perusal-cli submit --verdict comment --summary-file summary.md --yes --json
+posts to the host; posting is exercised on a disposable request by WF-11 and WF-12

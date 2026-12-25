@@ -1,0 +1,4 @@
+$ perusal-cli ai review
+error[agent_missing] `$SANDBOX/no-such-agent` is not installed or not executable
+  next: perusal-cli ai agents lists what is installed; --agent picks another
+[exit 8]

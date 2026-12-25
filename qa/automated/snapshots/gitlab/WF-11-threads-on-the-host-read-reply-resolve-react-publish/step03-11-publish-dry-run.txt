@@ -1,0 +1,5 @@
+$ perusal-cli comment publish 1 --dry-run
+dry run: would post 1 comment to https://localhost:8929/root/perusal-corpus/-/merge_requests/31 as root
+  #1  docs/qa-activity/20261225T170715.md:1 (new side)
+      Published by itself (qa 1798218436).
+[exit 0]

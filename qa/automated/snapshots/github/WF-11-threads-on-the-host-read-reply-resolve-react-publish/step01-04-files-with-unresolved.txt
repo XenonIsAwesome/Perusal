@@ -1,0 +1,5 @@
+$ perusal-cli files --filter 'unresolved > 0'
+STATUS    PATH                        +ADD  -DEL  FLAGS
+modified  services/ingest/rates.py       7     2  c7,u4
+modified  services/ingest/tracker.py     3     3  c5,u3
+[exit 0]

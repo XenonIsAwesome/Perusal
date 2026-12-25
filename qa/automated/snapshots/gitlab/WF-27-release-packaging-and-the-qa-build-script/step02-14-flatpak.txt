@@ -1,0 +1,1 @@
+NOT RUN: flatpak-builder is not installed: no Flatpak was built or started

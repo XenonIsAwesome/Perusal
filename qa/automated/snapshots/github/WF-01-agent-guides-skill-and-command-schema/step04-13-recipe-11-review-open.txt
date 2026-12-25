@@ -1,0 +1,66 @@
+$ perusal-cli review open 'github.com/XenonIsAwesome/perusal-corpus#1' --json
+opening https://github.com/XenonIsAwesome/perusal-corpus/pull/1
+{
+  "schema": 1,
+  "ok": true,
+  "command": "review open",
+  "review": {
+    "id": 1,
+    "target": "https://github.com/XenonIsAwesome/perusal-corpus/pull/1",
+    "head": "d99a6aa"
+  },
+  "data": {
+    "id": 1,
+    "target": "https://github.com/XenonIsAwesome/perusal-corpus/pull/1",
+    "kind": "remote",
+    "title": "ingest: a parcel is stuck at exactly the limit",
+    "state": "open",
+    "mr_state": "open",
+    "pinned": false,
+    "current": true,
+    "repo": "$SANDBOX/perusal/cache/github.com__xenonisawesome__perusal-corpus",
+    "branch": "corpus/pr/small-fix",
+    "base": "1f42d867eda503284ed9f8faba0d4e0946f4c51a",
+    "base_ref": "corpus/trunk",
+    "head": "d99a6aa98a2a0b4b856aed92b2228f5bba897b01",
+    "files": 2,
+    "additions": 4,
+    "deletions": 1,
+    "noisy": 0,
+    "generated": 0,
+    "binary": 0,
+    "whitespace_only": 0,
+    "viewed": 1,
+    "total": 2,
+    "drafts": 0,
+    "ai_drafts": 0,
+    "manual_batches": 0,
+    "saved_view": {
+      "filter": "!noisy && !generated",
+      "sort": "changed desc"
+    },
+    "position": {
+      "file": "services/ingest/tracker.py",
+      "commits": null
+    },
+    "host": {
+      "url": "https://github.com/XenonIsAwesome/perusal-corpus/pull/1",
+      "title": "ingest: a parcel is stuck at exactly the limit",
+      "author": "XenonIsAwesome",
+      "state": "open",
+      "ci": "passed",
+      "source_branch": "corpus/pr/small-fix",
+      "target_branch": "corpus/trunk",
+      "head": "d99a6aa98a2a0b4b856aed92b2228f5bba897b01",
+      "behind": false,
+      "fetched_at": 1798218020
+    },
+    "created": false,
+    "fetched": true
+  },
+  "warnings": [],
+  "hints": [
+    "perusal-cli files summary"
+  ]
+}
+[exit 0]

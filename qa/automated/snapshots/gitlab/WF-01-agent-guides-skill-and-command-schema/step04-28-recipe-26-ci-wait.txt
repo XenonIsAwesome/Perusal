@@ -1,0 +1,5 @@
+$ perusal-cli ci wait 'localhost:8929/root/perusal-corpus!1' --timeout 30m && echo deployed
+checks success: 0 of 0 done
+✓ checks passed after 10s  https://localhost:8929/root/perusal-corpus/-/pipelines/1
+deployed
+[exit 0]

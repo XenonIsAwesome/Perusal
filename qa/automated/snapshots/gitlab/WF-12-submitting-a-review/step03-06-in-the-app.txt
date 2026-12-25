@@ -1,0 +1,1 @@
+NOT RUN: looking at the posted review in the desktop app is the GUI tests' part

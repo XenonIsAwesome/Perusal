@@ -1,0 +1,20 @@
+$ perusal-cli files $SANDBOX/corpus corpus/pr/grouping --base corpus/trunk
+note: `perusal-cli files` is the old form; use `perusal-cli -r <REPO>:<BRANCH> files`
+viewed 0/16
+   added +3 -0 engine/filter/src/depot.rs
+   added +4 -0 engine/filter/src/depot_test.rs
+  modified +1 -0 gateway/router.go
+  modified +1 -0 gateway/router_test.go
+  modified +4 -0 native/codec.cpp
+  modified +2 -0 native/codec.h
+   added +4 -0 native/codec_test.cpp
+   added +3 -0 native/ring.hpp
+   added +1 -0 native/ring.tpp
+  modified +1 -0 proto/parcel.pb.go
+  modified +1 -0 proto/parcel.proto
+   added +2 -0 proto/parcel_pb2.py
+  modified +1 -1 services/ingest/test_tracker.py
+  modified +1 -0 services/ingest/tracker.py
+  modified +1 -1 web/src/api.test.ts
+  modified +1 -0 web/src/api.ts
+[exit 0]

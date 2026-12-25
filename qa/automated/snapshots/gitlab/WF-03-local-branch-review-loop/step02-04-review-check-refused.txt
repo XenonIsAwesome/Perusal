@@ -1,0 +1,4 @@
+$ perusal-cli review check
+error[invalid_input] review #2 is a local branch; a local branch has no host to ask
+  next: perusal-cli review list --kind remote
+[exit 2]

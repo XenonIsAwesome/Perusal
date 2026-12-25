@@ -1,0 +1,10 @@
+$ perusal-cli review open .:corpus/pr/multi-commit
+✓ reopened review #2  my local review
+  target    $SANDBOX/corpus:corpus/pr/multi-commit  local branch
+  base      1f42d86 (merge-base with corpus/trunk)   head 1e8adb0
+  files     2   +20 -0    noisy 0 · generated 0 · binary 0
+  progress  1 / 2 viewed · 1 draft
+  Moved to the latest commit. 1 comment kept. 1 changed file marked unviewed.
+  this is now the current review, so the next commands need no --review
+next: perusal-cli files summary
+[exit 0]

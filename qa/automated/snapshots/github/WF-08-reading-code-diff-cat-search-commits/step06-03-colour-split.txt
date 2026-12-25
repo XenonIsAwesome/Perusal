@@ -1,0 +1,20 @@
+$ perusal-cli diff --all --format split --color always
+== services/ingest/test_tracker.py  modified  +3 -0
+@@ -15,6 +15,9 @@
+15     def test_delivered_is_never_stuck(self):            | 15     def test_delivered_is_never_stuck(self):
+16         self.assertFalse(is_stuck(Scan("A1", "delivere~ | 16         self.assertFalse(is_stuck(Scan("A1", "delivere~
+17                                                         | 17
+                                                           | 18     def test_stuck_at_the_limit(self):
+                                                           | 19         self.assertTrue(is_stuck(Scan("A1", "in_transi~
+                                                           | 20
+18                                                         | 21
+19 if __name__ == "__main__":                              | 22 if __name__ == "__main__":
+20     unittest.main()                                     | 23     unittest.main()
+
+== services/ingest/tracker.py  modified  +1 -1
+@@ -34,4 +34,4 @@
+34 def is_stuck(scan, now, limit=72 * 3600):               | 34 def is_stuck(scan, now, limit=72 * 3600):
+35     if scan.state == "delivered":                       | 35     if scan.state == "delivered":
+36         return False                                    | 36         return False
+37     return now - scan.at > limit                        | 37     return now - scan.at >= limit
+[exit 0]

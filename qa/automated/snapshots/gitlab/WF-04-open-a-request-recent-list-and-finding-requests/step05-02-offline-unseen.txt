@@ -1,0 +1,4 @@
+$ perusal-cli --offline review open https://localhost:8929/root/perusal-corpus/-/merge_requests/2
+opening https://localhost:8929/root/perusal-corpus/-/merge_requests/2
+error[offline] https://localhost:8929/root/perusal-corpus/-/merge_requests/2 has not been opened on this machine yet, so opening it needs the network
+[exit 5]

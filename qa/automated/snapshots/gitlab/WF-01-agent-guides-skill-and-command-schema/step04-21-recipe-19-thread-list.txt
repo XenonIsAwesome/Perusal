@@ -1,0 +1,41 @@
+$ perusal-cli thread list --unresolved --json
+{
+  "schema": 1,
+  "ok": true,
+  "command": "thread list",
+  "data": [
+    {
+      "id": "b4f85257bd7967cfa41ab10f99f416da811d445b",
+      "path": null,
+      "line": null,
+      "side": null,
+      "resolved": false,
+      "resolvable": false,
+      "general": true,
+      "file_level": false,
+      "author": "root",
+      "comments": [
+        {
+          "id": "2",
+          "author": "root",
+          "body": "Looks right to me. Waiting on CI."
+        }
+      ],
+      "where": "general",
+      "state": "-",
+      "replies": 0,
+      "text": "Looks right to me. Waiting on CI."
+    }
+  ],
+  "page": {
+    "total": 1,
+    "offset": 0,
+    "limit": null,
+    "next_offset": null
+  },
+  "warnings": [],
+  "hints": [
+    "perusal-cli thread show <ID>"
+  ]
+}
+[exit 0]

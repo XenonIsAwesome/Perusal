@@ -1,0 +1,3 @@
+$ perusal-cli review current
+#1  corpus/pr/grouping (local)  $SANDBOX/corpus:corpus/pr/grouping
+[exit 0]

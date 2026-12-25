@@ -1,0 +1,4 @@
+$ perusal-cli comment add 'A general note.'
+✓ draft #2  general
+next: perusal-cli comment list
+[exit 0]

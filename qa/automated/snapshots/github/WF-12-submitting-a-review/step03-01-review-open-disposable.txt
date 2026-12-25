@@ -1,0 +1,10 @@
+$ perusal-cli review open https://github.com/XenonIsAwesome/perusal-corpus/pull/31
+opening https://github.com/XenonIsAwesome/perusal-corpus/pull/31
+✓ opened review #4  qa: disposable request tmp-20261225162114
+  target    https://github.com/XenonIsAwesome/perusal-corpus/pull/31  pull request by XenonIsAwesome · open · CI passed
+  base      029a73b (merge-base with corpus/base/tmp-20261225162114)   head 912b311
+  files     1   +1 -0    noisy 0 · generated 0 · binary 0
+  progress  0 / 1 viewed · 0 drafts
+  this is now the current review, so the next commands need no --review
+next: perusal-cli files summary
+[exit 0]

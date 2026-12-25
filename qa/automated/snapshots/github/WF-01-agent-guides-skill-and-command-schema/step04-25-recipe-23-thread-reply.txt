@@ -1,0 +1,2 @@
+NOT RUN: perusal-cli thread reply 1234 'Fixed in the last commit.' --resolve --dry-run
+needs a thread; request #1 has none (WF-11 runs the thread commands on #2)

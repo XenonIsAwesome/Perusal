@@ -1,0 +1,4 @@
+$ perusal-cli submit --summary ok --dry-run
+error[auth_required] not signed in to github.com: the token for github.com lacks the `repo` scope (it has: read:org)
+  next: perusal-cli auth login github.com --token-stdin
+[exit 4]

@@ -1,0 +1,4 @@
+$ perusal-cli thread delete 3eb1cf2ab1829cadc5f6ccd4213db40ac7a6c0e3
+Delete your comment 58 on https://localhost:8929/root/perusal-corpus/-/merge_requests/31 as root? [y/N] n
+error[needs_confirmation] not confirmed, nothing was changed
+[exit 7]

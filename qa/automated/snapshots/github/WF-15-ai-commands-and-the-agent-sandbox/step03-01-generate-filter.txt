@@ -1,0 +1,6 @@
+$ perusal-cli ai generate filter 'big unviewed Python files' --apply
+asking codex (Ctrl+C stops it)
+additions > 10 && !viewed
+saved as the review's view
+next: perusal-cli files --saved
+[exit 0]

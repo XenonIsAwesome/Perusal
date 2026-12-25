@@ -1,0 +1,3 @@
+$ perusal-cli preset default mine --project
+mine is the project default
+[exit 0]

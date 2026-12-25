@@ -1,0 +1,4 @@
+$ perusal-cli auth status localhost:8929
+HOST                     KIND    USER           SOURCE     STATE
+localhost:8929           gitlab  root           file       ok             scopes: api, read_repository, write_repository
+[exit 0]

@@ -1,0 +1,9 @@
+$ perusal-cli preset save broken --filter viewed --global
+error[invalid_input] $SANDBOX/config/perusal/presets.toml does not parse: TOML parse error at line 1, column 6
+  |
+1 | this is = = not toml
+  |      ^
+expected `.`, `=`
+
+  next: fix or delete $SANDBOX/config/perusal/presets.toml
+[exit 2]

@@ -1,0 +1,10 @@
+$ perusal-cli review open https://localhost:8929/root/perusal-corpus/-/merge_requests/21
+opening https://localhost:8929/root/perusal-corpus/-/merge_requests/21
+✓ opened review #1  build: lockfiles, bundles and a reformat
+  target    https://localhost:8929/root/perusal-corpus/-/merge_requests/21  merge request by root · open · CI passed
+  base      1f42d86 (merge-base with corpus/trunk)   head 68850f1
+  files     13   +858 -25    noisy 6 · generated 6 · binary 0
+  progress  0 / 13 viewed · 0 drafts
+  this is now the current review, so the next commands need no --review
+next: perusal-cli files summary
+[exit 0]

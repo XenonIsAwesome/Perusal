@@ -1,0 +1,4 @@
+$ perusal-cli thread react 5056187533 --emoji rocket
+Add the reaction rocket to comment 5056187533 (XenonIsAwesome) on https://github.com/XenonIsAwesome/perusal-corpus/pull/31 as XenonIsAwesome? [y/N] n
+error[needs_confirmation] not confirmed, nothing was changed
+[exit 7]

@@ -1,0 +1,5 @@
+$ perusal-cli ai generate sort 'largest changes first'
+asking codex (Ctrl+C stops it)
+changed desc
+next: --apply saves it as the review's view
+[exit 0]

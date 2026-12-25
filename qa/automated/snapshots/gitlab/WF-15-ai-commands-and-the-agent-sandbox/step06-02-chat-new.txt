@@ -1,0 +1,3 @@
+$ perusal-cli ai chat new
+started a new chat
+[exit 0]

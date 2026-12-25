@@ -1,0 +1,10 @@
+$ mcp-client <<< (perusal-cli mcp --allow-ai)
+perusal mcp 0.1.0: 28 tools on stdio
+> tools/call review_open {"target": "https://localhost:8929/root/perusal-corpus/-/merge_requests/2"}
+opening https://localhost:8929/root/perusal-corpus/-/merge_requests/2
+< {"command": "review open", "data": {"additions": 10, "ai_drafts": 1, "base": "1f42d867eda503284ed9f8faba0d4e0946f4c51a", "base_ref": "corpus/trunk", "binary": 0, "branch": "corpus/pr/threads", "created": false, "current": true, "deletions": 5, "drafts": 1, "fetched": true, "files": 2, "generated": 0, "head": "1bb3b42a89782a8fb12a88be56980e8db8afb06a", "host": {"author": "root", "behind": false, "ci": "passed", "fetched_at": 1798218476, "head": "1bb3b42a89782a8fb12a88be56980e8db8afb06a", "source_branch": "corpus/pr/threads", "state": "open", "target_branch": "corpus/trunk", "title": "ingest: weight surcharge and depot names", "url": "https://localhost:8929/root/perusal-corpus/-/merge_requests/2"}, "id": 2, "kind": "remote", "manual_batches": 0, "mr_state": "open", "noisy": 0, "pinned": false, "position": null, "repo": "$SANDBOX/perusal/cache/localhost:8929__root__perusal-corpus", "saved_view": null, "state": "open", "target": "https://localhost:8929/root/perusal-corpus/-/merge_requests/2", "title": "ingest: weight surcharge and depot names", "total": 2, "viewed": 0, "whitespace_only": 0}, "hints": ["perusal-cli files summary"], "ok": true, "review": {"head": "1bb3b42 ... (1316 characters)
+> tools/call ai_ask {"question": "Safe?"}
+asking codex (Ctrl+C stops it)
+saved to the review chat; --as-draft turns an answer into a draft on the selection
+< {"command": "ai ask", "data": {"agent": "codex", "answer": "Nothing risky here.", "draft": null, "question": "Safe?", "saved": true}, "hints": [], "ok": true, "review": {"head": "1bb3b42", "id": 2, "target": "https://localhost:8929/root/perusal-corpus/-/merge_requests/2"}, "schema": 1, "warnings": []}
+[exit 0]

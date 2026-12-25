@@ -1,0 +1,30 @@
+$ perusal-cli comment export --format json
+[
+  {
+    "id": 1,
+    "path": "web/src/format.js",
+    "start_line": 5,
+    "end_line": 5,
+    "lines": "5",
+    "side": "old",
+    "author": "you",
+    "ai": false,
+    "stale": false,
+    "commentable": true,
+    "body": "On a removed line."
+  },
+  {
+    "id": 2,
+    "path": null,
+    "start_line": null,
+    "end_line": null,
+    "lines": null,
+    "side": null,
+    "author": "you",
+    "ai": false,
+    "stale": false,
+    "commentable": true,
+    "body": "General note."
+  }
+]
+[exit 0]

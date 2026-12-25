@@ -1,0 +1,6 @@
+$ perusal-cli filter test 'status == "modified" && changed > 10'
+2 of 13 files match
+STATUS    PATH                         +   -
+modified  services/ingest/rates.py     6   6
+modified  services/ingest/tracker.py  19  19
+[exit 0]

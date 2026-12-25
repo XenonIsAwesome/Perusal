@@ -1,0 +1,5 @@
+$ perusal-cli thread reply 5054575312 Thanks. --dry-run
+dry run: would reply to thread 5054575312 (services/ingest/rates.py:15) on https://github.com/XenonIsAwesome/perusal-corpus/pull/2 as XenonIsAwesome
+
+Thanks.
+[exit 0]

@@ -1,0 +1,3 @@
+$ perusal-cli ai prompts show review
+Be brief.
+[exit 0]

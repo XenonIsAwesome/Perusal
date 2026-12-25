@@ -1,0 +1,6 @@
+$ perusal-cli commits files 920abc6f
+STATUS    PATH                            +ADD  -DEL
+modified  services/ingest/notify.py          6     1
+added     services/ingest/test_notify.py     8     0
+next: perusal-cli diff --commit '920abc6f'
+[exit 0]

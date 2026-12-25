@@ -1,0 +1,3 @@
+$ perusal-cli thread react 95ec3274594ed21dddf1b7d5ca42fa16e9e097cb --emoji rocket --dry-run
+dry run: would add the reaction rocket to comment 6 by corpus-bot on https://localhost:8929/root/perusal-corpus/-/merge_requests/2 as root
+[exit 0]

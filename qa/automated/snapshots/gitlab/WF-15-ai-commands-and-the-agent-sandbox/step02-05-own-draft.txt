@@ -1,0 +1,4 @@
+$ perusal-cli comment add --path services/ingest/search.py --line 5 'Mine (qa).'
+✓ draft #3  services/ingest/search.py:5 (new side) · commentable
+next: perusal-cli comment list
+[exit 0]

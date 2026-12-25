@@ -1,0 +1,4 @@
+$ perusal-cli host remove git.example.com < /dev/null
+error[needs_confirmation] this would remove the host git.example.com? and stdin is not a terminal
+  next: add --yes if the user asked for exactly this action, or --dry-run to preview it
+[exit 7]

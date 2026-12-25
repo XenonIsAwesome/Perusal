@@ -1,0 +1,17 @@
+$ packaging/build-rpm.sh 2>&1 | tail -n 15
+Checking for unpackaged file(s): /usr/lib/rpm/check-files /tmp/tmp.jabLMfW3Fr/BUILDROOT/perusal-0.1.0-1.x86_64
+Wrote: /tmp/tmp.jabLMfW3Fr/RPMS/x86_64/perusal-0.1.0-1.x86_64.rpm
+Executing(%clean): /bin/sh -e /var/tmp/rpm-tmp.iNGts8
++ umask 022
++ cd /tmp/tmp.jabLMfW3Fr/BUILD
++ /bin/rm -rf /tmp/tmp.jabLMfW3Fr/BUILDROOT/perusal-0.1.0-1.x86_64
++ RPM_EC=0
++ jobs -p
++ exit 0
+Executing(rmbuild): /bin/sh -e /var/tmp/rpm-tmp.XtL4x8
++ umask 022
++ cd /tmp/tmp.jabLMfW3Fr/BUILD
++ RPM_EC=0
++ jobs -p
++ exit 0
+[exit 0]

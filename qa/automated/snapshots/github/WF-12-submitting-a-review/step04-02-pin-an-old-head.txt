@@ -1,0 +1,12 @@
+$ perusal-cli review open https://github.com/XenonIsAwesome/perusal-corpus/pull/9 --head 02e0c3f3
+opening https://github.com/XenonIsAwesome/perusal-corpus/pull/9
+✓ reopened review #2  ingest: poll carriers with backoff
+  target    https://github.com/XenonIsAwesome/perusal-corpus/pull/9  pull request by XenonIsAwesome · open · CI none
+  base      02e0c3f (merge-base with corpus/trunk)   head 02e0c3f
+  host      has f1e5851 (this review is pinned to 02e0c3f): perusal-cli review update
+  files     0   +0 -0    noisy 0 · generated 0 · binary 0
+  progress  0 / 0 viewed · 0 drafts
+  Moved to the force-pushed head.
+  this is now the current review, so the next commands need no --review
+next: perusal-cli review update
+[exit 0]

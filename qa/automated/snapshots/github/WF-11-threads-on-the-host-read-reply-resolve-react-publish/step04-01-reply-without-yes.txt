@@ -1,0 +1,4 @@
+$ perusal-cli thread reply 5054575312 'Thanks.' < /dev/null
+error[needs_confirmation] this would post this reply to thread 5054575312 on https://github.com/XenonIsAwesome/perusal-corpus/pull/2 as XenonIsAwesome and stdin is not a terminal
+  next: add --yes if the user asked for exactly this action, or --dry-run to preview it
+[exit 7]

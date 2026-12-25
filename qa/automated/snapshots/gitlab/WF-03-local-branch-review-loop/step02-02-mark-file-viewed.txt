@@ -1,0 +1,3 @@
+$ perusal-cli viewed mark services/ingest/notify.py
+✓ marked 1 file viewed (paths services/ingest/notify.py)    progress 2 / 2 viewed (100.0%)
+[exit 0]

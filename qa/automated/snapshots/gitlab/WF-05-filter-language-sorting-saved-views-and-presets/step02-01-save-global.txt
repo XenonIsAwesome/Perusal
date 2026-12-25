@@ -1,0 +1,5 @@
+$ perusal-cli preset save big --filter 'changed > 100' --sort 'changed desc' --global
+saved big (global)
+  filter  changed > 100
+  sort    changed desc
+[exit 0]

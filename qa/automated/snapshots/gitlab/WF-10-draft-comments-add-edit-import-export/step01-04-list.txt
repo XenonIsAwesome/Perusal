@@ -1,0 +1,6 @@
+$ perusal-cli comment list
+ID  WHERE                      BY   COMMENT
+ 1  web/src/format.js:5 (old)  you  On a removed line.
+ 2  general                    you  General note.
+next: perusal-cli comment show <ID>
+[exit 0]

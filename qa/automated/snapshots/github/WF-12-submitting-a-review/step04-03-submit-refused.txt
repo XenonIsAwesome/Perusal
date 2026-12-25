@@ -1,0 +1,4 @@
+$ perusal-cli submit --summary 'ok' < /dev/null
+error[head_moved] the request moved to f1e5851 and the review is pinned to 02e0c3f; nothing was posted
+  next: perusal-cli review update
+[exit 6]

@@ -1,0 +1,5 @@
+$ perusal-cli submit --summary 'Summary qa 1798218184' --keep-drafts --yes
+--verdict comment: 1 inline · 0 general · 0 folded into the summary
+✓ posted the review to github.com/XenonIsAwesome/perusal-corpus #31 as XenonIsAwesome (1 comment); review marked submitted (drafts kept)
+warning[progress] 0 of 1 files viewed (allowed)
+[exit 0]

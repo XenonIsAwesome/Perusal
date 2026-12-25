@@ -1,0 +1,2 @@
+NOT RUN: perusal-cli thread show 1234 --json
+needs a thread; request #1 has none (WF-11 runs the thread commands on #2)
