@@ -1,0 +1,3 @@
+$ perusal-cli cat samples/app.json --lines 1-20
+{"a": [1, true, null, "s"]}
+[exit 0]

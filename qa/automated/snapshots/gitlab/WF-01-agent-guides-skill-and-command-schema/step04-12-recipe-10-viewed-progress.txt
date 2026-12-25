@@ -1,0 +1,24 @@
+$ perusal-cli viewed progress --exclude-noisy --json
+{
+  "schema": 1,
+  "ok": true,
+  "command": "viewed progress",
+  "review": {
+    "id": 1,
+    "target": "https://localhost:8929/root/perusal-corpus/-/merge_requests/1",
+    "head": "d99a6aa"
+  },
+  "data": {
+    "viewed": 1,
+    "total": 2,
+    "percent": 50.0,
+    "excluding_noisy": {
+      "viewed": 1,
+      "total": 2,
+      "percent": 50.0
+    }
+  },
+  "warnings": [],
+  "hints": []
+}
+[exit 0]

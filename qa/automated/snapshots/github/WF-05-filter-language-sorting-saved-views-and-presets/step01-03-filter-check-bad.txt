@@ -1,0 +1,6 @@
+$ perusal-cli filter check 'bogus >'
+error[invalid_input] unknown field 'bogus'
+  bogus >
+  ^^^^^ column 1
+  next: perusal-cli filter fields
+[exit 2]

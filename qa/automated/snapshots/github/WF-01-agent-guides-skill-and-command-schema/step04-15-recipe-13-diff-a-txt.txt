@@ -1,0 +1,120 @@
+$ perusal-cli diff services/ingest/test_tracker.py --json --max-lines 200
+{
+  "schema": 1,
+  "ok": true,
+  "command": "diff",
+  "review": {
+    "id": 1,
+    "target": "https://github.com/XenonIsAwesome/perusal-corpus/pull/1",
+    "head": "d99a6aa"
+  },
+  "data": {
+    "scope": {
+      "kind": "review",
+      "base": "1f42d867eda503284ed9f8faba0d4e0946f4c51a",
+      "head": "d99a6aa98a2a0b4b856aed92b2228f5bba897b01",
+      "newest": null,
+      "oldest": null
+    },
+    "context": 3,
+    "ignore_whitespace": false,
+    "files": [
+      {
+        "path": "services/ingest/test_tracker.py",
+        "old_path": null,
+        "status": "modified",
+        "additions": 3,
+        "deletions": 0,
+        "hunks": 1,
+        "binary": false,
+        "image": null,
+        "viewed": true,
+        "truncated": false,
+        "rows": [
+          {
+            "kind": "hunk",
+            "old_no": null,
+            "new_no": null,
+            "text": "@@ -15,6 +15,9 @@",
+            "commentable": null,
+            "hunk": {
+              "old_start": 15,
+              "old_len": 6,
+              "new_start": 15,
+              "new_len": 9
+            }
+          },
+          {
+            "kind": "context",
+            "old_no": 15,
+            "new_no": 15,
+            "text": "    def test_delivered_is_never_stuck(self):",
+            "commentable": true
+          },
+          {
+            "kind": "context",
+            "old_no": 16,
+            "new_no": 16,
+            "text": "        self.assertFalse(is_stuck(Scan(\"A1\", \"delivered\", 0), now=10**9))",
+            "commentable": true
+          },
+          {
+            "kind": "context",
+            "old_no": 17,
+            "new_no": 17,
+            "text": "",
+            "commentable": true
+          },
+          {
+            "kind": "added",
+            "old_no": null,
+            "new_no": 18,
+            "text": "    def test_stuck_at_the_limit(self):",
+            "commentable": true
+          },
+          {
+            "kind": "added",
+            "old_no": null,
+            "new_no": 19,
+            "text": "        self.assertTrue(is_stuck(Scan(\"A1\", \"in_transit\", 0), now=72 * 3600))",
+            "commentable": true
+          },
+          {
+            "kind": "added",
+            "old_no": null,
+            "new_no": 20,
+            "text": "",
+            "commentable": true
+          },
+          {
+            "kind": "context",
+            "old_no": 18,
+            "new_no": 21,
+            "text": "",
+            "commentable": true
+          },
+          {
+            "kind": "context",
+            "old_no": 19,
+            "new_no": 22,
+            "text": "if __name__ == \"__main__\":",
+            "commentable": true
+          },
+          {
+            "kind": "context",
+            "old_no": 20,
+            "new_no": 23,
+            "text": "    unittest.main()",
+            "commentable": true
+          }
+        ]
+      }
+    ],
+    "files_total": 1,
+    "truncated": false,
+    "omitted_rows": 0
+  },
+  "warnings": [],
+  "hints": []
+}
+[exit 0]

@@ -1,0 +1,12 @@
+$ perusal-cli submit --dry-run
+Preflight
+  ✓ head_current  the pinned head is the host's head
+  ✓ token         the host does not report its scopes
+  ✓ own_pr        this is your own request
+  ✓ drafts        3 → 2 inline · 0 general · 1 folded into the summary
+  ! progress      0 of 10 files viewed (allowed)
+
+dry run: would post to github.com/XenonIsAwesome/perusal-corpus #4 as XenonIsAwesome, --verdict comment: 2 inline · 0 general · 1 folded into the summary. Nothing was posted.
+warning[outside_diff] 1 comment is on lines outside the diff: they are folded into the summary (as are whole-file and stale ones)
+next: perusal-cli submit --verdict comment
+[exit 0]

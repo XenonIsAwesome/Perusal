@@ -1,0 +1,4 @@
+$ perusal-cli auth import
+HOST            KIND    USER  SOURCE  STATE
+localhost:8929  gitlab  root  file    imported
+[exit 0]

@@ -64,7 +64,7 @@ pub fn run(ctx: &mut Ctx, m: &ArgMatches) -> CliResult {
 
 fn open_nav(ctx: &mut Ctx, group: Option<bool>) -> CliResult<Opened> {
     let mut op = open(ctx, None, &OpenOptions::default())?;
-    op.navigation(group)?;
+    op.navigation(ctx, group)?;
     Ok(op)
 }
 

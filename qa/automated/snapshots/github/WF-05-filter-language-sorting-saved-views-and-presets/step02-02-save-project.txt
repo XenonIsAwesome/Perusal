@@ -1,0 +1,5 @@
+$ perusal-cli preset save mine --filter '!viewed' --project
+saved mine (project)
+  filter  !viewed
+  sort    (none)
+[exit 0]

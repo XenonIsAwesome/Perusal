@@ -88,11 +88,14 @@ class Outputs(unittest.TestCase):
         self.assertEqual(terminal.cast_output(cast), "ab")
 
     @unittest.skipUnless(shutil.which("asciinema"), "asciinema is not installed")
-    def test_record_names_the_files_keeps_the_exit_code_and_hides_the_token(self):
+    def test_record_keeps_the_exit_code_and_refuses_a_printed_token(self):
         with tempfile.TemporaryDirectory() as folder:
             stem = os.path.join(folder, "step01-01-x")
-            code, text = terminal.record(["sh", "-c", "echo s3cret; exit 7"], stem, dict(os.environ), folder, ["s3cret"])
-            self.assertEqual((code, text), (7, "[redacted]\n"))
+            code, text = terminal.record(["sh", "-c", "echo plain; exit 7"], stem, dict(os.environ), folder, ["s3cret"])
+            self.assertEqual((code, text), (7, "plain\n"))
+            # a printed token fails the test that recorded it, and is not kept
+            with self.assertRaises(terminal.SecretLeaked):
+                terminal.record(["sh", "-c", "echo s3cret"], stem, dict(os.environ), folder, ["s3cret"])
             for suffix in (".txt", ".cast"):
                 with open(stem + suffix) as handle:
                     self.assertNotIn("s3cret", handle.read())
@@ -102,6 +105,18 @@ class Outputs(unittest.TestCase):
         with tempfile.TemporaryDirectory() as folder:
             with self.assertRaises(terminal.CommandTimeout):
                 terminal.record(["sleep", "30"], os.path.join(folder, "s"), dict(os.environ), folder, timeout=2)
+
+
+class Reuse(unittest.TestCase):
+    def test_only_a_request_this_user_made_is_posted_on_again(self):
+        from harness.disposable import _ours
+
+        def pr(user="me", ref="corpus/pr/tmp-1", repo="o/corpus"):
+            return {"user": {"login": user}, "head": {"ref": ref, "repo": {"full_name": repo}}}
+
+        self.assertTrue(_ours(pr(), "tmp-1", "me", "o/corpus"))
+        for other in (pr(user="someone"), pr(ref="feature"), pr(repo="someone/corpus"), {"user": None, "head": None}):
+            self.assertFalse(_ours(other, "tmp-1", "me", "o/corpus"), other)
 
 
 class Blocks(unittest.TestCase):

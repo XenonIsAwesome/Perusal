@@ -1,0 +1,4 @@
+$ perusal-cli auth logout localhost:8929 < /dev/null
+error[needs_confirmation] this would delete the saved token for localhost:8929 (the desktop app is signed out of it too)? and stdin is not a terminal
+  next: add --yes if the user asked for exactly this action, or --dry-run to preview it
+[exit 7]

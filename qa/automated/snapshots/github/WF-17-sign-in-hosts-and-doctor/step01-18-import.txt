@@ -1,0 +1,4 @@
+$ perusal-cli auth import
+HOST        KIND    USER            SOURCE  STATE
+github.com  github  XenonIsAwesome  file    imported
+[exit 0]

@@ -1,0 +1,65 @@
+$ perusal-cli files --limit 60
+PAGER-RAN
+STATUS   PATH                                        +ADD  -DEL  FLAGS
+added    Cargo.lock                                  2400     0  noisy,generated
+renamed  archive/records/go/shard00/record_08510.go     0     0
+renamed  archive/records/go/shard00/record_08732.go     0     0
+renamed  archive/records/go/shard00/record_08954.go     0     0
+renamed  archive/records/go/shard01/record_08474.go     0     0
+renamed  archive/records/go/shard01/record_08696.go     0     0
+renamed  archive/records/go/shard01/record_08918.go     0     0
+renamed  archive/records/go/shard02/record_08438.go     0     0
+renamed  archive/records/go/shard02/record_08660.go     0     0
+renamed  archive/records/go/shard02/record_08882.go     0     0
+renamed  archive/records/go/shard03/record_08402.go     0     0
+renamed  archive/records/go/shard03/record_08624.go     0     0
+renamed  archive/records/go/shard03/record_08846.go     0     0
+renamed  archive/records/go/shard04/record_08588.go     0     0
+renamed  archive/records/go/shard04/record_08810.go     0     0
+renamed  archive/records/go/shard05/record_08552.go     0     0
+renamed  archive/records/go/shard05/record_08774.go     0     0
+renamed  archive/records/go/shard05/record_08996.go     0     0
+renamed  archive/records/go/shard06/record_08516.go     0     0
+renamed  archive/records/go/shard06/record_08738.go     0     0
+renamed  archive/records/go/shard06/record_08960.go     0     0
+renamed  archive/records/go/shard07/record_08480.go     0     0
+renamed  archive/records/go/shard07/record_08702.go     0     0
+renamed  archive/records/go/shard07/record_08924.go     0     0
+renamed  archive/records/go/shard08/record_08444.go     0     0
+renamed  archive/records/go/shard08/record_08666.go     0     0
+renamed  archive/records/go/shard09/record_08408.go     0     0
+renamed  archive/records/go/shard09/record_08630.go     0     0
+renamed  archive/records/go/shard09/record_08852.go     0     0
+renamed  archive/records/go/shard10/record_08594.go     0     0
+renamed  archive/records/go/shard10/record_08816.go     0     0
+renamed  archive/records/go/shard11/record_08558.go     0     0
+renamed  archive/records/go/shard11/record_08780.go     0     0
+renamed  archive/records/go/shard12/record_08522.go     0     0
+renamed  archive/records/go/shard12/record_08744.go     0     0
+renamed  archive/records/go/shard12/record_08966.go     0     0
+renamed  archive/records/go/shard13/record_08486.go     0     0
+renamed  archive/records/go/shard13/record_08708.go     0     0
+renamed  archive/records/go/shard13/record_08930.go     0     0
+renamed  archive/records/go/shard14/record_08450.go     0     0
+renamed  archive/records/go/shard14/record_08672.go     0     0
+renamed  archive/records/go/shard14/record_08894.go     0     0
+renamed  archive/records/go/shard15/record_08414.go     0     0
+renamed  archive/records/go/shard15/record_08636.go     0     0
+renamed  archive/records/go/shard16/record_08600.go     0     0
+renamed  archive/records/go/shard16/record_08822.go     0     0
+renamed  archive/records/go/shard17/record_08564.go     0     0
+renamed  archive/records/go/shard17/record_08786.go     0     0
+renamed  archive/records/go/shard18/record_08528.go     0     0
+renamed  archive/records/go/shard18/record_08750.go     0     0
+renamed  archive/records/go/shard18/record_08972.go     0     0
+renamed  archive/records/go/shard19/record_08492.go     0     0
+renamed  archive/records/go/shard19/record_08714.go     0     0
+renamed  archive/records/go/shard19/record_08936.go     0     0
+renamed  archive/records/go/shard20/record_08456.go     0     0
+renamed  archive/records/go/shard20/record_08678.go     0     0
+renamed  archive/records/go/shard20/record_08900.go     0     0
+renamed  archive/records/go/shard21/record_08420.go     0     0
+renamed  archive/records/go/shard21/record_08642.go     0     0
+renamed  archive/records/go/shard21/record_08864.go     0     0
+60 of 10000 shown (--offset 60 for the next page)
+[exit 0]

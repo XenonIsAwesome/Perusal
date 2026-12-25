@@ -1,0 +1,3 @@
+$ timeout --preserve-status -s HUP 6 perusal-cli ci wait https://github.com/XenonIsAwesome/perusal-corpus/pull/12 --timeout 5m
+checks pending: 7 of 8 done
+[exit 129]

@@ -1,0 +1,9 @@
+$ perusal-cli ai prompts list
+KIND                 CHANGED  PLACEHOLDERS                                                                            FILE
+chat                 no       selection,selection_file,selection_start,selection_end,selection_code,history,question  $SANDBOX/config/perusal/prompts/chat.md
+review               no       context,overview,threads,drafts,mr_url,changed_files,patch                              $SANDBOX/config/perusal/prompts/review.md
+generate-filter      no       request,reference                                                                       $SANDBOX/config/perusal/prompts/generate-filter.md
+generate-sort        no       request,reference                                                                       $SANDBOX/config/perusal/prompts/generate-sort.md
+generate-group-rule  no       request,reference                                                                       $SANDBOX/config/perusal/prompts/generate-group-rule.md
+next: perusal-cli ai prompts show <KIND>
+[exit 0]

@@ -377,3 +377,10 @@
 - GitLab's bulk publish is not all or nothing: 19.7 answers 204 and keeps the notes it cannot place, and a failing publish does not undo the notes it made. So `submit` asks what was taken (remaining draft notes after success; new discussion notes after a failure) and returns `Partial`; only those drafts are deleted. A note whose body GitLab rewrites (quick actions) could be missed after a failure.
 - A file git cannot read (partial clone without credentials) makes a comment's place unknown, not "outside the diff".
 
+## Terminal workflow tests (PER-83)
+- Recorded output is committed as `.txt` under `qa/automated/snapshots/<forge>/`, with sandbox paths named and long output cut; the `.cast` files stay in `results/`.
+- Posting steps run on a `tmp-*` request the test makes with `corpus.py activity disposable`; a numbered corpus request only gets reads, drafts and dry runs. On GitHub a closed one is reopened and reused, so runs do not pile up where branches cannot be deleted.
+- Failures a real host does not give on demand (weak or rejected token, failed bulk publish, refused approval, device flow) come from a stand-in that forwards everything else to the real API (`harness/mockhost.py`).
+- WF-15 uses the CLI tests' stand-in agent: a real one calls a model on a person's account. WF-17 uses stand-in `gh` and `glab`, so no login of the person running it is read.
+- The host's thread counts are not stored, so the CLI reads them when a filter or sort names `comments` or `unresolved`; offline it warns (`threads_not_loaded`) and counts drafts only.
+- The login shell that supplies the PATH for agent programs gets its own session (`setsid`): in the background it stopped itself on the controlling terminal and the lookup timed out.

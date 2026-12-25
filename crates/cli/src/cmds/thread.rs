@@ -392,8 +392,7 @@ fn body_of(m: &ArgMatches, usage: &str) -> CliResult<String> {
             s
         }
         (Some(b), _) => b.clone(),
-        (None, Some(f)) => std::fs::read_to_string(f)
-            .map_err(|e| CliError::not_found(format!("cannot read {}: {e}", f.display())))?,
+        (None, Some(f)) => crate::cmds::comment::read_file(f)?,
         (None, None) => String::new(),
     };
     let text = text.trim_end_matches(['\n', '\r']).to_string();

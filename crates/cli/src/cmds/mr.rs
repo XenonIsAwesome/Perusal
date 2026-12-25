@@ -246,7 +246,7 @@ fn show(ctx: &mut Ctx, m: &ArgMatches) -> CliResult {
         |v: &[perusal_providers::Person]| v.iter().map(|p| p.login.clone()).collect::<Vec<_>>();
     let mut data = json!({
         "url": url, "host": mr.host, "project": mr.project, "number": mr.number,
-        "title": i.title, "state": state, "author": i.author,
+        "title": i.title, "state": state, "draft": i.draft, "labels": i.labels, "author": i.author,
         "head": i.head_sha, "source_branch": i.source_ref, "target_branch": i.base_ref,
         "ci": perusal_session::ci_label(&st.ci), "web_url": i.web_url,
         "assignees": names(&i.assignees), "reviewers": names(&i.reviewers),
@@ -254,7 +254,8 @@ fn show(ctx: &mut Ctx, m: &ArgMatches) -> CliResult {
         "me": st.me,
     });
     let s = ctx.out.style();
-    let mut human = format!("{}  [{}]  {}\n", s.bold(&i.title), state, url);
+    let draft = if i.draft { ", draft" } else { "" };
+    let mut human = format!("{}  [{state}{draft}]  {url}\n", s.bold(&i.title));
     human.push_str(&format!("  author     {}\n", i.author));
     human.push_str(&format!("  branches   {} → {}\n", i.source_ref, i.base_ref));
     human.push_str(&format!(
@@ -273,6 +274,9 @@ fn show(ctx: &mut Ctx, m: &ArgMatches) -> CliResult {
             "  assignees  {}\n",
             names(&i.assignees).join(", ")
         ));
+    }
+    if !i.labels.is_empty() {
+        human.push_str(&format!("  labels     {}\n", i.labels.join(", ")));
     }
     human.push_str(&format!(
         "  threads    {} ({} unresolved)\n",

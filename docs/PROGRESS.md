@@ -44,4 +44,4 @@
 - PER-80: done and tested headless and in Chromium: the manual QA helper (`qa/manual`, see `qa/README.md`). 
 - PER-82: done: the automated QA harness core (`qa/automated/`) with one terminal, one GUI, one hybrid and one forge example, run headless. CI wiring is PER-86.
 - PER-81: done: the Setup panel of `qa/manual` (tested headless and in Chromium). Also fixed, tested headless and checked on the local GitLab 19.7 where noted in the PR: file-level threads shown as outdated, partial GitLab publishes losing or duplicating comments, old-side range line codes, the desktop device sign-in ignoring `PERUSAL_CA_FILE`, an empty `PERUSAL_CA_FILE`, and unreadable files judged as outside the diff.
-
+- PER-83: done: every terminal workflow of the catalogue is automated and was run on GitHub and the local GitLab stack (snapshots in `qa/automated/snapshots/`); the bugs it found are fixed with tests. Not run: real AI agents, the keychain, Flatpak and AppImage images, and on GitHub behind this sandbox's proxy `mr list` and thread resolve.

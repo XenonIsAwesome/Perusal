@@ -1,0 +1,3 @@
+$ rm -rf other && mkdir other && PERUSAL_HOME=$PWD/other timeout --preserve-status -s INT 1 perusal-cli review open https://github.com/XenonIsAwesome/perusal-corpus/pull/7
+opening https://github.com/XenonIsAwesome/perusal-corpus/pull/7
+[exit 130]

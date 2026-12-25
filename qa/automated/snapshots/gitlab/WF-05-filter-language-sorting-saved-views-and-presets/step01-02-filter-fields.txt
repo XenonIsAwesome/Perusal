@@ -1,0 +1,28 @@
+$ perusal-cli filter fields
+FIELD       TYPE     DESCRIPTION
+name        string   file name
+path        string   full path
+extension   string   extension without the dot
+ext         string   extension without the dot
+language    string   detected language
+status      string   added, modified, deleted, renamed
+binary      boolean  binary file
+generated   boolean  generated or vendored file
+additions   number   lines added
+deletions   number   lines removed
+net         number   additions minus deletions
+ratio       number   balance of adds and removes, 0 to 0.5
+hunks       number   number of hunks
+size        number   file size in bytes
+viewed      boolean  marked as viewed
+comments    number   number of comments
+unresolved  number   unresolved threads
+ai          boolean  flagged by AI
+noisy       boolean  collapsed by default (lockfiles, generated, huge)
+added       number   lines added
+removed     number   lines removed
+changed     number   additions plus deletions
+whitespace  boolean  only whitespace changed
+meaningful  number   lines changed ignoring whitespace
+content     string   text of the added and removed lines: content ~ "todo" or content ~ /(?i)unwrap\(/
+[exit 0]

@@ -1,0 +1,6 @@
+$ perusal-cli ai ask 'Is this safe?' --path services/ingest/search.py --lines 1-20 --as-draft
+asking codex (Ctrl+C stops it)
+saved as AI draft #2; nothing was posted
+No. The query is built from user input.
+next: perusal-cli comment list --ai
+[exit 0]

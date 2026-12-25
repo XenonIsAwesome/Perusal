@@ -1,0 +1,3 @@
+$ perusal-cli skill --install --dir ./skills
+created ./skills/SKILL.md (5490 bytes)
+[exit 0]

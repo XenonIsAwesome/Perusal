@@ -1,0 +1,5 @@
+$ perusal-cli files
+STATUS    PATH                +ADD  -DEL  FLAGS
+modified  web/src/App.tsx        1     0
+modified  web/src/styles.css     4     0
+[exit 0]

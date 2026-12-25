@@ -18,6 +18,7 @@ import subprocess
 from dataclasses import dataclass
 
 from . import gui, terminal
+from .disposable import Disposable
 
 # Settings of the person running the harness that must not leak into a test.
 DROPPED = ("PERUSAL_", "GH_TOKEN", "GITHUB_TOKEN", "GLAB_TOKEN", "WAYLAND_DISPLAY", "DISPLAY", "PAGER")
@@ -66,6 +67,7 @@ class Context:
         self._counts = {}
         self._desktop = None
         self._apps = []
+        self._disposables = []
         self.env = self._environment()
 
     def _environment(self):
@@ -88,7 +90,7 @@ class Context:
         if self.forge:
             env["PERUSAL_TOKEN"] = self.forge.token
             self._git_credentials(env)
-            if self.forge.name == "gitlab" and os.environ.get("PERUSAL_CA_FILE"):
+            if os.environ.get("PERUSAL_CA_FILE"):  # the GitLab stack's CA, or a TLS-inspecting proxy's
                 env["PERUSAL_CA_FILE"] = os.environ["PERUSAL_CA_FILE"]
         return env
 
@@ -109,6 +111,13 @@ class Context:
         if not condition:
             raise CheckFailed(terminal.redact(message, self.secrets))
 
+    def disposable(self):
+        """A fresh request of the corpus this test may post on; removed when the test ends."""
+        self.check(self.forge is not None, "this test is not registered with forge=True")
+        made = Disposable(self.forge, self.corpus, os.path.join(self.sandbox, "disposable"))
+        self._disposables.append(made)
+        return made
+
     def url(self, request):
         self.check(self.forge is not None, "this test is not registered with forge=True")
         return self.forge.request_url(request)
@@ -128,6 +137,10 @@ class Context:
     def cli_json(self, *args, **kwargs):
         return json.loads(self.cli(*args, "--json", **kwargs))["data"]
 
+    def path(self, *parts):
+        """A file in the test's working folder (where commands run by default)."""
+        return os.path.join(self.sandbox, "cwd", *parts)
+
     def _stem(self, step, label):
         self.check(1 <= step <= self.info.steps,
                    f"{self.info.id} has no step {step} (it has {self.info.steps})")
@@ -141,18 +154,39 @@ class Context:
 
     # ----------------------------------------------------------------------------------- terminal
 
-    def terminal(self, step, label, argv, cwd=None, expect_exit=0, expect=(), timeout=120):
-        """Records `argv`, then checks its exit code and that every regular expression of `expect` is in its output."""
+    def terminal(self, step, label, argv, cwd=None, expect_exit=0, expect=(), timeout=120, absent=(), inputs=(),
+                 env=None, display=None):
+        """Records `argv`, then checks its exit code (a number or a tuple of allowed ones), that every regular
+        expression of `expect` is in its output and none of `absent` is. `inputs` are `(pattern, keys)` typed at the
+        terminal; `env` adds variables for this command only."""
         self._allow("terminal")
         stem = self._stem(step, label)
-        code, text = terminal.record(list(argv), stem, self.env, cwd or os.path.join(self.sandbox, "cwd"),
-                                     self.secrets, timeout)
+        code, text = terminal.record(list(argv), stem, dict(self.env, **(env or {})),
+                                     cwd or os.path.join(self.sandbox, "cwd"), self.secrets, timeout, inputs, display)
         self.artifacts += [f"{stem}.cast", f"{stem}.txt"]
-        self.check(code == expect_exit,
-                   f"{' '.join(argv)}: exit {code}, expected {expect_exit}; see {stem}.txt")
+        shown = display or " ".join(argv)
+        wanted = expect_exit if isinstance(expect_exit, tuple) else (expect_exit,)
+        self.check(code in wanted, f"{shown}: exit {code}, expected {expect_exit}; see {stem}.txt")
         for pattern in expect:
-            self.check(re.search(pattern, text), f"{' '.join(argv)}: no /{pattern}/ in {stem}.txt")
+            self.check(re.search(pattern, text), f"{shown}: no /{pattern}/ in {stem}.txt")
+        for pattern in absent:
+            self.check(not re.search(pattern, text), f"{shown}: /{pattern}/ in {stem}.txt")
         return text
+
+    def record(self, step, label, *args, **kwargs):
+        """`terminal` for a `perusal-cli` command."""
+        return self.terminal(step, label, ["perusal-cli", *args], **kwargs)
+
+    def shell(self, step, label, script, **kwargs):
+        """Records a shell line: pipes, redirections, signals."""
+        return self.terminal(step, label, ["sh", "-c", script], display=script, **kwargs)
+
+    def note(self, step, label, text):
+        """A snapshot that says what a step did not run, and why."""
+        stem = self._stem(step, label)
+        with open(f"{stem}.txt", "w") as handle:
+            handle.write(f"NOT RUN: {terminal.redact(text, self.secrets)}\n")
+        self.artifacts.append(f"{stem}.txt")
 
     # ---------------------------------------------------------------------------------------- gui
 
@@ -186,6 +220,8 @@ class Context:
                        f"a {self.info.type} test must save a {suffix} file")
 
     def close(self):
+        for made in self._disposables:
+            made.close()
         for app in self._apps:
             app.close()
         if self._desktop:

@@ -1,0 +1,3 @@
+$ perusal-cli auth login github.com --from-cli
+✓ signed in to github.com as XenonIsAwesome (token in a 0600 file in ~/.config/perusal/tokens)
+[exit 0]

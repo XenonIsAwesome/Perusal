@@ -669,14 +669,18 @@ pub fn render_table(cols: &[Col], rows: &[Row], style: Style) -> String {
 
 /// Runs `$PAGER` (default `less -FRX`) with `text` on its stdin. False when no pager could be started, so the caller prints directly.
 fn pipe_to_pager(text: &str) -> bool {
-    use std::process::{Command, Stdio};
     let pager = std::env::var("PAGER")
         .ok()
         .filter(|p| !p.trim().is_empty())
         .unwrap_or_else(|| "less -FRX".into());
+    pipe_to(&pager, text)
+}
+
+fn pipe_to(pager: &str, text: &str) -> bool {
+    use std::process::{Command, Stdio};
     let Ok(mut child) = Command::new("sh")
         .arg("-c")
-        .arg(&pager)
+        .arg(pager)
         .stdin(Stdio::piped())
         .spawn()
     else {
@@ -685,7 +689,10 @@ fn pipe_to_pager(text: &str) -> bool {
     if let Some(mut stdin) = child.stdin.take() {
         let _ = stdin.write_all(text.as_bytes());
     }
-    child.wait().is_ok()
+    // `sh` always starts: 126 and 127 are how it says the pager itself did not.
+    child
+        .wait()
+        .is_ok_and(|status| !matches!(status.code(), Some(126 | 127)))
 }
 
 /// Test and embedding helper: a writer whose bytes can be read back.
@@ -725,4 +732,16 @@ macro_rules! row {
         $( r.insert($k.to_string(), ::serde_json::json!($v)); )*
         r
     }};
+}
+
+#[cfg(test)]
+mod pager_tests {
+    use super::pipe_to;
+
+    #[test]
+    fn a_pager_that_does_not_start_is_reported_so_the_text_is_printed_directly() {
+        assert!(!pipe_to("no-such-pager-for-perusal", "text\n"));
+        assert!(pipe_to("cat > /dev/null", "text\n"));
+        assert!(pipe_to("exit 1", "text\n")); // it ran: do not print the text a second time
+    }
 }

@@ -1,0 +1,5 @@
+$ perusal-cli submit --yes
+--verdict comment: 1 inline · 1 general · 0 folded into the summary
+error[host_refused] only part of the review was posted: GitLab could not place 1 of 2 comments (are their lines part of the diff?). Part of the review is posted. The 1 posted drafts have been deleted and the others are kept.
+  next: perusal-cli thread list
+[exit 6]

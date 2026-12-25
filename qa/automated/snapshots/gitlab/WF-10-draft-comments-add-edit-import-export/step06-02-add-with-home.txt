@@ -1,0 +1,4 @@
+$ perusal-cli --home $SANDBOX/other-home comment add 'Kept in the other home.'
+✓ draft #1  general
+next: perusal-cli comment list
+[exit 0]

@@ -1,0 +1,4 @@
+$ perusal-cli review show '#999'
+error[not_found] there is no saved review #999
+  next: perusal-cli review list
+[exit 3]

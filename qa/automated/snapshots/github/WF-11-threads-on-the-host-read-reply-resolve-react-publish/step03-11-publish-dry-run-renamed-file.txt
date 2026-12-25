@@ -1,0 +1,5 @@
+$ perusal-cli comment publish 1 --dry-run
+dry run: would post 1 comment to https://github.com/XenonIsAwesome/perusal-corpus/pull/31 as XenonIsAwesome
+  #1  services/ingest/tracker_moved.py:34 (new side)
+      Published by itself (qa 1798220613).
+[exit 0]

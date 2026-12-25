@@ -1,0 +1,5 @@
+$ perusal-cli thread reply 95ec3274594ed21dddf1b7d5ca42fa16e9e097cb 'Fixed in the last commit.' --resolve --dry-run -r https://localhost:8929/root/perusal-corpus/-/merge_requests/2
+dry run: would reply to thread 95ec3274594ed21dddf1b7d5ca42fa16e9e097cb (services/ingest/rates.py:13) and resolve it on https://localhost:8929/root/perusal-corpus/-/merge_requests/2 as root
+
+Fixed in the last commit.
+[exit 0]

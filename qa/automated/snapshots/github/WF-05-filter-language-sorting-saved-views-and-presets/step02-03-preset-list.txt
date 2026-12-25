@@ -1,0 +1,5 @@
+$ perusal-cli preset list
+SCOPE    NAME  DEFAULT  FILTER         SORT
+project  mine  no       !viewed
+global   big   no       changed > 100  changed desc
+[exit 0]

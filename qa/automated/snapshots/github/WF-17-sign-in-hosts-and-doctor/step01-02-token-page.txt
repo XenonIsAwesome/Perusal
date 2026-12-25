@@ -1,0 +1,4 @@
+$ perusal-cli auth token-page github.com
+https://github.com/settings/tokens/new?description=Perusal&scopes=repo
+create a token with scope repo (fine-grained token: Pull requests read and write, Contents read), then: printf %s "$TOKEN" | perusal-cli auth login github.com --token-stdin
+[exit 0]

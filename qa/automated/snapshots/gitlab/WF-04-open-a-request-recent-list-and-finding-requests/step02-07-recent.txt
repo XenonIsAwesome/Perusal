@@ -1,0 +1,9 @@
+$ perusal-cli review list
+ID  CUR  KIND    TITLE                                           VIEWED  TOTAL  DRAFTS  PIN  STATE  REQUEST  TARGET
+ 4  no   remote  gateway: clearer startup log                         0      1       0  no   open   merged   https://localhost:8929/root/perusal-corpus/-/merge_requests/18
+ 3  no   remote  web: add a footer                                    0      2       0  no   open   merged   https://localhost:8929/root/perusal-corpus/-/merge_requests/17
+ 2  no   remote  Draft: docs: on-call plan                            0      1       0  no   open   open     https://localhost:8929/root/perusal-corpus/-/merge_requests/20
+ 5  yes  remote  gateway: rewrite in another language                 0      1       0  no   open   closed   https://localhost:8929/root/perusal-corpus/-/merge_requests/19
+ 1  no   remote  ingest: a parcel is stuck at exactly the limit       0      2       0  no   open   open     https://localhost:8929/root/perusal-corpus/-/merge_requests/1
+next: perusal-cli review use <ID>
+[exit 0]

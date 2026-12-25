@@ -1,0 +1,4 @@
+$ perusal-cli thread reply 95ec3274594ed21dddf1b7d5ca42fa16e9e097cb 'Thanks.' < /dev/null
+error[needs_confirmation] this would post this reply to thread 95ec3274594ed21dddf1b7d5ca42fa16e9e097cb on https://localhost:8929/root/perusal-corpus/-/merge_requests/2 as root and stdin is not a terminal
+  next: add --yes if the user asked for exactly this action, or --dry-run to preview it
+[exit 7]

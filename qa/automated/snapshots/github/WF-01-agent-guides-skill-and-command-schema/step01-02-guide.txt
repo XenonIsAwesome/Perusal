@@ -1,0 +1,19 @@
+$ perusal-cli guide
+SUBJECT   COVERS
+basics    targets, global flags, JSON, exit codes, when --yes is needed
+auth      tokens, device flow, gh/glab import, private CAs, doctor
+reviews   open, list, rename, pin, discard, inbox, new commits
+files     list, summarise, filter, sort, batches, viewed marks
+filter    filter and sort language, presets, grouping rules
+diff      read diffs and files, commit scope, search, anchors
+comments  local drafts, suggestions, bulk import, export
+threads   host discussion: list, reply, resolve, react, edit
+submit    verdicts, preflight, dry run, atomic posting
+ci        pipeline status, wait, watch events
+ai        ask, review, generate; agents, models, safety
+config    settings, keymap, themes, hidden buttons, notifications
+mcp       run perusal as an MCP server: tools, resources, posting policy
+recipes   command sequences for common jobs
+admin     doctor, caches, database, completions, GUI hand-off
+next: perusal-cli guide basics
+[exit 0]

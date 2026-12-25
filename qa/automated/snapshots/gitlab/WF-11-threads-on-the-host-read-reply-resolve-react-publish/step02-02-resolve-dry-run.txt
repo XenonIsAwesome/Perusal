@@ -1,0 +1,3 @@
+$ perusal-cli thread resolve 95ec3274594ed21dddf1b7d5ca42fa16e9e097cb --dry-run
+dry run: would resolve thread 95ec3274594ed21dddf1b7d5ca42fa16e9e097cb on https://localhost:8929/root/perusal-corpus/-/merge_requests/2 as root
+[exit 0]

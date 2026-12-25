@@ -1,0 +1,20 @@
+$ perusal-cli review check --json
+{
+  "schema": 1,
+  "ok": true,
+  "command": "review check",
+  "data": {
+    "id": 1,
+    "target": "https://localhost:8929/root/perusal-corpus/-/merge_requests/1",
+    "status": "up_to_date",
+    "up_to_date": true,
+    "pinned": "d99a6aa98a2a0b4b856aed92b2228f5bba897b01",
+    "host_head": "d99a6aa98a2a0b4b856aed92b2228f5bba897b01",
+    "new_commits": 0,
+    "mr_state": "open",
+    "ci": "passed"
+  },
+  "warnings": [],
+  "hints": []
+}
+[exit 0]

@@ -73,7 +73,7 @@ pub fn run(ctx: &mut Ctx, m: &ArgMatches) -> CliResult {
 /// The loop itself, with the prompts behind a trait so tests can script them.
 pub fn drive(ctx: &mut Ctx, prompter: &mut dyn Prompter, o: &WalkOptions) -> CliResult {
     let mut op = open(ctx, None, &OpenOptions::default())?;
-    op.navigation(None)?;
+    op.navigation(ctx, None)?;
     if op.local.vm.batch_count() == 0 {
         return Err(
             CliError::not_found("no files in the saved view, so there is nothing to walk")

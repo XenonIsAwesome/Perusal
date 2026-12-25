@@ -1,0 +1,1 @@
+NOT RUN: GitHub's GraphQL API is refused here, so no thread is shown as resolved

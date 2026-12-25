@@ -1,0 +1,6 @@
+$ perusal-cli preset apply big
+applied big (global)
+  filter  changed > 100
+  sort    changed desc
+next: perusal-cli files --saved
+[exit 0]

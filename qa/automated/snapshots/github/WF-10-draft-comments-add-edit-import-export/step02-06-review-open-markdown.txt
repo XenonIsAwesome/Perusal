@@ -1,0 +1,10 @@
+$ perusal-cli review open https://github.com/XenonIsAwesome/perusal-corpus/pull/23
+opening https://github.com/XenonIsAwesome/perusal-corpus/pull/23
+✓ opened review #3  docs: revise the operator guide
+  target    https://github.com/XenonIsAwesome/perusal-corpus/pull/23  pull request by XenonIsAwesome · open · CI none
+  base      1f42d86 (merge-base with corpus/trunk)   head 87cc71b
+  files     3   +15 -12    noisy 0 · generated 0 · binary 0
+  progress  0 / 3 viewed · 0 drafts
+  this is now the current review, so the next commands need no --review
+next: perusal-cli files summary
+[exit 0]

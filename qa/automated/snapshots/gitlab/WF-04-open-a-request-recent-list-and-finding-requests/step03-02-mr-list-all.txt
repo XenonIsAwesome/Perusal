@@ -1,0 +1,34 @@
+$ perusal-cli mr list localhost:8929/root/perusal-corpus --role any --state all
+PROJECT               #  TITLE                                      AUTHOR  STATE   DRAFT  UPDATED                   URL
+root/perusal-corpus  37  qa: disposable request tmp-20261225172307  root    closed  no     2026-12-25T17:23:13.867Z  https://localhost:8929/root/perusal-corpus/-/merge_requests/37
+root/perusal-corpus  36  qa: disposable request tmp-20261225172239  root    closed  no     2026-12-25T17:22:52.095Z  https://localhost:8929/root/perusal-corpus/-/merge_requests/36
+root/perusal-corpus  35  qa: disposable request tmp-20261225172216  root    closed  no     2026-12-25T17:22:33.720Z  https://localhost:8929/root/perusal-corpus/-/merge_requests/35
+root/perusal-corpus  34  qa: disposable request tmp-20261225172159  root    closed  no     2026-12-25T17:22:07.682Z  https://localhost:8929/root/perusal-corpus/-/merge_requests/34
+root/perusal-corpus  33  qa: disposable request tmp-20261225170750  root    closed  no     2026-12-25T17:07:56.560Z  https://localhost:8929/root/perusal-corpus/-/merge_requests/33
+root/perusal-corpus  32  qa: disposable request tmp-20261225170728  root    closed  no     2026-12-25T17:07:35.698Z  https://localhost:8929/root/perusal-corpus/-/merge_requests/32
+root/perusal-corpus  31  qa: disposable request tmp-20261225170714  root    closed  no     2026-12-25T17:07:22.840Z  https://localhost:8929/root/perusal-corpus/-/merge_requests/31
+root/perusal-corpus  30  qa: disposable request tmp-20261225165119  root    closed  no     2026-12-25T16:51:25.029Z  https://localhost:8929/root/perusal-corpus/-/merge_requests/30
+root/perusal-corpus  29  qa: disposable request tmp-20261225165033  root    closed  no     2026-12-25T16:50:40.988Z  https://localhost:8929/root/perusal-corpus/-/merge_requests/29
+root/perusal-corpus  28  qa: disposable request tmp-20261225165019  root    closed  no     2026-12-25T16:50:28.103Z  https://localhost:8929/root/perusal-corpus/-/merge_requests/28
+root/perusal-corpus  27  qa: disposable request tmp-20261225162141  root    closed  no     2026-12-25T16:21:42.893Z  https://localhost:8929/root/perusal-corpus/-/merge_requests/27
+root/perusal-corpus  19  gateway: rewrite in another language       root    closed  no     2026-12-25T16:08:17.670Z  https://localhost:8929/root/perusal-corpus/-/merge_requests/19
+root/perusal-corpus  18  gateway: clearer startup log               root    merged  no     2026-12-25T16:08:15.087Z  https://localhost:8929/root/perusal-corpus/-/merge_requests/18
+root/perusal-corpus  17  web: add a footer                          root    merged  no     2026-12-25T16:08:12.229Z  https://localhost:8929/root/perusal-corpus/-/merge_requests/17
+root/perusal-corpus  26  ingest: search parcels and batch updates   root    open    no     2026-12-25T16:07:52.260Z  https://localhost:8929/root/perusal-corpus/-/merge_requests/26
+root/perusal-corpus  25  samples: fill in one file per language     root    open    no     2026-12-25T16:07:50.015Z  https://localhost:8929/root/perusal-corpus/-/merge_requests/25
+root/perusal-corpus  24  Depot support across the stack             root    open    no     2026-12-25T16:07:47.840Z  https://localhost:8929/root/perusal-corpus/-/merge_requests/24
+root/perusal-corpus  23  docs: revise the operator guide            root    open    no     2026-12-25T16:07:47.546Z  https://localhost:8929/root/perusal-corpus/-/merge_requests/23
+root/perusal-corpus  22  config: odd files                          root    open    no     2026-12-25T16:07:45.185Z  https://localhost:8929/root/perusal-corpus/-/merge_requests/22
+root/perusal-corpus  21  build: lockfiles, bundles and a reformat   root    open    no     2026-12-25T16:07:43.006Z  https://localhost:8929/root/perusal-corpus/-/merge_requests/21
+root/perusal-corpus  20  Draft: docs: on-call plan                  root    open    yes    2026-12-25T16:07:42.630Z  https://localhost:8929/root/perusal-corpus/-/merge_requests/20
+root/perusal-corpus  16  rates: north costs 480                     root    open    no     2026-12-25T16:07:35.524Z  https://localhost:8929/root/perusal-corpus/-/merge_requests/16
+root/perusal-corpus  15  docs: note about holidays                  root    open    no     2026-12-25T16:07:35.236Z  https://localhost:8929/root/perusal-corpus/-/merge_requests/15
+root/perusal-corpus  14  ci: flaky job that gives up                root    open    no     2026-12-25T16:07:32.952Z  https://localhost:8929/root/perusal-corpus/-/merge_requests/14
+root/perusal-corpus  13  ci: add a slow integration check           root    open    no     2026-12-25T16:07:30.718Z  https://localhost:8929/root/perusal-corpus/-/merge_requests/13
+root/perusal-corpus  12  web: preview deploys                       root    open    no     2026-12-25T16:07:28.518Z  https://localhost:8929/root/perusal-corpus/-/merge_requests/12
+root/perusal-corpus  11  ingest: simplify latest()                  root    open    no     2026-12-25T16:07:28.251Z  https://localhost:8929/root/perusal-corpus/-/merge_requests/11
+root/perusal-corpus  10  web: show the parcel weight                root    open    no     2026-12-25T16:07:25.972Z  https://localhost:8929/root/perusal-corpus/-/merge_requests/10
+root/perusal-corpus   9  ingest: poll carriers with backoff         root    open    no     2026-12-25T16:07:23.719Z  https://localhost:8929/root/perusal-corpus/-/merge_requests/9
+root/perusal-corpus   8  notify: tell people where their parcel is  root    open    no     2026-12-25T16:07:21.483Z  https://localhost:8929/root/perusal-corpus/-/merge_requests/8
+next: perusal-cli review open <URL>
+[exit 0]

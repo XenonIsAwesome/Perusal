@@ -1,0 +1,3 @@
+$ extension/build.sh
+built: dist/perusal-chromium.zip dist/perusal-firefox-unsigned.xpi dist/perusal-firefox.zip
+[exit 0]

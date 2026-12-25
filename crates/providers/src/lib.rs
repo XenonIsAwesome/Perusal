@@ -169,6 +169,11 @@ pub struct MrInfo {
     pub assignees: Vec<Person>,
     #[serde(default)]
     pub reviewers: Vec<Person>,
+    #[serde(default)]
+    pub labels: Vec<String>,
+    /// Marked as not ready for review.
+    #[serde(default)]
+    pub draft: bool,
 }
 
 /// Why a merge request is in your list. `Reviewable` is every request in a project you can review in (the default).

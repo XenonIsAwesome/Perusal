@@ -1,0 +1,5 @@
+$ perusal-cli comment add --path docs/architecture.md --lines 1-3 'On a rendered block.'
+✓ draft #6  docs/architecture.md:1-3 (new side) · not in the diff
+warning[anchor_not_in_diff] docs/architecture.md:1-3 (new side) is not a row of the diff; the draft is kept and `submit` folds it into the summary
+next: perusal-cli comment list
+[exit 0]

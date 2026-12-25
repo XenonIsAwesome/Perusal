@@ -1,0 +1,3 @@
+$ dpkg-deb -x target/perusal_*_amd64.deb $SANDBOX/unpacked-deb && ls $SANDBOX/unpacked-deb/usr/bin
+perusal  perusal-cli
+[exit 0]
