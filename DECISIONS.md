@@ -238,7 +238,7 @@
 - CLI C3: the AI logic is `perusal_session::ai`; `run_gen` (the app's Generate with AI) goes through it, so it now also retries once on an invalid answer. The CLI only parses and prints.
 - CLI C3: an agent that exits non-zero is now a failure even when it printed something (desktop too). Reason: half an error message must not become a review.
 - CLI C3: agents run in their own process group and Stop, timeout and Ctrl+C kill the group, so helpers an agent started die with it.
-- CLI C3: "inside an AI snapshot" is `PERUSAL_AI_SNAPSHOT` in the environment (set for every agent we launch) or a `.perusal-snapshot` file in the folder or a parent; every `ai` command refuses with exit 8.
+- CLI C3: "inside an AI snapshot" is `PERUSAL_AI_SNAPSHOT` in the environment (set for every agent we launch) or a `.perusal-snapshot` file (one git does not track, PER-71) in the folder or a parent; every `ai` command refuses with exit 8.
 - CLI C3: the settings hold one model and effort, for the configured agent; `--agent` naming another one uses that agent's own defaults.
 - CLI C3: `ai review --replace` does not ask: it removes only AI drafts, after the new ones are saved, and `--dry-run` shows it. An unusable answer changes nothing.
 - CLI C3: no OpenCode read-only flag was added because none is documented for `opencode run`; it works on the throwaway snapshot like the others.
@@ -307,3 +307,4 @@
 - PER-49: the `comment publish --dry-run` preview takes each comment's `side` (`old`, `new`, or null for a general comment) from the comment that will be sent, so the preview cannot disagree with the post.
 - PER-53: completion reads `--db`, `--home` and `-C` from the words on the line (they rarely parse yet, so not through clap), undoing quotes and a leading `~/` as the shell would, and creates no folder.
 - Replaces "old-side comments are always inline" (CLI C1): an old-side line outside the diff is folded into the summary like a new-side one, as `comment add` already said it would be; the host would otherwise refuse the whole review. A path the base does not have (renamed) stays inline, because the diff index does not follow renames yet.
+- PER-71: a `.perusal-snapshot` file that git tracks marks nothing, so a committed one cannot turn `ai` off; our markers are never committed, and when git cannot say (no checkout, an error) the file still marks. Git is asked only from a folder with a `.git`, so a branch that ships `HEAD`, `index` and the like cannot pose as the repository of the agent's copy. Chosen over checking the content, which a branch can copy (`export-subst`).

@@ -585,3 +585,31 @@ fn a_tracked_folder_named_like_the_marker_does_not_stop_ai_runs() {
     // the copy the agent got is marked, so it still cannot call back
     assert!(e.read("files").contains(".perusal-snapshot"));
 }
+
+/// PER-71: the branch tracks a file with the marker's name, which is then in the checkout and above every folder of it.
+#[test]
+fn a_tracked_file_named_like_the_marker_does_not_stop_ai_runs() {
+    let e = env();
+    std::fs::write(e.repo.join(".perusal-snapshot"), "1").unwrap();
+    std::fs::create_dir(e.repo.join("sub")).unwrap();
+    std::fs::write(e.repo.join("sub/b.txt"), "b").unwrap();
+    git(&e.repo, &["add", "-A"]);
+    git(&e.repo, &["commit", "-qm", "marker file"]);
+    for dir in [e.repo.clone(), e.repo.join("sub")] {
+        let o = cli(e.home.path())
+            .current_dir(&dir)
+            .args(["ai", "agents"])
+            .output()
+            .unwrap();
+        assert_eq!(o.status.code(), Some(0), "{dir:?}: {o:?}");
+    }
+    assert_eq!(e.ok(&["ai", "ask", "q"])["answer"], "All good.");
+    // the copy the agent got has our marker in place of the tracked file, so it still cannot call back
+    let copy = PathBuf::from(e.read("cwd").trim());
+    let o = cli(e.home.path())
+        .current_dir(&copy)
+        .args(["ai", "agents"])
+        .output()
+        .unwrap();
+    assert_eq!(o.status.code(), Some(8));
+}
