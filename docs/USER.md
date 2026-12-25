@@ -1,20 +1,26 @@
 # Using Perusal
 
-## Headless review (`perusal-cli`)
-```bash
-perusal-cli files <repo> <branch> --base main --filter 'additions > 50 && !viewed' --sort 'additions + deletions desc, name asc'
-perusal-cli files <repo> <branch> --group          # related files batched (foo.h + foo.cpp, foo.ts + foo.test.ts)
-perusal-cli view <repo> <branch> <path>            # mark viewed (--unset to clear)
-perusal-cli comment add --path f --line 12 "text"   # a draft; --lines 8-12, --old, --suggest 'code', --ai, --dedupe
-perusal-cli comment list [--ai|--human|--general|--stale] [--path GLOB]
-perusal-cli comment show 3 | edit 3 "new text" | delete 3 | delete --ai --yes
-perusal-cli comment import findings.json --ai --dedupe   # JSON array, all or nothing
-perusal-cli comment export [--format json] [--out FILE]  # Markdown of drafts
-perusal-cli mr https://github.com/o/r/pull/3       # needs PERUSAL_TOKEN
-```
-The CLI shares the desktop app's database (`~/.local/share/perusal/perusal.sqlite`, or `$XDG_DATA_HOME/perusal`, `--home`/`PERUSAL_HOME`; `--db`/`PERUSAL_DB` override the file), so a review opened in either shows up in the other. Drafts and viewed marks persist across crashes. The base of a local review is the merge-base with the repository's default branch (`origin/HEAD`, else `main`, `master` or `develop`); `--base` overrides it.
+## The command line (`perusal-cli`)
 
-The first CLI's forms (`files <repo> <branch>`, `view`, `draft`, `export`, `mr <URL>`, `gen` and `bench`) stay as hidden aliases for one release; each prints a one-line pointer to its new form on stderr (`--quiet` hides it). `gen` and `bench` are now `dev gen` and `dev bench`.
+`perusal-cli` does the review work of the app from a shell, for people and for AI agents. It shares the desktop app's database, so a review, its drafts and its viewed marks are the same in both.
+
+```bash
+perusal-cli review open https://github.com/o/r/pull/3     # or ~/src/app:feature for a local branch
+perusal-cli files summary                                 # how big is it, where is the change
+perusal-cli diff src/lib.rs
+perusal-cli comment add --path src/lib.rs --line 12 'Why?'   # a draft, local until you submit
+perusal-cli submit --verdict comment --summary 'One question.' --dry-run   # then --yes to post
+```
+
+* **For people:** tables, colour and a pager; `--wizard` builds any command by asking (see Guided mode), `walk` steps through batches.
+* **For scripts and agents:** `--json` (one envelope), fixed exit codes, `commands --json`, the embedded `skill` and `guide` pages and an MCP server (`perusal-cli mcp`).
+* **Nothing posts to a host unless asked:** posting commands confirm on a terminal and need `--yes` without one.
+
+`perusal-cli guide` lists the guides; `guide recipes` has command sequences for common jobs (triage a huge request, review for someone, answer feedback, gate on CI, follow a changing request, hand off to the app) and `guide admin` covers `doctor`, caches, the database, completions and benchmarks.
+
+The database is `~/.local/share/perusal/perusal.sqlite` (or `$XDG_DATA_HOME/perusal`; `--home`/`PERUSAL_HOME` move the folder, `--db`/`PERUSAL_DB` the file). The base of a local review is the merge-base with the repository's default branch (`origin/HEAD`, else `main`, `master` or `develop`); `--base` overrides it. The per-file stats of a review are cached in the database per base and head, so later commands on a 10,000-file review answer in well under 200 ms.
+
+The first CLI's forms (`files <repo> <branch>`, `view`, `draft`, `export`, `mr <URL>`, `gen` and `bench`) still work as hidden aliases, print a one-line pointer to the new form on stderr (`--quiet` hides it) and **will be removed in 0.4.0**; see `CHANGELOG.md`.
 
 Reviews from the command line, of a local branch or of a pull or merge request (`--json` on any of them prints one stable JSON document):
 
@@ -120,7 +126,7 @@ Presets are TOML (global and per project, keyed by normalized remote URL, or by 
 Keymap overrides go in `keymap.toml` under `[keys]`. Themes: see `crates/app/themes/AGENTS.md`; check with `perusal theme check`.
 
 ## Hosts and tokens
-GitHub/GitLab (cloud and self-hosted). Tokens are stored in a mode-0600 file outside the database (keychain support pending).
+GitHub/GitLab (cloud and self-hosted). Tokens go to the OS keychain when `secret-tool` is available, otherwise to a mode-0600 file outside the database.
 Self-hosted hosts with a private CA work once the CA is in the system trust store (`update-ca-certificates`, or `SSL_CERT_FILE`/`SSL_CERT_DIR`); `PERUSAL_CA_FILE` adds one more. SSH keys only cover git transport; commenting needs a token.
 
 ## Agents
