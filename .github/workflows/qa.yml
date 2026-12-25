@@ -93,14 +93,14 @@ jobs:
           PERUSAL_QA_GITHUB_READONLY: "1"
         run: |
           python3 qa/automated/run.py run --all --forge github --require-forge \
-            --corpus perusal-corpus --snapshots qa/automated/results/snapshots
+            --corpus perusal-corpus
 
       - name: Run against the local GitLab
         if: matrix.forge == 'gitlab'
         working-directory: perusal-corpus
         run: |
           python3 scripts/gitlab_stack.py run python3 "$GITHUB_WORKSPACE/qa/automated/run.py" run --all \
-            --forge gitlab --require-forge --corpus . --snapshots "$GITHUB_WORKSPACE/qa/automated/results/snapshots"
+            --forge gitlab --require-forge --corpus .
 
       - name: Run against gitlab.com (read only)
         if: matrix.forge == 'gitlab.com'
@@ -111,7 +111,7 @@ jobs:
           PERUSAL_QA_GITLAB_READONLY: "1"
         run: |
           python3 qa/automated/run.py run --all --forge gitlab --require-forge \
-            --corpus perusal-corpus --snapshots qa/automated/results/snapshots
+            --corpus perusal-corpus
 
       - name: GitLab's logs
         if: failure() && matrix.forge == 'gitlab'

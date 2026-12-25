@@ -392,3 +392,4 @@
 - The workflow's own token is `contents: read` and checkouts keep no credentials.
 - gitlab.com has its own job (matrix entry `gitlab.com`), read only with a `read_api` token. Perusal refuses that token for sign-in and submit preflight (it asks for `api`), so the harness marks those commands `NOT CHECKED` instead of taking a token that can write; the local GitLab job checks them.
 - Screenshots are also uploaded alone (`qa-screenshots-<forge>`): in `qa-results-<forge>` they were not found among about a thousand text files.
+- CI does not pass `--snapshots`: that copy repeats the `.txt` files already under `results/<forge>/` and made the artifact hard to read.
