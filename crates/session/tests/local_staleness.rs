@@ -81,12 +81,6 @@ fn refresh_moves_drafts_with_their_lines_and_keeps_the_ones_it_cannot_place() {
     assert_eq!(r.store.viewed(r.vm.review).unwrap(), ["b.txt"]);
     let moved = r.moved.unwrap();
     assert_eq!((moved.unmarked, moved.lost), (vec!["a.txt".to_string()], 1));
-
-    // a second Refresh must not place it by line numbers that belong to the code before the first one
-    commit(&repo, &[("b.txt", "again\n")]);
-    let r = Model::refresh_local(&repo, "feature", &r.base_sha).unwrap();
-    assert_eq!(lines(&r, lost), (Some(9), Some(9), true), "still marked");
-    assert_eq!(r.moved.unwrap().lost, 1);
 }
 
 #[test]

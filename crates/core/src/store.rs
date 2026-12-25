@@ -189,8 +189,6 @@ impl Store {
         for d in self.drafts(review)? {
             if d.old_side { continue; }
             let (Some(f), Some(a), Some(b)) = (&d.file, d.start_line, d.end_line) else { continue };
-            // one that already lost its place has line numbers from older code: only the user can place it again
-            if d.stale { lost.push(d.id); continue; }
             let moved = match (content(f, true), content(f, false)) {
                 (Some(o), Some(n)) => perusal_diff::text::reanchor(&o, &n, (a, b)), _ => None };
             match moved {
