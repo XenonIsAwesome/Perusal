@@ -6,6 +6,7 @@ Read this file before you start any `perusal-cli` ticket. It is the single set o
 
 - This applies only to `perusal-cli` tickets: IDs like `A1`, `A2`, `B1`–`B8`, `C1`–`C5`, `D1`–`D3`, `E1`, `E2`, plus "fix" tickets opened by the orchestrator.
 - Other work (desktop UI, releases, anything outside a ticket) keeps using the normal rules in `CLAUDE.md`.
+- One section applies to all work, ticket or not: [QA and the corpus](#qa-and-the-corpus).
 
 ## Branches
 
@@ -32,10 +33,25 @@ Read this file before you start any `perusal-cli` ticket. It is the single set o
 
 ## Hot files
 
-These files are edited by many tickets: the command registration list, `Cargo.lock`, the guide index, and the docs-parse tests.
+These files are edited by many tickets: the command registration list, `Cargo.lock`, the guide index, the docs-parse tests, `qa/catalogue.md` and `qa/corpus-FEATURES.md`.
 
 - On a merge conflict in them, keep both sides (every ticket's additions stay). For `Cargo.lock`, resolve the manifests first, then let cargo regenerate the lock file.
+- Do not merge `qa/corpus-FEATURES.md` by hand: run `scripts/refresh-corpus.sh`.
 - After resolving, re-run the full test suite (`cargo test --workspace`) before you commit the merge.
+
+## QA and the corpus
+
+Every new or changed feature (CLI or desktop) updates its QA **as part of the same work**, not in a later ticket:
+
+1. **Workflow:** add or update a workflow in [`qa/catalogue.md`](../qa/catalogue.md) that exercises the feature. Its `Corpus:` line names every perusal-corpus request it uses.
+2. **Corpus:** add or update the requests (GitHub PRs; GitLab MRs once the mirror exists) in [perusal-corpus](https://github.com/XenonIsAwesome/perusal-corpus) that show the feature, and the row in its `FEATURES.md`. Its README, "Keeping the corpus current", says how. This is a PR in that repository, linked from yours.
+3. **Copy:** run `scripts/refresh-corpus.sh <your perusal-corpus checkout>` and commit `qa/corpus-FEATURES.md`. Never edit that file by hand. Once the corpus PR is merged, `scripts/refresh-corpus.sh --check` must pass; if it does not, run the refresh again.
+
+If an existing request already shows the feature, name it in the workflow and add only the `FEATURES.md` row. A change with no observable behaviour (refactor, lint, test code) needs none of this; say so in the PR.
+
+Opening a new request needs a token for perusal-corpus (`scripts/corpus.py recreate`). Without one, say so in the PR and ask the owner to run it: a request number that does not exist yet must not be written into the catalogue. The workflow, and so your PR, waits for that number.
+
+`cargo test -p perusal-cli --test qa_catalogue` fails when a workflow names no request, names or uses one that is not in the copy, or the copy was edited by hand. CI runs it without the network, so it cannot tell that the corpus has moved on; only `--check` can.
 
 ## Before you open the PR
 
@@ -43,13 +59,13 @@ All three must pass, from a tree that has just merged the latest `origin/feat/pe
 
 ```bash
 cargo fmt --all
-cargo clippy --workspace -- -D warnings
+cargo clippy --workspace --all-targets -- -D warnings
 cargo test --workspace
 ```
 
 Then start a verification sub-agent. Give it only the ticket's "Done when" list and your branch diff against `origin/feat/perusal-cli`. It must report only important gaps (missing or differently implemented items). Fix them and run it again, repeating until it reports none.
 
-Update `DECISIONS.md`, `docs/PROGRESS.md` and `docs/USER.md` when behaviour changes, as `CLAUDE.md` says.
+Check [QA and the corpus](#qa-and-the-corpus). Update `DECISIONS.md`, `docs/PROGRESS.md` and `docs/USER.md` when behaviour changes, as `CLAUDE.md` says.
 
 ## Pull request
 

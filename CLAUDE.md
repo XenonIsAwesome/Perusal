@@ -12,7 +12,7 @@ Perusal is a native Rust + GPUI desktop reviewer for GitHub pull requests and Gi
 cargo build --workspace                          # all crates, including the GUI (crates/ui, binary `perusal`)
 cargo test --workspace
 cargo test -p perusal-filter sorting             # one crate / one test by name substring
-cargo clippy --workspace -- -D warnings          # CI runs exactly this on pull requests
+cargo clippy --workspace --all-targets -- -D warnings   # CI runs exactly this on pull requests
 cargo run -p perusal-ui -- /path/to/repo branch  # GUI straight into a local review (no args = Home screen)
 cargo run --release -p perusal-cli -- bench      # headless harness; also `gen`, `files`, `mr`, ... (see crates/cli)
 extension/build.sh                               # browser extension zips; packaging/build-*.sh build deb/rpm/AppImage/Flatpak
@@ -47,6 +47,7 @@ State on disk: settings in `~/.config/perusal/settings.toml`, presets in `preset
 
 ## How the owner wants work done
 
+- Any new or changed feature adds or updates, as part of the same work, a `qa/catalogue.md` workflow and the [perusal-corpus](https://github.com/XenonIsAwesome/perusal-corpus) PRs/MRs plus `FEATURES.md` row that exercise it, then refreshes `qa/corpus-FEATURES.md` with `scripts/refresh-corpus.sh` (details: `docs/cli-workflow.md`, "QA and the corpus").
 - Work autonomously end to end. Do not ask for approval or confirmation of decisions; decide, record a one-line decision and reason in `DECISIONS.md`, and keep going. Stop only when truly blocked (for example a real credential is needed), and then continue with fixtures and mocks.
 - Develop on the session branch, commit in logical steps, push there; open a pull request only when asked.
 - The product spec is `docs/SPEC.md` (exported from the Claude Docs original, https://claude.ai/artifact/GGpC5ERECBrhWYTBrJy4AB); its decisions below are final unless the owner changes them.

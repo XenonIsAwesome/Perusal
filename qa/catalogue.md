@@ -392,7 +392,7 @@ PER-33, PER-40, PER-45, PER-46 and PER-73 are lint, format and test-code tickets
 ## WF-10: Draft comments: add, edit, import, export
 
 - Type: terminal
-- Corpus: #2, #3, #23
+- Corpus: #2, #3, #23, #4
 - Covers: PER-20, PER-39
 
 ### Steps
@@ -505,7 +505,7 @@ PER-33, PER-40, PER-45, PER-46 and PER-73 are lint, format and test-code tickets
 ## WF-14: CI status, waiting, watch and notifications
 
 - Type: hybrid
-- Corpus: #1, #11, #12, #13, #14, #15, #19
+- Corpus: #1, #11, #12, #13, #14, #15, #19, #9
 - Covers: PER-28, PER-51
 
 ### Steps
@@ -769,7 +769,7 @@ PER-33, PER-40, PER-45, PER-46 and PER-73 are lint, format and test-code tickets
 ## WF-23: Desktop: files panel, diff, batches and Markdown
 
 - Type: gui
-- Corpus: #23, #5, #24, #25
+- Corpus: #23, #5, #24, #25, #4, #21
 - Covers: PER-18, PER-69
 
 ### Steps
@@ -811,7 +811,7 @@ PER-33, PER-40, PER-45, PER-46 and PER-73 are lint, format and test-code tickets
 ## WF-25: Desktop: commit graph, CI icon and refresh banner
 
 - Type: gui
-- Corpus: #8, #11, #9
+- Corpus: #8, #11, #9, #2
 - Covers: PER-28, PER-61
 
 ### Steps
