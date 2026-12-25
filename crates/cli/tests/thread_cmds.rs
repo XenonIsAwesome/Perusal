@@ -413,6 +413,59 @@ async fn publish_posts_single_comments_and_deletes_accepted_drafts_only() {
     assert_eq!(drafts(&w).await.as_array().unwrap().len(), 1);
 }
 
+/// The dry run says where each comment would land: the side the real publish sends it to, or none for a general comment.
+#[tokio::test(flavor = "multi_thread")]
+async fn publish_preview_shows_the_side_each_comment_is_posted_on() {
+    let w = World::github().await;
+    w.run(&["review", "open", GH]).await.ok();
+    add(&w, "10", "new side").await;
+    w.run(&[
+        "comment", "add", "--path", "a.txt", "--lines", "9-10", "--old", "old side",
+    ])
+    .await
+    .ok();
+    w.run(&["comment", "add", "general one"]).await.ok();
+    w.run(&["comment", "add", "--path", "a.txt", "whole file"])
+        .await
+        .ok();
+    let args = ["comment", "publish", "1", "2", "3", "4", "--dry-run"];
+    let mut json_args = args.to_vec();
+    json_args.push("--json");
+    let d = w.run(&json_args).await.ok().data();
+    let sides: Vec<Value> = d["comments"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|c| c["side"].clone())
+        .collect();
+    assert_eq!(sides, [json!("new"), json!("old"), Value::Null, Value::Null]);
+
+    let text = w.run(&args).await.ok().out;
+    for line in [
+        "#1  a.txt:10 (new side)\n",
+        "#2  a.txt:9-10 (old side)\n",
+        "#3  general\n",
+        "#4  a.txt (posted as a general comment)\n",
+    ] {
+        assert!(text.contains(line), "{line:?} not in {text}");
+    }
+
+    // the real publish puts them where the preview said
+    accept(&w.server, "POST", "/repos/o/r/pulls/5/comments").await;
+    accept(&w.server, "POST", "/repos/o/r/issues/5/comments").await;
+    w.run(&["comment", "publish", "1", "2", "3", "4", "--yes"])
+        .await
+        .ok();
+    let got = w.writes().await;
+    assert_eq!(got[0].2["side"], "RIGHT");
+    assert_eq!(
+        (got[1].2["side"].clone(), got[1].2["start_side"].clone()),
+        (json!("LEFT"), json!("LEFT"))
+    );
+    assert_eq!(got[2].2, json!({"body": "general one"}));
+    assert_eq!(got[3].2, json!({"body": "**a.txt**: whole file"}));
+}
+
 #[tokio::test(flavor = "multi_thread")]
 async fn gitlab_publish_opens_a_discussion_without_touching_draft_notes() {
     let w = World::gitlab().await;
