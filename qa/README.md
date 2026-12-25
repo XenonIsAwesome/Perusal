@@ -6,7 +6,21 @@
 | [corpus-FEATURES.md](corpus-FEATURES.md) | A copy of `FEATURES.md` of [perusal-corpus](https://github.com/XenonIsAwesome/perusal-corpus), the fixture repository |
 | [migrated.md](migrated.md) | Which workflow covers each item of the older checklists |
 
-The manual QA helper will live in `qa/manual` and the automated harness in `qa/automated`; both read `catalogue.md`.
+The manual QA helper lives in `qa/manual` and the automated harness will live in `qa/automated`; both read `catalogue.md`.
+
+## Manual QA helper
+
+```sh
+cargo run -p perusal-qa-manual                 # then open http://127.0.0.1:8797/
+cargo run -p perusal-qa-manual -- --port 9000 --catalogue /path/to/catalogue.md
+cargo test -p perusal-qa-manual
+```
+
+It shows one workflow at a time, with Working, Not working, Add note and Skip (to the end of the queue). "Summary" lists
+the results (with "Check again") and "Export results" saves them as Markdown. Progress is kept in the browser's session
+storage, which is lost when the tab closes: use "Save progress" and "Load progress" to keep it, or to move it to another
+computer or person. The catalogue is read again on every click, so it can change during a run; results stay with their
+workflow (matched by title, then id) and those of removed workflows are still reported.
 
 ## Format
 

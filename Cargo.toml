@@ -1,7 +1,7 @@
 [workspace]
 resolver = "2"
 default-members = ["crates/ui","crates/core","crates/gitops","crates/diff","crates/filter","crates/providers","crates/agents","crates/app","crates/cli","crates/session"]
-members = ["crates/ui","crates/core","crates/gitops","crates/diff","crates/filter","crates/providers","crates/agents","crates/app","crates/cli","crates/session"]
+members = ["crates/ui","crates/core","crates/gitops","crates/diff","crates/filter","crates/providers","crates/agents","crates/app","crates/cli","crates/session","qa/manual"]
 exclude = ["fuzz"]
 
 [workspace.package]
