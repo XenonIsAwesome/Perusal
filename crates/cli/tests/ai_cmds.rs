@@ -548,3 +548,20 @@ fn a_marker_symlink_in_the_branch_is_not_written_through() {
     e.json(&["ai", "ask", "hello"]);
     assert_eq!(std::fs::read_to_string(&victim).unwrap(), "keep me");
 }
+
+/// PER-62: the repository tracks a folder with the marker's name.
+#[test]
+fn a_tracked_folder_named_like_the_marker_does_not_stop_ai_runs() {
+    let e = env();
+    std::fs::create_dir(e.repo.join(".perusal-snapshot")).unwrap();
+    std::fs::write(e.repo.join(".perusal-snapshot/notes"), "tracked").unwrap();
+    git(&e.repo, &["add", "-A"]);
+    git(&e.repo, &["commit", "-qm", "folder"]);
+    assert_eq!(e.ok(&["ai", "ask", "q"])["answer"], "All good.");
+    assert_eq!(
+        e.ok(&["ai", "review", "--prompt-only"])["prompt"].is_string(),
+        true
+    );
+    // the copy the agent got is marked, so it still cannot call back
+    assert!(e.read("files").contains(".perusal-snapshot"));
+}
