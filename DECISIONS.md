@@ -362,4 +362,4 @@
 - `qa/manual` is a Rust crate serving one page on loopback: it needs no new toolchain, renders with the `pulldown-cmark` already used, and `cargo test --workspace` covers it. A GPUI app would be slower to build and could not be tested headless.
 - The server keeps no state: the page holds the progress in session storage and in save files, and the queue logic is in Rust where it is tested.
 - It is a workspace member but not a default member, so `cargo build` and the packages do not include it.
-- Saved results are matched to workflows by title first, because removing a workflow renumbers the ids after it.
+- Saved results are matched to workflows by title only, because removing a workflow renumbers and reuses ids; a retitled workflow is checked again.

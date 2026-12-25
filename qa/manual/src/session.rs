@@ -97,8 +97,8 @@ impl Session {
         serde_json::from_value(v).map_err(|e| format!("broken progress file: {e}"))
     }
 
-    /// Fits the session to the catalogue as it is now. Workflows are matched by title first, because their ids are
-    /// renumbered when one is removed, then by id. New workflows go to the end of the queue.
+    /// Fits the session to the catalogue as it is now. Workflows are matched by title only: ids are renumbered and reused
+    /// when a workflow is removed, so a result never follows an id. New (and retitled) workflows go to the end of the queue.
     pub fn reconcile(&mut self, cat: &Catalogue) {
         let mut old: Vec<Option<Item>> = self
             .items
@@ -106,29 +106,18 @@ impl Session {
             .chain(self.removed.drain(..))
             .map(Some)
             .collect();
-        let mut found: Vec<Option<usize>> = vec![None; cat.workflows.len()];
         let mut used = vec![false; old.len()];
-        for by_title in [true, false] {
-            for (w, slot) in cat.workflows.iter().zip(&mut found) {
-                if slot.is_some() {
-                    continue;
-                }
-                let hit = old.iter().enumerate().position(|(i, item)| {
-                    !used[i]
-                        && item.as_ref().is_some_and(|x| {
-                            if by_title {
-                                x.title == w.title
-                            } else {
-                                x.id == w.id
-                            }
-                        })
-                });
-                if let Some(i) = hit {
-                    used[i] = true;
-                    *slot = Some(i);
-                }
-            }
-        }
+        let found: Vec<Option<usize>> = cat
+            .workflows
+            .iter()
+            .map(|w| {
+                let i = old.iter().enumerate().position(|(i, item)| {
+                    !used[i] && item.as_ref().is_some_and(|x| x.title == w.title)
+                })?;
+                used[i] = true;
+                Some(i)
+            })
+            .collect();
         // the queue keeps the saved order
         let mut kept: Vec<(usize, &Workflow)> = found
             .iter()
@@ -383,13 +372,20 @@ mod tests {
     }
 
     #[test]
-    fn a_retitled_workflow_is_matched_by_id_and_untouched_removals_are_forgotten() {
+    fn a_workflow_that_only_shares_an_id_is_not_checked() {
         let mut s = Session::new(&cat(&["a", "b"]));
-        verdict(&mut s, "WF-01", Verdict::Working);
-        s.reconcile(&cat(&["a, reworded"]));
-        assert_eq!(queue(&s), ["a, reworded"]);
-        assert_eq!(s.items[0].verdict, Some(Verdict::Working));
-        assert!(s.removed.is_empty());
+        verdict(&mut s, "WF-02", Verdict::Working);
+        note(&mut s, "WF-02", "n");
+        // "b" is removed and a new "c" takes its id
+        s.reconcile(&cat(&["a", "c"]));
+        assert_eq!(queue(&s), ["a", "c"]);
+        assert_eq!(s.items[1].verdict, None);
+        assert_eq!(s.items[1].note, "");
+        assert_eq!(s.removed.len(), 1);
+        assert_eq!(s.removed[0].title, "b");
+        // untouched workflows that are gone are forgotten
+        s.reconcile(&cat(&["d"]));
+        assert_eq!(s.removed.len(), 1);
     }
 
     #[test]

@@ -20,7 +20,7 @@ It shows one workflow at a time, with Working, Not working, Add note and Skip (t
 the results (with "Check again") and "Export results" saves them as Markdown. Progress is kept in the browser's session
 storage, which is lost when the tab closes: use "Save progress" and "Load progress" to keep it, or to move it to another
 computer or person. The catalogue is read again on every click, so it can change during a run; results stay with their
-workflow (matched by title, then id) and those of removed workflows are still reported.
+workflow (matched by title, so a retitled one is checked again) and those of removed workflows are still reported.
 
 ## Format
 
