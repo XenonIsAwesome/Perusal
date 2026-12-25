@@ -1200,18 +1200,10 @@ impl View {
             .filter(|d| d.file.as_deref() == Some(path.as_str()))
         {
             // a stale draft's line numbers belong to older code: no "replaces" text from them, and the card says Outdated
-            let orig = (!d.stale && d.body.contains("```suggestion"))
-                .then(|| {
-                    d.start_line.zip(d.end_line).and_then(|(a, b)| {
-                        let t = perusal_gitops::show(&self.m.repo, &self.m.head, path)?;
-                        let v: Vec<&str> = t
-                            .lines()
-                            .skip(a.saturating_sub(1) as usize)
-                            .take((b + 1).saturating_sub(a) as usize)
-                            .collect();
-                        (!v.is_empty()).then(|| v.join("\n"))
-                    })
-                })
+            let orig = d
+                .body
+                .contains("```suggestion")
+                .then(|| self.draft_original(&d))
                 .flatten();
             out.push((
                 d.end_line.or(d.start_line),
@@ -1571,6 +1563,17 @@ impl View {
         })
     }
     /// The selected lines as they will look after the change (for suggested edits).
+    /// The lines a draft's suggestion would replace. A stale draft's line numbers belong to older code: none.
+    fn draft_original(&self, d: &perusal_core::store::Draft) -> Option<String> {
+        let (a, b) = d.start_line.zip(d.end_line).filter(|_| !d.stale)?;
+        let t = perusal_gitops::show(&self.m.repo, &self.m.head, d.file.as_deref()?)?;
+        let v: Vec<&str> = t
+            .lines()
+            .skip(a.saturating_sub(1) as usize)
+            .take((b + 1).saturating_sub(a) as usize)
+            .collect();
+        (!v.is_empty()).then(|| v.join("\n"))
+    }
     fn selection_new_text(&self) -> Option<String> {
         let s = self.selection()?;
         let t: Vec<String> = s
@@ -7915,13 +7918,22 @@ impl View {
                         .child("Nothing to preview yet.")
                         .into_any_element()
                 } else {
+                    // an edited draft replaces the lines it is anchored to, a new comment the selected ones
+                    let replaced = match editing {
+                        Some(id) => self
+                            .m
+                            .store
+                            .draft(self.m.vm.review, id)
+                            .ok()
+                            .flatten()
+                            .and_then(|d| self.draft_original(&d)),
+                        None => sel.as_ref().and_then(|_| self.selection_new_text()),
+                    };
                     kit::markdown_view_ctx(
                         &markdown::parse(&self.comment.f.text),
                         &p,
                         &mono,
-                        sel.as_ref()
-                            .and_then(|_| self.selection_new_text())
-                            .as_deref(),
+                        replaced.as_deref(),
                     )
                     .text_sm()
                     .into_any_element()

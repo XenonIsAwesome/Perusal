@@ -56,6 +56,27 @@ pub fn diff_lines(old: &str, new: &str, context: usize) -> Vec<Line> {
     out
 }
 
+/// What a suggestion block shows: the lines it would remove and add. A suggestion that does not change anything yet (the
+/// block as first inserted holds the lines themselves) shows them unchanged, not an empty box.
+pub fn suggestion_lines(original: &str, suggestion: &str) -> Vec<Line> {
+    let block = |s: &str| format!("{}\n", s.trim_end_matches('\n'));
+    let (old, new) = (block(original), block(suggestion));
+    let lines = diff_lines(&old, &new, usize::MAX / 2);
+    if !lines.is_empty() {
+        return lines;
+    }
+    new.lines()
+        .zip(1..)
+        .map(|(text, n)| Line {
+            kind: Kind::Context,
+            old_no: Some(n),
+            new_no: Some(n),
+            text: text.to_string(),
+            words: vec![],
+        })
+        .collect()
+}
+
 /// Word-level changes between two strings, in order: unchanged, added and removed pieces (whitespace is kept as its own pieces).
 pub fn word_changes(old: &str, new: &str) -> Vec<(Kind, String)> {
     TextDiff::from_words(old, new)
@@ -746,5 +767,16 @@ mod old_line_tests {
         assert_eq!(old_line_for_new(old, new, 4), 2); // unchanged b
         assert_eq!(old_line_for_new(old, new, 6), 4);
         assert_eq!(old_line_for_new("", "x\ny\n", 2), 1);
+    }
+
+    #[test]
+    fn a_suggestion_shows_both_sides_and_is_never_empty() {
+        let unchanged = suggestion_lines("a\n  b", "a\n  b\n");
+        assert_eq!(unchanged.len(), 2);
+        assert!(unchanged.iter().all(|l| l.kind == Kind::Context));
+        assert_eq!(unchanged[1].text, "  b");
+        let changed = suggestion_lines("a\nb", "a\nc");
+        let kinds: Vec<Kind> = changed.iter().map(|l| l.kind.clone()).collect();
+        assert_eq!(kinds, [Kind::Context, Kind::Removed, Kind::Added]);
     }
 }

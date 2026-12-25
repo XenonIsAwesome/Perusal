@@ -929,11 +929,7 @@ pub fn markdown_view_ctx(
                     .text_size(px(z(13.0)));
                 match original {
                     Some(o) => {
-                        let (o, n) = (
-                            format!("{}\n", o.trim_end_matches('\n')),
-                            format!("{}\n", text),
-                        );
-                        for l in perusal_diff::text::diff_lines(&o, &n, 100_000) {
+                        for l in perusal_diff::text::suggestion_lines(o, text) {
                             use perusal_diff::text::Kind;
                             let (bg, word, sign, color) = match l.kind {
                                 Kind::Added => (p.added, p.added_word, "+", p.success),
