@@ -134,7 +134,11 @@ pub struct InlineComment { pub path: String, pub start_line: u32, pub end_line: 
     /// Old-side line numbers paired with `start_line`/`end_line` (GitLab line codes need them); 0 when unknown.
     pub start_old: u32, pub end_old: u32,
     /// Line numbers are on the old side of the diff (a comment on a removed line).
-    pub old_side: bool }
+    pub old_side: bool,
+    /// The file's name before this change, when it was renamed (`path` is the new one).
+    pub old_path: Option<String>,
+    /// `(old, new)` numbers of the end line when it is unchanged: GitLab needs both to place a comment there.
+    pub end_pair: Option<(u32, u32)> }
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct Submission { pub head_sha: String, pub summary: String, pub verdict: Verdict, pub comments: Vec<InlineComment>,

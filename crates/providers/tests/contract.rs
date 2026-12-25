@@ -7,7 +7,7 @@ fn gh(s: &MockServer) -> GitHub { GitHub { http: reqwest::Client::new(), api: s.
 fn gl(s: &MockServer) -> GitLab { GitLab { http: reqwest::Client::new(), api: s.uri(), token: "t".into() } }
 fn ghref() -> MrRef { MrRef { kind: Kind::GitHub, host: "h".into(), project: "o/r".into(), number: 3 } }
 fn glref() -> MrRef { MrRef { kind: Kind::GitLab, host: "h".into(), project: "g/p".into(), number: 4 } }
-fn sub(v: Verdict) -> Submission { Submission { head_sha: "abc".into(), summary: "sum".into(), verdict: v, comments: vec![InlineComment { path: "a.rs".into(), start_line: 2, end_line: 4, body: "hm".into(), start_old: 2, end_old: 3, old_side: false }], general: vec![] } }
+fn sub(v: Verdict) -> Submission { Submission { head_sha: "abc".into(), summary: "sum".into(), verdict: v, comments: vec![InlineComment { path: "a.rs".into(), start_line: 2, end_line: 4, body: "hm".into(), start_old: 2, end_old: 3, old_side: false, old_path: None, end_pair: None }], general: vec![] } }
 
 #[tokio::test] async fn github_info_and_ci() {
     let s = MockServer::start().await;
@@ -185,13 +185,13 @@ fn sub(v: Verdict) -> Submission { Submission { head_sha: "abc".into(), summary:
     let s = MockServer::start().await;
     Mock::given(method("POST")).and(path("/repos/o/r/pulls/3/reviews")).and(body_partial_json(json!({"comments":[{"path":"a.rs","line":7,"side":"LEFT"}]})))
         .respond_with(ResponseTemplate::new(200).set_body_json(json!({}))).expect(1).mount(&s).await;
-    let c = InlineComment { path: "a.rs".into(), start_line: 7, end_line: 7, body: "why removed?".into(), start_old: 7, end_old: 7, old_side: true };
+    let c = InlineComment { path: "a.rs".into(), start_line: 7, end_line: 7, body: "why removed?".into(), start_old: 7, end_old: 7, old_side: true, old_path: None, end_pair: None };
     gh(&s).submit(&ghref(), &Submission { head_sha: "abc".into(), summary: String::new(), verdict: Verdict::Comment, comments: vec![c], general: vec![] }).await.unwrap();
     let g = MockServer::start().await; let b = "/projects/g%2Fp/merge_requests/4";
     Mock::given(method("GET")).and(path(b)).respond_with(ResponseTemplate::new(200).set_body_json(json!({"diff_refs":{"base_sha":"b","start_sha":"s","head_sha":"h"}}))).mount(&g).await;
     Mock::given(method("POST")).and(path(format!("{b}/draft_notes"))).and(body_partial_json(json!({"position":{"old_line":7}}))).respond_with(ResponseTemplate::new(201).set_body_json(json!({"id":1}))).expect(1).mount(&g).await;
     Mock::given(method("POST")).and(path(format!("{b}/draft_notes/bulk_publish"))).respond_with(ResponseTemplate::new(204)).mount(&g).await;
-    let c = InlineComment { path: "a.rs".into(), start_line: 7, end_line: 7, body: "why removed?".into(), start_old: 7, end_old: 7, old_side: true };
+    let c = InlineComment { path: "a.rs".into(), start_line: 7, end_line: 7, body: "why removed?".into(), start_old: 7, end_old: 7, old_side: true, old_path: None, end_pair: None };
     gl(&g).submit(&glref(), &Submission { head_sha: "h".into(), summary: String::new(), verdict: Verdict::Comment, comments: vec![c], general: vec![] }).await.unwrap();
 }
 #[tokio::test] async fn github_resolved_threads_paged_and_failure_tolerant() {
@@ -345,7 +345,7 @@ fn sub(v: Verdict) -> Submission { Submission { head_sha: "abc".into(), summary:
     use perusal_providers::gitlab::gitlab_position;
     let some = |s: &str| Some(s.to_string());
     for old_side in [false, true] {
-        let c = InlineComment { path: "a.rs".into(), start_line: 2, end_line: 4, body: "x".into(), start_old: 2, end_old: 3, old_side };
+        let c = InlineComment { path: "a.rs".into(), start_line: 2, end_line: 4, body: "x".into(), start_old: 2, end_old: 3, old_side, old_path: None, end_pair: None };
         let p = gitlab_position(&c, &some("B"), "H", &some("S"));
         for end in ["start", "end"] {
             let e = p["position"]["line_range"][end].as_object().unwrap();
@@ -354,11 +354,27 @@ fn sub(v: Verdict) -> Submission { Submission { head_sha: "abc".into(), summary:
         }
     }
 }
+#[test] fn gitlab_position_names_the_old_path_and_both_lines_of_an_unchanged_line() {
+    use perusal_providers::gitlab::gitlab_position;
+    let some = |s: &str| Some(s.to_string());
+    let mut c = InlineComment { path: "b.rs".into(), start_line: 7, end_line: 7, body: "x".into(), start_old: 6, end_old: 6, old_side: false, old_path: some("a.rs"), end_pair: Some((6, 7)) };
+    for old_side in [false, true] {
+        c.old_side = old_side;
+        let p = gitlab_position(&c, &some("B"), "H", &some("S"))["position"].clone();
+        assert_eq!((p["old_path"].as_str(), p["new_path"].as_str()), (Some("a.rs"), Some("b.rs")));
+        assert_eq!((p["old_line"].as_u64(), p["new_line"].as_u64()), (Some(6), Some(7)), "old_side {old_side}");
+    }
+    // added and removed lines carry their own side only
+    c.end_pair = None;
+    c.old_side = false;
+    let p = gitlab_position(&c, &some("B"), "H", &some("S"))["position"].clone();
+    assert!(p["old_line"].is_null() && p["new_line"] == 7);
+}
 #[tokio::test] async fn github_multiline_comment_sends_start_and_end() {
     let s = MockServer::start().await;
     Mock::given(method("POST")).and(path("/repos/o/r/pulls/3/reviews")).and(body_partial_json(json!({"comments":[{"path":"a.rs","start_line":2,"line":4,"start_side":"RIGHT","side":"RIGHT"}]})))
         .respond_with(ResponseTemplate::new(200).set_body_json(json!({}))).expect(1).mount(&s).await;
-    let c = InlineComment { path: "a.rs".into(), start_line: 2, end_line: 4, body: "x".into(), start_old: 2, end_old: 3, old_side: false };
+    let c = InlineComment { path: "a.rs".into(), start_line: 2, end_line: 4, body: "x".into(), start_old: 2, end_old: 3, old_side: false, old_path: None, end_pair: None };
     gh(&s).submit(&ghref(), &Submission { head_sha: "abc".into(), summary: String::new(), verdict: Verdict::Comment, comments: vec![c], general: vec![] }).await.unwrap();
 }
 

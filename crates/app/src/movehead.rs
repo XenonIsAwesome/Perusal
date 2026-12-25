@@ -40,11 +40,12 @@ pub fn base_before(repo: &Path, against: &str, old_head: &str) -> Option<String>
 }
 
 /// Where `path` of `head` is found in `base`: its old name when it was renamed in between.
-fn base_path(repo: &Path, base: &str, head: &str, path: &str) -> String {
-    // `-z`: names come unquoted, whatever characters they hold
-    let out = perusal_gitops::git(repo, &["diff", "--name-status", "-z", "-M", "--diff-filter=R", base, head]).unwrap_or_default();
-    let fields: Vec<&str> = out.split('\0').collect();
-    fields.as_chunks::<3>().0.iter().find(|r| r[2] == path).map_or_else(|| path.to_string(), |r| r[1].to_string())
+pub fn base_path(repo: &Path, base: &str, head: &str, path: &str) -> String {
+    named_in_base(&perusal_gitops::renames(repo, base, head), path).to_string()
+}
+
+fn named_in_base<'a>(renames: &'a [(String, String)], path: &'a str) -> &'a str {
+    renames.iter().find(|(_, new)| new == path).map_or(path, |(old, _)| old.as_str())
 }
 
 /// A draft and the lines it moves to, `None` when it cannot follow.
@@ -54,10 +55,13 @@ pub type Placed = (Draft, Option<(u32, u32)>);
 /// Drafts that already lost their place are not listed.
 pub fn old_side_moves(store: &Store, review: i64, repo: &Path, old_base: &str, new_base: &str, head: &str) -> Result<Vec<Placed>, String> {
     let mut out = vec![];
+    // rename detection walks the whole tree: once, and only when there is a draft to move
+    let mut renamed = None;
     for d in store.drafts(review).map_err(|e| e.to_string())? {
         let (true, false, Some(file), Some(a), Some(b)) = (d.old_side, d.stale, &d.file, d.start_line, d.end_line) else { continue };
-        let old = perusal_gitops::show(repo, old_base, &base_path(repo, old_base, head, file));
-        let new = perusal_gitops::show(repo, new_base, &base_path(repo, new_base, head, file));
+        let (before, after) = renamed.get_or_insert_with(|| (perusal_gitops::renames(repo, old_base, head), perusal_gitops::renames(repo, new_base, head)));
+        let old = perusal_gitops::show(repo, old_base, named_in_base(before, file));
+        let new = perusal_gitops::show(repo, new_base, named_in_base(after, file));
         let to = old.zip(new).and_then(|(o, n)| if o == n { Some((a, b)) } else { perusal_diff::text::reanchor(&o, &n, (a, b)) });
         out.push((d, to));
     }

@@ -12,7 +12,7 @@
 //! after it succeeded.
 use crate::{accounts, threads, DiffIndex, Error, Placement, Result};
 use perusal_core::store::{Draft, Store};
-use perusal_providers::{InlineComment, Kind, MrRef, NewComment, Submission};
+use perusal_providers::{Kind, MrRef, NewComment, Submission};
 use std::path::Path;
 
 pub use perusal_providers::Verdict;
@@ -56,7 +56,7 @@ pub fn check_verdict(verdict: Verdict, summary: &str, comments: usize) -> Result
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub struct DraftCounts {
     pub total: usize,
-    /// Comments on lines of the diff (and every old-side comment): they go inline.
+    /// Comments on lines of the diff: they go inline.
     pub inline: usize,
     /// Comments without a file.
     pub general: usize,
@@ -81,10 +81,9 @@ fn slot(d: &Draft, diff: Option<&DiffIndex>) -> Slot {
         (None, _) => Slot::General,
         (Some(_), None) => Slot::Folded,
         (Some(_), Some(_)) if d.stale => Slot::Folded,
-        (Some(_), Some(_)) if d.old_side => Slot::Inline,
         (Some(f), Some(a)) => {
             let lines = Some((a, d.end_line.unwrap_or(a)));
-            match diff.map(|ix| ix.place(f, lines, false)) {
+            match diff.map(|ix| ix.place(f, lines, d.old_side)) {
                 Some(Placement::OutsideDiff | Placement::FileNotInDiff) => Slot::Folded,
                 _ => Slot::Inline,
             }
@@ -240,29 +239,10 @@ pub fn build_submission(
                 review_ids.push(d.id);
             }
             Slot::Inline => {
-                let file = d.file.clone().unwrap_or_default();
+                let file = d.file.as_deref().unwrap_or_default();
                 let a = d.start_line.unwrap_or(1);
-                let b = d.end_line.unwrap_or(a);
-                let (start_old, end_old) = if d.old_side {
-                    (a, b)
-                } else {
-                    let show =
-                        |rev: &str| perusal_gitops::show(repo, rev, &file).unwrap_or_default();
-                    let (old, new) = (show(base), show(head));
-                    (
-                        perusal_diff::text::old_line_for_new(&old, &new, a),
-                        perusal_diff::text::old_line_for_new(&old, &new, b),
-                    )
-                };
-                comments.push(InlineComment {
-                    path: file,
-                    start_line: a,
-                    end_line: b,
-                    body: d.body.clone(),
-                    start_old,
-                    end_old,
-                    old_side: d.old_side,
-                });
+                let lines = (a, d.end_line.unwrap_or(a));
+                comments.push(ix.inline_comment(file, lines, d.old_side, d.body.clone()));
                 review_ids.push(d.id);
             }
         }
@@ -605,11 +585,13 @@ mod tests {
             draft(Some("a.txt"), Some((20, 20)), false, false), // outside
             draft(Some("a.txt"), Some((12, 20)), false, false), // a range that sticks out
             draft(Some("gone.txt"), Some((1, 1)), false, false), // file not in the review
-            draft(Some("a.txt"), Some((20, 20)), true, false), // old side is never folded
+            draft(Some("a.txt"), Some((20, 20)), true, false), // old side, outside
+            draft(Some("a.txt"), Some((10, 10)), true, false), // old side, the removed line
+            draft(Some("new-name"), Some((3, 3)), true, false), // not a file of the review
             draft(None, None, false, false),
         ];
         let c = count_drafts(&ds, Some(&ix));
-        assert_eq!((c.inline, c.folded, c.general, c.total), (2, 3, 1, 6));
+        assert_eq!((c.inline, c.folded, c.general, c.total), (2, 5, 1, 8));
     }
 
     #[test]
@@ -646,6 +628,103 @@ mod tests {
             (s.general.len(), b.general_ids, b.review_ids),
             (1, vec![4], vec![1, 2, 3, 5])
         );
+    }
+
+    #[test]
+    fn a_submission_folds_an_old_side_line_outside_the_diff() {
+        let (d, _ix) = repo();
+        let mut ds = vec![
+            draft(Some("a.txt"), Some((10, 10)), true, false),
+            draft(Some("a.txt"), Some((20, 20)), true, false),
+        ];
+        ds[1].id = 2;
+        let b = build_submission(&ds, (d.path(), "main", "feature"), Verdict::Comment, "");
+        assert_eq!(b.submission.comments.len(), 1);
+        assert_eq!(b.submission.comments[0].start_line, 10);
+        assert_eq!(b.submission.summary, "**a.txt:20 (old)**: b");
+    }
+
+    /// `a.txt` (30 lines) becomes `b.txt` with a line added at the top and line 10 changed; `same.txt` is only renamed.
+    fn renamed_repo() -> tempfile::TempDir {
+        let d = tempfile::tempdir().unwrap();
+        git(d.path(), &["init", "-q", "-b", "main"]);
+        let body: String = (1..=30).map(|i| format!("line {i}\n")).collect();
+        let same: String = (1..=30).map(|i| format!("same {i}\n")).collect();
+        std::fs::write(d.path().join("a.txt"), &body).unwrap();
+        std::fs::write(d.path().join("same.txt"), same).unwrap();
+        git(d.path(), &["add", "-A"]);
+        git(d.path(), &["commit", "-qm", "base"]);
+        git(d.path(), &["checkout", "-qb", "feature"]);
+        git(d.path(), &["mv", "a.txt", "b.txt"]);
+        git(d.path(), &["mv", "same.txt", "moved.txt"]);
+        let new = format!("top\n{}", body.replace("line 10\n", "changed\n"));
+        std::fs::write(d.path().join("b.txt"), new).unwrap();
+        git(d.path(), &["commit", "-qam", "rename"]);
+        d
+    }
+
+    #[test]
+    fn a_renamed_file_is_compared_with_its_old_name() {
+        use crate::Placement::{Commentable, FileNotInDiff, OutsideDiff};
+        let d = renamed_repo();
+        let ix = DiffIndex::new(d.path(), "main", "feature");
+        assert_eq!(ix.place("b.txt", Some((11, 11)), false), Commentable); // the changed line
+        assert_eq!(ix.place("b.txt", Some((25, 25)), false), OutsideDiff);
+        assert_eq!(ix.place("b.txt", Some((10, 10)), true), Commentable); // the removed line
+        assert_eq!(ix.place("b.txt", Some((25, 25)), true), OutsideDiff);
+        assert_eq!(
+            ix.excerpt("b.txt", (10, 10), true),
+            [(10, "line 10".to_string())]
+        );
+        // the old name is not a path of the review
+        assert_eq!(ix.place("a.txt", Some((10, 10)), true), FileNotInDiff);
+        // a pure rename is part of the review and has no lines to comment on
+        assert!(ix.has_file("moved.txt"));
+        assert_eq!(ix.place("moved.txt", Some((5, 5)), false), OutsideDiff);
+    }
+
+    #[test]
+    fn a_submission_of_a_renamed_file_names_both_paths_and_pairs_unchanged_lines() {
+        let d = renamed_repo();
+        let mut ds = vec![
+            draft(Some("b.txt"), Some((11, 11)), false, false), // added
+            draft(Some("b.txt"), Some((12, 12)), false, false), // unchanged
+            draft(Some("b.txt"), Some((10, 10)), true, false),  // removed
+            draft(Some("b.txt"), Some((9, 9)), true, false),    // unchanged, old side
+            draft(Some("b.txt"), Some((25, 25)), false, false), // outside the diff
+        ];
+        for (i, x) in ds.iter_mut().enumerate() {
+            x.id = i as i64 + 1;
+        }
+        let b = build_submission(&ds, (d.path(), "main", "feature"), Verdict::Comment, "");
+        let got: Vec<_> = b
+            .submission
+            .comments
+            .iter()
+            .map(|c| (c.old_path.as_deref(), c.end_old, c.end_pair))
+            .collect();
+        let a = Some("a.txt");
+        assert_eq!(
+            got,
+            [
+                (a, 11, None), // an added line pairs with the next old one
+                (a, 11, Some((11, 12))),
+                (a, 10, None),
+                (a, 9, Some((9, 10))),
+            ]
+        );
+        assert_eq!(b.submission.summary, "**b.txt:25**: b");
+    }
+
+    #[test]
+    fn both_sides_of_a_renamed_file_can_be_shown() {
+        let d = renamed_repo();
+        let ix = DiffIndex::new(d.path(), "main", "feature");
+        let (old, new) = ix.sides("b.txt");
+        assert!(old.starts_with("line 1\n"), "{old:?}");
+        assert!(new.starts_with("top\n"), "{new:?}");
+        let (old, new) = ix.sides("moved.txt");
+        assert_eq!(old, new);
     }
 
     #[test]

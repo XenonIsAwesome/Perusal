@@ -17,7 +17,7 @@ use perusal_core::presets::{Preset, Presets};
 use perusal_diff::text::{diff_lines, language_for_ext, split_pairs, Kind, Line};
 use perusal_diff::Status;
 use perusal_filter::Suggestion;
-use perusal_providers::{InlineComment, Submission, Thread, Verdict};
+use perusal_providers::{Submission, Thread, Verdict};
 use std::collections::{BTreeSet, HashMap, HashSet};
 use std::ops::Range;
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -92,7 +92,7 @@ pub struct View {
     new_head: Option<String>, head_dismissed: bool, rev_open: bool, rev_in: Input, me: Option<String>, keys: std::collections::BTreeMap<String, String>, palette_open: bool, pal_files: bool, pal_in: Input, pal_idx: usize, help_open: bool,
     pub m: Model, settings: Settings, saved: Settings, theme: Theme, pal: Pal, fonts: Fonts,
     refreshing: bool, md_srcs: HashMap<usize, String>, md_olds: HashMap<usize, String>, find_open: bool, find_in: Input, find_hits: Vec<Hit>, find_cur: usize, find_page: Page, ov_scroll: gpui::ScrollHandle,
-    focus: Option<Fid>, gen: Input, sort_open: bool, gen_for: Option<perusal_agents::GenKind>, gen_busy: bool, gen_cancel: Arc<AtomicBool>, gen_msg: Option<String>, forced: HashSet<usize>, collapsed_files: HashSet<usize>, sym_path: Option<String>, filter: Input, sort: Input, comment: Input, ask: Input, summary: Input, preset_name: Input, rename: Input,
+    focus: Option<Fid>, gen: Input, sort_open: bool, gen_for: Option<perusal_agents::GenKind>, gen_busy: bool, gen_cancel: Arc<AtomicBool>, gen_msg: Option<String>, forced: HashSet<usize>, collapsed_files: HashSet<usize>, sym_path: Option<String>, diff_ix: Option<perusal_session::DiffIndex>, filter: Input, sort: Input, comment: Input, ask: Input, summary: Input, preset_name: Input, rename: Input,
     b_body: FieldBounds, b_composer: FieldBounds, b_panes: FieldBounds,
     /// Split panes: per-pane lists, the tiling, whether the batch is shown in panes, and the drag in progress.
     panes: Vec<Pane>, layout: Layout, batch_panes: bool, arrangement: Arrangement, pane_drag: Option<PaneDrag>, pane_hover: Option<(usize, Drop)>, pane_from: usize, pane_snapped: bool, fullscreen: bool, wheel_acc: f32, zoom_at: Option<Instant>, zoom_in_at: Option<Instant>, zoom_ticking: bool,
@@ -162,7 +162,7 @@ impl View {
         let chat = m.store.messages(m.vm.review).unwrap_or_default();
         let (title, mr_state) = (m.title.clone(), m.mr_state.clone());
         let (keys, key_err) = extra::load_keys(settings.vim_keys);
-        let mut v = View { liked: HashSet::new(), likes_for: vec![], new_head: None, head_dismissed: false, rev_open: false, rev_in: Input::new(""), me: None, keys, palette_open: false, pal_files: false, pal_in: Input::new(""), pal_idx: 0, help_open: false, refreshing: false, md_srcs: HashMap::new(), md_olds: HashMap::new(), find_open: false, find_in: Input::new(""), find_hits: vec![], find_cur: 0, find_page: Page::Code, ov_scroll: gpui::ScrollHandle::new(), pal: Pal::new(&theme), theme, fonts, focus: None, gen: Input::new(""), sort_open: false, gen_for: None, gen_busy: false, gen_cancel: Arc::new(AtomicBool::new(false)), gen_msg: None, forced: HashSet::new(), collapsed_files: HashSet::new(), sym_path: None, filter: Input::new(&f0), sort: Input::new(&s0), comment: Input::multi(""), ask: Input::new(""), summary: Input::multi(""), preset_name: Input::new(""), rename: Input::new(&title),
+        let mut v = View { liked: HashSet::new(), likes_for: vec![], new_head: None, head_dismissed: false, rev_open: false, rev_in: Input::new(""), me: None, keys, palette_open: false, pal_files: false, pal_in: Input::new(""), pal_idx: 0, help_open: false, refreshing: false, md_srcs: HashMap::new(), md_olds: HashMap::new(), find_open: false, find_in: Input::new(""), find_hits: vec![], find_cur: 0, find_page: Page::Code, ov_scroll: gpui::ScrollHandle::new(), pal: Pal::new(&theme), theme, fonts, focus: None, gen: Input::new(""), sort_open: false, gen_for: None, gen_busy: false, gen_cancel: Arc::new(AtomicBool::new(false)), gen_msg: None, forced: HashSet::new(), collapsed_files: HashSet::new(), sym_path: None, diff_ix: None, filter: Input::new(&f0), sort: Input::new(&s0), comment: Input::multi(""), ask: Input::new(""), summary: Input::multi(""), preset_name: Input::new(""), rename: Input::new(&title),
             b_body: new_bounds(), b_composer: new_bounds(), b_panes: new_bounds(), panes: vec![], layout: Layout::new(1, settings.pane_arrangement), batch_panes: settings.batch_view == BatchView::Panes, arrangement: settings.pane_arrangement, pane_drag: None, pane_hover: None, pane_from: 0, pane_snapped: false, fullscreen: false, wheel_acc: 0.0, zoom_at: None, zoom_in_at: None, zoom_ticking: false, error: None, zoom: 1.0, composer: None, reread_pending: false, finish_open: false, presets_open: false,
             shown: None, nav_changed: true, base: vec![], rows: vec![], md_rendered: false, md_was: false, md_jump: false, diff_mode: settings.diff_mode, sym_target: None,
             collapsed_c: HashSet::new(), raw_c: HashSet::new(), sel: None, anchor: None, dragging: false, row_y: HashMap::new(), sel_x: 0.0, sb_drag: None, hxs: vec![], hb_drag: None, hx_texts: vec![], saved_pos: None, gutter: HashMap::new(),
@@ -274,12 +274,14 @@ impl View {
         self.md_srcs.clear(); self.md_olds.clear();
         let mut rows: Vec<Row> = Vec::new();
         let mk = |fi: usize, kind: RowKind| Row { fi, kind, ord: None, new_line: None, marks: vec![] };
+        // with a commit or range selected in the graph the diff shows only that range's changes
+        let (old_rev, new_rev) = self.diff_revs();
+        // kept between batches: finding the renames walks the whole tree
+        let ix = self.diff_ix.take().filter(|ix| ix.is_of(&old_rev, &new_rev)).unwrap_or_else(|| perusal_session::DiffIndex::new(&self.m.repo, &old_rev, &new_rev));
         for &fi in &batch {
             let f = self.m.vm.files[fi].clone();
-            // with a commit or range selected in the graph the diff shows only that range's changes
-            let (old_rev, new_rev) = self.diff_revs();
-            let old = perusal_gitops::show(&self.m.repo, &old_rev, &f.path).unwrap_or_default();
-            let new = perusal_gitops::show(&self.m.repo, &new_rev, &f.path).unwrap_or_default();
+            // a renamed file's old side is under its old name
+            let (old, new) = ix.sides(&f.path);
             if batch.len() > 1 { rows.push(mk(fi, RowKind::FileHeader)); if self.file_collapsed(fi) { continue; } }
             if f.symlink {
                 let t = |s: &str| s.trim().to_string();
@@ -297,7 +299,7 @@ impl View {
             if !f.symlink && perusal_diff::image::looks_like_image(&f.path) {
                 // pictures are shown (old next to new, whatever the diff mode) instead of a text diff; anything unreadable keeps the usual note
                 // a renamed picture's old side lives at its old path; blobs over the size cap are not loaded (the note is shown instead)
-                let old_path = f.old_path.as_deref().unwrap_or(&f.path);
+                let old_path = ix.renamed_from(&f.path).unwrap_or(&f.path);
                 let load = |rev: &str, path: &str| -> Option<Option<Vec<u8>>> {
                     match perusal_gitops::blob_size(&self.m.repo, rev, path) { None => Some(None), Some(0) => Some(None), Some(n) if n > perusal_diff::image::MAX_BYTES => None, Some(_) => Some(perusal_gitops::show_bytes(&self.m.repo, rev, path)) }
                 };
@@ -342,6 +344,7 @@ impl View {
             }
         }
         let mut ord = 0; for r in &mut rows { if matches!(r.kind, RowKind::Uni(_) | RowKind::Split(..) | RowKind::MdBlock(_)) { r.ord = Some(ord); ord += 1; } }
+        self.diff_ix = Some(ix);
         self.base = rows; self.rebuild_rows();
         if std::mem::take(&mut self.md_jump) {
             let first = self.rows.iter().position(|r| matches!(&r.kind, RowKind::MdBlock(lb) if lb.change != markdown::Change::None));
@@ -945,28 +948,9 @@ impl View {
         let drafts = self.m.store.drafts(self.m.vm.review).unwrap_or_default();
         self.submission_of(drafts, self.summary.f.text.trim().to_string(), self.verdict)
     }
-    fn submission_of(&self, drafts: Vec<perusal_core::store::Draft>, mut summary: String, verdict: Verdict) -> Submission {
-        let (mut comments, mut general) = (vec![], vec![]);
-        for d in drafts {
-            match (&d.file, d.start_line, d.end_line) {
-                (Some(f), Some(a), Some(b)) if d.old_side => comments.push(InlineComment { path: f.clone(), start_line: a, end_line: b, body: d.body, start_old: a, end_old: b, old_side: true }),
-                (Some(f), Some(a), Some(b)) => {
-                    let (old, new) = (perusal_gitops::show(&self.m.repo, &self.m.base_sha, f).unwrap_or_default(), perusal_gitops::show(&self.m.repo, &self.m.head, f).unwrap_or_default());
-                    let (start_old, end_old) = (perusal_diff::text::old_line_for_new(&old, &new, a), perusal_diff::text::old_line_for_new(&old, &new, b));
-                    // hosts reject inline comments on lines outside the diff ("Line could not be resolved"), so those go into the summary instead
-                    let shown: HashSet<u32> = diff_lines(&old, &new, 3).iter().filter_map(|l| l.new_no).collect();
-                    if self.m.mr.is_some() && !(shown.contains(&a) && shown.contains(&b)) {
-                        let at = if a == b { format!("{f}:{a}") } else { format!("{f}:{a}-{b}") };
-                        summary.push_str(&format!("\n\n**{at}**: {}", d.body));
-                    } else {
-                        comments.push(InlineComment { path: f.clone(), start_line: a, end_line: b, body: d.body, start_old, end_old, old_side: false })
-                    }
-                }
-                (Some(f), _, _) => { summary.push_str(&format!("\n\n**{f}**: {}", d.body)); }
-                _ => general.push(d.body),
-            }
-        }
-        Submission { head_sha: self.m.branch.clone(), summary: summary.trim().to_string(), verdict, comments, general }
+    fn submission_of(&self, drafts: Vec<perusal_core::store::Draft>, summary: String, verdict: Verdict) -> Submission {
+        // the rules are the session layer's, the same the CLI submits by
+        perusal_session::submit::build_submission(&drafts, (&self.m.repo, &self.m.base_sha, &self.m.head), verdict, &summary).submission
     }
     /// True when comments go straight to the host and Finish review is not shown (remote reviews only).
     /// Name to draw an avatar under: the signed-in user's login for "You", the name itself otherwise.

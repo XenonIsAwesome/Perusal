@@ -142,6 +142,14 @@ pub fn patch(dir: &Path, base: &str, head: &str) -> Result<String> {
 }
 
 /// File content at a revision, if present. Exact bytes as text (no trimming: line diffs depend on the final newline).
+/// The files renamed between `base` and `head`, as `(old name, new name)`.
+pub fn renames(dir: &Path, base: &str, head: &str) -> Vec<(String, String)> {
+    // `-z`: names come unquoted, whatever characters they hold
+    let out = git(dir, &["diff", "--name-status", "-z", "-M", "--diff-filter=R", base, head]).unwrap_or_default();
+    let fields: Vec<&str> = out.split('\0').collect();
+    fields.as_chunks::<3>().0.iter().map(|r| (r[1].to_string(), r[2].to_string())).collect()
+}
+
 pub fn show(dir: &Path, rev: &str, path: &str) -> Option<String> {
     let o = Command::new("git").args(["show", &format!("{rev}:{path}")]).current_dir(dir).output().ok()?;
     o.status.success().then(|| String::from_utf8_lossy(&o.stdout).into_owned())
@@ -160,10 +168,28 @@ pub fn show_bytes(dir: &Path, rev: &str, path: &str) -> Option<Vec<u8>> {
     o.status.success().then_some(o.stdout)
 }
 
-/// True when what a review shows for `path` differs between two states of the request: the file at the old and new head, or at the old and
-/// new merge-base (a moved target branch changes the diff too). Used to drop the "viewed" mark of a file that changed under the reviewer.
-pub fn file_changed_between(dir: &Path, old_base: &str, old_head: &str, new_base: &str, new_head: &str, path: &str) -> bool {
-    show(dir, old_head, path) != show(dir, new_head, path) || show(dir, old_base, path) != show(dir, new_base, path)
+/// Tells which files differ between two states of a review: their content at the head, or at the base they are compared with
+/// (a moved target branch changes the diff too). Used to drop the "viewed" mark of a file that changed under the reviewer.
+pub struct Changes<'a> {
+    dir: &'a Path,
+    old: (&'a str, &'a str),
+    new: (&'a str, &'a str),
+    /// `new name -> old name` of each state, read once: rename detection walks the whole tree.
+    renamed: [std::collections::HashMap<String, String>; 2],
+}
+
+impl<'a> Changes<'a> {
+    /// `old` and `new` are `(base, head)`.
+    pub fn new(dir: &'a Path, old: (&'a str, &'a str), new: (&'a str, &'a str)) -> Self {
+        let renamed = [old, new].map(|(base, head)| renames(dir, base, head).into_iter().map(|(from, to)| (to, from)).collect());
+        Changes { dir, old, new, renamed }
+    }
+
+    pub fn file(&self, path: &str) -> bool {
+        // a renamed file is under its old name in the base
+        let in_base = |base: &str, i: usize| show(self.dir, base, self.renamed[i].get(path).map_or(path, String::as_str));
+        show(self.dir, self.old.1, path) != show(self.dir, self.new.1, path) || in_base(self.old.0, 0) != in_base(self.new.0, 1)
+    }
 }
 
 #[cfg(test)]
@@ -179,10 +205,22 @@ mod tests {
         let base = g(&["rev-parse", "HEAD"]).trim().to_string();
         g(&["checkout", "-qb", "pr"]); std::fs::write(d.join("edit"), "2").unwrap(); g(&["commit", "-qam", "one"]); let h1 = g(&["rev-parse", "HEAD"]).trim().to_string();
         std::fs::write(d.join("edit"), "3").unwrap(); std::fs::write(d.join("new"), "n").unwrap(); g(&["add", "-A"]); g(&["commit", "-qm", "two"]); let h2 = g(&["rev-parse", "HEAD"]).trim().to_string();
-        assert!(file_changed_between(&d, &base, &h1, &base, &h2, "edit"));   // edited again
-        assert!(!file_changed_between(&d, &base, &h1, &base, &h2, "keep"));  // untouched
-        assert!(file_changed_between(&d, &base, &h1, &base, &h2, "new"));    // appeared
-        assert!(!file_changed_between(&d, &base, &h2, &base, &h2, "edit"));  // same state
+        assert!(Changes::new(&d, (&base, &h1), (&base, &h2)).file("edit"));   // edited again
+        assert!(!Changes::new(&d, (&base, &h1), (&base, &h2)).file("keep"));  // untouched
+        assert!(Changes::new(&d, (&base, &h1), (&base, &h2)).file("new"));    // appeared
+        assert!(!Changes::new(&d, (&base, &h2), (&base, &h2)).file("edit"));  // same state
+        let _ = std::fs::remove_dir_all(&d);
+    }
+    #[test] fn a_renamed_file_is_compared_under_its_old_name_in_each_base() {
+        let d = std::env::temp_dir().join(format!("perusal-fcr-{}", std::process::id())); let _ = std::fs::remove_dir_all(&d); std::fs::create_dir_all(&d).unwrap();
+        let g = |a: &[&str]| { git(&d, ["-c", "user.name=t", "-c", "user.email=t@t"].iter().chain(a).copied().collect::<Vec<_>>().as_slice()).unwrap() };
+        let rev = || g(&["rev-parse", "HEAD"]).trim().to_string();
+        let body: String = (1..=20).map(|i| format!("line {i}\n")).collect();
+        g(&["init", "-q", "-b", "main"]); std::fs::write(d.join("a"), &body).unwrap(); g(&["add", "-A"]); g(&["commit", "-qm", "base"]); let base = rev();
+        g(&["checkout", "-qb", "pr"]); g(&["mv", "a", "b"]); g(&["commit", "-qm", "rename"]); let head = rev();
+        g(&["checkout", "-q", "main"]); std::fs::write(d.join("a"), body.replace("line 3\n", "three\n")).unwrap(); g(&["commit", "-qam", "target moves"]); let moved = rev();
+        assert!(Changes::new(&d, (&base, &head), (&moved, &head)).file("b"));  // the old side changed
+        assert!(!Changes::new(&d, (&base, &head), (&base, &head)).file("b"));
         let _ = std::fs::remove_dir_all(&d);
     }
     #[test] fn clone_fetch_and_commits() {

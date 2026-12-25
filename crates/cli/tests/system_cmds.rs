@@ -274,6 +274,75 @@ fn completions_are_generated_for_every_shell_and_offer_saved_reviews() {
         .contains("src/m0/f0.txt"));
 }
 
+/// What the fish script would get for `words` (the last is the one being completed), without `PERUSAL_HOME`.
+fn complete(w: &World, words: &[&str]) -> String {
+    let o = cli(w.home.path())
+        .env("PERUSAL_COMPLETE", "fish")
+        .args(["--", "perusal-cli"])
+        .args(words)
+        .assert()
+        .success()
+        .get_output()
+        .clone();
+    String::from_utf8(o.stdout).unwrap()
+}
+
+#[test]
+fn completion_reads_the_database_named_by_home_and_db_on_the_line() {
+    let w = World::new(2);
+    let want = format!("#{}", w.open_review());
+    let data = w.data().display().to_string();
+    let db = w.db().display().to_string();
+    let home_eq = format!("--home={data}");
+    let db_eq = format!("--db={db}");
+    let lines: [&[&str]; 7] = [
+        &["--home", &data, "gui", "open", ""],
+        &[&home_eq, "gui", "open", ""],
+        &["gui", "--db", &db, "open", ""],
+        &[&db_eq, "gui", "open", ""],
+        // bash splits `--home=DIR` at the `=`
+        &["--home", "=", &data, "gui", "open", ""],
+        // bash and zsh pass the words as typed: quotes and `~` are not expanded yet
+        &["--home", "~/data", "gui", "open", ""],
+        &["--db", "'~/data/perusal.sqlite'", "gui", "open", ""],
+    ];
+    for words in lines {
+        let out = complete(&w, words);
+        assert!(out.contains(&want), "{words:?}: {out}");
+    }
+}
+
+#[test]
+fn completion_creates_no_folder() {
+    let w = World::new(2);
+    let typo = w.home.path().join("typo");
+    complete(
+        &w,
+        &["--home", &typo.display().to_string(), "gui", "open", ""],
+    );
+    complete(&w, &["gui", "open", ""]);
+    assert!(!typo.exists());
+    assert!(!w.home.path().join(".local").exists());
+}
+
+#[test]
+fn path_completion_looks_in_the_repository_named_by_dash_c() {
+    let w = World::new(2);
+    let repo = w.repo.display().to_string();
+    let attached = format!("-C{repo}");
+    let long_eq = format!("--repo={repo}");
+    let lines: [&[&str]; 4] = [
+        &["-C", &repo, "comment", "add", "--path", ""],
+        &[&attached, "comment", "add", "--path", ""],
+        &[&long_eq, "comment", "add", "--path", ""],
+        &["comment", "add", "-qC", "repo", "--path", ""],
+    ];
+    for words in lines {
+        let out = complete(&w, words);
+        assert!(out.contains("src/m0/f0.txt"), "{words:?}: {out}");
+    }
+}
+
 #[test]
 fn walk_without_a_terminal_exits_2() {
     let w = World::new(2);

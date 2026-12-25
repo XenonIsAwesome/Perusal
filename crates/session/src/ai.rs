@@ -427,7 +427,12 @@ pub fn resolve_about(repo: &Path, base: &str, rev: &str, about: &About) -> Resul
         (None, true) => base.to_string(),
         (None, false) => rev.to_string(),
     };
-    let text = perusal_gitops::show(repo, &at, path).ok_or_else(|| {
+    // the old side of a renamed file is under its old name
+    let name_at = |rev_at: &str| match about.old_side {
+        true => perusal_app::movehead::base_path(repo, rev_at, rev, path),
+        false => path.clone(),
+    };
+    let text = perusal_gitops::show(repo, &at, &name_at(&at)).ok_or_else(|| {
         Error::NotFound(format!("{path} does not exist on that side of the review"))
     })?;
     let all: Vec<&str> = text.lines().collect();
@@ -450,7 +455,7 @@ pub fn resolve_about(repo: &Path, base: &str, rev: &str, about: &About) -> Resul
     let pinned = if about.old_side { base } else { rev };
     let now = match &commit {
         None => Some(text.clone()),
-        Some(_) => perusal_gitops::show(repo, pinned, path),
+        Some(_) => perusal_gitops::show(repo, pinned, &name_at(pinned)),
     };
     let in_review = now.is_some()
         || perusal_gitops::show(repo, base, path).is_some()
@@ -775,6 +780,39 @@ pub fn reset_prompt(kind: PromptKind) -> Result<()> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_removed_line_of_a_renamed_file_can_be_asked_about() {
+        let d = tempfile::tempdir().unwrap();
+        let git = |args: &[&str]| perusal_gitops::git(d.path(), args).unwrap();
+        git(&["init", "-q", "-b", "main"]);
+        std::fs::write(d.path().join("a.txt"), "one\ntwo\nthree\nfour\nfive\n").unwrap();
+        git(&["add", "-A"]);
+        let commit = [
+            "-c",
+            "user.name=t",
+            "-c",
+            "user.email=t@e.com",
+            "commit",
+            "-qm",
+            "c",
+        ];
+        git(&commit);
+        git(&["checkout", "-qb", "feature"]);
+        git(&["mv", "a.txt", "b.txt"]);
+        std::fs::write(d.path().join("b.txt"), "one\nthree\nfour\nfive\n").unwrap();
+        git(&["add", "-A"]);
+        git(&commit);
+        let about = About {
+            path: Some("b.txt".into()),
+            lines: Some((2, 2)),
+            old_side: true,
+            ..Default::default()
+        };
+        let asked = resolve_about(d.path(), "main", "feature", &about).unwrap();
+        assert_eq!(asked.selection.unwrap().snippet, "two");
+        assert_eq!(asked.draft_lines, Some((2, 2)));
+    }
 
     #[test]
     fn another_agent_does_not_inherit_the_configured_model() {

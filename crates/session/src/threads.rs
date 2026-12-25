@@ -3,7 +3,7 @@
 use crate::remote::{provider, rt};
 use crate::{token_for, Error, Result};
 use perusal_core::store::Draft;
-use perusal_providers::{InlineComment, Kind, MrRef, NewComment, Provider, Thread};
+use perusal_providers::{Kind, MrRef, NewComment, Provider, Thread};
 use std::path::Path;
 
 /// The code of a saved remote review on this machine: the cache, the base and the pinned head.
@@ -242,25 +242,12 @@ pub fn comment_of(d: &Draft, repo: &Path, base: &str, head: &str) -> Result<NewC
             d.id, d.id
         )));
     }
-    let (start_old, end_old) = if d.old_side {
-        (a, b)
-    } else {
-        let show = |rev: &str| perusal_gitops::show(repo, rev, file).unwrap_or_default();
-        let (old, new) = (show(base), show(head));
-        (
-            perusal_diff::text::old_line_for_new(&old, &new, a),
-            perusal_diff::text::old_line_for_new(&old, &new, b),
-        )
-    };
-    Ok(NewComment::Inline(InlineComment {
-        path: file.clone(),
-        start_line: a,
-        end_line: b,
-        body: d.body.clone(),
-        start_old,
-        end_old,
-        old_side: d.old_side,
-    }))
+    Ok(NewComment::Inline(ix.inline_comment(
+        file,
+        (a, b),
+        d.old_side,
+        d.body.clone(),
+    )))
 }
 
 /// Fails when the host's head is no longer `head`: line numbers of the pinned code may point elsewhere.
