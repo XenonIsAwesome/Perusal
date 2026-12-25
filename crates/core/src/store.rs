@@ -388,13 +388,15 @@ mod tests {
         other.execute_batch("ROLLBACK").unwrap(); s.vacuum().unwrap();
         drop((s, other)); for e in ["", "-wal", "-shm"] { let _ = std::fs::remove_file(format!("{ds}{e}")); }
     }
-    #[test] fn moving_the_head_flags_lost_drafts_stale_and_clears_the_flag_for_moved_ones() {
+    #[test] fn moving_the_head_flags_lost_drafts_stale_and_never_places_them_again() {
         let s = Store::memory().unwrap(); let r = s.open_review("k", "t", "h", 1).unwrap();
         let keep = s.add_draft(r, Some("f"), Some((3, 3)), "keep", false).unwrap(); let gone = s.add_draft(r, Some("f"), Some((2, 2)), "gone", false).unwrap();
         s.set_draft_stale(keep, true).unwrap();
         let lost = s.move_head(r, "h2", &|_, was_old| Some(if was_old { "a\nb\nc\n".into() } else { "x\na\nB\nc\n".to_string() })).unwrap();
-        assert_eq!(lost, vec![gone]); let ds = s.drafts(r).unwrap();
-        assert!(!ds.iter().find(|d| d.id == keep).unwrap().stale && ds.iter().find(|d| d.id == gone).unwrap().stale);
+        assert_eq!(lost, vec![keep, gone]); let ds = s.drafts(r).unwrap();
+        // `keep` had already lost its place: its numbers belong to older code, so they are not mapped again
+        let kept = ds.iter().find(|d| d.id == keep).unwrap();
+        assert_eq!((kept.start_line, kept.stale, ds.iter().find(|d| d.id == gone).unwrap().stale), (Some(3), true, true));
     }
     /// A database made before drafts had `old_side` and `stale` still opens, keeps its drafts, and takes new ones.
     #[test] fn an_old_schema_database_is_migrated_in_place() {

@@ -198,3 +198,93 @@ fn the_cli_reads_the_pinned_commit_until_the_review_is_opened_again() {
     assert_eq!((d.start_line, d.stale), (Some(1), true));
     assert_eq!((report.kept, report.lost), (0, vec![id]));
 }
+
+fn paths(m: &Model) -> Vec<&str> {
+    let mut p: Vec<&str> = m.vm.files.iter().map(|f| f.path.as_str()).collect();
+    p.sort_unstable();
+    p
+}
+
+/// PER-66: once the target branch is merged in, its changes are not part of the review any more.
+#[test]
+fn refresh_after_merging_the_target_shows_only_the_branchs_own_changes() {
+    let (_d, repo, _) = sample();
+    let m = Model::open_local(&repo, "feature", None).unwrap();
+    git(&repo, &["checkout", "-q", "main"]);
+    let target = commit(&repo, &[("target.txt", "t\n")]);
+    git(&repo, &["checkout", "-q", "feature"]);
+    git(&repo, &["merge", "-q", "--no-edit", "main"]);
+
+    let r = Model::refresh_local(&repo, "feature", &m.base_sha).unwrap();
+
+    assert_eq!(r.base_sha, target);
+    assert_eq!(paths(&r), ["a.txt", "b.txt"]);
+}
+
+/// A draft on a removed line counts lines of the base, so it has to move when Refresh moves the base.
+#[test]
+fn refresh_moves_old_side_drafts_along_with_the_base() {
+    let (_d, repo, _) = sample();
+    git(&repo, &["checkout", "-q", "main"]);
+    commit(&repo, &[("c.txt", TEN)]);
+    git(&repo, &["checkout", "-q", "feature"]);
+    git(&repo, &["merge", "-q", "--no-edit", "main"]);
+    commit(&repo, &[("c.txt", "gone\n")]);
+    let m = Model::open_local(&repo, "feature", None).unwrap();
+    let old = |lines, body| {
+        m.store
+            .add_draft_side(m.vm.review, Some("c.txt"), Some(lines), body, false, true)
+            .unwrap()
+    };
+    let (moves, lost) = (old((5, 5), "moves"), old((9, 9), "lost"));
+    git(&repo, &["checkout", "-q", "main"]);
+    commit(
+        &repo,
+        &[("c.txt", &format!("top\n{}", TEN.replace("l9\n", "nine\n")))],
+    );
+    git(&repo, &["checkout", "-q", "feature"]);
+    git(&repo, &["merge", "-q", "--no-edit", "-X", "ours", "main"]);
+
+    let r = Model::refresh_local(&repo, "feature", &m.base_sha).unwrap();
+
+    assert_eq!(lines(&r, moves), (Some(6), Some(6), false));
+    assert_eq!(lines(&r, lost), (Some(9), Some(9), true));
+    assert_eq!(r.moved.unwrap().lost, 1);
+}
+
+/// `develop` sits between `main` and `feature`: against it, only a.txt and b.txt differ.
+fn with_develop() -> (tempfile::TempDir, PathBuf) {
+    let (d, repo, _) = sample();
+    git(&repo, &["checkout", "-q", "main"]);
+    git(&repo, &["checkout", "-qb", "develop"]);
+    commit(&repo, &[("dev.txt", "d\n")]);
+    git(&repo, &["checkout", "-q", "feature"]);
+    git(&repo, &["merge", "-q", "--no-edit", "develop"]);
+    (d, repo)
+}
+
+/// PER-68: the base picked for a review is still its base when it is opened from the Recent list, and on Refresh.
+#[test]
+fn reopening_from_recent_keeps_the_chosen_base() {
+    let (_d, repo) = with_develop();
+    let m = Model::open_local(&repo, "feature", Some("develop")).unwrap();
+    assert_eq!(paths(&m), ["a.txt", "b.txt"]);
+
+    let again = Model::reopen(&local::local_key(&repo, "feature")).unwrap();
+    assert_eq!((&again.base_sha, paths(&again)), (&m.base_sha, paths(&m)));
+    let r = Model::refresh_local(&repo, "feature", &again.base_sha).unwrap();
+    assert_eq!(paths(&r), ["a.txt", "b.txt"]);
+}
+
+/// A discarded review's base does not come back with the next review of the same branch.
+#[test]
+fn a_new_review_does_not_inherit_a_discarded_reviews_base() {
+    let (_d, repo) = with_develop();
+    let m = Model::open_local(&repo, "feature", Some("develop")).unwrap();
+    m.store.discard(m.vm.review).unwrap();
+
+    let fresh = Model::open_local(&repo, "feature", None).unwrap();
+    assert_eq!(paths(&fresh), ["a.txt", "b.txt", "dev.txt"]);
+    let again = Model::open_local(&repo, "feature", None).unwrap();
+    assert_eq!(paths(&again), paths(&fresh));
+}

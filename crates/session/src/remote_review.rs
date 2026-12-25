@@ -898,6 +898,44 @@ mod tests {
         assert_eq!((m.kept, m.lost, m.unviewed), (p.kept, p.lost, p.unviewed));
     }
 
+    /// PER-67: the line numbers of a draft that lost its place belong to older code, so no later move may map them.
+    #[test]
+    fn a_draft_that_lost_its_place_stays_marked_through_later_head_moves() {
+        use crate::local::tests_support::git;
+        let data = tempfile::tempdir().unwrap();
+        let store = Store::memory().unwrap();
+        let mr =
+            perusal_providers::parse_mr_url("https://github.com/o/r/pull/1").expect("a request");
+        let dir = cache_for(data.path(), &mr);
+        std::fs::create_dir_all(&dir).unwrap();
+        git(&dir, &["init", "-q"]);
+        let commit = |text: &str| {
+            std::fs::write(dir.join("f"), text).unwrap();
+            git(&dir, &["add", "-A"]);
+            git(&dir, &["commit", "-qm", "c"]);
+            perusal_gitops::git(&dir, &["rev-parse", "HEAD"]).unwrap()
+        };
+        let base = commit("x\n");
+        git(&dir, &["update-ref", BASE_REF, &base]);
+        let first = commit("a\nb\nc\n");
+        let key = format!("remote:{}", canonical(&mr));
+        let id = store.open_review(&key, "t", &first, 1).unwrap();
+        let draft = store
+            .add_draft(id, Some("f"), Some((2, 2)), "d", false)
+            .unwrap();
+        let second = commit("a\nB\nc\n");
+        let third = commit("top\na\nB\nc\n");
+
+        let r = update(&store, data.path(), id, Some(&second), false, true).unwrap();
+        assert_eq!(r.lost, [draft]);
+        for dry_run in [true, false] {
+            let r = update(&store, data.path(), id, Some(&third), dry_run, true).unwrap();
+            assert_eq!((r.kept, r.lost), (0, vec![draft]), "dry run: {dry_run}");
+        }
+        let d = store.draft(id, draft).unwrap().unwrap();
+        assert_eq!((d.start_line, d.stale), (Some(2), true));
+    }
+
     #[test]
     fn status_names_are_stable() {
         let names: Vec<_> = [
