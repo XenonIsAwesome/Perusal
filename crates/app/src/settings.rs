@@ -149,11 +149,7 @@ impl Settings {
     /// `text` (the file `before` was read from) with what changed from `before` to `self` written into it. Comments, unchanged
     /// settings and anything this build does not know (keys, fields of an entry, hidden button ids) stay as they were written.
     pub fn to_toml_over(&self, before: &Settings, text: &str) -> String {
-        let value = |s: &Settings| toml::Value::try_from(s).ok();
-        let (Ok(mut doc), Ok(fresh), Some(toml::Value::Table(before)), Some(toml::Value::Table(after))) = (text.parse::<DocumentMut>(), self.to_toml().parse::<DocumentMut>(), value(before), value(self)) else { return self.to_toml() };
-        if doc.as_table().is_empty() && text.trim().is_empty() { return self.to_toml(); }
-        patch_table(doc.as_table_mut(), Some(&before), &after, fresh.as_table());
-        doc.to_string()
+        patch_toml(text, before, self).unwrap_or_else(|| self.to_toml())
     }
     /// Agent run limit; `None` when the user chose no timeout.
     pub fn agent_timeout(&self) -> Option<std::time::Duration> { (self.agent_timeout_mins > 0).then(|| std::time::Duration::from_secs(self.agent_timeout_mins as u64 * 60)) }
@@ -178,6 +174,16 @@ impl Settings {
         if hide && crate::controls::is_known(id) { self.hidden_controls.push(id.to_string()); }
     }
     pub fn next_agent(&mut self) { let i = AGENTS.iter().position(|(k, _)| *k == self.agent).unwrap_or(0); self.agent = AGENTS[(i + 1) % AGENTS.len()].0.to_string(); }
+}
+
+/// `text` (the file `before` was read from) with what changed from `before` to `after` written into it. Comments, unchanged
+/// values and anything this build does not know stay as they were written. `None` when there is nothing to keep.
+pub(crate) fn patch_toml<T: serde::Serialize>(text: &str, before: &T, after: &T) -> Option<String> {
+    if text.trim().is_empty() { return None; }
+    let value = |s: &T| toml::Value::try_from(s).ok();
+    let (Ok(mut doc), Ok(fresh), Some(toml::Value::Table(before)), Some(toml::Value::Table(after_table))) = (text.parse::<DocumentMut>(), toml::to_string_pretty(after).ok()?.parse::<DocumentMut>(), value(before), value(after)) else { return None };
+    patch_table(doc.as_table_mut(), Some(&before), &after_table, fresh.as_table());
+    Some(doc.to_string())
 }
 
 /// Writes into `old` the keys that differ between `before` and `after` (`fresh` is `after` as TOML), adds the ones it lacks and
@@ -263,9 +269,11 @@ fn patch_tables(old: &mut ArrayOfTables, before: &[toml::Value], after: &[toml::
 fn remove_value(list: &mut Array, i: usize) {
     let gone = list.remove(i);
     let Some((comments, _)) = gone.decor().prefix().and_then(|p| p.as_str()).filter(|p| p.contains('#')).and_then(|p| p.rsplit_once('\n')) else { return };
+    // whatever follows a comment has to start on a new line, or the comment swallows it
+    let join = |rest: &str| format!("{comments}{}{rest}", if rest.trim_start_matches([' ', '\t']).starts_with(['\r', '\n']) { "" } else { "\n" });
     match list.get_mut(i) {
-        Some(next) => { let rest = next.decor().prefix().and_then(|p| p.as_str()).unwrap_or_default().to_string(); next.decor_mut().set_prefix(format!("{comments}{rest}")); }
-        None => { let rest = list.trailing().as_str().unwrap_or_default().to_string(); list.set_trailing(format!("{comments}{rest}")); }
+        Some(next) => { let rest = next.decor().prefix().and_then(|p| p.as_str()).unwrap_or_default().to_string(); next.decor_mut().set_prefix(join(&rest)); }
+        None => { let rest = list.trailing().as_str().unwrap_or_default().to_string(); list.set_trailing(join(&rest)); }
     }
 }
 

@@ -194,7 +194,7 @@ impl SettingsView {
         let name = perusal_app::keymap::press_name(ks.modifiers.control || ks.modifiers.platform, ks.modifiers.alt, ks.modifiers.shift, k, ks.key_char.as_deref());
         self.rebind = None;
         if perusal_app::keymap::is_reserved(&name) { self.key_msg = Some(format!("{} is used by the app itself and cannot be bound.", crate::view::show_key_name(&name))); }
-        else if let Some((other, _)) = self.keys.iter().find(|(o, v)| o.as_str() != action && v.eq_ignore_ascii_case(&name)) {
+        else if let Some(other) = perusal_app::keymap::conflict(&self.keys, action, &name) {
             self.key_msg = Some(format!("{} is already used by \"{}\".", crate::view::show_key_name(&name), perusal_app::keymap::label(other)));
         } else {
             let saved = perusal_session::keys::update(self.settings.vim_keys, |map| perusal_session::keys::assign(map, action, &name));
@@ -634,7 +634,7 @@ impl gpui::Render for SettingsView {
                     .child(row("Reduce motion", "Show CI and agent activity as static icons instead of pulsing ones (also PERUSAL_REDUCED_MOTION=1)", sw("sw-rm", s.reduced_motion, cx, |st| st.reduced_motion = !st.reduced_motion)))
                     .child(section("Keyboard"))
                     .child(row("Vim-style keys", "j and k move between files. Individual keys are rebound in keymap.toml; press ? in a review for the list", sw("sw-vim", s.vim_keys, cx, |st| st.vim_keys = !st.vim_keys)))
-                    .child(row("Keymap file", "Edit [keys] overrides, for example comment = \"m\"", icon_text_btn("open-keymap", ic::KEYBOARD, "Open folder", Btn::Secondary, &p).on_click(cx.listener(|this, _, _, cx| { let d = model::config_dir(); let _ = std::fs::create_dir_all(&d); if let Err(e) = model::open_dir(&d) { this.say(false, e); } cx.notify(); })).into_any_element()))
+                    .child(row("Keymap file", perusal_app::keymap::FILE_HINT, icon_text_btn("open-keymap", ic::KEYBOARD, "Open folder", Btn::Secondary, &p).on_click(cx.listener(|this, _, _, cx| { let d = model::config_dir(); let _ = std::fs::create_dir_all(&d); if let Err(e) = model::open_dir(&d) { this.say(false, e); } cx.notify(); })).into_any_element()))
                     .child(section("Interface"))
                     .child(row("Hidden buttons", "Hide review-screen buttons you never use. Opens a preview of the review where you click each button to hide or show it", icon_text_btn("open-controls", ic::TUNE, "Customize", Btn::Secondary, &p).on_click(cx.listener(|this, _, _, cx| { this.commit_text(cx); this.controls_open = true; cx.notify(); })).into_any_element()))
                     .child(section("Window"))

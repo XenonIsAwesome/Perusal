@@ -96,7 +96,7 @@ pub fn window_icon() -> Option<std::sync::Arc<image::RgbaImage>> {
 }
 
 pub fn badge(text: impl Into<SharedString>, fg: Hsla, bg: Hsla) -> Div { div().px_2().rounded_full().text_xs().font_weight(FontWeight::MEDIUM).text_color(fg).bg(bg).child(text.into()) }
-pub fn kbd(text: &'static str, p: &Pal) -> Div { div().px(px(5.0)).rounded_sm().border_1().border_color(p.border).bg(p.surface).text_xs().text_color(p.fg).child(text) }
+pub fn kbd(text: impl Into<SharedString>, p: &Pal) -> Div { div().px(px(5.0)).rounded_sm().border_1().border_color(p.border).bg(p.surface).text_xs().text_color(p.fg).child(text.into()) }
 
 #[derive(Clone, Copy, PartialEq)]
 pub enum Btn { Primary, Secondary, Ghost }

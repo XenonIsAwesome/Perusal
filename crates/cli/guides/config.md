@@ -40,10 +40,12 @@ AI on/off and similar. The keys that do change what the CLI does are `group_rela
     perusal-cli keys reset comment
     perusal-cli keys reset
 
-A key is one character (`n` and `N` differ), `F1` to `F24`, or a name such as `Enter`, `Space`, `Backspace` or `PageDown`, with
-`Ctrl+`, `Alt+` or (with one of those) `Shift+`. Keys the app uses itself (`escape`, `F5`, `Ctrl+f`, `Ctrl+q`, `Ctrl+w`,
-`Ctrl+Tab`, zoom keys) and keys another action has are refused; rebind that action first. Only your changes are written to
-keymap.toml. `keys reset` with no action removes the file.
+A key is one character (`n` and `N` differ, in the app too), `F1` to `F24`, or a name such as `Enter`, `Space`, `Backspace` or
+`PageDown` (names are not case sensitive), with `Ctrl+`, `Alt+` or (with one of those) `Shift+`. Keys the app uses itself
+(`escape`, `F5`, and with `Ctrl` `f`, `q`, `w`, `Tab` and the zoom keys, whatever else is held) and keys another action has are
+refused; rebind that action first. Only your changes are written to keymap.toml, and its comments and unknown keys stay (a
+comment on an override that is removed goes with it). `keys reset` with no action removes every override; the file is deleted
+when nothing else is in it.
 
 ## Themes
 

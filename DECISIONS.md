@@ -316,3 +316,7 @@
 - Opening an already-open review swaps the tab's diff when its head or base changed, since both are recorded for the review.
 - An offline read of a request at another commit than the pinned one takes the base from the cache, not from the saved host state.
 - A reloaded tab counts the host's threads into the new file list; before, the counts were lost until the threads changed.
+- PER-69: single characters are case sensitive everywhere (`n` and `N` differ), names and combinations are not, via `keymap::same_key`. Reason: that is how the app already dispatches a press.
+- PER-69: the app and the CLI share `keymap::is_reserved`, which reserves the window's `Ctrl` keys, `F5` and `Esc` whatever other modifiers are held, and a rebind in the window is spelled as the CLI spells it (`Enter`). Reason: the window handles those first, so such a binding never fired.
+- PER-70: `keymap.toml` and `ui_state.toml` are patched with `toml_edit` like `settings.toml` (replaces the "rewritten whole" note under PER-65). Reset all removes only the overrides and deletes the file when nothing else is left; a comment attached to a removed override goes with it.
+- PER-70: also fixed, in settings.toml too: removing a list entry after a commented line could write a file that did not parse.
