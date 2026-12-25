@@ -200,6 +200,7 @@ impl Provider for GitLab {
             author: s("/author/username"),
             head_sha: s("/sha"),
             base_ref: s("/target_branch"),
+            base_sha: s("/diff_refs/base_sha"),
             web_url: s("/web_url"),
             description: s("/description"),
             source_ref: s("/source_branch"),

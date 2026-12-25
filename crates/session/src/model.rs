@@ -305,16 +305,8 @@ impl Model {
             }
         })?;
         let head = perusal_gitops::fetch_mr(&dir, r.kind == Kind::GitLab, r.number)?;
-        perusal_gitops::git(
-            &dir,
-            &[
-                "fetch",
-                "--filter=blob:none",
-                "origin",
-                &format!("+refs/heads/{}:refs/perusal/base", info.base_ref),
-            ],
-        )?;
-        let base_sha = perusal_gitops::merge_base(&dir, "refs/perusal/base", &head)?;
+        crate::remote_review::fetch_target(&dir, &info)?;
+        let base_sha = crate::remote_review::request_base(&dir, &head, &info.base_sha)?;
         let canon = canonical(&r);
         let mut m = Self::finish(
             dir,

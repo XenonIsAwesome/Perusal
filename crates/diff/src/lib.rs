@@ -222,10 +222,9 @@ pub fn index_range(repo: &Path, base: &str, head: &str) -> std::io::Result<Vec<F
         }
         Ok(String::from_utf8_lossy(&o.stdout).to_string())
     };
-    let mut files = parse_diff_z(
-        &run(&["diff", "--raw", "--no-abbrev", "-z", "-M"])?,
-        &run(&["diff", "--numstat", "-z", "-M"])?,
-    );
+    let raw = run(&["diff", "--raw", "--no-abbrev", "-z", "-M"])?;
+    let mut files = parse_diff_z(&raw, &run(&["diff", "--numstat", "-z", "-M"])?);
+    fill_sizes(repo, &raw, &mut files);
     // files that disappear from a whitespace-ignoring diff are whitespace-only changes
     let w: std::collections::HashMap<String, u32> =
         parse_diff_z("", &run(&["diff", "-w", "--numstat", "-z", "-M"])?)
@@ -240,8 +239,131 @@ pub fn index_range(repo: &Path, base: &str, head: &str) -> std::io::Result<Vec<F
     Ok(files)
 }
 
+/// The blob each file of `git diff --raw --no-abbrev -z` has at the head (a deleted file: at the base), and whether its
+/// content changed. Submodules are left out: they name a commit of another repository.
+fn raw_blobs(raw: &str) -> std::collections::HashMap<String, (String, bool)> {
+    let mut out = std::collections::HashMap::new();
+    let mut it = raw.split('\0').filter(|t| !t.is_empty());
+    while let Some(m) = it.next() {
+        let Some(m) = m.strip_prefix(':') else {
+            continue;
+        };
+        let f: Vec<&str> = m.split(' ').collect();
+        if f.len() < 5 {
+            continue;
+        }
+        if f[4].starts_with(['R', 'C']) {
+            it.next();
+        }
+        let Some(path) = it.next() else { break };
+        let (mode, oid) = if f[4].starts_with('D') {
+            (f[0], f[2])
+        } else {
+            (f[1], f[3])
+        };
+        if mode != "160000" {
+            out.insert(path.to_string(), (oid.to_string(), f[2] != f[3]));
+        }
+    }
+    out
+}
+
+/// The sizes of `oids`, in one `git cat-file` process. `lazy` lets a partial clone download a missing blob (one request each);
+/// without it git fails as soon as one is missing (git 2.43 and older may ignore that and download).
+fn batch_sizes(
+    repo: &Path,
+    oids: &[&str],
+    lazy: bool,
+) -> Option<std::collections::HashMap<String, u64>> {
+    let mut c = Command::new("git");
+    c.args(["cat-file", "--batch-check=%(objectname) %(objectsize)"]);
+    if !lazy {
+        c.env("GIT_NO_LAZY_FETCH", "1");
+    }
+    let o = with_stdin(c.current_dir(repo), oids)?;
+    o.status.success().then(|| {
+        String::from_utf8_lossy(&o.stdout)
+            .lines()
+            .filter_map(|l| {
+                let (oid, size) = l.split_once(' ')?;
+                Some((oid.to_string(), size.parse().ok()?))
+            })
+            .collect()
+    })
+}
+
+/// Runs `c` with one line per item on its input, written from a thread so that a long list cannot fill the pipes.
+fn with_stdin(c: &mut Command, lines: &[&str]) -> Option<std::process::Output> {
+    use std::io::Write;
+    use std::process::Stdio;
+    let mut child = c
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .spawn()
+        .ok()?;
+    let mut input = child.stdin.take()?;
+    let text = lines.iter().map(|l| format!("{l}\n")).collect::<String>();
+    let writer = std::thread::spawn(move || input.write_all(text.as_bytes()));
+    let out = child.wait_with_output().ok();
+    let _ = writer.join();
+    out
+}
+
+/// Downloads blobs a partial clone lacks in one request, the way git does it itself.
+fn fetch_blobs(repo: &Path, oids: &[&str]) {
+    let mut c = Command::new("git");
+    c.args([
+        "-c",
+        "fetch.negotiationAlgorithm=noop",
+        "fetch",
+        "origin",
+        "--no-tags",
+        "--no-write-fetch-head",
+        "--recurse-submodules=no",
+        "--filter=blob:none",
+        "--stdin",
+    ]);
+    let _ = with_stdin(c.current_dir(repo), oids);
+}
+
+/// Sets `FileStat::size`. Reading the diff has already brought the blobs of changed content into a partial clone; only
+/// pure renames and mode changes can still be missing, and those are downloaded together. A size that cannot be read
+/// (offline) stays 0.
+fn fill_sizes(repo: &Path, raw: &str, files: &mut [FileStat]) {
+    let blobs = raw_blobs(raw);
+    let all: Vec<&str> = blobs.values().map(|b| b.0.as_str()).collect();
+    if all.is_empty() {
+        return;
+    }
+    let sizes = batch_sizes(repo, &all, false)
+        .or_else(|| {
+            let unchanged: Vec<&str> = blobs
+                .values()
+                .filter(|b| !b.1)
+                .map(|b| b.0.as_str())
+                .collect();
+            fetch_blobs(repo, &unchanged);
+            batch_sizes(repo, &all, false)
+        })
+        .or_else(|| {
+            let changed: Vec<&str> = blobs
+                .values()
+                .filter(|b| b.1)
+                .map(|b| b.0.as_str())
+                .collect();
+            batch_sizes(repo, &changed, true)
+        })
+        .unwrap_or_default();
+    for f in files {
+        if let Some(size) = blobs.get(&f.path).and_then(|b| sizes.get(&b.0)) {
+            f.size = *size;
+        }
+    }
+}
+
 /// Bumped when the meaning of an indexed field changes, so an older cache is read again from git.
-const INDEX_VERSION: u32 = 1;
+const INDEX_VERSION: u32 = 2;
 
 /// The stats index as text, for the on-disk cache. Only what git says is kept: viewed marks, comments and content are not.
 pub fn encode_index(files: &[FileStat]) -> Option<String> {

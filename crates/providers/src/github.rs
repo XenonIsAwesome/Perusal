@@ -408,6 +408,7 @@ impl Provider for GitHub {
             author: s("/user/login"),
             head_sha: s("/head/sha"),
             base_ref: s("/base/ref"),
+            base_sha: s("/base/sha"),
             web_url: s("/html_url"),
             description: s("/body"),
             source_ref: s("/head/ref"),

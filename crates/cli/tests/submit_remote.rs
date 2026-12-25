@@ -281,6 +281,32 @@ async fn a_token_that_cannot_write_is_exit_4() {
     assert!(w.writes().await.is_empty());
 }
 
+#[tokio::test(flavor = "multi_thread")]
+async fn an_empty_scopes_header_is_not_a_missing_scope() {
+    // GitHub App user tokens get `X-OAuth-Scopes:` with no value
+    let w = World::github().await;
+    prepared(&w, GH).await;
+    Mock::given(method("GET"))
+        .and(path("/user"))
+        .respond_with(
+            ResponseTemplate::new(200)
+                .insert_header("x-oauth-scopes", "")
+                .set_body_json(json!({"login": "me"})),
+        )
+        .with_priority(1)
+        .mount(&w.server)
+        .await;
+    let d = w
+        .run(&["submit", "--summary", "s", "--dry-run", "--json"])
+        .await
+        .ok()
+        .data();
+    assert_eq!(
+        d["preflight"]["token"]["detail"],
+        "the host does not report its scopes"
+    );
+}
+
 /// Draft notes answer with an id; `publish` and `approve` answer with the given status.
 async fn gitlab_endpoints(w: &World, publish: u16, approve: u16) {
     respond(

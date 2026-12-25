@@ -9,6 +9,11 @@
 * `perusal-cli skill` and `guide` for agents, `--wizard` for people, and `perusal-cli mcp` (MCP server).
 * The per-file stats of a review are cached, so repeated commands on a very large review are fast.
 
+### Fixed
+* A merged pull or merge request no longer opens as a review with no files.
+* File sizes are filled in, so files over 1 MB are marked noisy and `size` filters work.
+* A token whose scopes header is empty (GitHub App user tokens) is no longer rejected.
+
 ### Deprecated
 * The first CLI's forms `files <repo> <branch>`, `view`, `draft`, `export`, `mr <URL>`, `gen` and `bench` are hidden
   aliases that print the new form. **They will be removed in 0.4.0.** Use `files`, `viewed mark`, `comment add`,

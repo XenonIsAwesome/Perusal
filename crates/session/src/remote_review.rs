@@ -218,16 +218,7 @@ fn fetch_code(data_dir: &Path, mr: &MrRef, info: &MrInfo) -> Result<(PathBuf, St
         .map_err(|e| git_failure("cannot clone the repository", e))?;
     let head = perusal_gitops::fetch_mr(&dir, mr.kind == Kind::GitLab, mr.number)
         .map_err(|e| git_failure("cannot fetch the request", e))?;
-    perusal_gitops::git(
-        &dir,
-        &[
-            "fetch",
-            "--filter=blob:none",
-            "origin",
-            &format!("+refs/heads/{}:{BASE_REF}", info.base_ref),
-        ],
-    )
-    .map_err(|e| git_failure("cannot fetch the target branch", e))?;
+    fetch_target(&dir, info).map_err(|e| git_failure("cannot fetch the target branch", e))?;
     Ok((dir, head))
 }
 
@@ -247,8 +238,49 @@ fn resolve_commit(dir: &Path, rev: &str) -> Option<String> {
     .ok()
 }
 
-fn base_for(dir: &Path, head: &str) -> Result<String> {
-    perusal_gitops::merge_base(dir, BASE_REF, head).map_err(|e| {
+/// Where the diff of `head` starts: the merge-base with the target branch. A merged request is part of its target, where
+/// that is `head` itself and the diff would be empty; then the merge-base with `host_base` is used (the commit the host
+/// compares with, or the base this machine saved). `dir` must have [`BASE_REF`].
+pub fn request_base(
+    dir: &Path,
+    head: &str,
+    host_base: &str,
+) -> std::result::Result<String, String> {
+    let tip = perusal_gitops::merge_base(dir, BASE_REF, head)?;
+    if tip != head || host_base.is_empty() {
+        return Ok(tip);
+    }
+    if !commit_exists(dir, host_base) {
+        let _ = perusal_gitops::git(dir, &["fetch", "--filter=blob:none", "origin", host_base]);
+    }
+    Ok(perusal_gitops::merge_base(dir, host_base, head).unwrap_or(tip))
+}
+
+/// Fetches the target branch of a request into [`BASE_REF`]. A merged request whose target was deleted since still has
+/// the commit it was compared with.
+pub(crate) fn fetch_target(dir: &Path, info: &MrInfo) -> std::result::Result<(), String> {
+    let fetch = |from: &str| {
+        perusal_gitops::git(
+            dir,
+            &[
+                "fetch",
+                "--filter=blob:none",
+                "origin",
+                &format!("+{from}:{BASE_REF}"),
+            ],
+        )
+        .map(|_| ())
+    };
+    fetch(&format!("refs/heads/{}", info.base_ref)).or_else(|e| {
+        if norm_state(&info.state) != "merged" || info.base_sha.is_empty() {
+            return Err(e);
+        }
+        fetch(&info.base_sha).map_err(|_| e)
+    })
+}
+
+fn base_for(dir: &Path, head: &str, host_base: &str) -> Result<String> {
+    request_base(dir, head, host_base).map_err(|e| {
         Error::InvalidInput(format!(
             "cannot find where {} meets the target branch: {e}",
             &head[..head.len().min(12)]
@@ -301,15 +333,18 @@ pub fn open_remote(
     };
     let dir = cache_for(data_dir, mr);
     let fetch = !(o.no_fetch || o.offline);
+    let mut host_base = String::new();
     let (mut host, fetched, host_head) = if fetch {
         let (info, ci) = host_info(mr)?;
+        host_base = info.base_sha.clone();
         let (_, host_head) = fetch_code(data_dir, mr, &info)?;
         (HostState::from_info(&info, &ci, ""), true, host_head)
     } else {
         let saved = load_state(data_dir, &key).or_else(|| {
             // a review the desktop app made: rebuild what we can from the row and the cache
             let (row, head) = (existing.as_ref()?, stored_head.as_ref()?);
-            let base = perusal_gitops::merge_base(&dir, BASE_REF, head).ok()?;
+            let saved_base = store.base_of(row.id).unwrap_or_default();
+            let base = request_base(&dir, head, &saved_base).ok()?;
             Some(HostState {
                 title: row.title.clone(),
                 state: row.mr_state.clone(),
@@ -350,7 +385,7 @@ pub fn open_remote(
         )));
     }
     let base = if fetched {
-        base_for(&dir, &pin)?
+        base_for(&dir, &pin, &host_base)?
     } else {
         // The saved state may be older than what the app did since, so it comes last: the review's record for the pinned
         // commit, what the cache says for another one (unless that commit is already merged, where it says nothing).
@@ -358,12 +393,14 @@ pub fn open_remote(
             Some(e) if stored_head.as_deref() == Some(pin.as_str()) => {
                 Some(store.base_of(e.id).map_err(db)?).filter(|b| !b.is_empty())
             }
-            Some(_) => base_for(&dir, &pin).ok().filter(|b| *b != pin),
+            Some(_) => base_for(&dir, &pin, &host.base_sha)
+                .ok()
+                .filter(|b| *b != pin),
             None => None,
         };
         known
             .or_else(|| Some(host.base_sha.clone()).filter(|b| !b.is_empty()))
-            .map_or_else(|| base_for(&dir, &pin), Ok)?
+            .map_or_else(|| base_for(&dir, &pin, ""), Ok)?
     };
     host.base_sha = base.clone();
     let cached_for = existing.as_ref().map(|e| e.id);
@@ -610,6 +647,7 @@ pub fn update(
     let from = store.pinned_head(id).map_err(db)?;
     let dir = cache_for(data_dir, &mr);
     let local_to = to.and_then(|t| resolve_commit(&dir, t));
+    let mut host_base = String::new();
     let new_head = match local_to {
         Some(h) => h,
         None => {
@@ -622,6 +660,7 @@ pub fn update(
                 }));
             }
             let (info, ci) = host_info(&mr)?;
+            host_base = info.base_sha.clone();
             let (_, host_head) = fetch_code(data_dir, &mr, &info)?;
             let mut st = HostState::from_info(&info, &ci, "");
             st.base_sha = load_state(data_dir, &row.key)
@@ -639,7 +678,12 @@ pub fn update(
             }
         }
     };
-    let base = perusal_gitops::merge_base(&dir, BASE_REF, &new_head)
+    if host_base.is_empty() {
+        host_base = load_state(data_dir, &row.key)
+            .map(|s| s.base_sha)
+            .unwrap_or_default();
+    }
+    let base = request_base(&dir, &new_head, &host_base)
         .or_else(|_| {
             load_state(data_dir, &row.key)
                 .map(|s| s.base_sha)
