@@ -88,12 +88,20 @@ fn check(ctx: &mut Ctx, m: &ArgMatches) -> CliResult {
     let errors = themes::check(file).map_err(session_err)?;
     let shown = file.display().to_string();
     if !errors.is_empty() {
-        let lines = errors.iter().map(|e| format!("\n  {e}")).collect::<String>();
-        return Err(CliError::invalid_input(format!("{shown} is not a valid theme:{lines}"))
-            .item(json!({"file": shown, "errors": errors}))
-            .hint("fix every message and check again; `perusal-cli theme docs` has the format"));
+        let lines = errors
+            .iter()
+            .map(|e| format!("\n  {e}"))
+            .collect::<String>();
+        return Err(
+            CliError::invalid_input(format!("{shown} is not a valid theme:{lines}"))
+                .item(json!({"file": shown, "errors": errors}))
+                .hint("fix every message and check again; `perusal-cli theme docs` has the format"),
+        );
     }
-    ctx.out.doc(json!({"file": shown, "valid": true, "errors": []}), format!("{shown}: ok"));
+    ctx.out.doc(
+        json!({"file": shown, "valid": true, "errors": []}),
+        format!("{shown}: ok"),
+    );
     Ok(())
 }
 
@@ -105,7 +113,10 @@ fn docs(ctx: &mut Ctx) -> CliResult {
         perusal_session::ensure_theme_docs();
         std::fs::read_to_string(&file)?
     };
-    ctx.out.doc(json!({"path": file.display().to_string(), "text": text}), text.clone());
+    ctx.out.doc(
+        json!({"path": file.display().to_string(), "text": text}),
+        text.clone(),
+    );
     Ok(())
 }
 
@@ -124,6 +135,9 @@ fn choose(ctx: &mut Ctx, m: &ArgMatches) -> CliResult {
     } else {
         format!("theme = {name} (was {was}); {RESTART}")
     };
-    ctx.out.doc(json!({"theme": name, "previous": was, "dry_run": ctx.g.dry_run}), human);
+    ctx.out.doc(
+        json!({"theme": name, "previous": was, "dry_run": ctx.g.dry_run}),
+        human,
+    );
     Ok(())
 }

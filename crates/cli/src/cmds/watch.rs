@@ -22,7 +22,9 @@ pub fn command() -> Command {
         .guide("ci")
         .exit_codes(EXITS)
         .arg(target_arg())
-        .arg(interval_arg("Seconds between polls. Default: PERUSAL_POLL_SECS, else 30"))
+        .arg(interval_arg(
+            "Seconds between polls. Default: PERUSAL_POLL_SECS, else 30",
+        ))
         .arg(
             Arg::new("until")
                 .long("until")
@@ -34,7 +36,9 @@ pub fn command() -> Command {
             Arg::new("once")
                 .long("once")
                 .action(ArgAction::SetTrue)
-                .help("Poll once, report what changed since the last watch of this request, and exit"),
+                .help(
+                    "Poll once, report what changed since the last watch of this request, and exit",
+                ),
         )
 }
 
@@ -50,14 +54,30 @@ pub fn run(ctx: &mut Ctx, m: &ArgMatches) -> CliResult {
     let mr = resolve_mr(ctx, m.get_one::<String>("target").map(String::as_str))?;
     ctx.require_network("watch")?;
     let o = WatchOptions {
-        interval: m.get_one::<Duration>("interval").copied().or_else(perusal_session::ci::poll_secs_env).unwrap_or(INTERVAL),
+        interval: m
+            .get_one::<Duration>("interval")
+            .copied()
+            .or_else(perusal_session::ci::poll_secs_env)
+            .unwrap_or(INTERVAL),
         once: m.get_flag("once"),
         until: m.get_one::<String>("until").cloned(),
     };
     let state = ctx.db_path().with_file_name("cli_watch_state.json");
-    let name = format!("{}{}{}", mr.project, if mr.kind == perusal_providers::Kind::GitHub { "#" } else { "!" }, mr.number);
+    let name = format!(
+        "{}{}{}",
+        mr.project,
+        if mr.kind == perusal_providers::Kind::GitHub {
+            "#"
+        } else {
+            "!"
+        },
+        mr.number
+    );
     if !o.once {
-        ctx.out.progress(&format!("watching {name} every {}s. Ctrl+C to stop.", o.interval.as_secs()));
+        ctx.out.progress(&format!(
+            "watching {name} every {}s. Ctrl+C to stop.",
+            o.interval.as_secs()
+        ));
     }
     // says so once if the file cannot be read; it is read again for each event, so `notify set` reaches a running watch
     crate::cmds::config::read(ctx);
@@ -74,12 +94,15 @@ pub fn run(ctx: &mut Ctx, m: &ArgMatches) -> CliResult {
         |e: &Event| -> Result<(), WatchError> {
             seen_events.push(e.to_json());
             let time = e.at.get(11..19).unwrap_or(&e.at);
-            ctx.out.event(e.to_json(), &format!("{time}  {name}  {}", e.text)).map_err(WatchError)?;
+            ctx.out
+                .event(e.to_json(), &format!("{time}  {name}  {}", e.text))
+                .map_err(WatchError)?;
             // after printing, and never fatal: the watch is still useful where nothing can show a notification
             if !dry_run && watch::notifies(e, &perusal_session::load_settings()) {
                 if let Err(err) = perusal_session::send_notification(&name, &e.text) {
                     if unsent.is_none() {
-                        ctx.out.progress(&format!("cannot send desktop notifications: {err}"));
+                        ctx.out
+                            .progress(&format!("cannot send desktop notifications: {err}"));
                         unsent = Some(err.to_string());
                     }
                 }
@@ -88,7 +111,8 @@ pub fn run(ctx: &mut Ctx, m: &ArgMatches) -> CliResult {
         },
     );
     if baseline && o.once && !quiet {
-        ctx.out.progress("nothing to compare with yet: this state is now the starting point");
+        ctx.out
+            .progress("nothing to compare with yet: this state is now the starting point");
     }
     if let Some(err) = &unsent {
         ctx.out.warn("notification_failed", err);
@@ -98,7 +122,10 @@ pub fn run(ctx: &mut Ctx, m: &ArgMatches) -> CliResult {
         ctx.out.doc(json!([]), "");
     }
     if end.matched && o.until.as_deref() == Some("ci_failed") {
-        return Err(CliError::new(Code::CiFailed, "checks failed or were canceled").item(json!({"events": seen_events})));
+        return Err(
+            CliError::new(Code::CiFailed, "checks failed or were canceled")
+                .item(json!({"events": seen_events})),
+        );
     }
     Ok(())
 }

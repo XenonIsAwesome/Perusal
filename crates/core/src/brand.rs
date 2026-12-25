@@ -10,7 +10,9 @@ pub fn deep_link_for(mr_url: &str) -> String {
     let enc: String = mr_url
         .bytes()
         .map(|b| match b {
-            b'A'..=b'Z' | b'a'..=b'z' | b'0'..=b'9' | b'-' | b'_' | b'.' | b'~' => (b as char).to_string(),
+            b'A'..=b'Z' | b'a'..=b'z' | b'0'..=b'9' | b'-' | b'_' | b'.' | b'~' => {
+                (b as char).to_string()
+            }
             _ => format!("%{b:02X}"),
         })
         .collect();
@@ -22,6 +24,9 @@ mod tests {
     use super::*;
     #[test]
     fn deep_link_encodes() {
-        assert_eq!(deep_link_for("https://a/b?c=1"), "perusal://open?url=https%3A%2F%2Fa%2Fb%3Fc%3D1");
+        assert_eq!(
+            deep_link_for("https://a/b?c=1"),
+            "perusal://open?url=https%3A%2F%2Fa%2Fb%3Fc%3D1"
+        );
     }
 }

@@ -102,7 +102,10 @@ fn cell(key: &Key, v: &Value) -> Value {
         (Kind::Hosts | Kind::Rules, Value::Array(a)) => many(a.len()),
         (Kind::Events | Kind::ClientIds, Value::Object(o)) => many(o.len()),
         (Kind::Controls, Value::Array(a)) => Value::String(
-            a.iter().filter_map(Value::as_str).collect::<Vec<_>>().join(","),
+            a.iter()
+                .filter_map(Value::as_str)
+                .collect::<Vec<_>>()
+                .join(","),
         ),
         _ => Value::String(text(v)),
     }
@@ -166,7 +169,10 @@ fn get(ctx: &mut Ctx, m: &ArgMatches) -> CliResult {
     let s = read(ctx);
     let r = entry(&s, &Settings::default(), key)?;
     let human = text(&r["value"]);
-    ctx.out.doc(Value::Object(r), if human.is_empty() { "\n".into() } else { human });
+    ctx.out.doc(
+        Value::Object(r),
+        if human.is_empty() { "\n".into() } else { human },
+    );
     Ok(())
 }
 
@@ -194,7 +200,11 @@ fn change(ctx: &mut Ctx, m: &ArgMatches, set: bool) -> CliResult {
     let shown = |v: &Value| text(&cell(key, v));
     let human = match (changed, ctx.g.dry_run) {
         (false, _) => format!("{name} is already {}", shown(&now)),
-        (true, true) => format!("dry run: would set {name} to {} (now {})", shown(&now), shown(&was)),
+        (true, true) => format!(
+            "dry run: would set {name} to {} (now {})",
+            shown(&now),
+            shown(&was)
+        ),
         (true, false) => format!("{name} = {} (was {}); {RESTART}", shown(&now), shown(&was)),
     };
     ctx.out.doc(
@@ -214,8 +224,14 @@ fn path(ctx: &mut Ctx) -> CliResult {
         ("data", p(ctx.data_dir())),
         ("database", p(ctx.db_path())),
     ];
-    let human: String = entries.iter().map(|(k, v)| format!("{k:<9} {v}\n")).collect();
-    let data: Row = entries.iter().map(|(k, v)| (k.to_string(), json!(v))).collect();
+    let human: String = entries
+        .iter()
+        .map(|(k, v)| format!("{k:<9} {v}\n"))
+        .collect();
+    let data: Row = entries
+        .iter()
+        .map(|(k, v)| (k.to_string(), json!(v)))
+        .collect();
     ctx.out.doc(Value::Object(data), human);
     Ok(())
 }
@@ -230,13 +246,19 @@ fn reset(ctx: &mut Ctx) -> CliResult {
     } else if ctx.g.dry_run {
         format!("dry run: would reset {list}")
     } else {
-        ctx.confirm(&format!("Reset {} setting(s) to their defaults ({list})", keys.len()))?;
+        ctx.confirm(&format!(
+            "Reset {} setting(s) to their defaults ({list})",
+            keys.len()
+        ))?;
         edit(ctx, |s| {
             *s = config::reset(s);
             Ok(())
         })?;
         format!("reset {list}; {RESTART}")
     };
-    ctx.out.doc(json!({"reset": keys, "kept": config::KEPT_BY_RESET, "dry_run": ctx.g.dry_run}), human);
+    ctx.out.doc(
+        json!({"reset": keys, "kept": config::KEPT_BY_RESET, "dry_run": ctx.g.dry_run}),
+        human,
+    );
     Ok(())
 }

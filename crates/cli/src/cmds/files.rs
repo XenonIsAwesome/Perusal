@@ -40,7 +40,10 @@ pub fn run(ctx: &mut Ctx, m: &ArgMatches) -> CliResult {
     if let Some(("summary", s)) = m.subcommand() {
         return summary_cmd(ctx, s);
     }
-    let paths: Vec<&String> = m.get_many::<String>("paths").map(|p| p.collect()).unwrap_or_default();
+    let paths: Vec<&String> = m
+        .get_many::<String>("paths")
+        .map(|p| p.collect())
+        .unwrap_or_default();
     if let [repo, branch] = paths[..] {
         if legacy_form(repo) {
             return legacy::files(
@@ -48,8 +51,12 @@ pub fn run(ctx: &mut Ctx, m: &ArgMatches) -> CliResult {
                 repo,
                 branch,
                 m.get_one::<String>("base").map(String::as_str),
-                m.get_one::<String>("filter").map(String::as_str).unwrap_or(""),
-                m.get_one::<String>("sort").map(String::as_str).unwrap_or(""),
+                m.get_one::<String>("filter")
+                    .map(String::as_str)
+                    .unwrap_or(""),
+                m.get_one::<String>("sort")
+                    .map(String::as_str)
+                    .unwrap_or(""),
                 m.get_flag("group"),
             );
         }
@@ -73,8 +80,11 @@ fn list(ctx: &mut Ctx, m: &ArgMatches) -> CliResult {
     let mut op = open(ctx, None, &OpenOptions::default())?;
     let picked = op.select(ctx, &sel, Fallback::All)?;
     if picked.idx.is_empty() && m.get_flag("fail_empty") {
-        return Err(CliError::new(Code::Empty, format!("no file matches ({})", picked.described))
-            .hint("perusal-cli files summary shows what the review contains"));
+        return Err(CliError::new(
+            Code::Empty,
+            format!("no file matches ({})", picked.described),
+        )
+        .hint("perusal-cli files summary shows what the review contains"));
     }
     if m.get_flag("tree") {
         return tree(ctx, &op, &picked.idx);
@@ -128,12 +138,23 @@ fn tree(ctx: &mut Ctx, op: &opened::Opened, idx: &[usize]) -> CliResult {
     let s = ctx.out.style();
     for r in build_rows(files, idx, &Default::default()) {
         match r {
-            TreeRow::Dir { path, name, depth, total, viewed, additions, deletions, .. } => {
+            TreeRow::Dir {
+                path,
+                name,
+                depth,
+                total,
+                viewed,
+                additions,
+                deletions,
+                ..
+            } => {
                 text.push_str(&format!(
                     "{}{}  {}\n",
                     "  ".repeat(depth),
                     s.bold(&format!("{name}/")),
-                    s.dim(&format!("{total} files, {viewed} viewed, +{additions} -{deletions}"))
+                    s.dim(&format!(
+                        "{total} files, {viewed} viewed, +{additions} -{deletions}"
+                    ))
                 ));
                 rows.push(json!({"kind": "dir", "path": path, "name": name, "depth": depth, "files": total, "viewed": viewed, "additions": additions, "deletions": deletions}));
             }
@@ -159,7 +180,10 @@ fn summary_cmd(ctx: &mut Ctx, m: &ArgMatches) -> CliResult {
     let by = By::parse(m.get_one::<String>("by").expect("default")).expect("value parser");
     let depth = *m.get_one::<usize>("depth").expect("default");
     let top = *m.get_one::<usize>("top").expect("default");
-    let sel = perusal_session::select::Selection { filter: m.get_one::<String>("filter").cloned(), ..Default::default() };
+    let sel = perusal_session::select::Selection {
+        filter: m.get_one::<String>("filter").cloned(),
+        ..Default::default()
+    };
     let mut op = open(ctx, None, &OpenOptions::default())?;
     let picked = op.select(ctx, &sel, Fallback::All)?;
     let files = &op.local.vm.files;
@@ -194,7 +218,10 @@ fn summary_cmd(ctx: &mut Ctx, m: &ArgMatches) -> CliResult {
         t.binary,
         t.whitespace_only
     ));
-    text.push_str(&format!("progress  {}\n\n", opened::progress_text(viewed_all, total_all)));
+    text.push_str(&format!(
+        "progress  {}\n\n",
+        opened::progress_text(viewed_all, total_all)
+    ));
     let rows: Vec<Row> = shown
         .iter()
         .map(|g| crate::row! {
@@ -211,7 +238,11 @@ fn summary_cmd(ctx: &mut Ctx, m: &ArgMatches) -> CliResult {
     ];
     text.push_str(&render_table(&cols, &rows, st));
     if all.len() > shown.len() {
-        text.push_str(&st.dim(&format!("… {} more {what} (--top {})\n", all.len() - shown.len(), all.len())));
+        text.push_str(&st.dim(&format!(
+            "… {} more {what} (--top {})\n",
+            all.len() - shown.len(),
+            all.len()
+        )));
     }
     let data = json!({
         "by": by.as_str(),
@@ -226,7 +257,8 @@ fn summary_cmd(ctx: &mut Ctx, m: &ArgMatches) -> CliResult {
         "groups_total": all.len(),
         "groups_more": all.len() - shown.len(),
     });
-    ctx.out.hint("perusal-cli files --filter '<expr>' --sort 'changed desc'");
+    ctx.out
+        .hint("perusal-cli files --filter '<expr>' --sort 'changed desc'");
     ctx.out.doc(data, text);
     Ok(())
 }

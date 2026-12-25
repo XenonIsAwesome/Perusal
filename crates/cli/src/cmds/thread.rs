@@ -18,19 +18,46 @@ use std::path::PathBuf;
 const AROUND: u32 = 3;
 
 pub fn command() -> Command {
-    let id = || Arg::new("id").value_name("ID").required(true).help("Thread id (see `thread list`)");
-    let body = || Arg::new("body").value_name("BODY").accepts_stdin().help("The text (Markdown); `-` reads stdin");
-    let body_file = || {
-        Arg::new("body_file").long("body-file").value_name("FILE").value_parser(clap::value_parser!(PathBuf)).conflicts_with("body").help("Read the text from a file")
+    let id = || {
+        Arg::new("id")
+            .value_name("ID")
+            .required(true)
+            .help("Thread id (see `thread list`)")
     };
-    let comment = |help: &'static str| Arg::new("comment").long("comment").value_name("CID").help(help);
+    let body = || {
+        Arg::new("body")
+            .value_name("BODY")
+            .accepts_stdin()
+            .help("The text (Markdown); `-` reads stdin")
+    };
+    let body_file = || {
+        Arg::new("body_file")
+            .long("body-file")
+            .value_name("FILE")
+            .value_parser(clap::value_parser!(PathBuf))
+            .conflicts_with("body")
+            .help("Read the text from a file")
+    };
+    let comment = |help: &'static str| {
+        Arg::new("comment")
+            .long("comment")
+            .value_name("CID")
+            .help(help)
+    };
     let react = |name: &'static str, about: &'static str| {
         Command::new(name)
             .about(about)
             .posts_to_host()
             .arg(id())
-            .arg(comment("Comment id inside the thread (default: its first comment)"))
-            .arg(Arg::new("emoji").long("emoji").value_name("NAME").help("Reaction (default: thumbs up; +1 on GitHub, thumbsup on GitLab)"))
+            .arg(comment(
+                "Comment id inside the thread (default: its first comment)",
+            ))
+            .arg(
+                Arg::new("emoji")
+                    .long("emoji")
+                    .value_name("NAME")
+                    .help("Reaction (default: thumbs up; +1 on GitHub, thumbsup on GitLab)"),
+            )
     };
     let resolve = |name: &'static str, about: &'static str| {
         Command::new(name)
@@ -46,14 +73,52 @@ pub fn command() -> Command {
         .subcommand(
             Command::new("list")
                 .about("List the host's discussion threads")
-                .arg(Arg::new("state").long("state").value_name("STATE").value_parser(["open", "resolved", "all"]).default_value("all").help("Which threads"))
-                .arg(Arg::new("unresolved").long("unresolved").action(ArgAction::SetTrue).conflicts_with("state").help("Same as --state open"))
-                .arg(Arg::new("path").long("path").value_name("GLOB").conflicts_with("general").help("Only threads on matching files"))
-                .arg(Arg::new("author").long("author").value_name("USER").help("Threads started by this user"))
-                .arg(Arg::new("mine").long("mine").action(ArgAction::SetTrue).help("Threads where you wrote a comment"))
-                .arg(Arg::new("general").long("general").action(ArgAction::SetTrue).help("Only the general conversation")),
+                .arg(
+                    Arg::new("state")
+                        .long("state")
+                        .value_name("STATE")
+                        .value_parser(["open", "resolved", "all"])
+                        .default_value("all")
+                        .help("Which threads"),
+                )
+                .arg(
+                    Arg::new("unresolved")
+                        .long("unresolved")
+                        .action(ArgAction::SetTrue)
+                        .conflicts_with("state")
+                        .help("Same as --state open"),
+                )
+                .arg(
+                    Arg::new("path")
+                        .long("path")
+                        .value_name("GLOB")
+                        .conflicts_with("general")
+                        .help("Only threads on matching files"),
+                )
+                .arg(
+                    Arg::new("author")
+                        .long("author")
+                        .value_name("USER")
+                        .help("Threads started by this user"),
+                )
+                .arg(
+                    Arg::new("mine")
+                        .long("mine")
+                        .action(ArgAction::SetTrue)
+                        .help("Threads where you wrote a comment"),
+                )
+                .arg(
+                    Arg::new("general")
+                        .long("general")
+                        .action(ArgAction::SetTrue)
+                        .help("Only the general conversation"),
+                ),
         )
-        .subcommand(Command::new("show").about("One thread with every comment and the code it points at").arg(id()))
+        .subcommand(
+            Command::new("show")
+                .about("One thread with every comment and the code it points at")
+                .arg(id()),
+        )
         .subcommand(
             Command::new("reply")
                 .about("Reply to a thread (posts at once)")
@@ -61,10 +126,18 @@ pub fn command() -> Command {
                 .arg(id())
                 .arg(body())
                 .arg(body_file())
-                .arg(Arg::new("resolve").long("resolve").action(ArgAction::SetTrue).help("Resolve the thread after replying")),
+                .arg(
+                    Arg::new("resolve")
+                        .long("resolve")
+                        .action(ArgAction::SetTrue)
+                        .help("Resolve the thread after replying"),
+                ),
         )
         .subcommand(resolve("resolve", "Mark threads resolved (posts at once)"))
-        .subcommand(resolve("unresolve", "Reopen resolved threads (posts at once)"))
+        .subcommand(resolve(
+            "unresolve",
+            "Reopen resolved threads (posts at once)",
+        ))
         .subcommand(react("react", "React to a comment (posts at once)"))
         .subcommand(react("unreact", "Remove your reaction (posts at once)"))
         .subcommand(
@@ -74,14 +147,18 @@ pub fn command() -> Command {
                 .arg(id())
                 .arg(body())
                 .arg(body_file())
-                .arg(comment("Comment id (default: your last comment in the thread)")),
+                .arg(comment(
+                    "Comment id (default: your last comment in the thread)",
+                )),
         )
         .subcommand(
             Command::new("delete")
                 .about("Delete one of your own comments (posts at once)")
                 .posts_to_host()
                 .arg(id())
-                .arg(comment("Comment id (default: your last comment in the thread)")),
+                .arg(comment(
+                    "Comment id (default: your last comment in the thread)",
+                )),
         )
 }
 
@@ -102,7 +179,12 @@ pub fn run(ctx: &mut Ctx, m: &ArgMatches) -> CliResult {
 
 /// The one door to a post: `--dry-run` prints `preview` and stops, otherwise the user is asked (exit 7 without a terminal
 /// unless `--yes`). `true` means go ahead.
-pub(crate) fn gate(ctx: &mut Ctx, prompt: &str, mut preview: Value, text: String) -> CliResult<bool> {
+pub(crate) fn gate(
+    ctx: &mut Ctx,
+    prompt: &str,
+    mut preview: Value,
+    text: String,
+) -> CliResult<bool> {
     if ctx.g.dry_run {
         preview["dry_run"] = json!(true);
         ctx.out.doc(preview, text);
@@ -192,9 +274,19 @@ fn list(ctx: &mut Ctx, m: &ArgMatches) -> CliResult {
             r.insert("where".into(), json!(place(t)));
             r.insert("state".into(), json!(state_word(t)));
             r.insert("replies".into(), json!(t.comments.len().saturating_sub(1)));
-            let first = t.comments.first().map_or("", |c| c.1.lines().next().unwrap_or(""));
+            let first = t
+                .comments
+                .first()
+                .map_or("", |c| c.1.lines().next().unwrap_or(""));
             let short: String = first.chars().take(60).collect();
-            r.insert("text".into(), json!(if short.len() < first.len() { format!("{short}…") } else { short }));
+            r.insert(
+                "text".into(),
+                json!(if short.len() < first.len() {
+                    format!("{short}…")
+                } else {
+                    short
+                }),
+            );
             r
         })
         .collect();
@@ -235,7 +327,8 @@ fn code_of(ctx: &mut Ctx, mr: &MrRef, t: &Thread) -> CliResult<Vec<(u32, String)
         );
         return Ok(vec![]);
     };
-    ctx.out.set_review(id, &perusal_session::canonical(mr), &head);
+    ctx.out
+        .set_review(id, &perusal_session::canonical(mr), &head);
     let lines = (line.saturating_sub(AROUND).max(1), line + AROUND);
     Ok(DiffIndex::new(&repo, &base, &head).excerpt(path, lines, old))
 }
@@ -247,9 +340,17 @@ fn show(ctx: &mut Ctx, m: &ArgMatches) -> CliResult {
     let code = code_of(ctx, &mr, t)?;
     let line = threads::anchor(t).map(|a| a.0);
     let mut v = Value::Object(thread_json(t));
-    v["code"] = code.iter().map(|(n, s)| json!({"line": n, "text": s})).collect();
+    v["code"] = code
+        .iter()
+        .map(|(n, s)| json!({"line": n, "text": s}))
+        .collect();
     let st = ctx.out.style();
-    let mut h = format!("{}  {}  {}\n", st.bold(&format!("thread {}", t.id)), place(t), state_word(t));
+    let mut h = format!(
+        "{}  {}  {}\n",
+        st.bold(&format!("thread {}", t.id)),
+        place(t),
+        state_word(t)
+    );
     if !code.is_empty() {
         let w = code.last().map_or(1, |(n, _)| n.to_string().len());
         h.push('\n');
@@ -262,7 +363,10 @@ fn show(ctx: &mut Ctx, m: &ArgMatches) -> CliResult {
         }
     }
     for (i, (who, body)) in t.comments.iter().enumerate() {
-        let cid = t.comment_ids.get(i).map_or(String::new(), |c| format!("  (comment {c})"));
+        let cid = t
+            .comment_ids
+            .get(i)
+            .map_or(String::new(), |c| format!("  (comment {c})"));
         h.push_str(&format!("\n{}{}\n", st.bold(who), st.dim(&cid)));
         for l in body.lines() {
             h.push_str(&format!("  {l}\n"));
@@ -274,7 +378,10 @@ fn show(ctx: &mut Ctx, m: &ArgMatches) -> CliResult {
 
 /// The text from `BODY` (`-` is stdin) or `--body-file`, required and non-empty.
 fn body_of(m: &ArgMatches, usage: &str) -> CliResult<String> {
-    let text = match (m.get_one::<String>("body"), m.get_one::<PathBuf>("body_file")) {
+    let text = match (
+        m.get_one::<String>("body"),
+        m.get_one::<PathBuf>("body_file"),
+    ) {
         (Some(b), _) if b == "-" => {
             let mut s = String::new();
             std::io::stdin()
@@ -289,7 +396,8 @@ fn body_of(m: &ArgMatches, usage: &str) -> CliResult<String> {
     };
     let text = text.trim_end_matches(['\n', '\r']).to_string();
     if text.trim().is_empty() {
-        return Err(CliError::invalid_input("this needs text").hint(format!("{usage}  (or `-` for stdin, or --body-file FILE)")));
+        return Err(CliError::invalid_input("this needs text")
+            .hint(format!("{usage}  (or `-` for stdin, or --body-file FILE)")));
     }
     Ok(text)
 }
@@ -310,7 +418,10 @@ fn reply(ctx: &mut Ctx, m: &ArgMatches) -> CliResult {
     let (mr, all) = load(ctx, "thread reply")?;
     let t = find(&all, id)?;
     // checked before anything is posted
-    let resolve_id = resolve.then(|| threads::resolve_id(mr.kind, t)).transpose().map_err(session_err)?;
+    let resolve_id = resolve
+        .then(|| threads::resolve_id(mr.kind, t))
+        .transpose()
+        .map_err(session_err)?;
     let me = threads::me(&mr).map_err(session_err)?;
     let url = perusal_session::canonical(&mr);
     let also = if resolve { " and resolve it" } else { "" };
@@ -318,21 +429,43 @@ fn reply(ctx: &mut Ctx, m: &ArgMatches) -> CliResult {
         ctx,
         &format!("Post this reply to thread {id}{also} on {url} as {me}"),
         json!({"action": "reply", "to": url, "as": me, "thread": id, "where": place(t), "body": body, "resolve": resolve}),
-        format!("dry run: would reply to thread {id} ({}){also} on {url} as {me}\n\n{body}\n", place(t)),
+        format!(
+            "dry run: would reply to thread {id} ({}){also} on {url} as {me}\n\n{body}\n",
+            place(t)
+        ),
     )? {
         return Ok(());
     }
-    act(&mr, HostAct::Reply { thread: t.id.clone(), body })?;
+    act(
+        &mr,
+        HostAct::Reply {
+            thread: t.id.clone(),
+            body,
+        },
+    )?;
     if let Some(r) = resolve_id {
-        act(&mr, HostAct::Resolve { thread: r, resolved: true }).map_err(|mut e| {
-            e.message = format!("the reply was posted, but the thread was not resolved: {}", e.message);
+        act(
+            &mr,
+            HostAct::Resolve {
+                thread: r,
+                resolved: true,
+            },
+        )
+        .map_err(|mut e| {
+            e.message = format!(
+                "the reply was posted, but the thread was not resolved: {}",
+                e.message
+            );
             e.hint(format!("perusal-cli thread resolve {id}"))
         })?;
     }
     done(
         ctx,
         json!({"thread": id, "replied": true, "resolved": resolve, "as": me}),
-        format!("replied to thread {id}{}", if resolve { " · resolved" } else { "" }),
+        format!(
+            "replied to thread {id}{}",
+            if resolve { " · resolved" } else { "" }
+        ),
     );
     Ok(())
 }
@@ -350,30 +483,59 @@ fn resolve(ctx: &mut Ctx, m: &ArgMatches, resolved: bool) -> CliResult {
     let mut targets = vec![];
     for id in &ids {
         let t = find(&all, id)?;
-        targets.push((t.id.clone(), threads::resolve_id(mr.kind, t).map_err(session_err)?));
+        targets.push((
+            t.id.clone(),
+            threads::resolve_id(mr.kind, t).map_err(session_err)?,
+        ));
     }
     let me = threads::me(&mr).map_err(session_err)?;
     let url = perusal_session::canonical(&mr);
-    let list = targets.iter().map(|t| t.0.as_str()).collect::<Vec<_>>().join(", ");
+    let list = targets
+        .iter()
+        .map(|t| t.0.as_str())
+        .collect::<Vec<_>>()
+        .join(", ");
     let cap = if resolved { "Resolve" } else { "Reopen" };
     if !gate(
         ctx,
         &format!("{cap} thread {list} on {url} as {me}"),
         json!({"action": verb, "to": url, "as": me, "threads": targets.iter().map(|t| &t.0).collect::<Vec<_>>()}),
-        format!("dry run: would {} thread {list} on {url} as {me}\n", cap.to_lowercase()),
+        format!(
+            "dry run: would {} thread {list} on {url} as {me}\n",
+            cap.to_lowercase()
+        ),
     )? {
         return Ok(());
     }
     let mut ok: Vec<String> = vec![];
     for (id, host_id) in targets {
-        act(&mr, HostAct::Resolve { thread: host_id, resolved }).map_err(|mut e| {
-            e.message = format!("thread {id}: {}{}", e.message, if ok.is_empty() { String::new() } else { format!(" (already done: {})", ok.join(", ")) });
+        act(
+            &mr,
+            HostAct::Resolve {
+                thread: host_id,
+                resolved,
+            },
+        )
+        .map_err(|mut e| {
+            e.message = format!(
+                "thread {id}: {}{}",
+                e.message,
+                if ok.is_empty() {
+                    String::new()
+                } else {
+                    format!(" (already done: {})", ok.join(", "))
+                }
+            );
             e
         })?;
         ok.push(id);
     }
     let word = if resolved { "resolved" } else { "reopened" };
-    done(ctx, json!({"threads": ok, "resolved": resolved, "as": me}), format!("{word} thread {}", ok.join(", ")));
+    done(
+        ctx,
+        json!({"threads": ok, "resolved": resolved, "as": me}),
+        format!("{word} thread {}", ok.join(", ")),
+    );
     Ok(())
 }
 
@@ -382,8 +544,10 @@ fn react(ctx: &mut Ctx, m: &ArgMatches, add: bool) -> CliResult {
     let verb = if add { "react" } else { "unreact" };
     let (mr, all) = load(ctx, &format!("thread {verb}"))?;
     let t = find(&all, id)?;
-    let c = threads::pick_comment(t, m.get_one::<String>("comment").map(String::as_str)).map_err(session_err)?;
-    let emoji = threads::emoji(mr.kind, m.get_one::<String>("emoji").map(String::as_str)).map_err(session_err)?;
+    let c = threads::pick_comment(t, m.get_one::<String>("comment").map(String::as_str))
+        .map_err(session_err)?;
+    let emoji = threads::emoji(mr.kind, m.get_one::<String>("emoji").map(String::as_str))
+        .map_err(session_err)?;
     let me = threads::me(&mr).map_err(session_err)?;
     let url = perusal_session::canonical(&mr);
     let cap = if add {
@@ -395,20 +559,40 @@ fn react(ctx: &mut Ctx, m: &ArgMatches, add: bool) -> CliResult {
         ctx,
         &format!("{cap} comment {} ({}) on {url} as {me}", c.id, c.author),
         json!({"action": verb, "to": url, "as": me, "thread": id, "comment": c.id, "emoji": emoji}),
-        format!("dry run: would {} comment {} by {} on {url} as {me}\n", cap.to_lowercase(), c.id, c.author),
+        format!(
+            "dry run: would {} comment {} by {} on {url} as {me}\n",
+            cap.to_lowercase(),
+            c.id,
+            c.author
+        ),
     )? {
         return Ok(());
     }
     let (thread, comment) = (t.id.clone(), c.id.clone());
-    act(&mr, if add {
-        HostAct::React { thread, comment, emoji: emoji.clone() }
-    } else {
-        HostAct::Unreact { thread, comment, emoji: emoji.clone() }
-    })?;
+    act(
+        &mr,
+        if add {
+            HostAct::React {
+                thread,
+                comment,
+                emoji: emoji.clone(),
+            }
+        } else {
+            HostAct::Unreact {
+                thread,
+                comment,
+                emoji: emoji.clone(),
+            }
+        },
+    )?;
     done(
         ctx,
         json!({"thread": id, "comment": c.id, "emoji": emoji, "reacted": add, "as": me}),
-        format!("{} {emoji} on comment {}", if add { "added" } else { "removed" }, c.id),
+        format!(
+            "{} {emoji} on comment {}",
+            if add { "added" } else { "removed" },
+            c.id
+        ),
     );
     Ok(())
 }
@@ -419,18 +603,33 @@ fn edit(ctx: &mut Ctx, m: &ArgMatches) -> CliResult {
     let (mr, all) = load(ctx, "thread edit")?;
     let t = find(&all, id)?;
     let me = threads::me(&mr).map_err(session_err)?;
-    let c = threads::own_comment(t, &me, m.get_one::<String>("comment").map(String::as_str)).map_err(session_err)?;
+    let c = threads::own_comment(t, &me, m.get_one::<String>("comment").map(String::as_str))
+        .map_err(session_err)?;
     let url = perusal_session::canonical(&mr);
     if !gate(
         ctx,
         &format!("Replace your comment {} on {url} as {me}", c.id),
         json!({"action": "edit", "to": url, "as": me, "thread": id, "comment": c.id, "old_body": c.body, "body": body}),
-        format!("dry run: would replace comment {} on {url} as {me}\n\nnow:\n{}\n\nnew:\n{body}\n", c.id, c.body),
+        format!(
+            "dry run: would replace comment {} on {url} as {me}\n\nnow:\n{}\n\nnew:\n{body}\n",
+            c.id, c.body
+        ),
     )? {
         return Ok(());
     }
-    act(&mr, HostAct::Edit { thread: t.id.clone(), comment: c.id.clone(), body })?;
-    done(ctx, json!({"thread": id, "comment": c.id, "edited": true, "as": me}), format!("edited comment {}", c.id));
+    act(
+        &mr,
+        HostAct::Edit {
+            thread: t.id.clone(),
+            comment: c.id.clone(),
+            body,
+        },
+    )?;
+    done(
+        ctx,
+        json!({"thread": id, "comment": c.id, "edited": true, "as": me}),
+        format!("edited comment {}", c.id),
+    );
     Ok(())
 }
 
@@ -439,17 +638,31 @@ fn delete(ctx: &mut Ctx, m: &ArgMatches) -> CliResult {
     let (mr, all) = load(ctx, "thread delete")?;
     let t = find(&all, id)?;
     let me = threads::me(&mr).map_err(session_err)?;
-    let c = threads::own_comment(t, &me, m.get_one::<String>("comment").map(String::as_str)).map_err(session_err)?;
+    let c = threads::own_comment(t, &me, m.get_one::<String>("comment").map(String::as_str))
+        .map_err(session_err)?;
     let url = perusal_session::canonical(&mr);
     if !gate(
         ctx,
         &format!("Delete your comment {} on {url} as {me}", c.id),
         json!({"action": "delete", "to": url, "as": me, "thread": id, "comment": c.id, "body": c.body}),
-        format!("dry run: would delete comment {} on {url} as {me}\n\n{}\n", c.id, c.body),
+        format!(
+            "dry run: would delete comment {} on {url} as {me}\n\n{}\n",
+            c.id, c.body
+        ),
     )? {
         return Ok(());
     }
-    act(&mr, HostAct::Delete { thread: t.id.clone(), comment: c.id.clone() })?;
-    done(ctx, json!({"thread": id, "comment": c.id, "deleted": true, "as": me}), format!("deleted comment {}", c.id));
+    act(
+        &mr,
+        HostAct::Delete {
+            thread: t.id.clone(),
+            comment: c.id.clone(),
+        },
+    )?;
+    done(
+        ctx,
+        json!({"thread": id, "comment": c.id, "deleted": true, "as": me}),
+        format!("deleted comment {}", c.id),
+    );
     Ok(())
 }

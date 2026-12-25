@@ -88,14 +88,28 @@ fn add(ctx: &mut Ctx, m: &ArgMatches) -> CliResult {
         grouping::add_rule(
             &mut s.group_rules,
             id,
-            m.get_one::<String>("label").map(String::as_str).unwrap_or(""),
+            m.get_one::<String>("label")
+                .map(String::as_str)
+                .unwrap_or(""),
             m.get_one::<String>("pattern").expect("required"),
         )
     })
-    .map_err(|e| e.hint("perusal-cli rules test '<PATTERN>' checks a pattern against the current review"))?;
+    .map_err(|e| {
+        e.hint("perusal-cli rules test '<PATTERN>' checks a pattern against the current review")
+    })?;
     let rule = s.group_rules.last().expect("just added");
-    let human = format!("{}added rule {id}", if ctx.g.dry_run { "dry run: would have " } else { "" });
-    ctx.out.doc(json!({"rule": rule_row(rule), "dry_run": ctx.g.dry_run}), human);
+    let human = format!(
+        "{}added rule {id}",
+        if ctx.g.dry_run {
+            "dry run: would have "
+        } else {
+            ""
+        }
+    );
+    ctx.out.doc(
+        json!({"rule": rule_row(rule), "dry_run": ctx.g.dry_run}),
+        human,
+    );
     ctx.out.hint(&format!("perusal-cli rules test {id}"));
     Ok(())
 }
@@ -103,28 +117,43 @@ fn add(ctx: &mut Ctx, m: &ArgMatches) -> CliResult {
 fn remove(ctx: &mut Ctx, m: &ArgMatches) -> CliResult {
     let id = m.get_one::<String>("id").expect("required");
     // refuse a built-in rule (or a file that does not load) before asking anything
-    let mut probe = perusal_session::try_load_settings().map_err(session_err)?.group_rules;
+    let mut probe = perusal_session::try_load_settings()
+        .map_err(session_err)?
+        .group_rules;
     let rule = grouping::remove_rule(&mut probe, id).map_err(session_err)?;
     if ctx.g.dry_run {
-        ctx.out.doc(json!({"removed": rule_row(&rule), "dry_run": true}), format!("dry run: would remove rule {id}"));
+        ctx.out.doc(
+            json!({"removed": rule_row(&rule), "dry_run": true}),
+            format!("dry run: would remove rule {id}"),
+        );
         return Ok(());
     }
     ctx.confirm(&format!("Remove the grouping rule '{id}' ({})", rule.label))?;
-    edit(ctx, |s| grouping::remove_rule(&mut s.group_rules, id).map(|_| ()))?;
-    ctx.out.doc(json!({"removed": rule_row(&rule), "dry_run": false}), format!("removed rule {id}"));
+    edit(ctx, |s| {
+        grouping::remove_rule(&mut s.group_rules, id).map(|_| ())
+    })?;
+    ctx.out.doc(
+        json!({"removed": rule_row(&rule), "dry_run": false}),
+        format!("removed rule {id}"),
+    );
     Ok(())
 }
 
 fn switch(ctx: &mut Ctx, m: &ArgMatches, on: bool) -> CliResult {
     let id = m.get_one::<String>("id").expect("required");
-    let (_, _, changed) = edit(ctx, |s| grouping::set_rule_enabled(&mut s.group_rules, id, on))?;
+    let (_, _, changed) = edit(ctx, |s| {
+        grouping::set_rule_enabled(&mut s.group_rules, id, on)
+    })?;
     let word = if on { "enabled" } else { "disabled" };
     let human = match (changed, ctx.g.dry_run) {
         (false, _) => format!("rule {id} was already {word}"),
         (true, true) => format!("dry run: would have {word} rule {id}"),
         (true, false) => format!("{word} rule {id}"),
     };
-    ctx.out.doc(json!({"id": id, "enabled": on, "changed": changed, "dry_run": ctx.g.dry_run}), human);
+    ctx.out.doc(
+        json!({"id": id, "enabled": on, "changed": changed, "dry_run": ctx.g.dry_run}),
+        human,
+    );
     Ok(())
 }
 
@@ -133,7 +162,13 @@ fn test(ctx: &mut Ctx, m: &ArgMatches) -> CliResult {
     let settings = read(ctx);
     let rule = match settings.group_rules.iter().find(|r| &r.id == what) {
         Some(r) => r.clone(),
-        None => GroupRule { id: "(pattern)".into(), label: "the pattern you gave".into(), pattern: what.clone(), enabled: true, builtin: false },
+        None => GroupRule {
+            id: "(pattern)".into(),
+            label: "the pattern you gave".into(),
+            pattern: what.clone(),
+            enabled: true,
+            builtin: false,
+        },
     };
     let op = open(ctx, None, &OpenOptions::default())?;
     let files = &op.local.vm.files;

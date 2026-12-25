@@ -25,7 +25,13 @@ pub fn interval_arg(help: &'static str) -> Arg {
         .long("interval")
         .value_name("S")
         .value_parser(|s: &str| {
-            ci::parse_duration(s).and_then(|d| if d >= Duration::from_millis(100) { Ok(d) } else { Err("the interval is too short".into()) })
+            ci::parse_duration(s).and_then(|d| {
+                if d >= Duration::from_millis(100) {
+                    Ok(d)
+                } else {
+                    Err("the interval is too short".into())
+                }
+            })
         })
         .help(help)
 }
@@ -100,7 +106,12 @@ fn human(ctx: &Ctx, s: &Status) -> String {
         s.head.chars().take(7).collect::<String>(),
         s.ci_url
     );
-    let width = s.jobs.iter().map(|j| j.name.chars().count()).max().unwrap_or(0);
+    let width = s
+        .jobs
+        .iter()
+        .map(|j| j.name.chars().count())
+        .max()
+        .unwrap_or(0);
     for j in &s.jobs {
         let word = state_word(&j.state);
         // the colour codes would count as width, so pad first
@@ -114,14 +125,20 @@ fn warn_unreadable(ctx: &mut Ctx, s: &Status) {
     if !s.unreadable.is_empty() {
         ctx.out.warn(
             "ci_incomplete",
-            &format!("the token may not read the {}, so results may be missing", s.unreadable.join(" and the ")),
+            &format!(
+                "the token may not read the {}, so results may be missing",
+                s.unreadable.join(" and the ")
+            ),
         );
     }
 }
 
 fn wait(ctx: &mut Ctx, m: &ArgMatches, mr: &perusal_providers::MrRef) -> CliResult {
     let o = WaitOptions {
-        interval: m.get_one::<Duration>("interval").copied().or_else(ci::poll_secs_env),
+        interval: m
+            .get_one::<Duration>("interval")
+            .copied()
+            .or_else(ci::poll_secs_env),
         timeout: *m.get_one::<Duration>("timeout").expect("has a default"),
     };
     let stream = ctx.out.opts.format == Format::Jsonl;
@@ -146,11 +163,20 @@ fn wait(ctx: &mut Ctx, m: &ArgMatches, mr: &perusal_providers::MrRef) -> CliResu
         ctx.out.event(ev, "")?;
     }
     let failed = st.failed_jobs();
-    let jobs = if failed.is_empty() { String::new() } else { format!(" ({})", failed.join(", ")) };
+    let jobs = if failed.is_empty() {
+        String::new()
+    } else {
+        format!(" ({})", failed.join(", "))
+    };
     let error = match outcome {
         Outcome::Success => {
             if !stream {
-                let human = format!("{} checks passed after {}s  {}", ctx.out.style().green("✓"), started.elapsed().as_secs(), st.ci_url);
+                let human = format!(
+                    "{} checks passed after {}s  {}",
+                    ctx.out.style().green("✓"),
+                    started.elapsed().as_secs(),
+                    st.ci_url
+                );
                 ctx.out.doc(data(&st), human);
             }
             return Ok(());
@@ -159,11 +185,21 @@ fn wait(ctx: &mut Ctx, m: &ArgMatches, mr: &perusal_providers::MrRef) -> CliResu
         Outcome::Canceled => CliError::new(Code::CiFailed, "checks were canceled"),
         Outcome::Incomplete => CliError::new(
             Code::AuthRequired,
-            format!("the visible checks passed, but the token may not read the {}", st.unreadable.join(" and the ")),
+            format!(
+                "the visible checks passed, but the token may not read the {}",
+                st.unreadable.join(" and the ")
+            ),
         ),
         Outcome::TimedOut => {
-            let why = if st.state == perusal_providers::Ci::None { "no checks appeared".to_string() } else { format!("checks still {word}") };
-            CliError::new(Code::Timeout, format!("gave up after {}s: {why}", o.timeout.as_secs()))
+            let why = if st.state == perusal_providers::Ci::None {
+                "no checks appeared".to_string()
+            } else {
+                format!("checks still {word}")
+            };
+            CliError::new(
+                Code::Timeout,
+                format!("gave up after {}s: {why}", o.timeout.as_secs()),
+            )
         }
     };
     Err(error.hint(format!("open {}", st.ci_url)).item(data(&st)))

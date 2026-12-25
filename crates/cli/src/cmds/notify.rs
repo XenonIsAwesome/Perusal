@@ -21,8 +21,18 @@ pub fn command() -> Command {
         .subcommand(
             Command::new("set")
                 .about("Turn one event on or off; the event `all` is the master switch")
-                .arg(Arg::new("event").value_name("EVENT").required(true).help("An event from `notify list`, or all"))
-                .arg(Arg::new("state").value_name("on|off").required(true).value_parser(["on", "off"])),
+                .arg(
+                    Arg::new("event")
+                        .value_name("EVENT")
+                        .required(true)
+                        .help("An event from `notify list`, or all"),
+                )
+                .arg(
+                    Arg::new("state")
+                        .value_name("on|off")
+                        .required(true)
+                        .value_parser(["on", "off"]),
+                ),
         )
         .subcommand(Command::new("test").about("Send a test notification"))
 }
@@ -72,7 +82,10 @@ fn set(ctx: &mut Ctx, m: &ArgMatches) -> CliResult {
     let on = m.get_one::<String>("state").expect("required") == "on";
     let (_, s, changed) = edit(ctx, |s| config::set_event(s, event, on))?;
     if on && !s.desktop_notifications {
-        ctx.out.warn("notifications_off", "the master switch is off (perusal-cli notify set all on)");
+        ctx.out.warn(
+            "notifications_off",
+            "the master switch is off (perusal-cli notify set all on)",
+        );
     }
     let word = if on { "on" } else { "off" };
     let human = match (changed, ctx.g.dry_run) {
@@ -80,21 +93,33 @@ fn set(ctx: &mut Ctx, m: &ArgMatches) -> CliResult {
         (true, true) => format!("dry run: would turn {event} {word}"),
         (true, false) => format!("{event} is {word}; {RESTART}"),
     };
-    ctx.out.doc(json!({"event": event, "on": on, "changed": changed, "dry_run": ctx.g.dry_run}), human);
+    ctx.out.doc(
+        json!({"event": event, "on": on, "changed": changed, "dry_run": ctx.g.dry_run}),
+        human,
+    );
     Ok(())
 }
 
 fn test(ctx: &mut Ctx) -> CliResult {
     let s = read(ctx);
     if !s.desktop_notifications {
-        ctx.out.warn("notifications_off", "the master switch is off, so the app sends none");
+        ctx.out.warn(
+            "notifications_off",
+            "the master switch is off, so the app sends none",
+        );
     }
     if ctx.g.dry_run {
-        ctx.out.doc(json!({"sent": false, "dry_run": true}), "dry run: would send a test notification");
+        ctx.out.doc(
+            json!({"sent": false, "dry_run": true}),
+            "dry run: would send a test notification",
+        );
         return Ok(());
     }
     perusal_session::send_notification("Test", "Notifications from Perusal work.")
         .map_err(|e| session_err(e).hint("on Linux install notify-send (libnotify)"))?;
-    ctx.out.doc(json!({"sent": true, "dry_run": false}), "sent a test notification");
+    ctx.out.doc(
+        json!({"sent": true, "dry_run": false}),
+        "sent a test notification",
+    );
     Ok(())
 }

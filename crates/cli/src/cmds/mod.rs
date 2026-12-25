@@ -7,7 +7,8 @@
 //!    pub fn command() -> clap::Command { /* clap builder: the group's name, about, subcommands and options */ }
 //!    pub fn run(ctx: &mut Ctx, m: &clap::ArgMatches) -> CliResult { /* print through ctx.out, return a CliError on failure */ }
 //!    ```
-//! 2. Add `<name>,` to the [`groups!`] list below (a stub's line is already there: then only step 1 applies).
+//! 2. Add `pub mod <name>;` and add `<name>,` to the [`groups!`] list below (a stub's lines are already there: then only
+//!    step 1 applies).
 //!
 //! That is all: `--help`, the dispatcher, the global options, `--json`/`--jsonl`/`--fields`/`--limit`/`--offset`/`--count`, errors and
 //! exit codes come from the framework. Rules a group follows:
@@ -20,7 +21,45 @@ use crate::ctx::Ctx;
 use crate::error::CliResult;
 use clap::{ArgMatches, Command};
 
+// Keep these as literal lines: rustfmt cannot see a `mod` written by a macro, and would silently skip the file.
+pub mod ai;
+pub mod auth;
+pub mod batch;
+pub mod cache;
+pub mod cat;
+pub mod ci;
+pub mod commands;
+pub mod comment;
+pub mod commits;
+pub mod completions;
+pub mod config;
+pub mod controls;
+pub mod db;
+pub mod dev;
+pub mod diff;
+pub mod doctor;
+pub mod files;
+pub mod filter;
+pub mod gui;
+pub mod guide;
+pub mod host;
+pub mod keys;
+pub mod mcp;
+pub mod mr;
+pub mod notify;
+pub mod preset;
+pub mod review;
+pub mod rules;
+pub mod search;
+pub mod skill;
 pub mod stub;
+pub mod submit;
+pub mod theme;
+pub mod thread;
+pub mod version;
+pub mod viewed;
+pub mod walk;
+pub mod watch;
 
 /// A top-level command: its clap definition and its entry point.
 pub struct Group {
@@ -31,7 +70,6 @@ pub struct Group {
 
 macro_rules! groups {
     ($($name:ident),* $(,)?) => {
-        $( pub mod $name; )*
         /// Every command group, in `--help` order.
         pub const GROUPS: &[Group] = &[ $( Group { name: stringify!($name), command: $name::command, run: $name::run } ),* ];
     };
