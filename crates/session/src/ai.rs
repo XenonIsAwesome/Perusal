@@ -817,6 +817,69 @@ mod tests {
         assert_eq!(std::fs::read_to_string(&victim).unwrap(), "keep me");
     }
 
+    /// PER-58: the repository tracks a file with the marker's name and the export stops early, so the partial copy holds it.
+    #[test]
+    fn a_partial_export_with_a_tracked_marker_is_not_reused() {
+        let d = tempfile::tempdir().unwrap();
+        let (repo, dest) = (d.path().join("repo"), d.path().join("copy"));
+        std::fs::create_dir(&repo).unwrap();
+        let git = |args: &[&str]| {
+            let id = ["-c", "user.name=t", "-c", "user.email=t@t"];
+            perusal_gitops::git(&repo, &[&id[..], args].concat()).unwrap()
+        };
+        std::fs::write(repo.join(MARKER), "1").unwrap();
+        // bigger than one tar block, so the files before the broken one reach the disk
+        std::fs::write(repo.join("a.bin"), vec![b'a'; 64 * 1024]).unwrap();
+        std::fs::write(repo.join("z.txt"), "last").unwrap();
+        git(&["init", "-q"]);
+        git(&["add", "-A"]);
+        git(&["commit", "-qm", "tracked marker"]);
+        // a missing object stops `git archive` part of the way through
+        let blob = git(&["rev-parse", "HEAD:z.txt"]).trim().to_string();
+        let object = repo.join(".git/objects").join(&blob[..2]).join(&blob[2..]);
+        let saved = d.path().join("saved-object");
+        std::fs::rename(&object, &saved).unwrap();
+
+        assert!(export_snapshot(&repo, "HEAD", &dest).is_err());
+        assert!(
+            export_snapshot(&repo, "HEAD", &dest).is_err(),
+            "the partial copy was taken for a complete one"
+        );
+        let left: Vec<_> = std::fs::read_dir(d.path())
+            .unwrap()
+            .map(|e| e.unwrap().file_name().to_string_lossy().into_owned())
+            .filter(|n| n.starts_with("copy"))
+            .collect();
+        assert!(left.is_empty(), "{left:?}");
+
+        std::fs::rename(&saved, &object).unwrap();
+        export_snapshot(&repo, "HEAD", &dest).unwrap();
+        assert_eq!(std::fs::read_to_string(dest.join("z.txt")).unwrap(), "last");
+    }
+
+    /// A folder an older version left half made, with the tracked file or the old `1` marker, is made again.
+    #[test]
+    fn a_copy_without_this_commits_marker_is_exported_again() {
+        let d = tempfile::tempdir().unwrap();
+        let (repo, dest) = (d.path().join("repo"), d.path().join("copy"));
+        std::fs::create_dir(&repo).unwrap();
+        std::fs::create_dir(&dest).unwrap();
+        std::fs::write(repo.join("a.txt"), "a").unwrap();
+        for args in [&["init", "-q"][..], &["add", "-A"], &["commit", "-qm", "a"]] {
+            let id = ["-c", "user.name=t", "-c", "user.email=t@t"];
+            perusal_gitops::git(&repo, &[&id[..], args].concat()).unwrap();
+        }
+        std::fs::write(dest.join(MARKER), "1").unwrap();
+        std::fs::write(dest.join("stale"), "x").unwrap();
+        export_snapshot(&repo, "HEAD", &dest).unwrap();
+        assert_eq!(std::fs::read_to_string(dest.join("a.txt")).unwrap(), "a");
+        assert!(!dest.join("stale").exists());
+        // and a complete copy is reused
+        std::fs::write(dest.join("seen"), "x").unwrap();
+        export_snapshot(&repo, "HEAD", &dest).unwrap();
+        assert!(dest.join("seen").exists());
+    }
+
     #[test]
     fn replace_and_severity_keep_what_they_should() {
         let s = Store::memory().unwrap();

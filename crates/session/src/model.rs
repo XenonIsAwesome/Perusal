@@ -18,6 +18,8 @@ pub struct Model {
     pub repo: PathBuf,
     pub base_sha: String,
     pub branch: String,
+    /// The commit the displayed diff was built from. `branch` is a name for a local review and may move; this does not.
+    pub head: String,
     pub store: Store,
     pub vm: ReviewVm,
     pub graph: GraphVm,
@@ -62,6 +64,7 @@ impl Model {
         Ok(Model {
             repo,
             base_sha,
+            head: rev.clone(),
             branch: rev,
             store,
             vm,
