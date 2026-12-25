@@ -371,3 +371,11 @@
 - Local-branch workflows run on perusal-corpus rebuilt offline (`corpus.py build`); only workflows that open a request need a forge, chosen with `--forge github|gitlab`.
 - The GitLab side reads what the corpus stack's `run` command sets (`GITLAB_URL`, `GITLAB_TOKEN`, `GITLAB_PROJECT`, `PERUSAL_CA_FILE`) and does not start the stack itself.
 - An HTTPS remote's port is part of the host (`localhost:8929`), an SSH port is not: `mr find` asked the wrong server before.
+
+## Terminal workflow tests (PER-83)
+- Recorded output is committed as `.txt` under `qa/automated/snapshots/<forge>/`, with sandbox paths named and long output cut; the `.cast` files stay in `results/`.
+- Posting steps run on a `tmp-*` request the test makes with `corpus.py activity disposable`; a numbered corpus request only gets reads, drafts and dry runs. On GitHub a closed one is reopened and reused, so runs do not pile up where branches cannot be deleted.
+- Failures a real host does not give on demand (weak or rejected token, failed bulk publish, refused approval, device flow) come from a stand-in that forwards everything else to the real API (`harness/mockhost.py`).
+- WF-15 uses the CLI tests' stand-in agent: a real one calls a model on a person's account. WF-17 uses stand-in `gh` and `glab`, so no login of the person running it is read.
+- The host's thread counts are not stored, so the CLI reads them when a filter or sort names `comments` or `unresolved`; offline it warns (`threads_not_loaded`) and counts drafts only.
+- The login shell that supplies the PATH for agent programs gets its own session (`setsid`): in the background it stopped itself on the controlling terminal and the lookup timed out.

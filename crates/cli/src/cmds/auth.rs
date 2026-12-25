@@ -295,8 +295,9 @@ fn import(ctx: &mut Ctx, m: &ArgMatches) -> CliResult {
                 "neither gh nor glab is installed, so there is nothing to import".to_string()
             } else {
                 format!(
-                    "{} has no login{} to import",
+                    "{} {} no login{} to import",
                     have.join(" and "),
+                    if have.len() == 1 { "has" } else { "have" },
                     only.as_ref()
                         .map(|h| format!(" for {h}"))
                         .unwrap_or_default()

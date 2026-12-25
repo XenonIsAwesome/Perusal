@@ -27,6 +27,8 @@ def open_recent_and_find(ctx):
     ctx.record(2, "recent", "review", "list", expect=[r"(?i)open", r"(?i)closed", r"(?i)merged"])
     ctx.record(2, "refresh all", "review", "refresh", "--all", absent=[r"footer"], timeout=300)
 
+    if ctx.forge.name == "gitlab":  # a self-hosted host is added once (`guide auth`); unknown ones are taken for GitHub
+        ctx.record(3, "add the host", "host", "add", ctx.forge.host, "--kind", "gitlab")
     listing = ["mr", "list", project, "--role", "any"]
     text = ctx.record(3, "mr list all", *listing, "--state", "all", expect_exit=(0, 6), timeout=300)
     if re.search(r"sessions are bound to their configured repositories", text):

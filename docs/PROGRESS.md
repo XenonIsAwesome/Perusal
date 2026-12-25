@@ -43,3 +43,4 @@
 - PER-78: done: the corpus upkeep rule (docs/cli-workflow.md), a stricter catalogue check, `scripts/refresh-corpus.sh`, and CI clippy now runs with `--all-targets`.
 - PER-80: done and tested headless and in Chromium: the manual QA helper (`qa/manual`, see `qa/README.md`). The branch, build and corpus setup helper is PER-81.
 - PER-82: done: the automated QA harness core (`qa/automated/`) with one terminal, one GUI, one hybrid and one forge example, run headless. CI wiring is PER-86.
+- PER-83: done: every terminal workflow of the catalogue is automated and was run on GitHub and the local GitLab stack (snapshots in `qa/automated/snapshots/`); the bugs it found are fixed with tests. Not run: real AI agents, the keychain, Flatpak and AppImage images, and on GitHub behind this sandbox's proxy `mr list` and thread resolve.
