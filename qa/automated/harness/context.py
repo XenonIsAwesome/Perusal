@@ -32,6 +32,10 @@ class CheckFailed(Exception):
     pass
 
 
+class ReadOnly(Exception):
+    """The forge may not be posted to: the workflow ends here, having passed everything before."""
+
+
 @dataclass(frozen=True)
 class Test:
     workflow: str
@@ -124,6 +128,8 @@ class Context:
         """A request of the corpus this test may post on; removed when the test ends. `fresh` asks for one that no earlier
         run has used, for a test whose pictures show what is on it."""
         self.check(self.forge is not None, "this test is not registered with forge=True")
+        if self.forge.read_only:
+            raise ReadOnly(f"posting to {self.forge.host} is off (PERUSAL_QA_GITHUB_READONLY)")
         made = Disposable(self.forge, self.corpus, os.path.join(self.sandbox, "disposable"), fresh)
         self._disposables.append(made)
         return made
@@ -208,8 +214,8 @@ class Context:
     def may_write(self):
         """Whether this run may change the corpus on the forge (post, push, open requests). The local GitLab stack is a
         throwaway; the public GitHub repository only with `PERUSAL_QA_GITHUB_WRITES=1`."""
-        return self.forge is not None and (self.forge.name == "gitlab"
-                                           or os.environ.get("PERUSAL_QA_GITHUB_WRITES") == "1")
+        return self.forge is not None and not self.forge.read_only and (
+            self.forge.name == "gitlab" or os.environ.get("PERUSAL_QA_GITHUB_WRITES") == "1")
 
     def posted(self, text):
         """A comment the test posts, with the footer the person running it wants on posted text."""

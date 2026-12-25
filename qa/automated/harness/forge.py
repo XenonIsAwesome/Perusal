@@ -2,7 +2,8 @@
 
 Everything is read from the environment, so a token never lands on a command line or in a file of this repository.
 
-GitHub:  PERUSAL_QA_GITHUB_TOKEN (else GH_TOKEN, GITHUB_TOKEN), PERUSAL_QA_GITHUB_REPO, PERUSAL_QA_GITHUB_URL
+GitHub:  PERUSAL_QA_GITHUB_TOKEN (else GH_TOKEN, GITHUB_TOKEN), PERUSAL_QA_GITHUB_REPO, PERUSAL_QA_GITHUB_URL,
+         PERUSAL_QA_GITHUB_READONLY=1 (never post: a workflow stops where it would, see `Context.disposable`)
 GitLab:  GITLAB_URL, GITLAB_TOKEN, GITLAB_PROJECT, PERUSAL_CA_FILE: what `scripts/gitlab_stack.py run` sets
 """
 
@@ -31,6 +32,7 @@ class Forge:
     repo_url: str
     token: str = ""
     numbers: dict = None  # corpus request number -> number on this host
+    read_only: bool = False  # nothing may be posted on this host
 
     def request_url(self, request):
         """The URL of corpus request `#request` (catalogue numbering, which is GitHub's)."""
@@ -114,7 +116,7 @@ def select(name, env=None, corpus_dir=None):
             raise ForgeUnavailable("no GitHub token: set PERUSAL_QA_GITHUB_TOKEN (or GH_TOKEN)")
         base = env.get("PERUSAL_QA_GITHUB_URL", "https://github.com").rstrip("/")
         repo = env.get("PERUSAL_QA_GITHUB_REPO", "XenonIsAwesome/perusal-corpus")
-        return Forge("github", f"{base}/{repo}", token)
+        return Forge("github", f"{base}/{repo}", token, read_only=env.get("PERUSAL_QA_GITHUB_READONLY") == "1")
     if name == "gitlab":
         missing = [k for k in ("GITLAB_URL", "GITLAB_TOKEN", "GITLAB_PROJECT") if not env.get(k)]
         if missing:
