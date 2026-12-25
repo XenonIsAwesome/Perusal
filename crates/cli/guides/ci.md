@@ -76,9 +76,11 @@ usually has no `DBUS_SESSION_BUS_ADDRESS`, which `notify-send` needs; `notify te
 ## As an agent loop trigger
 
     perusal-cli watch --until thread_reply --jsonl
-    perusal-cli watch --until new_commits --jsonl
+    perusal-cli watch --once --jsonl
 
-Run one of these, act on the lines it printed, and start it again: nothing that happens in between is lost. After a push of
+Run one of these, act on the lines it printed, and start it again: nothing that happens in between is lost. `--until` waits
+for that one event: a force-push is `force_pushed`, not `new_commits`, so to follow the head run `--once` on your own interval
+and react to either. After a push of
 your own, gate on the result:
 
     perusal-cli ci wait --timeout 30m && perusal-cli review check

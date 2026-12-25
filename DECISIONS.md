@@ -327,3 +327,25 @@
 - PER-69: the app and the CLI share `keymap::is_reserved`, which reserves the window's `Ctrl` keys, `F5` and `Esc` whatever other modifiers are held, and a rebind in the window is spelled as the CLI spells it (`Enter`). Reason: the window handles those first, so such a binding never fired.
 - PER-70: `keymap.toml` and `ui_state.toml` are patched with `toml_edit` like `settings.toml` (replaces the "rewritten whole" note under PER-65). Reset all removes only the overrides and deletes the file when nothing else is left; a comment attached to a removed override goes with it.
 - PER-70: also fixed, in settings.toml too: removing a list entry after a commented line could write a file that did not parse.
+
+## CLI design decisions (from the "Perusal CLI Design" page)
+- `mcp` calls the shared engine (`perusal-session`), not the CLI: one implementation of every action, no shell quoting.
+- MCP tools are curated, not generated from the command tree; blocking and streaming commands stay in the CLI.
+- Posting over MCP is opt-in twice: `--allow-post` registers the tools and every call needs `confirm: true` (clients with elicitation also ask the user).
+- `mcp install` prints a prompt and edits no file.
+- One database, shared with the app, unless `--db` or `PERUSAL_DB` says otherwise.
+- Noun and verb commands; the daily words (`files`, `diff`, `cat`, `search`, `submit`, `watch`, `walk`) stay at top level.
+- Explicit beats implicit: saved views, presets and commit scope apply only when named; `batch next|back` and `walk` follow the saved view.
+- One JSON envelope with `schema: 1`; only additive changes within it.
+- Tokens come from stdin, the environment or the keychain, never the command line. The one exception is the hidden `--token` of the old `mr <URL>` form, which goes with that alias.
+- Posting needs a yes: a terminal prompt, or `--yes` without one; `submit --dry-run` shows the counts first.
+- Skill and guides ship in the binary and are tested against the real command tree.
+- The old commands stay as hidden aliases for one release (0.3.0) and are removed in 0.4.0.
+- `--wizard` is generated from the command tree; only the choice lists are hand-written; its final yes is the posting confirmation.
+- `ai` commands refuse to run inside an AI snapshot.
+- Latency: the file index is cached in the database, one entry per review, used only for the same base and head (commit ids), so it cannot go stale; a `.gitattributes` or git diff setting changed without a new commit is not noticed until the head or base moves.
+
+### The design's open questions (current choice, can be changed later)
+- The binary name stays `perusal-cli`; `perusal cli ...` does not forward to it.
+- `walk` is kept, for people only.
+- Agents run `ai` commands only when the user asked (rule in the skill).

@@ -13,6 +13,7 @@ mod drafts;
 mod error;
 mod gen;
 pub mod grouping;
+pub mod index;
 pub mod keys;
 pub mod local;
 mod model;
