@@ -41,9 +41,12 @@ impl GitLab {
 /// Draft-note body for one inline comment. A multi-line selection needs `line_range` (start and end line codes);
 /// `new_line` alone anchors the note to its last line only.
 pub fn gitlab_position(c: &InlineComment, base_sha: &Option<String>, head: &str, start_sha: &Option<String>) -> Value {
-    let mut pos = json!({"position_type": "text", "old_path": c.path, "new_path": c.path, "base_sha": base_sha, "head_sha": head, "start_sha": start_sha});
-    // a comment on a removed line is anchored by its old line number only
-    pos[if c.old_side { "old_line" } else { "new_line" }] = json!(c.end_line);
+    let mut pos = json!({"position_type": "text", "old_path": c.old_path.as_ref().unwrap_or(&c.path), "new_path": c.path, "base_sha": base_sha, "head_sha": head, "start_sha": start_sha});
+    // an added or removed line is named by its own side only, an unchanged one by both
+    match c.end_pair {
+        Some((old, new)) => { pos["old_line"] = json!(old); pos["new_line"] = json!(new); }
+        None => pos[if c.old_side { "old_line" } else { "new_line" }] = json!(c.end_line),
+    }
     if c.start_line < c.end_line {
         let hash = sha1_smol::Sha1::from(c.path.as_bytes()).digest().to_string();
         // Only `line_code` and `type` per endpoint: GitLab derives the line numbers from the code, and some versions (seen on 16.11)

@@ -4,8 +4,9 @@
 //! Storage is `perusal_core::store::Store` (`drafts` table). A suggestion is not a column: it is a ```` ```suggestion ```` block in the body,
 //! which is what the desktop app already renders as a diff, so drafts written here look the same there.
 use perusal_core::store::NewDraft;
+use perusal_providers::InlineComment;
 use serde_json::Value;
-use std::cell::RefCell;
+use std::cell::{OnceCell, RefCell};
 use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
 
@@ -218,6 +219,8 @@ pub struct DiffIndex {
     base: String,
     head: String,
     files: RefCell<HashMap<String, Option<Rows>>>,
+    /// `(old name, new name)` of the renamed files, read once when first needed.
+    renames: OnceCell<Vec<(String, String)>>,
 }
 
 struct Rows {
@@ -235,6 +238,7 @@ impl DiffIndex {
             base: base.into(),
             head: head.into(),
             files: RefCell::new(HashMap::new()),
+            renames: OnceCell::new(),
         }
     }
 
@@ -268,18 +272,70 @@ impl DiffIndex {
         Some(DiffIndex::new(&dir, &base, head))
     }
 
-    /// Whether a host would refuse these old-side lines inline. A path the base does not have (a renamed file, under its new
-    /// name) is left to the host: the old lines are under the old name, which this index does not follow.
-    pub fn refuses_old(&self, path: &str, lines: (u32, u32)) -> bool {
-        self.place(path, Some(lines), true) != Placement::Commentable
-            && perusal_gitops::show(&self.repo, &self.base, path).is_some()
+    fn renames(&self) -> &[(String, String)] {
+        self.renames
+            .get_or_init(|| perusal_gitops::renames(&self.repo, &self.base, &self.head))
+    }
+
+    /// The name `path` had before this review's changes, when it was renamed.
+    pub fn renamed_from(&self, path: &str) -> Option<&str> {
+        let found = self.renames().iter().find(|(_, new)| new == path);
+        found.map(|(old, _)| old.as_str())
+    }
+
+    /// The base content of the file the review calls `path`. A renamed file is read under its old name, and the old name
+    /// itself has no base content any more (a new file there is a new file).
+    fn base_text(&self, path: &str) -> Option<String> {
+        match self.renamed_from(path) {
+            Some(old) => perusal_gitops::show(&self.repo, &self.base, old),
+            None if self.renames().iter().any(|(old, _)| old == path) => None,
+            None => perusal_gitops::show(&self.repo, &self.base, path),
+        }
+    }
+
+    /// The comment a host takes for these lines of `path`, with what it needs to find them: the old name of a renamed file,
+    /// the old-side numbers, and both numbers of an unchanged end line.
+    pub fn inline_comment(
+        &self,
+        path: &str,
+        lines: (u32, u32),
+        old_side: bool,
+        body: String,
+    ) -> InlineComment {
+        let old = self.base_text(path).unwrap_or_default();
+        let new = perusal_gitops::show(&self.repo, &self.head, path).unwrap_or_default();
+        let (a, b) = lines;
+        let (start_old, end_old) = if old_side {
+            (a, b)
+        } else {
+            (
+                perusal_diff::text::old_line_for_new(&old, &new, a),
+                perusal_diff::text::old_line_for_new(&old, &new, b),
+            )
+        };
+        let end_pair = perusal_diff::text::diff_lines(&old, &new, usize::MAX / 2)
+            .into_iter()
+            .find(|l| if old_side { l.old_no } else { l.new_no } == Some(b))
+            .filter(|l| l.kind == perusal_diff::text::Kind::Context)
+            .and_then(|l| l.old_no.zip(l.new_no));
+        InlineComment {
+            path: path.into(),
+            start_line: a,
+            end_line: b,
+            body,
+            start_old,
+            end_old,
+            old_side,
+            old_path: self.renamed_from(path).map(String::from),
+            end_pair,
+        }
     }
 
     fn rows(&self, path: &str) -> std::cell::Ref<'_, Option<Rows>> {
         if !self.files.borrow().contains_key(path) {
-            let old = perusal_gitops::show(&self.repo, &self.base, path);
+            let old = self.base_text(path);
             let new = perusal_gitops::show(&self.repo, &self.head, path);
-            let rows = if old == new {
+            let rows = if old == new && self.renamed_from(path).is_none() {
                 None // unchanged (or absent on both sides): not part of the review
             } else {
                 let mut r = Rows {
@@ -313,8 +369,12 @@ impl DiffIndex {
     /// The code a comment points at: `(line number, text)` for each anchored line, from the head (new side) or the base (old side).
     /// Empty when the file or the lines do not exist there.
     pub fn excerpt(&self, path: &str, lines: (u32, u32), old_side: bool) -> Vec<(u32, String)> {
-        let rev = if old_side { &self.base } else { &self.head };
-        let Some(text) = perusal_gitops::show(&self.repo, rev, path) else {
+        let text = if old_side {
+            self.base_text(path)
+        } else {
+            perusal_gitops::show(&self.repo, &self.head, path)
+        };
+        let Some(text) = text else {
             return vec![];
         };
         text.lines()

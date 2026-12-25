@@ -11,7 +11,7 @@ async fn multiline_comments_are_accepted_by_a_real_gitlab() {
     let gl = GitLab { http: reqwest::Client::new(), api, token };
     let r = MrRef { kind: Kind::GitLab, host: "local".into(), project: project.into(), number: number.parse().unwrap() };
     let info = gl.mr_info(&r).await.unwrap();
-    let c = |s, e, so, eo, old| InlineComment { path: file.clone(), start_line: s, end_line: e, body: format!("live {s}-{e} old={old}"), start_old: so, end_old: eo, old_side: old };
+    let c = |s, e, so, eo, old| InlineComment { path: file.clone(), start_line: s, end_line: e, body: format!("live {s}-{e} old={old}"), start_old: so, end_old: eo, old_side: old, old_path: None, end_pair: None };
     let sub = Submission { head_sha: info.head_sha, summary: String::new(), verdict: Verdict::Comment, general: vec![],
         comments: vec![c(3, 3, 3, 3, false), c(2, 4, 2, 4, false), c(5, 7, 5, 7, false)] };
     gl.submit(&r, &sub).await.unwrap();

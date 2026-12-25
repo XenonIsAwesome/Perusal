@@ -12,7 +12,7 @@
 //! after it succeeded.
 use crate::{accounts, threads, DiffIndex, Error, Placement, Result};
 use perusal_core::store::{Draft, Store};
-use perusal_providers::{InlineComment, Kind, MrRef, NewComment, Submission};
+use perusal_providers::{Kind, MrRef, NewComment, Submission};
 use std::path::Path;
 
 pub use perusal_providers::Verdict;
@@ -81,16 +81,9 @@ fn slot(d: &Draft, diff: Option<&DiffIndex>) -> Slot {
         (None, _) => Slot::General,
         (Some(_), None) => Slot::Folded,
         (Some(_), Some(_)) if d.stale => Slot::Folded,
-        (Some(f), Some(a)) if d.old_side => {
-            let lines = (a, d.end_line.unwrap_or(a));
-            match diff {
-                Some(ix) if ix.refuses_old(f, lines) => Slot::Folded,
-                _ => Slot::Inline,
-            }
-        }
         (Some(f), Some(a)) => {
             let lines = Some((a, d.end_line.unwrap_or(a)));
-            match diff.map(|ix| ix.place(f, lines, false)) {
+            match diff.map(|ix| ix.place(f, lines, d.old_side)) {
                 Some(Placement::OutsideDiff | Placement::FileNotInDiff) => Slot::Folded,
                 _ => Slot::Inline,
             }
@@ -246,29 +239,10 @@ pub fn build_submission(
                 review_ids.push(d.id);
             }
             Slot::Inline => {
-                let file = d.file.clone().unwrap_or_default();
+                let file = d.file.as_deref().unwrap_or_default();
                 let a = d.start_line.unwrap_or(1);
-                let b = d.end_line.unwrap_or(a);
-                let (start_old, end_old) = if d.old_side {
-                    (a, b)
-                } else {
-                    let show =
-                        |rev: &str| perusal_gitops::show(repo, rev, &file).unwrap_or_default();
-                    let (old, new) = (show(base), show(head));
-                    (
-                        perusal_diff::text::old_line_for_new(&old, &new, a),
-                        perusal_diff::text::old_line_for_new(&old, &new, b),
-                    )
-                };
-                comments.push(InlineComment {
-                    path: file,
-                    start_line: a,
-                    end_line: b,
-                    body: d.body.clone(),
-                    start_old,
-                    end_old,
-                    old_side: d.old_side, old_path: None, end_pair: None,
-                });
+                let lines = (a, d.end_line.unwrap_or(a));
+                comments.push(ix.inline_comment(file, lines, d.old_side, d.body.clone()));
                 review_ids.push(d.id);
             }
         }
@@ -613,11 +587,11 @@ mod tests {
             draft(Some("gone.txt"), Some((1, 1)), false, false), // file not in the review
             draft(Some("a.txt"), Some((20, 20)), true, false), // old side, outside
             draft(Some("a.txt"), Some((10, 10)), true, false), // old side, the removed line
-            draft(Some("new-name"), Some((3, 3)), true, false), // no file at the base: a rename, left to the host
+            draft(Some("new-name"), Some((3, 3)), true, false), // not a file of the review
             draft(None, None, false, false),
         ];
         let c = count_drafts(&ds, Some(&ix));
-        assert_eq!((c.inline, c.folded, c.general, c.total), (3, 4, 1, 8));
+        assert_eq!((c.inline, c.folded, c.general, c.total), (2, 5, 1, 8));
     }
 
     #[test]
@@ -698,7 +672,10 @@ mod tests {
         assert_eq!(ix.place("b.txt", Some((25, 25)), false), OutsideDiff);
         assert_eq!(ix.place("b.txt", Some((10, 10)), true), Commentable); // the removed line
         assert_eq!(ix.place("b.txt", Some((25, 25)), true), OutsideDiff);
-        assert_eq!(ix.excerpt("b.txt", (10, 10), true), [(10, "line 10".to_string())]);
+        assert_eq!(
+            ix.excerpt("b.txt", (10, 10), true),
+            [(10, "line 10".to_string())]
+        );
         // the old name is not a path of the review
         assert_eq!(ix.place("a.txt", Some((10, 10)), true), FileNotInDiff);
         // a pure rename is part of the review and has no lines to comment on
@@ -730,7 +707,7 @@ mod tests {
         assert_eq!(
             got,
             [
-                (a, 10, None),
+                (a, 11, None), // an added line pairs with the next old one
                 (a, 11, Some((11, 12))),
                 (a, 10, None),
                 (a, 9, Some((9, 10))),

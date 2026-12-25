@@ -17,7 +17,7 @@ use perusal_core::presets::{Preset, Presets};
 use perusal_diff::text::{diff_lines, language_for_ext, split_pairs, Kind, Line};
 use perusal_diff::Status;
 use perusal_filter::Suggestion;
-use perusal_providers::{InlineComment, Submission, Thread, Verdict};
+use perusal_providers::{Submission, Thread, Verdict};
 use std::collections::{BTreeSet, HashMap, HashSet};
 use std::ops::Range;
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -945,41 +945,9 @@ impl View {
         let drafts = self.m.store.drafts(self.m.vm.review).unwrap_or_default();
         self.submission_of(drafts, self.summary.f.text.trim().to_string(), self.verdict)
     }
-    fn submission_of(&self, drafts: Vec<perusal_core::store::Draft>, mut summary: String, verdict: Verdict) -> Submission {
-        let (mut comments, mut general) = (vec![], vec![]);
-        for d in drafts {
-            match (&d.file, d.start_line, d.end_line) {
-                (Some(f), Some(a), Some(b)) if d.old_side => {
-                    // as for new-side lines below; a file the base does not have (renamed) is left to the host
-                    let refused = self.m.mr.is_some() && perusal_gitops::show(&self.m.repo, &self.m.base_sha, f).is_some_and(|old| {
-                        let new = perusal_gitops::show(&self.m.repo, &self.m.head, f).unwrap_or_default();
-                        let shown: HashSet<u32> = diff_lines(&old, &new, 3).iter().filter_map(|l| l.old_no).collect();
-                        !(a..=b).all(|n| shown.contains(&n))
-                    });
-                    if refused {
-                        let at = if a == b { format!("{f}:{a}") } else { format!("{f}:{a}-{b}") };
-                        summary.push_str(&format!("\n\n**{at} (old)**: {}", d.body));
-                    } else {
-                        comments.push(InlineComment { path: f.clone(), start_line: a, end_line: b, body: d.body, start_old: a, end_old: b, old_side: true, old_path: None, end_pair: None })
-                    }
-                }
-                (Some(f), Some(a), Some(b)) => {
-                    let (old, new) = (perusal_gitops::show(&self.m.repo, &self.m.base_sha, f).unwrap_or_default(), perusal_gitops::show(&self.m.repo, &self.m.head, f).unwrap_or_default());
-                    let (start_old, end_old) = (perusal_diff::text::old_line_for_new(&old, &new, a), perusal_diff::text::old_line_for_new(&old, &new, b));
-                    // hosts reject inline comments on lines outside the diff ("Line could not be resolved"), so those go into the summary instead
-                    let shown: HashSet<u32> = diff_lines(&old, &new, 3).iter().filter_map(|l| l.new_no).collect();
-                    if self.m.mr.is_some() && !(shown.contains(&a) && shown.contains(&b)) {
-                        let at = if a == b { format!("{f}:{a}") } else { format!("{f}:{a}-{b}") };
-                        summary.push_str(&format!("\n\n**{at}**: {}", d.body));
-                    } else {
-                        comments.push(InlineComment { path: f.clone(), start_line: a, end_line: b, body: d.body, start_old, end_old, old_side: false, old_path: None, end_pair: None })
-                    }
-                }
-                (Some(f), _, _) => { summary.push_str(&format!("\n\n**{f}**: {}", d.body)); }
-                _ => general.push(d.body),
-            }
-        }
-        Submission { head_sha: self.m.branch.clone(), summary: summary.trim().to_string(), verdict, comments, general }
+    fn submission_of(&self, drafts: Vec<perusal_core::store::Draft>, summary: String, verdict: Verdict) -> Submission {
+        // the rules are the session layer's, the same the CLI submits by
+        perusal_session::submit::build_submission(&drafts, (&self.m.repo, &self.m.base_sha, &self.m.head), verdict, &summary).submission
     }
     /// True when comments go straight to the host and Finish review is not shown (remote reviews only).
     /// Name to draw an avatar under: the signed-in user's login for "You", the name itself otherwise.

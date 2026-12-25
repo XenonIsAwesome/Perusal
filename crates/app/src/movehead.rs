@@ -40,11 +40,8 @@ pub fn base_before(repo: &Path, against: &str, old_head: &str) -> Option<String>
 }
 
 /// Where `path` of `head` is found in `base`: its old name when it was renamed in between.
-fn base_path(repo: &Path, base: &str, head: &str, path: &str) -> String {
-    // `-z`: names come unquoted, whatever characters they hold
-    let out = perusal_gitops::git(repo, &["diff", "--name-status", "-z", "-M", "--diff-filter=R", base, head]).unwrap_or_default();
-    let fields: Vec<&str> = out.split('\0').collect();
-    fields.as_chunks::<3>().0.iter().find(|r| r[2] == path).map_or_else(|| path.to_string(), |r| r[1].to_string())
+pub fn base_path(repo: &Path, base: &str, head: &str, path: &str) -> String {
+    perusal_gitops::renames(repo, base, head).into_iter().find(|(_, new)| new == path).map_or_else(|| path.to_string(), |(old, _)| old)
 }
 
 /// A draft and the lines it moves to, `None` when it cannot follow.

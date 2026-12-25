@@ -306,7 +306,7 @@
 - PER-62: a tracked folder named `.perusal-snapshot` is removed from the agent's copy to make way for the marker (as a tracked file already was replaced), and only a file of that name marks a snapshot, so such a repository can still run `ai`.
 - PER-49: the `comment publish --dry-run` preview takes each comment's `side` (`old`, `new`, or null for a general comment) from the comment that will be sent, so the preview cannot disagree with the post.
 - PER-53: completion reads `--db`, `--home` and `-C` from the words on the line (they rarely parse yet, so not through clap), undoing quotes and a leading `~/` as the shell would, and creates no folder.
-- Replaces "old-side comments are always inline" (CLI C1): an old-side line outside the diff is folded into the summary like a new-side one, as `comment add` already said it would be; the host would otherwise refuse the whole review. A path the base does not have (renamed) stays inline, because the diff index does not follow renames yet.
+- Replaces "old-side comments are always inline" (CLI C1): an old-side line outside the diff is folded into the summary like a new-side one, as `comment add` already said it would be; the host would otherwise refuse the whole review.
 - PER-71: a `.perusal-snapshot` file that git tracks marks nothing, so a committed one cannot turn `ai` off; our markers are never committed, and when git cannot say (no checkout, an error) the file still marks. Git is asked only from a folder with a `.git`, so a branch that ships `HEAD`, `index` and the like cannot pose as the repository of the agent's copy. Chosen over checking the content, which a branch can copy (`export-subst`).
 - PER-66: the app's local Refresh takes the merge-base again from the review's base ref (the saved one, else the default branch) instead of from the base commit on screen. Old-side drafts follow their lines to the new base, since they count lines of the base (see the next entries).
 - PER-67 (supersedes the PER-60 entry about remote reviews): `Store::move_head` never maps a draft that already lost its place, for local and remote reviews alike, and reports it as lost again. `local::keeping_stale` is gone.
@@ -319,3 +319,6 @@
 - Opening an already-open review swaps the tab's diff when its head or base changed, since both are recorded for the review.
 - An offline read of a request at another commit than the pinned one takes the base from the cache, not from the saved host state.
 - A reloaded tab counts the host's threads into the new file list; before, the counts were lost until the threads changed.
+- A renamed file is anchored against its old name everywhere (`DiffIndex`, `ai ask --old`, submit and publish; GitLab gets `old_path`). The old name itself is no longer a path of the review.
+- GitLab positions of unchanged lines send both `old_line` and `new_line`, as its API documents; added and removed lines send their own side only. Not tried against a live GitLab.
+- The app's Finish review and Publish now build their submission with `perusal_session::submit::build_submission` instead of their own copy, so stale drafts are folded into the summary there too.
