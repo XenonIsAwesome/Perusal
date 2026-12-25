@@ -40,9 +40,11 @@ def packaging_and_qa_build(ctx):
     ctx.shell(1, "desktop opens the request", LAUNCH.format(binary=f"{release}/perusal", arg=ctx.url(1)),
               env=with_db, timeout=60, expect=[r"exit 124"])
     # the database was empty, so the request in it is the desktop app's doing
-    ctx.record(1, "what the desktop opened", "review", "list", env=with_db,
-               expect=[rf"[#!]{ctx.forge.number(1)}\b|perusal-corpus"])
-    ctx.record(1, "cli opens the request", "review", "open", ctx.url(1), env=with_db, timeout=300)
+    cli = f"{release}/perusal-cli"  # the build's own, not the harness's
+    ctx.shell(1, "what the desktop opened", f"{cli} review list", env=with_db,
+              expect=[rf"[#!]{ctx.forge.number(1)}\b|perusal-corpus"])
+    ctx.shell(1, "cli opens the request", f"{cli} review open {ctx.url(1)}", env=with_db, timeout=300,
+              expect=[r"opened|reopened"])
 
     # step 2: the scripts write to target/ of their checkout
     os.symlink(target, os.path.join(clone, "target"))

@@ -1,4 +1,4 @@
-$ perusal-cli review open https://localhost:8929/root/perusal-corpus/-/merge_requests/1
+$ $PERUSAL/target/release/perusal-cli review open https://localhost:8929/root/perusal-corpus/-/merge_requests/1
 opening https://localhost:8929/root/perusal-corpus/-/merge_requests/1
 ✓ reopened review #1  ingest: a parcel is stuck at exactly the limit
   target    https://localhost:8929/root/perusal-corpus/-/merge_requests/1  merge request by root · open · CI passed

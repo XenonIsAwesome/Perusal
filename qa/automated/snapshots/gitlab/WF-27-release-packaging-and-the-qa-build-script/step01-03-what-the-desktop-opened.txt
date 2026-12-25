@@ -1,4 +1,4 @@
-$ perusal-cli review list
+$ $PERUSAL/target/release/perusal-cli review list
 ID  CUR  KIND    TITLE                                           VIEWED  TOTAL  DRAFTS  PIN  STATE  REQUEST  TARGET
  1  no   remote  ingest: a parcel is stuck at exactly the limit       0      2       0  no   open   open     https://localhost:8929/root/perusal-corpus/-/merge_requests/1
 next: perusal-cli review use <ID>

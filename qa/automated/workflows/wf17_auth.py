@@ -3,6 +3,7 @@
 
 import glob
 import os
+import shutil
 import stat
 
 from harness.context import workflow
@@ -113,3 +114,15 @@ def sign_in_hosts_and_doctor(ctx):
     ctx.record(5, "doctor with an empty CA file", "doctor", env={"PERUSAL_CA_FILE": ""},
                absent=[r"(?m)^\S+\s+ca\s"])
     ctx.note(5, "app sign-in", "the desktop app's browser sign-in against the private CA is the GUI tests' part")
+    app = os.path.join(ctx.bin_dir, "perusal")
+    if kind != "github":
+        ctx.note(5, "app with an empty CA file", "opening a github.com request: see the --forge github run")
+    elif not os.path.exists(app) or not shutil.which("xvfb-run"):
+        ctx.note(5, "app with an empty CA file", "the desktop app is not built, or there is no xvfb-run")
+    else:
+        # the app has no output to read: what it opened is in its database
+        other = {"PERUSAL_HOME": ctx.path("app-home"), "PERUSAL_CA_FILE": "", "PERUSAL_TOKEN": token}
+        ctx.shell(5, "app with an empty CA file",
+                  f"timeout 20 xvfb-run -a {app} {ctx.url(1)} < /dev/null; code=$?; echo exit $code; test $code = 124",
+                  env=other, expect=[r"exit 124"], timeout=60)
+        ctx.record(5, "what the app opened", "review", "list", env=other, expect=[r"perusal-corpus"])
