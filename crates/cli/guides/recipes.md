@@ -66,15 +66,18 @@ It exits 6 when the host has a newer head than the review.
 
 ## Follow a request that keeps changing
 
-    perusal-cli watch --until new_commits --jsonl
+    perusal-cli review check --json
+    perusal-cli watch --once --jsonl
     perusal-cli review update --dry-run
     perusal-cli review update
     perusal-cli comment list --stale
     perusal-cli files --unviewed --json
 
-`watch` returns once new commits arrive. `review update` moves the pinned head: drafts follow their lines, changed files go back
+Repeat the first two lines at your own interval until `review check` says `new_commits` or `force_pushed`; `watch --once`
+prints what else changed since its last look (threads, checks), and its first run only records a starting point. Do not wait
+with `watch --until new_commits`: a force-push is a `force_pushed` event, so that wait would not end. `review update` moves the pinned head: drafts follow their lines, changed files go back
 to unviewed. A draft listed as stale lost its lines; give it a new place with
-`perusal-cli comment relocate 7 --lines 15-17`. Then start `watch` again: nothing that happened in between is lost.
+`perusal-cli comment relocate 7 --lines 15-17`. Then go back to the first line: nothing that happened in between is lost.
 
 ## Hand drafts to the desktop app
 

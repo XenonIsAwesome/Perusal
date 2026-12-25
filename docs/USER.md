@@ -84,7 +84,7 @@ It uses the same database as the app, so drafts an agent writes show up there. T
 ```
 perusal-cli ci status github.com/o/r#5            # none, pending, running, success, failed or canceled, the jobs and the page
 perusal-cli ci wait --timeout 30m                 # script gate: exit 0 success, 10 failed or canceled, 11 timeout
-perusal-cli watch --until new_commits --jsonl     # one line per change: commits, force-push, checks, threads, merge, close
+perusal-cli watch --jsonl                         # one line per change: commits, force-push, checks, threads, merge, close
 ```
 
 On GitHub the state covers check runs and commit statuses (also the desktop app's icon). `watch` polls every `PERUSAL_POLL_SECS` (else 30 s) and remembers what it saw, so `--once` from a script reports what changed since last time. It also sends a desktop notification for each event switched on under `perusal-cli notify` (the app's Settings > Notifications): passed, failed or canceled and newly started checks, new commits, force-push, merge, close and reopen. Thread events do not notify, and with the master switch off it is silent. A rate limit ends either command with exit 5 and `retry_after`. `perusal-cli guide ci` has the details.

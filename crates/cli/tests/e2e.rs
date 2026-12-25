@@ -156,11 +156,7 @@ async fn every_line_of_guide_recipes_runs() {
     let gui: &[(&str, &Path)] = &[("PERUSAL_GUI", Path::new("/bin/true"))];
     let lines = lines_of("recipes");
     assert!(lines.len() > 30, "only {} lines", lines.len());
-    for mut argv in lines {
-        // waits for the next event, which never comes here
-        if argv.first().map(String::as_str) == Some("watch") {
-            argv.push("--once".into());
-        }
+    for argv in lines {
         run_line(&w, &argv, gui).await;
     }
     let posted = w.writes().await;
@@ -183,6 +179,62 @@ async fn every_line_of_guide_admin_runs() {
         }
         run_line(&w, &argv, gui).await;
     }
+}
+
+/// The "changing request" recipe has to get through a force-push, which is not a `new_commits` event.
+#[tokio::test(flavor = "multi_thread")]
+async fn the_changing_request_recipe_sees_a_force_push() {
+    let w = World::github().await;
+    w.run(&["review", "open", GH]).await.ok();
+    w.run(&["watch", "--once"]).await.ok();
+
+    let work = w.h.path().join("work");
+    std::fs::write(work.join("a.txt"), lines("rewritten 10")).unwrap();
+    git(&work, &["commit", "-qa", "--amend", "-m", "rewritten"]);
+    git(&work, &["push", "-qf", "origin", "feat:refs/pull/5/head"]);
+    let new = git(&work, &["rev-parse", "HEAD"]);
+    for (p, body) in [
+        (
+            "/repos/o/r/pulls/5".to_string(),
+            json!({"title": "T", "state": "open", "merged": false, "user": {"login": "bob"},
+                "head": {"sha": new, "ref": "feat"}, "base": {"ref": "main"}, "html_url": GH, "body": ""}),
+        ),
+        (
+            format!("/repos/o/r/compare/{}...{new}", w.head),
+            json!({"status": "diverged"}),
+        ),
+        (
+            format!("/repos/o/r/commits/{new}/check-runs"),
+            json!({"check_runs": []}),
+        ),
+    ] {
+        Mock::given(method("GET"))
+            .and(path(p))
+            .respond_with(ResponseTemplate::new(200).set_body_json(body))
+            .with_priority(1)
+            .mount(&w.server)
+            .await;
+    }
+
+    let check = w.run(&["review", "check", "--json"]).await.ok().data();
+    assert!(check.to_string().contains("force_pushed"), "{check}");
+    let events = w.run(&["watch", "--once", "--jsonl"]).await.ok().out;
+    assert!(events.contains(r#""force_pushed""#), "{events}");
+    assert!(!events.contains(r#""new_commits""#), "{events}");
+    w.run(&["review", "update"]).await.ok();
+    let after = w.run(&["review", "check", "--strict"]).await;
+    after.ok();
+}
+
+#[test]
+fn the_changing_request_recipe_does_not_wait_for_new_commits_only() {
+    let waits = lines_of("recipes")
+        .into_iter()
+        .any(|a| a.iter().any(|w| w == "--until"));
+    assert!(
+        !waits,
+        "`--until` takes one event and would miss a force-push"
+    );
 }
 
 #[tokio::test(flavor = "multi_thread")]
