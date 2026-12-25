@@ -3,8 +3,8 @@
 Read diffs and files, commit scope, search, anchors.
 
 Read this when you know which files to look at (`guide files` shrinks the review first) and need the code itself: the diff of a
-file, the whole file around it, where a word occurs, or what one commit did. Everything works on a local branch review. A remote
-pull or merge request answers `not_implemented` (exit 1) until remote reading lands.
+file, the whole file around it, where a word occurs, or what one commit did. Everything works on a local branch review and on an opened pull or merge request.
+A request is opened first with `review open <URL>` (guide reviews).
 
 ## Read a diff
 
@@ -74,7 +74,7 @@ line in the whole-review diff before you anchor on it.
 Each draft appears right after the row of the last line it names (a draft on a removed line, made with `--old`, after that removed row).
 A draft about the file as a whole comes first. A draft whose lines are not rows of this diff comes last, with `placed: false` in
 its `comment` object. Comment rows have `kind: comment` and a `comment` object with `id`, `source` (`draft`), `ai`, `stale`, `side`,
-`start_line`, `end_line`, `placed` and `body`. Threads from the host will appear here too once remote reviews can be read.
+`start_line`, `end_line`, `placed` and `body`. Threads from the host are not shown here: read them with `thread list` (guide threads).
 It needs the whole review's diff: with `--commit`, `--range` or `--saved` it exits 2.
 
 ## Long output stops, and says so

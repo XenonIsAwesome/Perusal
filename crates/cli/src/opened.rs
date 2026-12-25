@@ -51,7 +51,10 @@ pub fn session_err(e: SessionError) -> CliError {
         SessionError::InvalidInput(m) => CliError::invalid_input(m),
         SessionError::NotFound(m) => CliError::not_found(m),
         SessionError::AuthRequired { host, why } => {
-            crate::cmds::auth::auth_required(&host, format!("not signed in to {host}: {why}"))
+            // the session's "no token" reason already begins with the prefix
+            let prefix = format!("not signed in to {host}: ");
+            let why = why.strip_prefix(&prefix).unwrap_or(&why);
+            crate::cmds::auth::auth_required(&host, format!("{prefix}{why}"))
         }
         SessionError::Offline(m) => CliError::new(Code::Offline, m),
         SessionError::RateLimited {

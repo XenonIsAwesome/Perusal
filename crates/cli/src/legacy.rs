@@ -40,42 +40,28 @@ pub const ALIASES: &[Group] = &[
     },
 ];
 
-/// `(old form, new form, is the new form built yet)`.
-const POINTERS: &[(&str, &str, bool)] = &[
-    ("gen", "perusal-cli dev gen <DIR>", true),
-    ("bench", "perusal-cli dev bench", true),
-    ("files", "perusal-cli -r <REPO>:<BRANCH> files", true),
-    (
-        "view",
-        "perusal-cli -r <REPO>:<BRANCH> viewed mark <PATH>",
-        true,
-    ),
-    ("draft", "perusal-cli -r <REPO>:<BRANCH> comment add", true),
-    ("mr", "perusal-cli mr show <URL>", false),
-    (
-        "export",
-        "perusal-cli -r <REPO>:<BRANCH> comment export",
-        true,
-    ),
+/// `(old form, new form)`.
+const POINTERS: &[(&str, &str)] = &[
+    ("gen", "perusal-cli dev gen <DIR>"),
+    ("bench", "perusal-cli dev bench"),
+    ("files", "perusal-cli -r <REPO>:<BRANCH> files"),
+    ("view", "perusal-cli -r <REPO>:<BRANCH> viewed mark <PATH>"),
+    ("draft", "perusal-cli -r <REPO>:<BRANCH> comment add"),
+    ("mr", "perusal-cli mr show <URL>"),
+    ("export", "perusal-cli -r <REPO>:<BRANCH> comment export"),
 ];
 
 fn pointer(ctx: &mut Ctx, old: &str) {
     if ctx.g.quiet {
         return;
     }
-    let Some((_, new, ready)) = POINTERS.iter().find(|(o, _, _)| *o == old) else {
+    let Some((_, new)) = POINTERS.iter().find(|(o, _)| *o == old) else {
         return;
     };
     let s = ctx.out.err_style();
-    let line = format!(
-        "`perusal-cli {old}` is the old form; use `{new}`{}",
-        if *ready {
-            ""
-        } else {
-            " (not available yet, this keeps working until it is)"
-        }
-    );
-    let note = s.dim(&format!("note: {line}"));
+    let note = s.dim(&format!(
+        "note: `perusal-cli {old}` is the old form; use `{new}`"
+    ));
     let _ = writeln!(ctx.out.stderr(), "{note}");
 }
 fn repo_branch_args(c: Command) -> Command {
