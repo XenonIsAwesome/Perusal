@@ -272,6 +272,11 @@ impl DiffIndex {
         Some(DiffIndex::new(&dir, &base, head))
     }
 
+    /// Whether this index is of `base...head`, so a view can keep it (and the renames it read) while both stay.
+    pub fn is_of(&self, base: &str, head: &str) -> bool {
+        self.base == base && self.head == head
+    }
+
     fn renames(&self) -> &[(String, String)] {
         self.renames
             .get_or_init(|| perusal_gitops::renames(&self.repo, &self.base, &self.head))

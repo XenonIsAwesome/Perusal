@@ -120,15 +120,14 @@ impl Model {
             return;
         }
         let mut unmarked = vec![];
-        for path in self.store.viewed(review).unwrap_or_default() {
-            if perusal_gitops::file_changed_between(
-                &self.repo,
-                old_base,
-                &old,
-                &self.base_sha,
-                &new_head,
-                &path,
-            ) {
+        let viewed = self.store.viewed(review).unwrap_or_default();
+        let repo = self.repo.clone();
+        let base = self.base_sha.clone();
+        // read once for all the viewed files
+        let changes = (!viewed.is_empty())
+            .then(|| perusal_gitops::Changes::new(&repo, (old_base, &old), (&base, &new_head)));
+        for path in viewed {
+            if changes.as_ref().is_some_and(|c| c.file(&path)) {
                 match self.vm.files.iter().position(|f| f.path == path) {
                     Some(i) => self.vm.set_viewed(&self.store, i, false),
                     None => {
