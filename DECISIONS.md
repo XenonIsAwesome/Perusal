@@ -352,6 +352,7 @@
 
 ## QA catalogue and fixes (PER-79)
 - `qa/catalogue.md` is one Markdown file with a fixed shape (see `qa/README.md`); old items are mapped in `qa/migrated.md`, and the corpus's `FEATURES.md` is vendored so the format test needs no network.
+- PER-78: staleness of that copy cannot be seen offline, so CI only rejects hand edits (the header records the copy's git blob) and `scripts/refresh-corpus.sh --check` compares with the corpus when there is network.
 - A merged request's head is part of its target, so merge-base with the target gives an empty diff. Only then the host's own base is used (GitHub `base.sha`, GitLab `diff_refs.base_sha`), so open requests are unchanged.
 - `PERUSAL_HOME` moves data and cache only, so the catalogue also sets `XDG_CONFIG_HOME`; the in-process wizard tests now do too (they failed for anyone with a saved preset).
 - File sizes come from one `git cat-file --batch-check` over the blob ids of the diff (a deleted file: the old size). In a partial clone the blobs of pure renames are fetched in one request.

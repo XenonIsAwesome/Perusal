@@ -4367,6 +4367,7 @@ dependencies = [
  "rmcp",
  "serde",
  "serde_json",
+ "sha1_smol",
  "tempfile",
  "tokio",
  "toml 0.8.23",

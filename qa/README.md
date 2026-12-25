@@ -30,7 +30,8 @@ Each workflow is a level-2 heading followed by three fields and two sections, in
 
 * **Type** is how the automated harness runs it: `terminal` drives `perusal-cli`, `gui` drives the desktop app on a display,
   `hybrid` needs both.
-* **Corpus** names requests of perusal-corpus by number; each must be in `corpus-FEATURES.md`.
+* **Corpus** names requests of perusal-corpus by number, at least one; each must be in `corpus-FEATURES.md`, and every
+  request the steps or results use (`$C/pull/N`, `#N`) must be listed.
 * IDs run `WF-01`, `WF-02`, ... without gaps.
 * `sh` blocks hold one command per line. A `perusal-cli` line must parse against the real command tree.
 
@@ -46,7 +47,11 @@ Each workflow is a level-2 heading followed by three fields and two sections, in
 ## Refreshing the corpus copy
 
 ```sh
-git clone --depth 1 https://github.com/XenonIsAwesome/perusal-corpus /tmp/perusal-corpus
-{ echo "<!-- Vendored from github.com/XenonIsAwesome/perusal-corpus FEATURES.md at $(git -C /tmp/perusal-corpus rev-parse HEAD). Refresh with qa/README.md; do not edit here. -->"
-  cat /tmp/perusal-corpus/FEATURES.md; } > qa/corpus-FEATURES.md
+scripts/refresh-corpus.sh                        # from GitHub
+scripts/refresh-corpus.sh ../perusal-corpus      # from a checkout, at its current commit
+scripts/refresh-corpus.sh --check                # exit 1 if the copy is stale; writes nothing
 ```
+
+The header records the git blob of the copied file, and the format test fails if the copy no longer matches it. CI has
+no network to the corpus, so only `--check` finds a stale copy. When to refresh: `docs/cli-workflow.md`,
+"QA and the corpus".
