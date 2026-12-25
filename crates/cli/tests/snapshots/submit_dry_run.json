@@ -9,7 +9,7 @@
   "preflight": {
     "head_current": {
       "status": "n/a",
-      "detail": "a local review follows its branch"
+      "detail": "a local review has no host to compare with"
     },
     "drafts": {
       "total": 4,

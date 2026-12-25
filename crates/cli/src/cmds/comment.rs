@@ -200,6 +200,13 @@ fn open(ctx: &mut Ctx) -> CliResult<Opened> {
     let head = store.pinned_head(id).map_err(db)?;
     let base_ref = local::saved_base(&ctx.data_dir(), &key);
     let diff = DiffIndex::for_key(&ctx.data_dir(), &key, &head, base_ref.as_deref());
+    if let Some((repo, branch)) = local::parse_local_key(&key) {
+        if local::is_pinned(&branch, &head) {
+            if let Some(tip) = local::commit_of(&repo, &branch).filter(|t| *t != head) {
+                crate::opened::warn_branch_moved(ctx, &repo, &branch, &head, &tip);
+            }
+        }
+    }
     ctx.out.set_review(id, &label, &head);
     Ok(Opened { store, id, diff })
 }
