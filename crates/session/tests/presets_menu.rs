@@ -1,7 +1,7 @@
 //! PER-42: presets saved elsewhere show when the presets menu opens. Its own binary, because it sets the config folder.
 use perusal_core::presets::Preset;
 use perusal_session::{
-    project_presets, save_presets, toggle_presets_menu, try_load_presets, Model,
+    project_presets, toggle_presets_menu, try_load_presets, update_presets, Model,
 };
 
 #[test]
@@ -21,25 +21,40 @@ fn opening_the_presets_menu_reads_what_another_process_saved() {
         perusal_gitops::git(&repo, &[&id[..], args].concat()).unwrap();
     }
     let m = Model::open_local(&repo, "work", None).unwrap();
-    let (mut presets, project) = project_presets(&m);
+    let (mut presets, project, mut problem) = project_presets(&m);
     let mut open = false;
 
     // the CLI or another window saves one while the review is on screen
     let mut other = try_load_presets().unwrap();
     other.save(Some(&project), "from-cli", Preset::default());
     other.save(None, "global-from-cli", Preset::default());
-    save_presets(&other);
+    update_presets(|disk| *disk = other).unwrap();
 
-    toggle_presets_menu(&m, &mut open, &mut presets);
+    toggle_presets_menu(&m, &mut open, &mut presets, &mut problem);
     assert!(open);
     let key = perusal_core::presets::normalize_remote(&project);
     assert!(presets.projects[&key].presets.contains_key("from-cli"));
     assert!(presets.global.presets.contains_key("global-from-cli"));
 
     // and one removed elsewhere is gone the next time
-    toggle_presets_menu(&m, &mut open, &mut presets);
+    toggle_presets_menu(&m, &mut open, &mut presets, &mut problem);
     assert!(!open);
-    save_presets(&Default::default());
-    toggle_presets_menu(&m, &mut open, &mut presets);
+    update_presets(|disk| *disk = Default::default()).unwrap();
+    toggle_presets_menu(&m, &mut open, &mut presets, &mut problem);
     assert!(presets.projects.is_empty() && presets.global.presets.is_empty());
+    assert_eq!(problem, None);
+
+    // a file that does not parse is reported, and stays
+    std::fs::write(perusal_session::presets_path(), "global = [").unwrap();
+    toggle_presets_menu(&m, &mut open, &mut presets, &mut problem);
+    toggle_presets_menu(&m, &mut open, &mut presets, &mut problem);
+    assert!(
+        problem.as_deref().unwrap().contains("presets.toml"),
+        "{problem:?}"
+    );
+    assert!(project_presets(&m).2.is_some());
+    assert_eq!(
+        std::fs::read_to_string(perusal_session::presets_path()).unwrap(),
+        "global = ["
+    );
 }

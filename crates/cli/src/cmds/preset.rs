@@ -144,14 +144,28 @@ fn need_project(ctx: &mut Ctx) -> CliResult<String> {
     })
 }
 
-fn load() -> CliResult<Presets> {
-    perusal_session::try_load_presets().map_err(|e| {
-        session_err(e).hint(format!("fix or delete {}", perusal_session::presets_path().display()))
-    })
+fn preset_err(e: perusal_session::Error) -> CliError {
+    let broken = e.kind() == perusal_session::ErrorKind::InvalidInput;
+    let e = session_err(e);
+    if broken {
+        e.hint(format!("fix or delete {}", perusal_session::presets_path().display()))
+    } else {
+        e
+    }
 }
 
-fn store(p: &Presets) -> CliResult {
-    perusal_session::try_save_presets(p).map_err(session_err)
+fn load() -> CliResult<Presets> {
+    perusal_session::try_load_presets().map_err(preset_err)
+}
+
+/// Applies one change to presets.toml; `--dry-run` applies it to a copy and writes nothing.
+fn edit<T>(ctx: &Ctx, change: impl FnOnce(&mut Presets) -> T) -> CliResult<(Presets, T)> {
+    if ctx.g.dry_run {
+        let mut p = load()?;
+        let out = change(&mut p);
+        return Ok((p, out));
+    }
+    perusal_session::update_presets(change).map_err(preset_err)
 }
 
 fn scope<'a>(p: &'a Presets, project: Option<&str>) -> Option<&'a Scope> {
@@ -278,12 +292,11 @@ fn save(ctx: &mut Ctx, m: &ArgMatches) -> CliResult {
     perusal_filter::check_filter(&pr.filter).map_err(|e| super::filter::parse_failure(ctx, &pr.filter, e))?;
     perusal_filter::check_sort(&pr.sort).map_err(|e| super::filter::parse_failure(ctx, &pr.sort, e))?;
     let (w, project) = write_scope(ctx, m)?;
-    let mut p = load()?;
-    let replaced = scope(&p, project.as_deref()).is_some_and(|s| s.presets.contains_key(&name));
-    p.save(project.as_deref(), &name, pr.clone());
-    if !ctx.g.dry_run {
-        store(&p)?;
-    }
+    let (p, replaced) = edit(ctx, |p| {
+        let replaced = scope(p, project.as_deref()).is_some_and(|s| s.presets.contains_key(&name));
+        p.save(project.as_deref(), &name, pr.clone());
+        replaced
+    })?;
     let mut v = value(w, &name, &pr, &p, project.as_deref());
     v["replaced"] = json!(replaced);
     v["dry_run"] = json!(ctx.g.dry_run);
@@ -299,27 +312,15 @@ fn save(ctx: &mut Ctx, m: &ArgMatches) -> CliResult {
 fn delete(ctx: &mut Ctx, m: &ArgMatches) -> CliResult {
     let name = m.get_one::<String>("name").expect("required");
     let (w, project) = write_scope(ctx, m)?;
-    let mut p = load()?;
+    let p = load()?;
     if !scope(&p, project.as_deref()).is_some_and(|s| s.presets.contains_key(name)) {
         return Err(CliError::not_found(format!("there is no {} preset named '{name}'", w.word()))
             .hint("perusal-cli preset list (--project removes a project preset)"));
     }
     if !ctx.g.dry_run {
         ctx.confirm(&format!("Delete the {} preset '{name}'", w.word()))?;
-        // read again: the desktop app may have written the file while we were asking
-        p = load()?;
-        let s = match &project {
-            Some(k) => p.projects.get_mut(k),
-            None => Some(&mut p.global),
-        };
-        if let Some(s) = s {
-            s.presets.remove(name);
-            if s.default.as_deref() == Some(name) {
-                s.default = None;
-            }
-        }
-        p.projects.retain(|_, s| !s.presets.is_empty() || s.default.is_some());
-        store(&p)?;
+        // `edit` reads the file again: the desktop app may have written it while we were asking
+        edit(ctx, |p| p.remove(project.as_deref(), name))?;
     }
     let verb = if ctx.g.dry_run { "dry run: would delete" } else { "deleted" };
     ctx.out.doc(
@@ -335,19 +336,30 @@ fn default(ctx: &mut Ctx, m: &ArgMatches) -> CliResult {
         return show_defaults(ctx, which(m));
     }
     let (w, project) = write_scope(ctx, m)?;
-    let mut p = load()?;
-    if let Some(n) = name {
-        if !scope(&p, project.as_deref()).is_some_and(|s| s.presets.contains_key(n)) {
-            return Err(CliError::not_found(format!("there is no {} preset named '{n}'", w.word())).hint(format!(
-                "a default must be a preset of the same scope: perusal-cli preset save <NAME> --{}",
-                w.word()
-            )));
-        }
+    let missing = |n: &String| {
+        CliError::not_found(format!("there is no {} preset named '{n}'", w.word())).hint(format!(
+            "a default must be a preset of the same scope: perusal-cli preset save <NAME> --{}",
+            w.word()
+        ))
+    };
+    let exists = |p: &Presets, n: &str| {
+        scope(p, project.as_deref()).is_some_and(|s| s.presets.contains_key(n))
+    };
+    let p = load()?;
+    if let Some(n) = name.filter(|n| !exists(&p, n)) {
+        return Err(missing(n));
     }
-    p.set_default(project.as_deref(), name.map(String::as_str));
-    p.projects.retain(|_, s| !s.presets.is_empty() || s.default.is_some());
-    if !ctx.g.dry_run {
-        store(&p)?;
+    let (_, set) = edit(ctx, |p| {
+        // it may have been deleted since it was checked
+        if name.is_some_and(|n| !exists(p, n)) {
+            return false;
+        }
+        p.set_default(project.as_deref(), name.map(String::as_str));
+        p.projects.retain(|_, s| !s.presets.is_empty() || s.default.is_some());
+        true
+    })?;
+    if let Some(n) = name.filter(|_| !set) {
+        return Err(missing(n));
     }
     let done = match name {
         Some(n) => format!("{n} is the {} default", w.word()),

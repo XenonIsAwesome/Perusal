@@ -81,6 +81,15 @@ impl Presets {
         let scope = match project { Some(r) => self.projects.entry(normalize_remote(r)).or_default(), None => &mut self.global };
         scope.presets.insert(name.into(), p);
     }
+    /// Deletes a preset, clearing a default that named it. A project left with nothing is dropped.
+    pub fn remove(&mut self, project: Option<&str>, name: &str) {
+        let key = project.map(normalize_remote);
+        let Some(scope) = (match &key { Some(k) => self.projects.get_mut(k), None => Some(&mut self.global) }) else { return };
+        scope.presets.remove(name);
+        if scope.default.as_deref() == Some(name) { scope.default = None; }
+        let empty = scope.presets.is_empty() && scope.default.is_none();
+        if let Some(k) = key.filter(|_| empty) { self.projects.remove(&k); }
+    }
     pub fn set_default(&mut self, project: Option<&str>, name: Option<&str>) {
         let scope = match project { Some(r) => self.projects.entry(normalize_remote(r)).or_default(), None => &mut self.global };
         scope.default = name.map(String::from);
@@ -103,6 +112,16 @@ mod tests {
         let again = Presets::from_toml(&p.to_toml()).unwrap();
         assert_eq!(again.effective_default("https://h/a/b").unwrap().sort, "name");
         assert_eq!(again.effective_default("https://other/a/b").unwrap().filter, "!viewed");
+    }
+    #[test] fn remove_clears_the_default_and_drops_an_empty_project() {
+        let mut p = Presets::default();
+        for n in ["a", "b"] { p.save(Some("https://h/o/r"), n, Preset::default()); }
+        p.set_default(Some("https://h/o/r"), Some("a"));
+        p.remove(Some("git@h:o/r.git"), "a");
+        assert_eq!(p.projects["h/o/r"].default, None);
+        p.remove(Some("https://h/o/r"), "b");
+        p.remove(None, "nothing");
+        assert!(p.projects.is_empty());
     }
     #[test] fn presets_saved_per_request_move_to_the_repository() {
         let pr = |f: &str| Preset { filter: f.into(), sort: String::new() };

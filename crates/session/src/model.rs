@@ -259,30 +259,39 @@ pub fn project_of(m: &Model) -> String {
     }
 }
 
-/// The saved presets and the review's project key. Presets the app saved under the path as typed (a symlink, for a repository
-/// without an origin) are moved to the canonical key and written back, so the CLI sees them too.
-pub fn project_presets(m: &Model) -> (perusal_core::presets::Presets, String) {
-    let mut presets = crate::load_presets();
+/// The saved presets, the review's project key and, when presets.toml cannot be read or written, why. Presets the app saved
+/// under the path as typed (a symlink, for a repository without an origin) are moved to the canonical key and written back,
+/// so the CLI sees them too.
+pub fn project_presets(m: &Model) -> (perusal_core::presets::Presets, String, Option<String>) {
+    let (mut presets, mut problem) = match crate::try_load_presets() {
+        Ok(p) => (p, None),
+        Err(e) => (Default::default(), Some(e.to_string())),
+    };
     let project = project_of(m);
+    let typed = m.repo.display().to_string();
     // only absolute paths: a relative one such as `.` could have meant any repository
-    // (a file that did not load gives no presets, so nothing is moved and it is not overwritten)
     if m.repo.is_absolute()
         && Path::new(&project).is_absolute()
-        && presets.adopt_project(&m.repo.display().to_string(), &project)
+        && presets.adopt_project(&typed, &project)
     {
-        crate::save_presets(&presets);
+        match crate::update_presets(|p| p.adopt_project(&typed, &project)) {
+            Ok((written, _)) => presets = written,
+            Err(e) => problem = Some(e.to_string()),
+        }
     }
-    (presets, project)
+    (presets, project, problem)
 }
 
 /// Opens or closes a review's presets menu. Opening reads the presets again: the CLI or another window may have saved some.
+/// `problem` says why they could not be read.
 pub fn toggle_presets_menu(
     m: &Model,
     open: &mut bool,
     presets: &mut perusal_core::presets::Presets,
+    problem: &mut Option<String>,
 ) {
     *open = !*open;
     if *open {
-        *presets = project_presets(m).0;
+        (*presets, _, *problem) = project_presets(m);
     }
 }

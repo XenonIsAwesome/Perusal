@@ -295,3 +295,31 @@ fn every_expression_in_the_guide_is_valid() {
         }
     }
 }
+
+#[test]
+fn a_presets_file_that_does_not_parse_is_reported_and_never_replaced() {
+    let e = env();
+    e.open();
+    std::fs::create_dir_all(e.presets_file().parent().unwrap()).unwrap();
+    let broken = "[global.presets.precious]\nfilter = \"noisy\"\nsort = [\n";
+    std::fs::write(e.presets_file(), broken).unwrap();
+    for args in [
+        &["preset", "list"][..],
+        &["preset", "save", "new", "--filter", "noisy"],
+        &["preset", "delete", "precious", "--yes"],
+        &["preset", "default", "precious"],
+        &["preset", "default", "--clear"],
+    ] {
+        let (code, out, err) = e.run(args);
+        assert_eq!(code, 2, "{args:?}: {out} {err}");
+        assert!(
+            err.contains("presets.toml does not parse"),
+            "{args:?}: {err}"
+        );
+    }
+    // commands that only read a review go on, and say that the presets are not applied
+    let (code, _, err) = e.run(&["files"]);
+    assert_eq!(code, 0, "{err}");
+    assert!(err.contains("presets are ignored"), "{err}");
+    assert_eq!(std::fs::read_to_string(e.presets_file()).unwrap(), broken);
+}
