@@ -1,0 +1,108 @@
+name: QA
+
+# The automated QA workflows of qa/catalogue.md (qa/automated), against GitHub and a local GitLab.
+# GitHub is only read; everything that posts goes to the GitLab that lives and dies with the job.
+
+on:
+  pull_request:
+
+concurrency:
+  group: qa-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+env:
+  CARGO_TERM_COLOR: always
+  CARGO_PROFILE_DEV_DEBUG: "0" # the runner's disk also has to hold a release build and GitLab
+
+jobs:
+  automated:
+    name: Automated QA (${{ matrix.forge }})
+    runs-on: ubuntu-22.04
+    timeout-minutes: 150
+    strategy:
+      fail-fast: false
+      matrix:
+        forge: [github, gitlab]
+    steps:
+      - name: The GitHub run needs a token
+        if: matrix.forge == 'github'
+        env:
+          TOKEN: ${{ secrets.PERUSAL_QA_GITHUB_TOKEN }}
+        run: |
+          if [ -z "$TOKEN" ]; then
+            echo "::error::Add the repository secret PERUSAL_QA_GITHUB_TOKEN (Settings > Secrets and variables > Actions): a fine-grained token of the perusal-corpus owner, 'Public repositories (read-only)', no permissions added. Pull requests from forks get no secrets."
+            exit 1
+          fi
+
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0 # WF-27 clones this checkout and runs scripts/qa-build.sh on it
+          persist-credentials: false
+      - uses: actions/checkout@v5
+        with:
+          repository: XenonIsAwesome/perusal-corpus # public
+          path: perusal-corpus
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Free disk space
+        run: sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL
+
+      - name: System libraries and test tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            git pkg-config build-essential cmake \
+            libxkbcommon-dev libxkbcommon-x11-dev libwayland-dev \
+            libx11-dev libx11-xcb-dev libxcb1-dev libxcb-render0-dev libxcb-shape0-dev libxcb-xfixes0-dev \
+            libfontconfig1-dev libfreetype6-dev libssl-dev libasound2-dev libvulkan-dev \
+            python3 asciinema xvfb xauth xdotool imagemagick mesa-vulkan-drivers fonts-dejavu-core rpm cpio
+
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+
+      - name: Build the app and the CLI
+        run: cargo build -p perusal-ui -p perusal-cli
+
+      - name: Harness tests
+        run: python3 -m unittest discover -s qa/automated/tests
+
+      - name: Start the local GitLab (waits until it is ready and seeded)
+        if: matrix.forge == 'gitlab'
+        working-directory: perusal-corpus
+        timeout-minutes: 30
+        run: python3 scripts/gitlab_stack.py up
+
+      - name: Run against GitHub (read only)
+        if: matrix.forge == 'github'
+        env:
+          PERUSAL_QA_GITHUB_TOKEN: ${{ secrets.PERUSAL_QA_GITHUB_TOKEN }}
+          PERUSAL_QA_GITHUB_READONLY: "1"
+        run: |
+          python3 qa/automated/run.py run --all --forge github --require-forge \
+            --corpus perusal-corpus --snapshots qa/automated/results/snapshots
+
+      - name: Run against the local GitLab
+        if: matrix.forge == 'gitlab'
+        working-directory: perusal-corpus
+        run: |
+          python3 scripts/gitlab_stack.py run python3 "$GITHUB_WORKSPACE/qa/automated/run.py" run --all \
+            --forge gitlab --require-forge --corpus . --snapshots "$GITHUB_WORKSPACE/qa/automated/results/snapshots"
+
+      - name: GitLab's logs
+        if: failure() && matrix.forge == 'gitlab'
+        working-directory: perusal-corpus
+        run: |
+          GITLAB_STACK_DIR="$PWD/.build/gitlab-stack" GITLAB_STACK_PASSWORD=unused \
+            docker compose -f docker/gitlab/compose.yaml logs --tail 200 || true
+
+      - name: Screenshots and snapshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: qa-results-${{ matrix.forge }}
+          path: qa/automated/results/
+          if-no-files-found: warn

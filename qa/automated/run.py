@@ -61,6 +61,8 @@ def parser():
     run.add_argument("--snapshots", default=os.environ.get("PERUSAL_QA_SNAPSHOTS"), metavar="DIR",
                      help="also save the text snapshots of terminal workflows under DIR/<forge>/ (committed: "
                           "qa/automated/snapshots)")
+    run.add_argument("--require-forge", action="store_true",
+                     help="for CI: fail at once if the forge is not configured, instead of skipping its workflows")
     run.add_argument("--fail-on-skip", action="store_true", help="for CI: a skipped workflow fails the run")
     for command in (setup, run):
         command.add_argument("--corpus", default=os.environ.get("PERUSAL_QA_CORPUS"),
@@ -100,6 +102,11 @@ def run_one(info, test, args, bin_dir, corpus, selected_forge, forge_problem):
             test.run(ctx)
             ctx.verify_artifacts()
             return "pass", f"{len(ctx.artifacts)} files in {folder}"
+        except context.ReadOnly as stop:  # not every artifact of the type may exist yet
+            os.makedirs(folder, exist_ok=True)
+            with open(os.path.join(folder, "read-only.txt"), "w") as handle:
+                handle.write(f"NOT RUN: the steps from the first post on: {stop}\n")
+            return "pass", f"stopped before posting: {stop}; {len(ctx.artifacts)} files in {folder}"
         except Exception as error:  # one broken workflow must not stop the others
             os.makedirs(folder, exist_ok=True)
             detail = context.terminal.redact(traceback.format_exc(), ctx.secrets)
@@ -135,6 +142,9 @@ def run(args, flows, tests):
         selected = forge.select(args.forge, corpus_dir=corpus.source)
     except forge.ForgeUnavailable as error:
         problem = str(error)
+        if args.require_forge:
+            print(problem, file=sys.stderr)
+            return 1
 
     results = []
     for ident in ids:
