@@ -49,7 +49,7 @@ Every new or changed feature (CLI or desktop) updates its QA **as part of the sa
 
 If an existing request already shows the feature, name it in the workflow and add only the `FEATURES.md` row. A change with no observable behaviour (refactor, lint, test code) needs none of this; say so in the PR.
 
-Opening a new request needs a token for perusal-corpus (`scripts/corpus.py recreate`). Without one, say so in the PR and ask the owner to run it: a request number that does not exist yet must not be written into the catalogue.
+Opening a new request needs a token for perusal-corpus (`scripts/corpus.py recreate`). Without one, say so in the PR and ask the owner to run it: a request number that does not exist yet must not be written into the catalogue. The workflow, and so your PR, waits for that number.
 
 `cargo test -p perusal-cli --test qa_catalogue` fails when a workflow names no request, names or uses one that is not in the copy, or the copy was edited by hand. CI runs it without the network, so it cannot tell that the corpus has moved on; only `--check` can.
 
