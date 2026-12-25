@@ -1,6 +1,6 @@
 ✓ review #1  feature (local)
   target    <REPO>:feature  local branch
-  base      <SHA> (merge-base with main)   head feature
+  base      <SHA> (merge-base with main)   head <SHA>
   files     6   +24 -24    noisy 0 · generated 0 · binary 0
   progress  1 / 6 viewed · 0 drafts
   this is the current review

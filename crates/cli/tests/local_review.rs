@@ -1015,8 +1015,10 @@ fn what_the_cli_does_shows_in_the_apps_store_and_the_other_way_round() {
     );
     assert_eq!(
         app.pinned_head(r.id).unwrap(),
-        "feature",
-        "the app stores the branch name as the head"
+        perusal_gitops::git(&e.repo, &["rev-parse", "feature"])
+            .unwrap()
+            .trim(),
+        "the review is pinned to a commit"
     );
     assert_eq!(app.viewed(r.id).unwrap(), ["src/m0/f0.txt"]);
     assert_eq!(
@@ -1160,4 +1162,54 @@ fn golden_output_of_viewed_rules_view_batch_and_discard() {
         e.ok(&["review", "current", "--short"]).0,
         format!("{}\n", e.target())
     );
+}
+
+// ---- new commits on the branch (PER-61) ----
+
+#[test]
+fn a_moved_branch_is_reported_until_review_open_takes_the_new_commits() {
+    let e = env(4);
+    git(&e.repo, &["checkout", "-q", "feature"]);
+    e.open();
+    let rev = |r: &str| {
+        let sha = perusal_gitops::git(&e.repo, &["rev-parse", r]).unwrap();
+        sha.trim().to_string()
+    };
+    let old = rev("feature");
+    std::fs::write(e.repo.join("late.txt"), "late\n").unwrap();
+    git(&e.repo, &["add", "-A"]);
+    git(&e.repo, &["commit", "-qm", "late"]);
+    let warned = |v: &Value| {
+        v["warnings"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|w| w["code"] == "branch_moved")
+    };
+
+    // reading commands stay on the pinned commit and say so
+    for args in [&["files"][..], &["comment", "list"], &["review", "show"]] {
+        let v = e.json(args);
+        assert!(warned(&v), "{args:?}: {v}");
+        assert!(
+            old.starts_with(v["review"]["head"].as_str().unwrap()),
+            "{args:?}: {v}"
+        );
+    }
+    assert!(!e.paths(&["files"]).contains(&"late.txt".to_string()));
+    // the old `draft` command anchors on the pinned commit too
+    let repo = e.repo.display().to_string();
+    let v = e.json(&["draft", &repo, "feature", "old form"]);
+    assert!(warned(&v), "{v}");
+    assert!(
+        old.starts_with(v["review"]["head"].as_str().unwrap()),
+        "{v}"
+    );
+    let (show, _) = e.ok(&["review", "show"]);
+    assert!(show.contains("  branch    is at "), "{show}");
+
+    let v = e.json(&["review", "open", &e.target()]);
+    assert_eq!(v["data"]["head"], rev("feature").as_str());
+    assert!(!warned(&v), "{v}");
+    assert!(e.paths(&["files"]).contains(&"late.txt".to_string()));
 }

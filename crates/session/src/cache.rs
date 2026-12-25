@@ -43,23 +43,14 @@ impl Owner {
             .map(String::from)
     }
 
-    /// The commit a local review's branch points at now; its pinned head is only the branch name.
-    fn local_tip(&self) -> Option<String> {
-        let (repo, branch) = self.key.strip_prefix("local:")?.rsplit_once('#')?;
-        perusal_gitops::git(
-            Path::new(repo),
-            &[
-                "rev-parse",
-                "--verify",
-                "-q",
-                &format!("{branch}^{{commit}}"),
-            ],
-        )
-        .ok()
+    /// The commit a local review is read at. One an older version saved holds the branch name, which resolves to the tip.
+    fn local_commit(&self) -> Option<String> {
+        let (repo, _) = self.key.strip_prefix("local:")?.rsplit_once('#')?;
+        crate::local::commit_of(Path::new(repo), &self.head)
     }
 
-    /// Whether the snapshot `<review>-<commit>-v2` is this review at its current head. A local review's pinned head is only the
-    /// branch name, and a folder named after the branch (older versions of the app made those) is never used again.
+    /// Whether the snapshot `<review>-<commit>-v2` is this review at its current head. A folder named after the branch (older
+    /// versions of the app made those) is never used again.
     fn owns_snapshot(&self, name: &str) -> bool {
         let Some((id, rev)) = name
             .strip_suffix(SNAPSHOT_SUFFIX)
@@ -70,7 +61,7 @@ impl Owner {
         let short = |s: &str| s[..floor_boundary(s, 12)].to_string();
         id.parse() == Ok(self.id)
             && if self.key.starts_with("local:") {
-                self.local_tip().is_some_and(|sha| short(&sha) == rev)
+                self.local_commit().is_some_and(|sha| short(&sha) == rev)
             } else {
                 short(&self.head) == rev
             }

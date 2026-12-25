@@ -4,8 +4,9 @@
 //! front end that takes `--db` and wants only the files and their review state (the CLI) uses [`open_local`] and [`open_saved`]
 //! instead. Both write the same rows with the same keys as the desktop app, so a review made here shows in its Recent list.
 //!
-//! What the review is pinned to: the app stores the *branch name* as the head of a local review, so the review follows the branch
-//! as it moves. [`OpenOptions::head`] pins to a commit instead; `repin` goes back to following the branch.
+//! What the review is pinned to: a commit, the branch's tip when the review was made. Later opens read that commit and say in
+//! `behind` that the branch has moved; Refresh (the app) and `repin` (`review open`) move the pin to the tip. Reviews saved by
+//! older versions hold the branch name instead, and are pinned to the tip the next time they are opened.
 use crate::{Error, Result};
 use perusal_app::{movehead::MoveReport, settings::Settings, vm::ReviewVm};
 use perusal_core::store::{RecentRow, Store};
@@ -20,7 +21,7 @@ pub struct Local {
     /// The `--base` the review was opened with, if any (the base is the merge-base of this ref and the head).
     pub base_ref: Option<String>,
     pub base: String,
-    /// The head the files were read at: the branch name, or the commit the review is pinned to.
+    /// The commit the files were read at (the one the review is pinned to).
     pub rev: String,
     pub title: String,
     /// The review row did not exist before this call.
@@ -51,7 +52,7 @@ pub struct OpenOptions {
     pub head: Option<String>,
     /// Name the review.
     pub title: Option<String>,
-    /// Follow the branch again when the review is pinned to a commit and no `head` is given (what an explicit `review open` does).
+    /// Move the pin to the branch's tip when no `head` is given (what an explicit `review open` does).
     pub repin: bool,
 }
 
@@ -108,18 +109,37 @@ fn internal(e: impl std::fmt::Display) -> Error {
     Error::Internal(format!("database: {e}"))
 }
 
-fn verify_commit(repo: &Path, rev: &str, what: &str) -> Result<()> {
+/// The commit `rev` names now, if it names one.
+pub fn commit_of(repo: &Path, rev: &str) -> Option<String> {
     perusal_gitops::git(
         repo,
         &["rev-parse", "--verify", "-q", &format!("{rev}^{{commit}}")],
     )
-    .map(|_| ())
-    .map_err(|_| {
+    .ok()
+    .map(|s| s.trim().to_string())
+}
+
+fn verify_commit(repo: &Path, rev: &str, what: &str) -> Result<String> {
+    commit_of(repo, rev).ok_or_else(|| {
         Error::NotFound(format!(
             "{what} '{rev}' does not exist in {}",
             repo.display()
         ))
     })
+}
+
+/// Whether a saved head names one commit: not so for a new review, or one an older version saved as the branch name.
+pub fn is_pinned(branch: &str, saved: &str) -> bool {
+    !saved.is_empty() && saved != branch
+}
+
+/// The commit a review of `branch` with this saved head is read at: the pinned one, else (never pinned, or the commit is gone
+/// from the repository) the branch's `tip`.
+pub fn pinned_commit(repo: &Path, branch: &str, saved: &str, tip: &str) -> String {
+    Some(saved)
+        .filter(|s| is_pinned(branch, s))
+        .and_then(|s| commit_of(repo, s))
+        .unwrap_or_else(|| tip.to_string())
 }
 
 fn check_repo(repo: &Path) -> Result<()> {
@@ -199,7 +219,7 @@ pub fn open_local(
     o: &OpenOptions,
 ) -> Result<Local> {
     check_repo(repo)?;
-    verify_commit(repo, branch, "branch")?;
+    let tip = verify_commit(repo, branch, "branch")?;
     let key = local_key(repo, branch);
     let existing = find_review(store, &key)?;
     let stored_head = match &existing {
@@ -211,12 +231,9 @@ pub fn open_local(
         verify_commit(repo, b, "base")?;
     }
     let rev = match (&o.head, &stored_head) {
-        (Some(h), _) => {
-            verify_commit(repo, h, "head")?;
-            h.clone()
-        }
-        (None, Some(s)) if !o.repin && !s.is_empty() => s.clone(),
-        _ => branch.to_string(),
+        (Some(h), _) => verify_commit(repo, h, "head")?,
+        (None, Some(s)) if !o.repin => pinned_commit(repo, branch, s, &tip),
+        _ => tip.clone(),
     };
     let against = match &base_ref {
         Some(b) => b.clone(),
@@ -239,14 +256,16 @@ pub fn open_local(
         .open_review(&key, &default_title, &rev, files.len() as u32)
         .map_err(internal)?;
     let mut moved = None;
-    if let Some(old) = stored_head
-        .as_deref()
-        .filter(|s| *s != rev && !s.is_empty())
-    {
-        moved = Some(
-            perusal_app::movehead::move_review(store, id, repo, old, &rev)
-                .map_err(Error::Internal)?,
-        );
+    if let Some(old) = stored_head.as_deref().filter(|s| *s != rev) {
+        // an older version's branch name, or a ref that names the same commit: nothing moved
+        if !is_pinned(branch, old) || commit_of(repo, old).as_deref() == Some(rev.as_str()) {
+            store.set_head(id, &rev).map_err(internal)?;
+        } else {
+            moved = Some(
+                perusal_app::movehead::move_review(store, id, repo, old, &rev)
+                    .map_err(Error::Internal)?,
+            );
+        }
     }
     if o.base.is_some() {
         save_base(data_dir, &key, o.base.as_deref())?;
@@ -263,6 +282,7 @@ pub fn open_local(
     vm.content_src = Some((repo.to_path_buf(), base.clone(), rev.clone()));
     vm.set_manual_paths(store.load_groups(id).map_err(internal)?);
     vm.sync_review_state(store);
+    let rev_is_behind = rev != tip;
     Ok(Local {
         id,
         key,
@@ -274,7 +294,7 @@ pub fn open_local(
         title,
         created: existing.is_none(),
         moved,
-        behind: None,
+        behind: rev_is_behind.then_some(tip),
         vm,
     })
 }
@@ -368,7 +388,8 @@ mod tests {
         assert_eq!(l.key, local_key(r.path(), "feat"));
         assert_eq!(l.title, "feat (local)");
         assert_eq!(l.vm.files.len(), 5);
-        assert_eq!(store.pinned_head(l.id).unwrap(), "feat"); // the app stores the branch name
+        let tip = commit_of(r.path(), "feat").unwrap();
+        assert_eq!(store.pinned_head(l.id).unwrap(), tip); // a commit, not the branch name
         let again = open_local(
             &store,
             data.path(),

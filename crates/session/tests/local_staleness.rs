@@ -66,7 +66,9 @@ fn refresh_moves_drafts_with_their_lines_and_keeps_the_ones_it_cannot_place() {
     let moves = draft(&m, "a.txt", (5, 6), "moves");
     let lost = draft(&m, "a.txt", (9, 9), "lost");
     for i in 0..m.vm.files.len() {
-        m.store.set_viewed(m.vm.review, &m.vm.files[i].path, true).unwrap();
+        m.store
+            .set_viewed(m.vm.review, &m.vm.files[i].path, true)
+            .unwrap();
     }
     let edited = format!("new1\nnew2\n{}", TEN.replace("l9\n", "changed\n"));
     let tip = commit(&repo, &[("a.txt", &edited)]);
@@ -79,6 +81,12 @@ fn refresh_moves_drafts_with_their_lines_and_keeps_the_ones_it_cannot_place() {
     assert_eq!(r.store.viewed(r.vm.review).unwrap(), ["b.txt"]);
     let moved = r.moved.unwrap();
     assert_eq!((moved.unmarked, moved.lost), (vec!["a.txt".to_string()], 1));
+
+    // a second Refresh must not place it by line numbers that belong to the code before the first one
+    commit(&repo, &[("b.txt", "again\n")]);
+    let r = Model::refresh_local(&repo, "feature", &r.base_sha).unwrap();
+    assert_eq!(lines(&r, lost), (Some(9), Some(9), true), "still marked");
+    assert_eq!(r.moved.unwrap().lost, 1);
 }
 
 #[test]
@@ -91,7 +99,10 @@ fn reopening_stays_on_the_pinned_commit_and_says_the_branch_moved() {
     let tip = commit(&repo, &[("a.txt", &format!("new\n{TEN}"))]);
 
     let again = Model::open_local(&repo, "feature", None).unwrap();
-    assert_eq!((again.head.as_str(), again.branch.as_str()), (first.as_str(), "feature"));
+    assert_eq!(
+        (again.head.as_str(), again.branch.as_str()),
+        (first.as_str(), "feature")
+    );
     assert_eq!(again.behind.as_deref(), Some(tip.as_str()));
     assert_eq!(lines(&again, id), (Some(5), Some(5), false));
 
@@ -108,13 +119,18 @@ fn a_review_saved_with_the_branch_name_still_loads_and_gets_pinned() {
     let id = store
         .open_review(&local::local_key(&repo, "feature"), "old", "feature", 2)
         .unwrap();
-    let draft = store.add_draft(id, Some("a.txt"), Some((3, 3)), "old", false).unwrap();
+    let draft = store
+        .add_draft(id, Some("a.txt"), Some((3, 3)), "old", false)
+        .unwrap();
     store.set_draft_stale(draft, true).unwrap();
     store.set_viewed(id, "b.txt", true).unwrap();
 
     let m = Model::open_local(&repo, "feature", None).unwrap();
 
-    assert_eq!((m.vm.review, m.head.as_str(), m.behind.as_deref()), (id, tip.as_str(), None));
+    assert_eq!(
+        (m.vm.review, m.head.as_str(), m.behind.as_deref()),
+        (id, tip.as_str(), None)
+    );
     assert_eq!(store.pinned_head(id).unwrap(), tip);
     assert_eq!(lines(&m, draft), (Some(3), Some(3), true), "untouched");
     assert_eq!(store.viewed(id).unwrap(), ["b.txt"]);
@@ -128,7 +144,9 @@ fn a_pinned_commit_that_is_gone_falls_back_to_the_tip_and_keeps_the_drafts() {
     let id = store
         .open_review(&local::local_key(&repo, "feature"), "t", gone, 2)
         .unwrap();
-    let draft = store.add_draft(id, Some("a.txt"), Some((3, 3)), "d", false).unwrap();
+    let draft = store
+        .add_draft(id, Some("a.txt"), Some((3, 3)), "d", false)
+        .unwrap();
 
     let m = Model::open_local(&repo, "feature", None).unwrap();
 
@@ -147,13 +165,19 @@ fn the_cli_reads_the_pinned_commit_until_the_review_is_opened_again() {
     let tip = commit(&repo, &[("c.txt", "c\n")]);
 
     let read = open(&OpenOptions::default());
-    assert_eq!((read.rev.as_str(), read.vm.files.len()), (first.as_str(), 2));
+    assert_eq!(
+        (read.rev.as_str(), read.vm.files.len()),
+        (first.as_str(), 2)
+    );
     assert_eq!(read.behind.as_deref(), Some(tip.as_str()));
 
     let refreshed = open(&OpenOptions {
         repin: true,
         ..Default::default()
     });
-    assert_eq!((refreshed.rev.as_str(), refreshed.vm.files.len()), (tip.as_str(), 3));
+    assert_eq!(
+        (refreshed.rev.as_str(), refreshed.vm.files.len()),
+        (tip.as_str(), 3)
+    );
     assert_eq!(refreshed.behind, None);
 }

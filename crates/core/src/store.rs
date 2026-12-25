@@ -53,6 +53,8 @@ impl Store {
         self.conn.query_row("SELECT id FROM reviews WHERE key=?1", params![key], |r| r.get(0))
     }
     pub fn pinned_head(&self, review: i64) -> Result<String> { self.conn.query_row("SELECT head FROM reviews WHERE id=?1", params![review], |r| r.get(0)) }
+    /// Re-pins a review without touching its drafts, for a head that stands for the same content.
+    pub fn set_head(&self, review: i64, head: &str) -> Result<()> { self.conn.execute("UPDATE reviews SET head=?2 WHERE id=?1", params![review, head])?; Ok(()) }
     /// Remembers the file filter expression and sort of a review (restored when it is opened again).
     pub fn set_ui(&self, review: i64, filter: &str, sort: &str) -> Result<()> {
         self.conn.execute("INSERT INTO review_ui(review,filter,sort) VALUES(?1,?2,?3) ON CONFLICT(review) DO UPDATE SET filter=?2, sort=?3", params![review, filter, sort])?; Ok(())
@@ -187,6 +189,8 @@ impl Store {
         for d in self.drafts(review)? {
             if d.old_side { continue; }
             let (Some(f), Some(a), Some(b)) = (&d.file, d.start_line, d.end_line) else { continue };
+            // one that already lost its place has line numbers from older code: only the user can place it again
+            if d.stale { lost.push(d.id); continue; }
             let moved = match (content(f, true), content(f, false)) {
                 (Some(o), Some(n)) => perusal_diff::text::reanchor(&o, &n, (a, b)), _ => None };
             match moved {

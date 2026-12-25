@@ -172,6 +172,7 @@ impl View {
             presets_error, verdict: Verdict::Comment, submit_busy: false, submit_msg: None, threads: vec![], ci: String::new(), snap: Snapshot { state: mr_state, ..Default::default() }, local_mr: None, notices: vec![], presets, project, saved: settings.clone(), settings, m };
         if let Some(e) = key_err { v.note(NKind::Warning, e, None); }
         if let Some(e) = v.presets_error.clone() { v.note(NKind::Error, format!("Your presets are not loaded. {e}"), None); }
+        v.new_head = v.m.behind.clone();
         v.report_moved(); v
     }
     pub fn key_id(&self) -> String { self.m.remote.clone().map(|u| format!("remote:{u}")).unwrap_or_else(|| format!("local:{}#{}", self.m.repo.display(), self.m.branch)) }
@@ -352,11 +353,12 @@ impl View {
                 host: Some(HostThread { id: t.id.clone(), resolve_id: self.m.mr.as_ref().and_then(|r| t.resolve_id(r.kind).map(String::from)), comment_ids: t.comment_ids.clone() }) }));
         }
         for d in self.m.store.drafts(self.m.vm.review).unwrap_or_default().into_iter().filter(|d| d.file.as_deref() == Some(path.as_str())) {
-            let orig = (d.body.contains("```suggestion")).then(|| d.start_line.zip(d.end_line).and_then(|(a, b)| {
+            // a stale draft's line numbers belong to older code: no "replaces" text from them, and the card says Outdated
+            let orig = (!d.stale && d.body.contains("```suggestion")).then(|| d.start_line.zip(d.end_line).and_then(|(a, b)| {
                 let t = perusal_gitops::show(&self.m.repo, &self.m.head, path)?;
                 let v: Vec<&str> = t.lines().skip(a.saturating_sub(1) as usize).take((b + 1).saturating_sub(a) as usize).collect(); (!v.is_empty()).then(|| v.join("\n"))
             })).flatten();
-            out.push((d.end_line.or(d.start_line), CItem { key: format!("d:{}", d.id), author: "You".into(), body: d.body, draft: Some(d.id), ai: d.ai, resolved: false, outdated: false, replies: vec![], orig, range: d.end_line.or(d.start_line).map(|e| (d.start_line.unwrap_or(e).min(e), e)), host: None }));
+            out.push((d.end_line.or(d.start_line), CItem { key: format!("d:{}", d.id), author: "You".into(), body: d.body, draft: Some(d.id), ai: d.ai, resolved: false, outdated: d.stale, replies: vec![], orig, range: d.end_line.or(d.start_line).map(|e| (d.start_line.unwrap_or(e).min(e), e)), host: None }));
         }
         out
     }
@@ -669,6 +671,7 @@ impl View {
     // ---------- live updates: threads, CI, MR state
     pub fn start_polling(&mut self, cx: &mut Context<Self>) {
         let mr = self.m.mr.clone(); let (repo, branch, hosts) = (self.m.repo.clone(), self.m.branch.clone(), self.settings.hosts.clone());
+        if mr.is_none() { self.watch_branch(cx); }
         cx.spawn(async move |this, cx| {
             let mut delay = 1u64; let fixed: Option<u64> = std::env::var("PERUSAL_POLL_SECS").ok().and_then(|v| v.parse().ok());
             loop {
@@ -686,6 +689,21 @@ impl View {
             }
         }).detach();
     }
+    /// A local review stays on its pinned commit: watches the branch so the banner can offer to take the new commits.
+    fn watch_branch(&mut self, cx: &mut Context<Self>) {
+        let (repo, branch) = (self.m.repo.clone(), self.m.branch.clone());
+        let delay = std::env::var("PERUSAL_POLL_SECS").ok().and_then(|v| v.parse().ok()).unwrap_or(5);
+        cx.spawn(async move |this, cx| loop {
+            cx.background_executor().timer(std::time::Duration::from_secs(delay)).await;
+            let (rp, br) = (repo.clone(), branch.clone());
+            let tip = cx.background_executor().spawn(async move { model::local::commit_of(&rp, &br) }).await;
+            let alive = this.update(cx, |t, cx| {
+                let moved = tip.filter(|h| *h != t.m.head);
+                if moved != t.new_head { t.new_head = moved; t.head_dismissed = false; cx.notify(); }
+            });
+            if alive.is_err() { break; }
+        }).detach();
+    }
     /// Re-fetches the request (new commits, state, CI, threads) and reloads the review on the latest head, keeping drafts, viewed marks, filter and sort.
     /// Local branch reviews re-read the branch instead.
     pub fn refresh(&mut self, cx: &mut Context<Self>) {
@@ -693,7 +711,7 @@ impl View {
         self.refreshing = true; cx.notify();
         let (remote, repo, branch, base, mr) = (self.m.remote.clone(), self.m.repo.clone(), self.m.branch.clone(), self.m.base_sha.clone(), self.m.mr.clone());
         let task = cx.background_executor().spawn(async move {
-            let m = match &remote { Some(u) => Model::open_remote(u), None => Model::open_local(&repo, &branch, Some(&base)) };
+            let m = match &remote { Some(u) => Model::open_remote(u), None => Model::refresh_local(&repo, &branch, &base) };
             let st = mr.as_ref().map(|r| model::fetch_remote_state(r).map_err(|e| e.to_string()));
             (m, st)
         });
@@ -719,26 +737,11 @@ impl View {
     fn adopt_model(&mut self, mut new: Model) {
         let tip = |m: &Model| m.graph.rows.iter().find(|r| r.in_mr).map(|r| r.sha.clone()).unwrap_or_default();
         let (old_tip, old_n) = (tip(&self.m), self.m.graph.rows.iter().filter(|r| r.in_mr).count());
-        let (old_head, new_head) = (self.m.head.clone(), new.head.clone());
         new.vm.dir_order = self.m.vm.dir_order; new.vm.grouping = self.m.vm.grouping; new.vm.rules = self.m.vm.rules.clone(); new.vm.mark_on_next = self.m.vm.mark_on_next; new.vm.hide_whitespace = self.m.vm.hide_whitespace;
         let (f, s) = (self.m.vm.filter.clone(), self.m.vm.sort.clone()); let _ = new.vm.set_filter(&f); let _ = new.vm.set_sort(&s);
-        // a remote model already followed the new head when it was opened (viewed marks of changed files dropped, drafts moved); a local branch is handled here
-        let moved = new.moved.take();
-        if new.mr.is_none() {
-            let new_tip_now = tip(&new);
-            let (o_head, n_head) = (if old_tip.is_empty() { old_head.clone() } else { old_tip.clone() }, if new_tip_now.is_empty() { new_head.clone() } else { new_tip_now });
-            let mut unmarked: Vec<String> = vec![];
-            if o_head != n_head || self.m.base_sha != new.base_sha {
-                for f in self.m.vm.files.iter().filter(|f| f.viewed) {
-                    if perusal_gitops::file_changed_between(&new.repo, &self.m.base_sha, &o_head, &new.base_sha, &n_head, &f.path) { unmarked.push(f.path.clone()); }
-                }
-            }
-            for path in &unmarked { if let Some(i) = new.vm.files.iter().position(|f| &f.path == path) { new.vm.set_viewed(&new.store, i, false); } }
-            new.moved = Some(model::Moved { unmarked, lost: 0 });
-        } else { new.moved = moved; }
         new.vm.sync_review_state(&new.store); let _ = new.vm.refresh();
         let (new_tip, new_n) = (tip(&new), new.graph.rows.iter().filter(|r| r.in_mr).count());
-        self.m = new; self.snap.head = self.m.branch.clone();
+        self.m = new; self.snap.head = self.m.branch.clone(); self.new_head = self.m.behind.clone(); self.head_dismissed = false;
         self.collapsed_files.clear(); self.forced.clear(); self.multi.clear(); self.clear_selection(); self.reload();
         self.report_moved();
         if old_tip != new_tip {
@@ -1935,7 +1938,7 @@ impl View {
             let id = d.id;
             let loc = match (&d.file, d.start_line, d.end_line) { (Some(f), Some(a), Some(b)) if a != b => format!("{}:{a}–{b}", f.rsplit('/').next().unwrap_or(f)), (Some(f), Some(a), _) => format!("{}:{a}", f.rsplit('/').next().unwrap_or(f)), (Some(f), None, _) => f.rsplit('/').next().unwrap_or(f).to_string(), _ => "Merge request".into() };
             div().id(("d", i)).flex().flex_col().gap_1().px_3().py_2().border_b_1().border_color(p.border)
-                .child(div().flex().items_center().justify_between().child(div().flex().items_center().gap_2().child(div().text_xs().font_family(mono.clone()).text_color(p.muted).child(loc)).when(d.ai, |x| x.child(badge("AI", p.ai, p.ai.opacity(0.15)))))
+                .child(div().flex().items_center().justify_between().child(div().flex().items_center().gap_2().child(div().text_xs().font_family(mono.clone()).text_color(p.muted).child(loc)).when(d.ai, |x| x.child(badge("AI", p.ai, p.ai.opacity(0.15)))).when(d.stale, |x| x.child(badge("Outdated", p.muted, p.hover))))
                     .child(div().flex().child(icon_btn(("de", i), ic::EDIT, "Edit this draft", Btn::Ghost, &p).on_click(cx.listener(move |this, _, _, cx| { this.open_composer(false, Some(id)); cx.notify(); })))
                         .child(icon_btn(("dd", i), ic::DELETE, "Remove this draft", Btn::Ghost, &p).on_click(cx.listener(move |this, _, _, cx| { let _ = this.m.store.delete_draft(id); this.resync(); cx.notify(); })))))
                 .child(div().text_sm().child(d.body.clone()))

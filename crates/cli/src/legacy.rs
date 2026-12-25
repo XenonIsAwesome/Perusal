@@ -7,6 +7,7 @@ use crate::error::{CliError, CliResult};
 use crate::repo;
 use clap::{Arg, ArgAction, ArgMatches, Command};
 use perusal_core::store::Store;
+use perusal_session::local;
 use serde_json::json;
 use std::path::{Path, PathBuf};
 
@@ -100,35 +101,46 @@ fn rb(m: &ArgMatches) -> (PathBuf, String) {
     )
 }
 
-/// Opens (or creates) the review row of a local branch exactly as the desktop app does and returns it with the file stats.
+/// Opens (or creates) the review row of a local branch exactly as the desktop app does and returns it with the commit it is read
+/// at (the pinned one) and that commit's file stats.
 fn open_local(
     ctx: &mut Ctx,
     repo_dir: &Path,
     branch: &str,
     base: Option<&str>,
-) -> CliResult<(Store, i64, Vec<perusal_diff::FileStat>)> {
-    let base_sha = repo::local_base(repo_dir, branch, base)?;
+) -> CliResult<(Store, i64, String, Vec<perusal_diff::FileStat>)> {
+    let db = |e: &dyn std::fmt::Display| CliError::internal(format!("database: {e}"));
+    let store = ctx.open_store()?;
+    let key = repo::local_key(repo_dir, branch);
+    let saved = match local::find_review(&store, &key).map_err(crate::opened::session_err)? {
+        Some(r) => store.pinned_head(r.id).map_err(|e| db(&e))?,
+        None => String::new(),
+    };
+    // a branch that does not exist is reported by `local_base` below
+    let tip = local::commit_of(repo_dir, branch).unwrap_or_else(|| branch.to_string());
+    let rev = local::pinned_commit(repo_dir, branch, &saved, &tip);
+    let base_sha = repo::local_base(repo_dir, &rev, base)?;
     ctx.out.verbose(&format!(
-        "repository {} branch {branch} base {base_sha}",
+        "repository {} branch {branch} head {rev} base {base_sha}",
         repo_dir.display()
     ));
-    let files = perusal_diff::index_range(repo_dir, &base_sha, branch)
+    let files = perusal_diff::index_range(repo_dir, &base_sha, &rev)
         .map_err(|e| CliError::internal(format!("cannot read the diff: {e}")))?;
-    let store = ctx.open_store()?;
     let id = store
-        .open_review(
-            &repo::local_key(repo_dir, branch),
-            &format!("{branch} (local)"),
-            branch,
-            files.len() as u32,
-        )
-        .map_err(|e| CliError::internal(format!("database: {e}")))?;
+        .open_review(&key, &format!("{branch} (local)"), &rev, files.len() as u32)
+        .map_err(|e| db(&e))?;
+    if !local::is_pinned(branch, &saved) {
+        store.set_head(id, &rev).map_err(|e| db(&e))?;
+    }
+    if rev != tip {
+        crate::opened::warn_branch_moved(ctx, repo_dir, branch, &rev, &tip);
+    }
     let mut st = ctx.state();
     st.opened(id, true);
     ctx.save_state(&mut st)?;
     ctx.out
-        .set_review(id, &format!("{}:{branch}", repo_dir.display()), branch);
-    Ok((store, id, files))
+        .set_review(id, &format!("{}:{branch}", repo_dir.display()), &rev);
+    Ok((store, id, rev, files))
 }
 
 // ---- files ----
@@ -144,7 +156,7 @@ pub fn files(
 ) -> CliResult {
     pointer(ctx, "files");
     let repo_dir = PathBuf::from(repo_dir);
-    let (store, r, mut files) = open_local(ctx, &repo_dir, branch, base)?;
+    let (store, r, _, mut files) = open_local(ctx, &repo_dir, branch, base)?;
     let viewed = store
         .viewed(r)
         .map_err(|e| CliError::internal(format!("database: {e}")))?;
@@ -315,7 +327,7 @@ fn view_cmd() -> Command {
 fn view_run(ctx: &mut Ctx, m: &ArgMatches) -> CliResult {
     pointer(ctx, "view");
     let (repo_dir, branch) = rb(m);
-    let (store, r, _) = open_local(ctx, &repo_dir, &branch, None)?;
+    let (store, r, _, _) = open_local(ctx, &repo_dir, &branch, None)?;
     let (path, unset) = (m.get_one::<String>("path").unwrap(), m.get_flag("unset"));
     if ctx.g.dry_run {
         ctx.out.doc(
@@ -364,12 +376,12 @@ fn draft_cmd() -> Command {
 fn draft_run(ctx: &mut Ctx, m: &ArgMatches) -> CliResult {
     pointer(ctx, "draft");
     let (repo_dir, branch) = rb(m);
-    let (store, id, _) = open_local(ctx, &repo_dir, &branch, None)?;
+    let (store, id, rev, _) = open_local(ctx, &repo_dir, &branch, None)?;
     let key = repo::local_key(&repo_dir, &branch);
     let diff = perusal_session::DiffIndex::for_key(
         &ctx.data_dir(),
         &key,
-        &branch,
+        &rev,
         perusal_session::local::saved_base(&ctx.data_dir(), &key).as_deref(),
     );
     let line = m.get_one::<u32>("line").copied();
@@ -399,7 +411,7 @@ fn export_cmd() -> Command {
 fn export_run(ctx: &mut Ctx, m: &ArgMatches) -> CliResult {
     pointer(ctx, "export");
     let (repo_dir, branch) = rb(m);
-    let (store, id, _) = open_local(ctx, &repo_dir, &branch, None)?;
+    let (store, id, _, _) = open_local(ctx, &repo_dir, &branch, None)?;
     comment::export_to(
         ctx,
         &comment::Opened {

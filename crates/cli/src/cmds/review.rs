@@ -243,7 +243,7 @@ fn describe(ctx: &Ctx, op: &Opened, verb: &str, with_target_line: bool) -> CliRe
         }
     }
     let short_base = l.base.chars().take(7).collect::<String>();
-    let head = if op.remote.is_some() { l.rev.chars().take(7).collect() } else { l.rev.clone() };
+    let head: String = l.rev.chars().take(7).collect();
     out.push_str(&format!(
         "  base      {short_base} (merge-base with {against})   head {head}\n"
     ));
@@ -251,6 +251,13 @@ fn describe(ctx: &Ctx, op: &Opened, verb: &str, with_target_line: bool) -> CliRe
         out.push_str(&format!(
             "  host      has {} (this review is pinned to {head}): perusal-cli review update\n",
             r.host.host_head.chars().take(7).collect::<String>()
+        ));
+    }
+    if let Some(tip) = &l.behind {
+        out.push_str(&format!(
+            "  branch    is at {} (this review is pinned to {head}): perusal-cli review open {}\n",
+            tip.chars().take(7).collect::<String>(),
+            op.target()
         ));
     }
     out.push_str(&format!(

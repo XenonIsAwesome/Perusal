@@ -92,7 +92,7 @@ repository's default branch, or `--base`), the head, the file counts and the pro
 
 * `--base REF` is remembered for the review, so later commands use it too.
 * `--head SHA` pins the review to a commit instead of the branch tip. Drafts follow their lines and the viewed marks of files that
-  changed between the two heads are dropped. A plain `review open` follows the branch again.
+  changed between the two heads are dropped. A plain `review open` moves it to the branch's tip again.
 * `--no-use` opens without making it current. `--no-fetch` does nothing for a local branch: it never uses the network.
 * `--dry-run` checks that the repository, branch and base exist and says what would be opened.
 

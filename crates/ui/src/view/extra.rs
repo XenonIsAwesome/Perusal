@@ -86,13 +86,16 @@ impl View {
         let p = self.pal;
         let closed = matches!(self.m.mr_state.as_str(), "merged" | "closed") && self.m.mr.is_some();
         if self.head_dismissed || (self.new_head.is_none() && !closed) { return None; }
-        let text = if self.new_head.is_some() { "This merge request has new commits or was force-pushed. You are reviewing the version you opened; your drafts and viewed marks can move with you.".to_string() }
+        let local = self.m.mr.is_none();
+        let text = if self.new_head.is_some() && local { format!("The branch {} has moved. You are reviewing the commit you had open; Refresh takes the new one, and your drafts move with their lines.", self.m.branch) }
+            else if self.new_head.is_some() { "This merge request has new commits or was force-pushed. You are reviewing the version you opened; your drafts and viewed marks can move with you.".to_string() }
             else { format!("This merge request was {}. You can still finish the review.", self.m.mr_state) };
         let col = if self.new_head.is_some() { p.warn } else { p.muted };
         let url = self.m.remote.clone(); let old = self.m.branch.clone();
         Some(div().flex().items_center().gap_3().px_4().py(px(6.0)).bg(col.opacity(0.14)).border_b_1().border_color(col)
             .child(icon(ic::SYNC, 18.0, col)).child(div().flex_1().min_w_0().text_sm().child(text))
-            .children(self.new_head.is_some().then(|| icon_text_btn("move-head", ic::REFRESH, "Move to latest", Btn::Primary, &p).on_click(cx.listener(move |_, _, _, cx| {
+            .children((self.new_head.is_some() && local).then(|| icon_text_btn("refresh-head", ic::REFRESH, "Refresh", Btn::Primary, &p).on_click(cx.listener(|this, _, _, cx| { this.refresh(cx); }))))
+            .children((self.new_head.is_some() && !local).then(|| icon_text_btn("move-head", ic::REFRESH, "Move to latest", Btn::Primary, &p).on_click(cx.listener(move |_, _, _, cx| {
                 if let Some(u) = url.clone() { cx.emit(ViewEvent::MoveHead { url: u, old_head: old.clone() }); } }))))
             .child(icon_btn("head-later", ic::CLOSE, "Dismiss", Btn::Ghost, &p).on_click(cx.listener(|this, _, _, cx| { this.head_dismissed = true; cx.notify(); }))))
     }

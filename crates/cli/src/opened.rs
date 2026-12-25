@@ -224,6 +224,29 @@ pub fn resolve_local(ctx: &mut Ctx, flag: Option<&str>) -> CliResult<(PathBuf, S
     }
 }
 
+fn short_sha(sha: &str) -> String {
+    sha.chars().take(7).collect()
+}
+
+/// A local review is read at its pinned commit: says so when the branch is somewhere else.
+pub fn warn_branch_moved(
+    ctx: &mut Ctx,
+    repo: &std::path::Path,
+    branch: &str,
+    pinned: &str,
+    tip: &str,
+) {
+    ctx.out.warn(
+        "branch_moved",
+        &format!(
+            "{branch} is at {} but this review reads {}; `perusal-cli review open {}:{branch}` takes the new commits",
+            short_sha(tip),
+            short_sha(pinned),
+            repo.display()
+        ),
+    );
+}
+
 /// Opens the review the command works on. `flag` names it explicitly (`review open <TARGET>`); `None` follows the resolution order.
 /// Does not change the current review. Records the review as `@last`.
 pub fn open(ctx: &mut Ctx, flag: Option<&str>, o: &OpenOptions) -> CliResult<Opened> {
@@ -237,6 +260,9 @@ pub fn open(ctx: &mut Ctx, flag: Option<&str>, o: &OpenOptions) -> CliResult<Ope
         Opening::Local(repo, branch) => {
             let local =
                 local::open_local(&store, &data_dir, &repo, &branch, o).map_err(session_err)?;
+            if let Some(tip) = &local.behind {
+                warn_branch_moved(ctx, &local.repo, &local.branch, &local.rev, tip);
+            }
             let project = local::project_of_repo(&local.repo);
             Opened {
                 store,
