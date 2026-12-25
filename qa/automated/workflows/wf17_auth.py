@@ -44,12 +44,12 @@ def sign_in_hosts_and_doctor(ctx):
         out = ctx.cli(*args)
         ctx.check(token not in out, f"the token is in the output of {' '.join(args)}")
 
-    if kind == "github":
+    self_hosted_gitlab = kind == "gitlab" and host != "gitlab.com"  # gitlab.com and GitHub need no `host add`
+    if not self_hosted_gitlab:
         ctx.record(1, "status signed out", *status, expect_exit=4)
-    if kind == "github":
         ctx.record(1, "token page", "auth", "token-page", host)
     ctx.record(1, "host list", "host", "list", expect=[r"github\.com", r"gitlab\.com"])
-    if kind == "gitlab":
+    if self_hosted_gitlab:
         ctx.record(1, "status of an unknown host", *status, expect_exit=3, expect=[r"host add"])
         ctx.record(1, "add the stack", "host", "add", host, "--kind", "gitlab")
         ctx.record(1, "status signed out", *status, expect_exit=4)

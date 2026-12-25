@@ -4,7 +4,8 @@ Everything is read from the environment, so a token never lands on a command lin
 
 GitHub:  PERUSAL_QA_GITHUB_TOKEN (else GH_TOKEN, GITHUB_TOKEN), PERUSAL_QA_GITHUB_REPO, PERUSAL_QA_GITHUB_URL,
          PERUSAL_QA_GITHUB_READONLY=1 (never post: a workflow stops where it would, see `Context.disposable`)
-GitLab:  GITLAB_URL, GITLAB_TOKEN, GITLAB_PROJECT, PERUSAL_CA_FILE: what `scripts/gitlab_stack.py run` sets
+GitLab:  GITLAB_URL, GITLAB_TOKEN, GITLAB_PROJECT, PERUSAL_CA_FILE: what `scripts/gitlab_stack.py run` sets;
+         PERUSAL_QA_GITLAB_READONLY=1 (never post, for gitlab.com with a `read_api` token)
 """
 
 import json
@@ -106,5 +107,6 @@ def select(name, env=None, corpus_dir=None):
         url = f"{env['GITLAB_URL'].rstrip('/')}/{env['GITLAB_PROJECT']}"
         if not url.startswith("https://"):
             raise ForgeUnavailable(f"Perusal only speaks HTTPS, GITLAB_URL is {env['GITLAB_URL']}")
-        return Forge("gitlab", url, env["GITLAB_TOKEN"], gitlab_numbers(corpus_dir) if corpus_dir else {})
+        return Forge("gitlab", url, env["GITLAB_TOKEN"], gitlab_numbers(corpus_dir) if corpus_dir else {},
+                     read_only=env.get("PERUSAL_QA_GITLAB_READONLY") == "1")
     raise ValueError(f"unknown forge '{name}' (use {' or '.join(NAMES)})")

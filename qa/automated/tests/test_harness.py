@@ -65,6 +65,50 @@ class Forges(unittest.TestCase):
         with self.assertRaises(context.ReadOnly):  # before anything is made on the host
             ctx.disposable()
 
+    def test_gitlab_read_only_is_opt_in(self):
+        env = {"GITLAB_URL": "https://gitlab.com", "GITLAB_TOKEN": "t", "GITLAB_PROJECT": "a/b"}
+        self.assertFalse(forge.select("gitlab", env=env).read_only)
+        self.assertTrue(forge.select("gitlab", env=dict(env, PERUSAL_QA_GITLAB_READONLY="1")).read_only)
+
+    def test_a_read_only_token_is_not_a_failure_only_when_read_only(self):
+        refusal = "echo 'the token lacks the `api` scope (it has: read_api)'; exit 4"
+        with tempfile.TemporaryDirectory() as folder:
+            ctx = context.Context.__new__(context.Context)
+            ctx.info, ctx.sandbox, ctx.results = FLOWS["WF-12"], folder, folder
+            ctx.env, ctx.artifacts, ctx._counts = dict(os.environ), [], {}
+            os.mkdir(os.path.join(folder, "cwd"))
+            ctx.forge = forge.Forge("gitlab", "https://gitlab.com/a/b", "secret-token")
+            with self.assertRaises(context.CheckFailed):
+                ctx.shell(1, "dry run", refusal)
+            ctx.forge.read_only = True
+            ctx.shell(1, "dry run", refusal, expect=[r"never printed"])
+            with open(ctx.artifacts[-1]) as handle:
+                self.assertIn("NOT CHECKED", handle.read())
+            with self.assertRaises(context.ReadOnly):
+                ctx.shell(1, "sign in", f": auth login; {refusal}")
+            with self.assertRaises(context.CheckFailed):  # any other failure still counts
+                ctx.shell(1, "other", "exit 4")
+
+    def test_a_rate_limit_is_waited_out_only_when_read_only(self):
+        script = "if [ -e seen ]; then echo ok; else touch seen; echo 'rate limited, retry in 7s'; exit 5; fi"
+        waits, real = [], context.time.sleep
+        context.time.sleep = waits.append
+        try:
+            with tempfile.TemporaryDirectory() as folder:
+                ctx = context.Context.__new__(context.Context)
+                ctx.info, ctx.sandbox, ctx.results = FLOWS["WF-12"], folder, folder
+                ctx.env, ctx.artifacts, ctx._counts = dict(os.environ), [], {}
+                os.mkdir(os.path.join(folder, "cwd"))
+                ctx.forge = forge.Forge("gitlab", "https://gitlab.com/a/b", "secret-token")
+                with self.assertRaises(context.CheckFailed):  # posting could have happened: never repeated
+                    ctx.shell(1, "once", script)
+                os.remove(os.path.join(folder, "cwd", "seen"))
+                ctx.forge.read_only = True
+                self.assertIn("ok", ctx.shell(1, "again", script))
+                self.assertEqual(waits, [8])
+        finally:
+            context.time.sleep = real
+
     def test_require_forge_fails_instead_of_skipping(self):
         args = run.parser().parse_args(["run", "WF-01", "--forge", "gitlab", "--require-forge", "--bin-dir", HERE])
         saved = {k: os.environ.pop(k) for k in list(os.environ) if k.startswith("GITLAB_")}

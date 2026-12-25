@@ -58,11 +58,14 @@ Exit: 0 all that ran passed, 1 a test failed, 2 wrong usage, 3 a workflow named 
 
 ## In CI
 
-`.github/workflows/qa.yml` runs every automated workflow on each pull request, once against GitHub (read only) and once
-against the local GitLab stack, so a new file in `workflows/` is picked up by itself. Each run uploads `results/`
-(screenshots, recordings, and the text snapshots under `results/snapshots/`) as the artifact `qa-results-<forge>`.
-The GitHub run needs the repository secret `PERUSAL_QA_GITHUB_TOKEN`: a fine-grained token of the corpus owner with
-"Public repositories (read-only)" access and no permissions added.
+`.github/workflows/qa.yml` runs every automated workflow on each pull request: against GitHub and gitlab.com (both read
+only) and against the local GitLab stack, so a new file in `workflows/` is picked up by itself. Each run uploads
+`results/` (screenshots, recordings, and each command's text output) as `qa-results-<forge>`, and
+the screenshots alone as `qa-screenshots-<forge>`.
+Repository secrets:
+
+- `PERUSAL_QA_GITHUB_TOKEN`: a fine-grained token of the corpus owner, "Public repositories (read-only)", no permissions added.
+- `PERUSAL_QA_GITLAB_COM_TOKEN`: a gitlab.com personal access token of the corpus owner with `read_api` only.
 
 ## The corpus fixture
 
@@ -85,6 +88,12 @@ the corpus: `PERUSAL_QA_GITHUB_REPO=owner/name`; GitHub Enterprise: `PERUSAL_QA_
 
 `PERUSAL_QA_GITHUB_READONLY=1` posts nothing on GitHub: a workflow passes what it ran and stops at its first disposable
 request (`read-only.txt` says so). CI uses it.
+
+**gitlab.com**: the same corpus as merge requests, read only: `GITLAB_URL=https://gitlab.com`,
+`GITLAB_PROJECT=XenonIsAwesome/perusal-corpus`, `GITLAB_TOKEN` (scope `read_api`) and `PERUSAL_QA_GITLAB_READONLY=1`, with
+`--forge gitlab`. Perusal asks for `api` to sign in or preflight a submit, so those commands are marked `NOT CHECKED`
+(a workflow stops at a refused sign-in). gitlab.com rate limits a run: on a read-only forge the harness waits as long as it
+is told and runs the command again.
 
 **Local GitLab**: the Docker stack of perusal-corpus (`scripts/gitlab_stack.py`, ticket PER-77). It sets `GITLAB_URL`, `GITLAB_TOKEN`, `GITLAB_PROJECT` and `PERUSAL_CA_FILE`,
 which is all the harness reads:

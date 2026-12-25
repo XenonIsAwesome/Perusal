@@ -15,6 +15,7 @@ import json
 import os
 import re
 import subprocess
+import time
 from dataclasses import dataclass
 
 from . import gui, terminal
@@ -22,6 +23,11 @@ from .disposable import Disposable
 
 # Settings of the person running the harness that must not leak into a test.
 DROPPED = ("PERUSAL_", "GH_TOKEN", "GITHUB_TOKEN", "GLAB_TOKEN", "WAYLAND_DISPLAY", "DISPLAY", "PAGER")
+# how Perusal refuses a token that can only read (GitLab `read_api`), with exit 4
+NEEDS_WRITE = "lacks the `api` scope"
+# how Perusal says a host asked it to slow down; gitlab.com does so for a minute at a time
+RATE_LIMITED = re.compile(r"rate limited, retry in (\d+)s")
+RETRIES = 3
 
 
 class CheckFailed(Exception):
@@ -115,11 +121,20 @@ class Context:
         if not condition:
             raise CheckFailed(terminal.redact(message, self.secrets))
 
+    def _waited_out_rate_limit(self, output, attempt):
+        """Whether the command should run again, having waited as long as the host asked. Only on a read-only forge,
+        where running a command twice changes nothing on the host."""
+        found = RATE_LIMITED.search(output)
+        if not (found and attempt < RETRIES and self.forge and self.forge.read_only):
+            return False
+        time.sleep(min(int(found.group(1)), 120) + 1)
+        return True
+
     def disposable(self):
         """A fresh request of the corpus this test may post on; removed when the test ends."""
         self.check(self.forge is not None, "this test is not registered with forge=True")
         if self.forge.read_only:
-            raise ReadOnly(f"posting to {self.forge.host} is off (PERUSAL_QA_GITHUB_READONLY)")
+            raise ReadOnly(f"posting to {self.forge.host} is off (PERUSAL_QA_{self.forge.name.upper()}_READONLY)")
         made = Disposable(self.forge, self.corpus, os.path.join(self.sandbox, "disposable"))
         self._disposables.append(made)
         return made
@@ -133,9 +148,12 @@ class Context:
 
     def cli(self, *args, cwd=None, expect_exit=0, timeout=120):
         """Runs `perusal-cli` without recording it and returns its standard output."""
-        done = subprocess.run(["perusal-cli", *args], capture_output=True, text=True, env=self.env,
-                              cwd=cwd or os.path.join(self.sandbox, "cwd"), timeout=timeout,
-                              executable=os.path.join(self.bin_dir, "perusal-cli"))
+        for attempt in range(RETRIES + 1):
+            done = subprocess.run(["perusal-cli", *args], capture_output=True, text=True, env=self.env,
+                                  cwd=cwd or os.path.join(self.sandbox, "cwd"), timeout=timeout,
+                                  executable=os.path.join(self.bin_dir, "perusal-cli"))
+            if not self._waited_out_rate_limit(done.stdout + done.stderr, attempt):
+                break
         self.check(done.returncode == expect_exit,
                    f"perusal-cli {' '.join(args)}: exit {done.returncode}, expected {expect_exit}: {done.stderr}")
         return done.stdout
@@ -167,10 +185,21 @@ class Context:
         terminal; `env` adds variables for this command only."""
         self._allow("terminal")
         stem = self._stem(step, label)
-        code, text = terminal.record(list(argv), stem, dict(self.env, **(env or {})),
-                                     cwd or os.path.join(self.sandbox, "cwd"), self.secrets, timeout, inputs, display)
+        for attempt in range(RETRIES + 1):
+            code, text = terminal.record(list(argv), stem, dict(self.env, **(env or {})),
+                                         cwd or os.path.join(self.sandbox, "cwd"), self.secrets, timeout, inputs,
+                                         display)
+            if not self._waited_out_rate_limit(text, attempt):
+                break
         self.artifacts += [f"{stem}.cast", f"{stem}.txt"]
         shown = display or " ".join(argv)
+        if self.forge and self.forge.read_only and code == 4 and NEEDS_WRITE in text:
+            why = "Perusal refuses a read-only token here"
+            if "auth login" in shown:  # nothing after a sign-in works without it
+                raise ReadOnly(f"{why}: {shown}")
+            with open(f"{stem}.txt", "a") as handle:
+                handle.write(f"NOT CHECKED: {why}; the local forge's run checks this command\n")
+            return text
         wanted = expect_exit if isinstance(expect_exit, tuple) else (expect_exit,)
         self.check(code in wanted, f"{shown}: exit {code}, expected {expect_exit}; see {stem}.txt")
         for pattern in expect:
