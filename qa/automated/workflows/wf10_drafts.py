@@ -101,7 +101,10 @@ def draft_comments(ctx):
         where = [t for t in listed if any(body in c["body"] for c in t["comments"])]
         anchored = [t for t in where if not t["general"]]  # the summary is at most a general comment
         ctx.check(len(anchored) == (1 if inline else 0), f"`comment add` said commentable={inline}, the host has {where}")
-    ctx.note(5, "web page", "looking at the comments on the web page is for a person; the host's threads are read above")
+    if ctx.has_web():
+        ctx.web(5, "web page", "see", made.url, f"Inline, old side ({mark}).", f"Folded ({mark}).")
+    else:
+        ctx.note(5, "web page", "the web page is looked at on the local GitLab; the host's threads are read above")
 
     # step 6: --home and PERUSAL_HOME behave the same
     other = os.path.join(ctx.sandbox, "other-home")

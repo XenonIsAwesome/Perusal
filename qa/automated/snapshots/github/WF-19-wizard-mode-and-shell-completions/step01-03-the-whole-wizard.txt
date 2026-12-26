@@ -1,0 +1,161 @@
+$ perusal-cli --wizard
+perusal-cli 0.1.0 · Command wizard
+Build a command interactively. Ctrl+C cancels; nothing runs until the last step.
+? Command
+> ↻ perusal-cli files --filter 'additions > 1'
+  review open        Open or refresh a review and make it the current one
+  review list        List saved reviews, pinned first, then most recently opened
+  review show        Everything about one review: pin, base, progress, drafts, saved view, position
+  review check       Ask the host whether the pinned head is still the request's head (up to date, new commits, force-pu
+shed, merged, closed)
+  review update      Move the pinned head to the host's newest commit; drafts follow their lines, viewed marks stay on u
+nchanged files
+  review refresh     Ask the host for the current state of the request (state, CI, head) and save it; the pin does not m
+ove
+  review use         Make a review the current one, so later commands need no --review
+  review current     Print the current review
+  review unuse       Forget the current review (the review itself is kept)
+  review view        Show or set the saved view: the filter and sort the desktop app restores and `batch next` follows
+v review rename      Give the review your own name (it survives reopening)
+? Command c
+> completions        Print the shell completion script (source it, or save it where the shell looks)
+  cat                Print a file at the head, the base or a commit, whole or a range of lines
+  commits list       The commits of the review, newest first, with target-branch context below them
+  commits files      The files one commit, or a range of commits, changes
+  commits scope      Show, set or clear the saved commit scope (the commit range of the Commits panel)
+  comment add        Save a draft. Drafts are local until `submit`
+  comment list       List drafts with their anchors
+  comment show       Show one draft in full, with the lines it points at
+  comment edit       Replace a draft's body (AI drafts too)
+  comment delete     Delete drafts by number, or every AI draft, or every draft
+  comment publish    Post drafts now as single comments, outside the review (posts at once)
+v comment relocate   Give a draft a new anchor, e.g. after `review update` left it stale (local)
+[type to search, ↑↓ to move, Enter to choose]
+
+
+? Command co
+
+  commits list       The commits of the review, newest first, with target-branch context below them
+  commits files      The files one commit, or a range of commits, changes
+  commits scope      Show, set or clear the saved commit scope (the commit range of the Commits panel)
+  comment add        Save a draft. Drafts are local until `submit`
+  comment list       List drafts with their anchors
+  comment show       Show one draft in full, with the lines it points at
+  comment edit       Replace a draft's body (AI drafts too)
+  comment delete     Delete drafts by number, or every AI draft, or every draft
+  comment publish    Post drafts now as single comments, outside the review (posts at once)
+  comment relocate   Give a draft a new anchor, e.g. after `review update` left it stale (local)
+v comment import     Add many drafts at once from a JSON array (all or nothing)
+? Command com
+
+
+
+
+
+
+
+
+
+
+
+
+? Command comm
+> commands           Machine-readable command tree: names, arguments, options, exit codes and which commands post to a h
+ost
+  commits list       The commits of the review, newest first, with target-branch context below them
+  commits files      The files one commit, or a range of commits, changes
+  commits scope      Show, set or clear the saved commit scope (the commit range of the Commits panel)
+  comment add        Save a draft. Drafts are local until `submit`
+  comment list       List drafts with their anchors
+  comment show       Show one draft in full, with the lines it points at
+  comment edit       Replace a draft's body (AI drafts too)
+  comment delete     Delete drafts by number, or every AI draft, or every draft
+  comment publish    Post drafts now as single comments, outside the review (posts at once)
+  comment relocate   Give a draft a new anchor, e.g. after `review update` left it stale (local)
+v comment import     Add many drafts at once from a JSON array (all or nothing)
+? Command comme
+> comment add        Save a draft. Drafts are local until `submit`
+  comment list       List drafts with their anchors
+  comment show       Show one draft in full, with the lines it points at
+  comment edit       Replace a draft's body (AI drafts too)
+  comment delete     Delete drafts by number, or every AI draft, or every draft
+  comment publish    Post drafts now as single comments, outside the review (posts at once)
+  comment relocate   Give a draft a new anchor, e.g. after `review update` left it stale (local)
+  comment import     Add many drafts at once from a JSON array (all or nothing)
+  comment export     Write the drafts as Markdown (grouped by file) or JSON
+  walk               Review batch by batch in the terminal: diff, next, back, viewed, comment (people only)
+  batch back         Go back one batch (covers a forgotten comment)
+v thread show        One thread with every comment and the code it points at
+[type to search, ↑↓ to move, Enter to choose]
+? Command commen
+
+
+
+
+
+
+
+
+
+  batch back         Go back one batch (covers a forgotten comment)
+  thread show        One thread with every comment and the code it points at
+v thread react       React to a comment (posts at once)
+? Command comment
+
+
+
+
+
+
+
+
+
+
+
+
+? Command comment
+
+
+
+
+... [100 lines left out of the snapshot] ...
+
+? --path <PATH> f1
+> src/m1/f1.txt   +10 -10
+  src/m0/f0.txt   +10 -10
+
+> --path <PATH> src/m1/f1.txt   +10 -10
+
+
+
+
+
+Current command
+  $ perusal-cli comment add 'Looks wrong.' --path src/m1/f1.txt
+? --line <N>
+? --line <N> 2
+> --line <N> 2
+
+
+Current command
+  $ perusal-cli comment add 'Looks wrong.' --path src/m1/f1.txt --line 2
+? Add --old? (y/N)
+? Add --old? (y/N) n
+> Add --old? No
+
+? Add more options?
+> [ ] --suggest <TEXT>  Attach a suggestion block that replaces exactly the anchored lines; `-` reads stdin
+  [ ] --ai  Tag the draft as AI-made, for the user to vet
+  [ ] --dedupe  Do nothing if a draft with the same path, lines, side and body exists. Makes retries safe
+> Add more options?
+
+
+
+
+
+Command ready
+  $ perusal-cli comment add 'Looks wrong.' --path src/m1/f1.txt --line 2
+> Run this command? Yes
+✓ draft #1  src/m1/f1.txt:2 (new side) · commentable
+next: perusal-cli comment list
+[exit 0]

@@ -1,0 +1,7 @@
+$ perusal-cli cache list
+4.9 MB in total
+KIND   NAME                                     SIZE  IDLE DAYS  USED BY
+clone  localhost:8929__root__perusal-corpus   4.8 MB          5  #2 #1
+clone  git.qa.invalid__nobody__uses-this     26.2 KB          5
+next: perusal-cli cache prune --dry-run
+[exit 0]

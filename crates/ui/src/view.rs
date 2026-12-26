@@ -1086,6 +1086,21 @@ impl View {
                     last_new = n;
                 }
             };
+            // a changed file with no lines (a mode change, a pure rename) says why, as `perusal-cli diff` does
+            if lines.is_empty() && !f.symlink {
+                let ignored = self.m.vm.hide_whitespace;
+                let (_, why) = perusal_session::reading::no_lines_note(
+                    f.status,
+                    ix.renamed_from(&f.path),
+                    &old,
+                    &new,
+                    ignored,
+                );
+                // the app has a toggle where the command line has a flag
+                let why = why.replace("by --ignore-ws", "by the whitespace toggle");
+                rows.push(mk(fi, RowKind::Note(why)));
+                continue;
+            }
             // files with nothing on one side (added, deleted, or only additions / only deletions) always use a single column
             let split = self.diff_mode == DiffMode::Split && !f.one_sided();
             // line-number columns: as wide as the file's largest number needs, and only the sides that have numbers in the rows shown
@@ -2247,7 +2262,7 @@ impl View {
         );
         let task = cx.background_executor().spawn(async move {
             let m = match &remote {
-                Some(u) => Model::open_remote(u),
+                Some(u) => Model::follow_remote(u),
                 None => Model::refresh_local(&repo, &branch, &base),
             };
             let st = mr

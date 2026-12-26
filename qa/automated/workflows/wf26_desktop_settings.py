@@ -2,6 +2,7 @@
 
 import time
 
+from harness import cursor
 from harness.context import workflow
 from harness.layout import *  # noqa: F403
 from pixels import at, has, lacks
@@ -249,9 +250,23 @@ def footer(ctx, app):
     ctx.unchecked("WF-26 step 2: the footer's m (Markdown) is pressed in WF-23, this request has no Markdown file")
 
 
+def cursors(ctx, app):
+    """The pointer over each kind of thing, asked of the X server: no picture of the window has it."""
+    spots = {"over nothing": (700, 650), "over a text field": (600, 155), "over a button": (862, 827),
+             "over a sidebar's edge": (382, 500), "over the pane divider": (1310, 527)}
+    shapes = {}
+    for name, point in spots.items():
+        app.move(*point)
+        time.sleep(0.5)
+        shapes[name] = cursor.shape(app.env["DISPLAY"])
+    ctx.check(len(set(shapes.values())) == len(shapes), f"the pointer does not change as it should: {shapes}")
+    app.move(*spots["over nothing"])
+    time.sleep(0.5)
+    ctx.check(cursor.shape(app.env["DISPLAY"]) == shapes["over nothing"], "the pointer did not change back")
+
+
 def interface(ctx, app):
-    """Step 3: hidden buttons, pane sizes, a text field. The pointer's shape is not in a picture of the window."""
-    ctx.unchecked("WF-26 step 3 cursor shapes: a picture of the app's window has no pointer")
+    """Step 3: hidden buttons, pane sizes, a text field, the pointer's shape."""
     app.key("s", "1")
     to_end_of_tab(app)
     app.click(*CUSTOMIZE)
@@ -274,6 +289,7 @@ def interface(ctx, app):
     ctx.screenshot(app, 3, "shown again",
                    [has(AI_LABEL, "#e6edf3", "the AI review button is back", least=28),
                     lacks(SORT_ROOM, SURFACE, "and Sort", most=40), BAR_READY])
+    cursors(ctx, app)
     app.key("s")
     to_end_of_tab(app)
     app.click(*CUSTOMIZE)

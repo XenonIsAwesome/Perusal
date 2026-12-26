@@ -1,0 +1,3 @@
+$ perusal-cli notify set new_commits off
+new_commits is off; the desktop app shows it from its next start
+[exit 0]

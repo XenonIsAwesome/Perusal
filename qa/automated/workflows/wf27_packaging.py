@@ -9,7 +9,7 @@ import subprocess
 from harness.context import workflow
 
 PERUSAL = os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", ".."))
-LAUNCH = "timeout 8 xvfb-run -a {binary} {arg} < /dev/null; code=$?; echo exit $code; test $code = 124"
+LAUNCH = "timeout {seconds} xvfb-run -a {binary} {arg} < /dev/null; code=$?; echo exit $code; test $code = 124"
 
 
 @workflow("WF-27", forge=True)
@@ -37,8 +37,9 @@ def packaging_and_qa_build(ctx):
     ctx.check(database != real_db and not os.path.exists(real_db), "the QA build touched the real database")
     release = os.path.join(target, "release")
     with_db = {"PERUSAL_DB": database}
-    ctx.shell(1, "desktop opens the request", LAUNCH.format(binary=f"{release}/perusal", arg=ctx.url(1)),
-              env=with_db, timeout=60, expect=[r"exit 124"])
+    ctx.shell(1, "desktop opens the request", LAUNCH.format(binary=f"{release}/perusal", arg=ctx.url(1),
+                                                     seconds=45),  # the app clones the request from the host first
+              env=with_db, timeout=120, expect=[r"exit 124"])
     # the database was empty, so the request in it is the desktop app's doing
     cli = f"{release}/perusal-cli"  # the build's own, not the harness's
     ctx.shell(1, "what the desktop opened", f"{cli} review list", env=with_db,
@@ -66,11 +67,11 @@ def packaging_and_qa_build(ctx):
         os.makedirs(into)
         shell(2, f"unpack {kind}", unpack.format(into=into, clone=clone) + f" && ls {into}/usr/bin")
         ctx.shell(2, f"{kind} cli starts", f"{into}/usr/bin/perusal-cli --version")
-        ctx.shell(2, f"{kind} app starts", LAUNCH.format(binary=f"{into}/usr/bin/perusal", arg=""), timeout=60,
+        ctx.shell(2, f"{kind} app starts", LAUNCH.format(binary=f"{into}/usr/bin/perusal", arg="", seconds=8), timeout=60,
                   expect=[r"exit 124"])
     if not shutil.which("appimagetool"):
         ctx.note(2, "appimage image", "appimagetool is not installed: only the AppDir was made")
-        ctx.shell(2, "appdir starts", LAUNCH.format(binary=f"{target}/Perusal.AppDir/AppRun", arg=""), timeout=60,
+        ctx.shell(2, "appdir starts", LAUNCH.format(binary=f"{target}/Perusal.AppDir/AppRun", arg="", seconds=8), timeout=60,
                   expect=[r"exit 124"])
     if not shutil.which("flatpak-builder"):
         ctx.note(2, "flatpak", "flatpak-builder is not installed: no Flatpak was built or started")

@@ -1,0 +1,3 @@
+$ zsh -fc 'autoload -Uz compinit && compinit -u -D && source <(perusal-cli completions zsh) && print -r -- $_comps[perusal-cli]'
+_clap_dynamic_completer_perusal_cli
+[exit 0]

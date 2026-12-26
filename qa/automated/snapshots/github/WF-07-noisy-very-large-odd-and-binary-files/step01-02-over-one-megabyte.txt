@@ -1,0 +1,5 @@
+$ perusal-cli files --filter 'size > 1000000'
+STATUS    PATH                 +ADD  -DEL  FLAGS
+modified  data/depot_table.py    52    51  noisy
+modified  data/events.csv       500   500  noisy
+[exit 0]

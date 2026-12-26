@@ -1,0 +1,4 @@
+$ perusal-cli review check --strict
+error[head_moved] review #1 is not up to date: 2 new commits on the host (pinned 57d5196, host f1e5851)
+  next: perusal-cli review update
+[exit 6]

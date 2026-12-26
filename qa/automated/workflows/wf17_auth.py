@@ -24,7 +24,9 @@ esac
 @workflow("WF-17", forge=True)
 def sign_in_hosts_and_doctor(ctx):
     """Steps 1, 3, 4 and part of 5; step 2 (the desktop app's settings and the keychain) is the GUI tests' part."""
-    host, kind, token = ctx.forge.host, ctx.forge.name, ctx.forge.token
+    host, kind = ctx.forge.host, ctx.forge.name
+    # this workflow is all sign-in, which a read-only token is refused; it posts nothing
+    token = ctx.forge.read_only and ctx.forge.submit_token or ctx.forge.token
     tools = os.path.join(ctx.sandbox, "tools")
     os.makedirs(tools)
     for name in ("gh", "glab"):

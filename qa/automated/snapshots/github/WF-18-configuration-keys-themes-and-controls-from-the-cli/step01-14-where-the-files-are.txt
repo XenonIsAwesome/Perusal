@@ -1,0 +1,8 @@
+$ perusal-cli config path
+settings  $SANDBOX/config/perusal/settings.toml
+keymap    $SANDBOX/config/perusal/keymap.toml
+themes    $SANDBOX/config/perusal/themes
+prompts   $SANDBOX/config/perusal/prompts
+data      $SANDBOX/perusal
+database  $SANDBOX/perusal/perusal.sqlite
+[exit 0]

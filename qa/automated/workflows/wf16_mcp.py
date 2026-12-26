@@ -21,13 +21,13 @@ def tool(name, **arguments):
 def mcp_server(ctx):
     """Steps 1 to 4; a model driving a review by itself needs a real agent."""
 
-    def session(step, label, steps, flags=(), elicit=False, **kwargs):
+    def session(step, label, steps, flags=(), elicit=False, env=None, **kwargs):
         script = ctx.path(f"mcp-{step}-{len(os.listdir(ctx.path()))}.json")
         with open(script, "w") as handle:
             json.dump({"elicit": elicit, "steps": steps}, handle)
         argv = [sys.executable, "-B", "-m", "harness.mcp_client", script, "--", "perusal-cli", "mcp", *flags]
         kwargs.setdefault("timeout", 300)
-        return ctx.terminal(step, label, argv, env={"PYTHONPATH": HARNESS},
+        return ctx.terminal(step, label, argv, env=dict(env or {}, PYTHONPATH=HARNESS),
                             display=f"mcp-client <<< (perusal-cli mcp {' '.join(flags)})".replace("mcp )", "mcp)"),
                             **kwargs)
 
@@ -47,13 +47,15 @@ def mcp_server(ctx):
         tool("comment_add", body="From the MCP client (qa)."), tool("comment_list"),
         tool("submit_dry_run", summary="qa"),
     ], ["-C", repo], expect=[r"From the MCP client", r"isError|submit_dry_run"], absent=[r"< error", r"isError \{"])
+    # a submit preview needs a token that may submit; this session is not allowed to post (no --allow-post)
+    preview = {"PERUSAL_TOKEN": ctx.forge.submit_token} if ctx.forge.read_only and ctx.forge.submit_token else None
     session(2, "pull request review", [
         tool("review_open", target=ctx.url(2)), tool("files_summary"),
         dict(tool("files_list"), save=ctx.path("mcp-files.json")),
         dict(tool("files_list", filter="bogus >"), save=ctx.path("mcp-error.json")), tool("diff", max_lines=20),
         tool("comment_add", body="A general note from MCP (qa)."), tool("submit_dry_run", summary="qa"),
         {"method": "resources/read", "params": {"uri": "perusal://review/current"}},
-    ], expect=[r"rates\.py"], absent=[r"< error"])
+    ], env=preview, expect=[r"rates\.py"], absent=[r"< error"])
     with open(ctx.path("mcp-files.json")) as handle:
         over_mcp = json.load(handle)["data"]
     cli = ctx.cli_json("files", "--review", ctx.url(2))

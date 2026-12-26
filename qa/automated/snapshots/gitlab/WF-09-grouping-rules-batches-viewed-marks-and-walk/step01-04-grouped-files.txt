@@ -1,0 +1,19 @@
+$ perusal-cli files --group
+BATCH  STATUS    PATH                             +ADD  -DEL  FLAGS
+    1  added     engine/filter/src/depot.rs          3     0
+    1  added     engine/filter/src/depot_test.rs     4     0
+    2  modified  gateway/router.go                   1     0
+    3  modified  gateway/router_test.go              1     0
+    4  modified  native/codec.cpp                    4     0
+    4  modified  native/codec.h                      2     0
+    5  added     native/codec_test.cpp               4     0
+    6  added     native/ring.hpp                     3     0
+    6  added     native/ring.tpp                     1     0
+    7  modified  proto/parcel.pb.go                  1     0
+    7  modified  proto/parcel.proto                  1     0
+    7  added     proto/parcel_pb2.py                 2     0
+    8  modified  services/ingest/test_tracker.py     1     1
+    8  modified  services/ingest/tracker.py          1     0
+    9  modified  web/src/api.test.ts                 1     1
+    9  modified  web/src/api.ts                      1     0
+[exit 0]

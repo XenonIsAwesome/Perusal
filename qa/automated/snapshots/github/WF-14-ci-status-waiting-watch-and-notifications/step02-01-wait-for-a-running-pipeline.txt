@@ -1,0 +1,4 @@
+$ perusal-cli ci wait https://github.com/XenonIsAwesome/perusal-corpus/pull/13 --timeout 1m
+checks success: 7 of 7 done
+✓ checks passed after 11s  https://github.com/XenonIsAwesome/perusal-corpus/pull/13/checks
+[exit 0]

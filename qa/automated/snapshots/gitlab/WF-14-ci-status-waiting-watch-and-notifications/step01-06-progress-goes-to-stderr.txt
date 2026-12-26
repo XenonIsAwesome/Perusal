@@ -1,0 +1,8 @@
+$ perusal-cli ci wait https://localhost:8929/root/perusal-corpus/-/merge_requests/12 --jsonl --timeout 1m > out 2> err; code=$?; echo '-- stdout'; cat out; echo '-- stderr'; cat err; exit $code
+-- stdout
+{"event":"ci_state","url":"https://localhost:8929/root/perusal-corpus/-/merge_requests/12","at":"2026-12-26T14:14:53Z","state":"pending","head":"f99c88fb15b741775dd6fddb5b2c1a98bc3ab5b4","done":0,"total":0}
+{"event":"ci_finished","url":"https://localhost:8929/root/perusal-corpus/-/merge_requests/12","at":"2026-12-26T14:15:53Z","state":"pending","head":"f99c88fb15b741775dd6fddb5b2c1a98bc3ab5b4","timed_out":true,"failed_jobs":[],"ci_url":"https://localhost:8929/root/perusal-corpus/-/pipelines/14"}
+{"schema":1,"ok":false,"command":"ci wait","warnings":[],"hints":[],"error":{"code":"timeout","exit":11,"message":"gave up after 60s: checks still pending","hint":"open https://localhost:8929/root/perusal-corpus/-/pipelines/14","retryable":true,"item":{"url":"https://localhost:8929/root/perusal-corpus/-/merge_requests/12","ci_url":"https://localhost:8929/root/perusal-corpus/-/pipelines/14","head":"f99c88fb15b741775dd6fddb5b2c1a98bc3ab5b4","request_state":"open","state":"pending","finished":false,"jobs":[],"unreadable":[]}}}
+-- stderr
+checks pending: 0 of 0 done
+[exit 11]

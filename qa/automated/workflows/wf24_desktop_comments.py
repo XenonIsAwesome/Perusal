@@ -1,9 +1,12 @@
 """WF-24: comments, threads, submit and AI in the desktop app."""
 
 import os
+import re
 import time
 
+from harness import ocr
 from harness.context import workflow
+from harness.mockhost import MockHost
 from harness.layout import *  # noqa: F403
 from pixels import at, has, lacks
 
@@ -59,7 +62,8 @@ def conversation(cards, forge):
     """About `cards` comments are on the Overview, and none of them is still a draft."""
     box, least, most_for_one = CARDS[forge]
     spots = [has(box, SURFACE, f"{cards} comment(s) in the conversation", least=least[cards]), OVERVIEW_TAB,
-             lacks((390, 440, 740, 400), DRAFT_BADGE, "no draft is left in the conversation", most=20)]
+             # right of the avatars: an orange one's edge has the badge's brown
+             lacks((450, 440, 680, 400), DRAFT_BADGE, "no draft is left in the conversation", most=20)]
     if cards == 1:
         spots.append(lacks(box, SURFACE, "only one comment", most=most_for_one))
     return spots
@@ -76,6 +80,7 @@ def comments_threads_submit_and_ai(ctx):
     ai(ctx)
     closing(ctx)
     submitting(ctx)
+    submitting_in_part(ctx)
 
 
 def opened(ctx, url, changes=True):
@@ -326,6 +331,7 @@ def closing(ctx):
     ctx.screenshot(app, 5, "cancel stays",
                        [*TWO_AI_DRAFTS, lacks((461, 317, 558, 266), BUTTON, "the prompt is gone", most=100)])
     app.click(*WINDOW_CLOSE)
+    app.wait_for(QUIT_PROMPT)  # a slow machine shows it late, and the click is lost
     app.click(*KEEP, settle=False)
     app.wait_exit()
     ctx.check(len(draft_bodies(ctx, url)) == 2, "Keep for later lost a draft")
@@ -334,6 +340,7 @@ def closing(ctx):
                        TWO_AI_DRAFTS)
     triage(ctx, app, url)
     app.click(*WINDOW_CLOSE)
+    app.wait_for(QUIT_PROMPT)  # a slow machine shows it late, and the click is lost
     app.click(*DISCARD, settle=False)
     app.wait_exit()
     ctx.cli("comment", "list", "-r", url, expect_exit=3)  # the review and its drafts are gone
@@ -393,6 +400,7 @@ def submitting(ctx):
     app.type(ctx.posted("QA: submitted while quitting."))
     app.key("ctrl+Return")
     app.click(*WINDOW_CLOSE)
+    app.wait_for(QUIT_PROMPT)  # a slow machine shows it late, and the click is lost
     app.click(*SUBMIT)  # opens Finish review; the app stays open until it is posted
     ctx.screenshot(app, 5, "submit from the quit prompt",
                    FINISH_DIALOG)
@@ -406,3 +414,39 @@ def submitting(ctx):
         found = sum(text in body for body in posted)
         ctx.check(found == 1, f"{text!r} is on the host {found} times, expected once")
     app.close()
+
+
+def submitting_in_part(ctx):
+    """Step 5: a host that takes only part of a review says so, and only what it did not take stays a draft. GitHub's
+    submit is one call that cannot take part, so this is GitLab's."""
+    if ctx.forge.name != "gitlab" or not ctx.may_write():
+        return
+    made = ctx.disposable(fresh=True)
+    url = made.url
+    ctx.cli("review", "open", url, timeout=300)
+    path = ctx.cli_json("files", "-r", url)[0]["path"]
+    ctx.cli("comment", "add", "-r", url, "--path", path, "--line", "1", ctx.posted("QA: taken."))
+    ctx.cli("comment", "add", "-r", url, ctx.posted("QA: kept back."))
+
+    def only_the_first(_path):
+        first = made._call("GET", f"/merge_requests/{made.number}/draft_notes")[0]["id"]
+        made._call("PUT", f"/merge_requests/{made.number}/draft_notes/{first}/publish")
+        return 204
+
+    part = ("POST", r"/draft_notes/bulk_publish$", only_the_first, {}, None)
+    with MockHost(ctx.forge.api, [part]) as mock:
+        ctx.env["PERUSAL_API_BASE"] = mock.url
+        try:
+            app = opened(ctx, url, changes=False)
+            app.key("f")
+            app.click(*POST_REVIEW)
+            app.wait_stable(quiet=5, timeout=90)
+            ctx.screenshot(app, 5, "only part was posted",
+                           [has((0, 40, 1480, 850), DANGER, "a warning", least=40, tolerance=30)])
+            shown = ocr.read(app, (0, 40, 1480, 850), ctx.sandbox)
+            ctx.check(re.search(r"(?i)only|some|part", shown), f"the app does not say that part was posted: {shown}")
+            app.close()
+        finally:
+            del ctx.env["PERUSAL_API_BASE"]
+    left = draft_bodies(ctx, url)
+    ctx.check(len(left) == 1 and "kept back" in left[0], f"after a partial submit these drafts are left: {left}")

@@ -1,0 +1,7 @@
+$ bash --norc --noprofile -i
+bash-5.2# source <(perusal-cli completions bash)
+bash-5.2# perusal-cli --home $SANDBOX/nowhere -r 
+.      @last
+exit
+exit
+[exit 0]

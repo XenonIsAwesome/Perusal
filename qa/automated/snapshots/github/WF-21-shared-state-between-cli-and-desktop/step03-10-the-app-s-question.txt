@@ -1,0 +1,13 @@
+$ perusal-cli ai chat show -r https://github.com/XenonIsAwesome/perusal-corpus/pull/1
+You
+Is the limit inclusive?
+
+Agent
+QA fake answer: the limit is inclusive.
+
+You
+Asked in the app?
+
+Agent
+QA fake answer: the limit is inclusive.
+[exit 0]

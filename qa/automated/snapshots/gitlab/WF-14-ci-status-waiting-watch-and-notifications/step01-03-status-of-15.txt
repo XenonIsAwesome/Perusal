@@ -1,0 +1,3 @@
+$ perusal-cli ci status https://localhost:8929/root/perusal-corpus/-/merge_requests/15
+checks none  head 2efd5c8  https://localhost:8929/root/perusal-corpus/-/merge_requests/15/pipelines
+[exit 0]

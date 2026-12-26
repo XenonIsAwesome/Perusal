@@ -88,6 +88,19 @@ fn drafts_are_moved_once_and_old_side_ones_follow_the_target_branch() {
     git(&work, &["push", "-q", "origin", "HEAD:refs/pull/5/head"]);
     host(&second);
 
+    // opening it again, as from Recent or `perusal-cli gui open`, stays on the pinned head and says the host is ahead
+    let m = Model::open_remote(URL).unwrap();
+    assert_eq!(
+        (m.head.as_str(), m.behind.as_deref()),
+        (&*first, Some(&*second))
+    );
+    assert!(m.moved.is_none());
+    assert_eq!(
+        m.store.draft(review, new_side).unwrap().unwrap().start_line,
+        Some(5)
+    );
+    drop(m);
+
     let (m, message) = Model::move_to_latest(URL, &first).unwrap();
 
     let at = |id| {

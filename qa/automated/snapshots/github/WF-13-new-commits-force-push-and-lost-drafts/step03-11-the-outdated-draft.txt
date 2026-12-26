@@ -1,0 +1,5 @@
+$ perusal-cli comment list -r https://github.com/XenonIsAwesome/perusal-corpus/pull/10
+ID  WHERE               BY   COMMENT
+ 2  web/src/debug.js:1  you  This file should not be here.
+next: perusal-cli comment show <ID>
+[exit 0]

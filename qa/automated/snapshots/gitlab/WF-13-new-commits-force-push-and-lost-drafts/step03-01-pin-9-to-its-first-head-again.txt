@@ -1,0 +1,12 @@
+$ perusal-cli review open https://localhost:8929/root/perusal-corpus/-/merge_requests/9 --head 57d5196b90a8a7557ec53d7064687dc1ca91963f
+opening https://localhost:8929/root/perusal-corpus/-/merge_requests/9
+✓ reopened review #1  ingest: poll carriers with backoff
+  target    https://localhost:8929/root/perusal-corpus/-/merge_requests/9  merge request by root · open · CI passed
+  base      1f42d86 (merge-base with corpus/trunk)   head 57d5196
+  host      has f1e5851 (this review is pinned to 57d5196): perusal-cli review update
+  files     2   +15 -1    noisy 0 · generated 0 · binary 0
+  progress  0 / 2 viewed · 1 draft
+  Moved to the force-pushed head. 1 comment kept.
+  this is now the current review, so the next commands need no --review
+next: perusal-cli review update
+[exit 0]

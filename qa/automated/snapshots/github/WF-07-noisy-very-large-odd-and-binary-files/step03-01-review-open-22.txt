@@ -1,0 +1,10 @@
+$ perusal-cli review open https://github.com/XenonIsAwesome/perusal-corpus/pull/22
+opening https://github.com/XenonIsAwesome/perusal-corpus/pull/22
+✓ opened review #3  config: odd files
+  target    https://github.com/XenonIsAwesome/perusal-corpus/pull/22  pull request by XenonIsAwesome · open · CI none
+  base      74b161c (merge-base with corpus/base/edge-files)   head 4690bba
+  files     14   +12 -3    noisy 0 · generated 0 · binary 0
+  progress  0 / 14 viewed · 0 drafts
+  this is now the current review, so the next commands need no --review
+next: perusal-cli files summary
+[exit 0]

@@ -1,0 +1,4 @@
+$ perusal-cli review check
+! review #2  force-pushed: the host's head 82a9798 does not contain the pinned 2555f5d  ·  request open  ·  CI none
+next: perusal-cli review update --dry-run
+[exit 0]

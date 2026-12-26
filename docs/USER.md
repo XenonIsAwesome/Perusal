@@ -231,7 +231,7 @@ Push a tag like `v1.2.3` to build and publish: `.deb`, `.rpm`, AppImage, Flatpak
   A single character is case sensitive (`n` and `N` are two keys, Shift+n types `N`); names such as `Enter` or `Ctrl+P` are not. Tooltips and the footer show the keys in effect. A key bound twice or an unknown action name makes the whole file ignored, with a warning. Settings > Appearance > Keyboard has a vim preset (j/k) and opens the config folder.
 - **Quitting:** closing the window (or Ctrl+Q) with an unfinished review asks: Submit (remote reviews), Keep for later (drafts are saved either way), Discard.
 - **Existing threads:** each thread card has Reply, Resolve/Unresolve and a thumbs-up; your own comments and replies also have Edit and Delete. These go to the host at once and are not part of the pending review. The person icon in the header requests a review from the usernames you type.
-- **New commits:** when the host head changes a banner offers Move to latest. Drafts follow their lines where those survive (the toast says how many need a new place), and files that changed are marked unviewed again. A force-push is reported as such.
+- **New commits:** when the host head changes a banner offers Move to latest. Drafts follow their lines where those survive (the toast says how many need a new place), and files that changed are marked unviewed again. A force-push is reported as such. Until you move, the review stays on the commit it was opened at, also after you close and reopen it or open it with `perusal-cli gui open`.
 - **Commits:** Shift+click a second commit in the graph to scope the review to the range.
 - **Comments on removed lines** are posted on the old side of the diff.
 - **Manual file groups** are saved with the review.

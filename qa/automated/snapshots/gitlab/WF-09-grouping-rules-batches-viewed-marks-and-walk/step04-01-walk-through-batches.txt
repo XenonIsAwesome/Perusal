@@ -1,0 +1,72 @@
+$ perusal-cli walk --pager cat
+
+batch 4 / 9   0 of 16 files viewed
+== native/codec.cpp  modified  +4 -0
+@@ -26,4 +26,8 @@
+26 26       return check_digit(body) == label.back() - '0';
+27 27   }
+28 28
+   29 + int depot_of(const std::string &label) {
+   30 +     return label.empty() ? 0 : label.front() - '0';
+   31 + }
+   32 +
+29 33   }  // namespace lanternfish
+
+== native/codec.h  modified  +2 -0
+@@ -7,6 +7,8 @@
+ 7  7   // Label check digit, weighted mod 10.
+ 8  8   int check_digit(const std::string &digits);
+ 9  9
+   10 + int depot_of(const std::string &label);
+   11 +
+10 12   bool valid_label(const std::string &label);
+11 13
+12 14   }  // namespace lanternfish
+? walk
+? walk v
+> walk v
+
+2 files viewed · 2 of 16 viewed
+? walk
+> walk
+
+
+batch 5 / 9   2 of 16 files viewed
+== native/codec_test.cpp  added  +4 -0
+@@ -0,0 +1,4 @@
+  1 + #include <cassert>
+  2 + #include "codec.h"
+  3 +
+  4 + int main() { assert(lanternfish::valid_label("18") || true); }
+? walk
+> walk
+
+
+batch 6 / 9   2 of 16 files viewed
+== native/ring.hpp  added  +3 -0
+@@ -0,0 +1,3 @@
+  1 + #pragma once
+  2 + template <class T> struct Ring { T items[8]; };
+  3 + #include "ring.tpp"
+
+== native/ring.tpp  added  +1 -0
+@@ -0,0 +1 @@
+  1 + // Ring member definitions.
+? walk
+? walk b
+> walk b
+
+
+batch 5 / 9   2 of 16 files viewed
+== native/codec_test.cpp  added  +4 -0
+@@ -0,0 +1,4 @@
+  1 + #include <cassert>
+  2 + #include "codec.h"
+  3 +
+  4 + int main() { assert(lanternfish::valid_label("18") || true); }
+? walk
+? walk q
+> walk q
+
+2 of 16 files viewed. Drafts stay on this machine until `perusal-cli submit`.
+[exit 0]

@@ -1,0 +1,15 @@
+$ perusal-cli files summary --by ext
+files     10,000   +33,720 -15,303    noisy 190 · generated 190 · binary 0 · whitespace-only 102
+progress  0 / 10,000 viewed (0.0%)
+
+EXT   FILES  ADDED  DELETED    VIEWED
+md     1600   5815     2667  0 / 1600
+ts     1600   5798     2547  0 / 1600
+rs     1600   5786     2436  0 / 1600
+go     1600   4392     2667  0 / 1600
+json   1600   4376     2556  0 / 1600
+py     1600   4355     2430  0 / 1600
+yaml    399    798        0   0 / 399
+lock      1   2400        0     0 / 1
+next: perusal-cli files --filter '<expr>' --sort 'changed desc'
+[exit 0]

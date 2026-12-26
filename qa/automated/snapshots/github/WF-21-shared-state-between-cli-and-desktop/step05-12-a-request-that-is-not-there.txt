@@ -1,0 +1,5 @@
+$ perusal-cli review open https://github.com/XenonIsAwesome/perusal-corpus/pull/999999
+opening https://github.com/XenonIsAwesome/perusal-corpus/pull/999999
+error[not_found] http 404: {"message":"Not Found","documentation_url":"https://docs.github.com/rest/pulls/pulls#get-a-pull-request","status":"404"}
+  next: perusal-cli review open <URL> (needs the network once)
+[exit 3]

@@ -44,6 +44,27 @@ pub struct Model {
     pub behind: Option<String>,
 }
 
+/// The head (and the base recorded with it) a saved request review is still to be read at: the one it is pinned to, when the
+/// host's head is another one and the cache still has the pinned commit.
+fn pinned(repo: &Path, key: &str, host_head: &str) -> Result<Option<(String, String)>> {
+    let internal = |e: &dyn std::fmt::Display| Error::Internal(e.to_string());
+    let store = Store::open(&db_path()).map_err(|e| internal(&e))?;
+    let Some(row) = crate::local::find_review(&store, key)? else {
+        return Ok(None);
+    };
+    let pin = store.pinned_head(row.id).map_err(|e| internal(&e))?;
+    let exists = |rev: &str| {
+        let commit = format!("{rev}^{{commit}}");
+        perusal_gitops::git(repo, &["rev-parse", "--verify", "-q", &commit]).is_ok()
+    };
+    if pin.is_empty() || pin == host_head || !exists(&pin) {
+        return Ok(None);
+    }
+    let base = store.base_of(row.id).map_err(|e| internal(&e))?;
+    let base = if exists(&base) { base } else { String::new() };
+    Ok(Some((pin, base)))
+}
+
 impl Model {
     fn finish(
         repo: PathBuf,
@@ -267,8 +288,18 @@ impl Model {
         Ok(m)
     }
 
-    /// Opens a remote MR/PR: host API for metadata, a partial clone cache for code.
+    /// Opens a remote MR/PR: host API for metadata, a partial clone cache for code. A saved review is read at the head it is
+    /// pinned to, with `behind` set when the host has moved on; [`Model::follow_remote`] takes the new commits.
     pub fn open_remote(url: &str) -> Result<Self> {
+        Self::open_remote_at(url, false)
+    }
+
+    /// [`Model::open_remote`] on the request's newest head: Refresh and "Move to latest".
+    pub fn follow_remote(url: &str) -> Result<Self> {
+        Self::open_remote_at(url, true)
+    }
+
+    fn open_remote_at(url: &str, follow: bool) -> Result<Self> {
         let r = perusal_providers::parse_mr_url(url).map_err(Error::InvalidInput)?;
         let token = token_for(&r.host);
         if let Some(t) = &token {
@@ -306,16 +337,30 @@ impl Model {
         })?;
         let head = perusal_gitops::fetch_mr(&dir, r.kind == Kind::GitLab, r.number)?;
         crate::remote_review::fetch_target(&dir, &info)?;
-        let base_sha = crate::remote_review::request_base(&dir, &head, &info.base_sha)?;
         let canon = canonical(&r);
+        let key = format!("remote:{canon}");
+        let pin = if follow {
+            None
+        } else {
+            pinned(&dir, &key, &head)?
+        };
+        let (read_at, base_sha) = match &pin {
+            Some((at, base)) if !base.is_empty() => (at.clone(), base.clone()),
+            _ => {
+                let at = pin.as_ref().map_or_else(|| head.clone(), |p| p.0.clone());
+                let base = crate::remote_review::request_base(&dir, &at, &info.base_sha)?;
+                (at, base)
+            }
+        };
         let mut m = Self::finish(
             dir,
             base_sha,
-            head,
-            &format!("remote:{canon}"),
+            read_at,
+            &key,
             info.title.clone(),
             Some(canon),
         )?;
+        m.behind = pin.is_some().then_some(head);
         if let Some(o) = crate::observe::observer() {
             o.learn_info(&r.kind, &r.host, &info);
         }
@@ -336,7 +381,7 @@ impl Model {
     /// Moves a remote review from `old_head` to the MR's current head. Opening it does the move (see `follow_head`); the string
     /// says what happened.
     pub fn move_to_latest(url: &str, old_head: &str) -> Result<(Self, String)> {
-        let mut m = Self::open_remote(url)?;
+        let mut m = Self::follow_remote(url)?;
         if m.branch == old_head {
             return Ok((m, "Already on the latest commit.".into()));
         }

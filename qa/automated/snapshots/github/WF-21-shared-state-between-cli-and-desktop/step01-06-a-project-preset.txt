@@ -1,0 +1,5 @@
+$ perusal-cli preset save cli-project --filter 'path != "x"' --project -r https://github.com/XenonIsAwesome/perusal-corpus/pull/1
+saved cli-project (project)
+  filter  path != "x"
+  sort    (none)
+[exit 0]

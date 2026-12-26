@@ -551,24 +551,35 @@ pub fn file_diff(repo: &Path, base: &str, head: &str, f: &FileStat, o: &DiffOpti
     d.rows = text_rows(&old, &new, o);
     d.hunks = d.rows.iter().filter(|r| r.kind == RowKind::Hunk).count() as u32;
     if d.rows.is_empty() {
-        let (kind, text) = if f.status == Status::Renamed && old == new {
-            (
-                RowKind::Placeholder,
-                format!("renamed from {old_path}, content unchanged"),
-            )
-        } else if old != new && o.ignore_whitespace {
-            (
-                RowKind::Note,
-                "only whitespace changes (hidden by --ignore-ws)".to_string(),
-            )
-        } else if old == new && f.status == Status::Modified {
-            (RowKind::Note, "mode or metadata change only".to_string())
-        } else {
-            (RowKind::Note, "no changes".to_string())
-        };
+        let renamed = (f.status == Status::Renamed).then_some(old_path.as_str());
+        let (kind, text) = no_lines_note(f.status, renamed, &old, &new, o.ignore_whitespace);
         d.rows.push(DiffRow::bare(kind, text));
     }
     d
+}
+
+/// Why a file that changed has no lines to show: what `diff` prints and what the desktop app writes under its header.
+pub fn no_lines_note(
+    status: Status,
+    renamed_from: Option<&str>,
+    old: &str,
+    new: &str,
+    ignore_whitespace: bool,
+) -> (RowKind, String) {
+    match renamed_from {
+        Some(from) if old == new => (
+            RowKind::Placeholder,
+            format!("renamed from {from}, content unchanged"),
+        ),
+        _ if old != new && ignore_whitespace => (
+            RowKind::Note,
+            "only whitespace changes (hidden by --ignore-ws)".to_string(),
+        ),
+        _ if old == new && status == Status::Modified => {
+            (RowKind::Note, "mode or metadata change only".to_string())
+        }
+        _ => (RowKind::Note, "no changes".to_string()),
+    }
 }
 
 // ---- drafts next to their lines ----
@@ -882,6 +893,21 @@ mod tests {
             .into_iter()
             .map(|r| (r.kind, r.old_no, r.new_no, r.text))
             .collect()
+    }
+
+    #[test]
+    fn a_file_without_lines_says_why() {
+        let note = |status, from, old, new, ws| no_lines_note(status, from, old, new, ws).1;
+        assert_eq!(
+            note(Status::Modified, None, "a\n", "a\n", false),
+            "mode or metadata change only"
+        );
+        assert_eq!(
+            note(Status::Renamed, Some("old.rs"), "a\n", "a\n", false),
+            "renamed from old.rs, content unchanged"
+        );
+        assert!(note(Status::Modified, None, "a\n", "a \n", true).contains("only whitespace"));
+        assert_eq!(note(Status::Added, None, "", "", false), "no changes");
     }
 
     #[test]

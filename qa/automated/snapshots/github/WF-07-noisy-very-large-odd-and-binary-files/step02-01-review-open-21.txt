@@ -1,0 +1,10 @@
+$ perusal-cli review open https://github.com/XenonIsAwesome/perusal-corpus/pull/21
+opening https://github.com/XenonIsAwesome/perusal-corpus/pull/21
+✓ opened review #2  build: lockfiles, bundles and a reformat
+  target    https://github.com/XenonIsAwesome/perusal-corpus/pull/21  pull request by XenonIsAwesome · open · CI none
+  base      1f42d86 (merge-base with corpus/trunk)   head 68850f1
+  files     13   +858 -25    noisy 6 · generated 6 · binary 0
+  progress  0 / 13 viewed · 0 drafts
+  this is now the current review, so the next commands need no --review
+next: perusal-cli files summary
+[exit 0]

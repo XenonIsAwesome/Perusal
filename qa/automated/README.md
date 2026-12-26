@@ -50,6 +50,33 @@ results/<forge>/summary.json       pass, fail or skip per workflow
 `step01-02` is step 1 of the workflow in the catalogue, second file of that step. A run first empties the folders of the
 workflows it runs. `results/` and `.cache/` are not committed; CI uploads `results/`.
 
+## Hybrid workflows
+
+The hybrid workflows (WF-06, 07, 09, 13, 14, 18, 19, 20, 21) have the command line drive the desktop app and keep both
+kinds of evidence: `.txt` snapshots of each command and pictures of the app's window only. `harness/hybrid.py` has what
+they share: `gui_open` records `perusal-cli gui open` (which starts the app on the virtual desktop when none runs) and
+`gui_refresh` records `perusal-cli gui refresh`. Besides the packages above they use:
+
+- `zsh`, `fish`, `pwsh` and `elvish` load the completion scripts (WF-19; without `elvish` that one is NOT CHECKED).
+- `dunst`, `dbus-daemon`, `dunstctl` and `notify-send` (WF-14): a real notification daemon on a session bus of the
+  test's own, asked what it received (`harness/notifications.py`).
+- `tesseract` and ImageMagick (WF-06): the folder names and counts in the app are read from its picture
+  (`harness/ocr.py`).
+- `node`, a global `playwright` with its Chromium, `zip` and `xdg-utils` (WF-20): the extension is built and loaded
+  into Chromium, its button is clicked, and the browser opens the link with the handler `gui register` wrote
+  (`harness/browser.js`). The request page is a stub the browser serves itself, as the button depends on the address
+  alone.
+
+Write steps follow the same rule as below:
+
+```sh
+python3 qa/automated/run.py run WF-06 WF-07 WF-09 WF-13 WF-14 WF-18 WF-19 WF-20 WF-21 --forge gitlab \
+        --save-screenshots qa/automated/screenshots --snapshots qa/automated/snapshots
+```
+
+On a read-only GitLab (gitlab.com in CI) a hybrid workflow runs its command line steps up to the first use of the app
+and stops there: a `read_api` token cannot sign in.
+
 ## Screenshots and pixel checks
 
 Every screenshot of a GUI workflow states what must be seen in it: the colour at a point, or how much of a colour a box
@@ -68,6 +95,12 @@ It exits 1 if any spot has another colour. The committed pictures, one folder pe
 python3 qa/automated/run.py run --type gui --save-screenshots qa/automated/screenshots
 ```
 
+## Browser checks
+
+On the local GitLab, WF-10 and WF-11 also open the request's web page (`harness/web.js`): it needs `certutil`
+(`libnss3-tools`) to make the stack's certificate authority trusted in the test's own browser profile.
+`qa/manual/smoke.js` goes through the manual QA helper once, start to export; CI runs it on the GitHub job.
+
 ## What the GUI workflows do on a forge
 
 WF-24 and WF-25 post, push, and open requests. They run those steps on the local GitLab, and on GitHub only with
@@ -81,7 +114,7 @@ Anything a run could not check is printed as `NOT CHECKED: ...` with the result.
 The tests stand in their own `claude`, `gh`, `glab` and `xdg-open` programs, so no agent is run, no login of yours is
 read and no browser opens. Hosts such as `ghe.qa.invalid` are made up and never answer.
 
-`--snapshots DIR` (or `PERUSAL_QA_SNAPSHOTS`) also writes what each terminal workflow printed to `DIR/<forge>/`; the
+`--snapshots DIR` (or `PERUSAL_QA_SNAPSHOTS`) also writes what each terminal and hybrid workflow printed to `DIR/<forge>/`; the
 committed set is `qa/automated/snapshots/`. Sandbox paths are named (`$SANDBOX`, `$PERUSAL`) and very long output is cut.
 A `NOT RUN:` file says what a step could not run and why.
 
@@ -125,10 +158,21 @@ the corpus: `PERUSAL_QA_GITHUB_REPO=owner/name`; GitHub Enterprise: `PERUSAL_QA_
 `PERUSAL_QA_GITHUB_READONLY=1` posts nothing on GitHub: a workflow passes what it ran and stops at its first disposable
 request (`read-only.txt` says so). CI uses it.
 
+CI's GitHub job does post (`PERUSAL_QA_GITHUB_WRITES=1`), with the secret `PERUSAL_QA_GITHUB_WRITE_TOKEN`: a
+fine-grained token for the corpus repository alone with "Contents" and "Pull requests" both "Read and write". It posts on
+throwaway requests that it closes again.
+
+`PERUSAL_QA_GITHUB_VIEWED_TOKEN` is for GitHub's "Viewed" box (WF-09 step 5): the file is marked, the box is read back
+over GraphQL, and it is unmarked again. The box is private to the token's owner, so this also runs read-only. It is a
+fine-grained token for the corpus repository alone with "Pull requests: read and write" and "Contents: read-only"; CI
+takes it from the repository secret of the same name and fails without it.
+
 **gitlab.com**: the same corpus as merge requests, read only: `GITLAB_URL=https://gitlab.com`,
 `GITLAB_PROJECT=XenonIsAwesome/perusal-corpus`, `GITLAB_TOKEN` (scope `read_api`) and `PERUSAL_QA_GITLAB_READONLY=1`, with
 `--forge gitlab`. Perusal asks for `api` to sign in or preflight a submit, so those commands are marked `NOT CHECKED`
-(a workflow stops at a refused sign-in). The GUI workflows are not run there:
+(a workflow stops at a refused sign-in). With `PERUSAL_QA_GITLAB_COM_SUBMIT_TOKEN` (scope `api`) a sign-in or a submit
+preview refused that way is run again with it, and WF-17 signs in with it; nothing is posted. CI requires it. The GUI
+workflows are not run there:
 they stop at once and say so. gitlab.com rate limits a run: on a read-only forge the harness waits as long as it
 is told and runs the command again.
 

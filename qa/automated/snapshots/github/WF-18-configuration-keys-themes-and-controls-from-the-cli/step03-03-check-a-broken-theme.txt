@@ -1,0 +1,5 @@
+$ perusal-cli theme check my-theme.toml
+error[invalid_input] my-theme.toml is not a valid theme:
+  [ui] background = "no#0d1117" is not a #rrggbb color
+  next: fix every message and check again; `perusal-cli theme docs` has the format
+[exit 2]

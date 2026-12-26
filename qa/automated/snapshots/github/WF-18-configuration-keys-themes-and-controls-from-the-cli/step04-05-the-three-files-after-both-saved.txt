@@ -1,0 +1,34 @@
+$ cd "$XDG_CONFIG_HOME/perusal" && head -n 12 settings.toml keymap.toml ui_state.toml
+==> settings.toml <==
+# QA: a comment to keep
+qa_unknown_key = 1
+group_related = false
+files_tree = true
+diff_mode = "unified"
+batch_view = "panes"
+pane_arrangement = "auto"
+first_view = "overview"
+home_tab = "recent"
+markdown = "source"
+agent = "claude"
+theme = "dark"
+
+==> keymap.toml <==
+# QA: a comment to keep
+qa_unknown_key = 1
+[keys]
+toggle_viewed = "y"
+comment = "i"
+next_file = "e"
+
+==> ui_state.toml <==
+# QA: a comment to keep
+qa_unknown_key = 1
+state = "merged"
+remote = "all"
+reviewer = false
+authors = []
+assignees = []
+labels = []
+query = ""
+[exit 0]

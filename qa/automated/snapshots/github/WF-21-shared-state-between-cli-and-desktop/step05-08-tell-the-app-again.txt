@@ -1,0 +1,3 @@
+$ perusal-cli gui refresh
+told the running app to re-read the database
+[exit 0]

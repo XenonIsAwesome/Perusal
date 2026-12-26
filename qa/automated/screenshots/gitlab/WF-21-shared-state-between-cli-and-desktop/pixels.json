@@ -1,0 +1,17 @@
+{
+"step02-02-the-cli-s-draft-viewed-mark-sort-and-chat-on-1.png": [{"box": [1140, 50, 90, 26], "colour": "#2f81f7", "min": 5, "why": "one draft is counted", "tolerance": 40}, {"at": [578, 221], "colour": "#2f81f7", "why": "Changes is the open tab", "tolerance": 6}, {"box": [350, 293, 20, 18], "colour": "#3fb950", "min": 60, "why": "test_tracker, second by `path desc`, is viewed", "tolerance": 30}, {"box": [100, 90, 1300, 40], "colour": "#3fb950", "min": 2000, "why": "the progress bar shows the viewed file", "tolerance": 30}],
+"step02-03-the-chat.png": [{"box": [1200, 290, 270, 60], "colour": "#2f81f7", "min": 2000, "why": "the question asked on the command line", "tolerance": 6}],
+"step02-04-presets-on-1.png": [{"box": [1057, 390, 185, 28], "colour": "#277332", "min": 1500, "why": "2 presets above the save buttons", "tolerance": 6}],
+"step02-06-the-local-draft-by-relative-path.png": [{"box": [1140, 50, 90, 26], "colour": "#2f81f7", "min": 5, "why": "one draft is counted", "tolerance": 40}, {"box": [390, 330, 740, 90], "colour": "#d29922", "min": 100, "why": "the draft's card in the local diff", "tolerance": 20}],
+"step02-07-its-presets.png": [{"box": [1057, 390, 185, 28], "colour": "#277332", "min": 1500, "why": "2 presets above the save buttons", "tolerance": 6}],
+"step02-09-the-symlink-is-the-same-review.png": [{"box": [1140, 50, 90, 26], "colour": "#2f81f7", "min": 5, "why": "one draft is counted", "tolerance": 40}, {"box": [390, 330, 740, 90], "colour": "#d29922", "min": 100, "why": "the draft's card in the local diff", "tolerance": 20}],
+"step03-04-1-before-the-app-s-changes.png": [{"at": [578, 221], "colour": "#2f81f7", "why": "Changes is the open tab", "tolerance": 6}, {"box": [1140, 50, 90, 26], "colour": "#2f81f7", "max": 4, "why": "no draft", "tolerance": 40}],
+"step03-05-made-in-the-app.png": [{"box": [1140, 50, 90, 26], "colour": "#2f81f7", "min": 5, "why": "one draft is counted", "tolerance": 40}, {"at": [578, 221], "colour": "#2f81f7", "why": "Changes is the open tab", "tolerance": 6}, {"box": [100, 90, 1300, 40], "colour": "#3fb950", "min": 2000, "why": "a file is viewed", "tolerance": 30}],
+"step04-01-settings-on-its-presets-tab.png": [{"at": [821, 163], "colour": "#2f81f7", "why": "the presets tab", "tolerance": 6}],
+"step04-03-settings-lists-it-when-opened-again.png": [{"at": [821, 163], "colour": "#2f81f7", "why": "the presets tab", "tolerance": 6}],
+"step04-06-the-menu-lists-it-when-opened-again.png": [{"box": [1057, 564, 185, 28], "colour": "#277332", "min": 1500, "why": "5 presets above the save buttons", "tolerance": 6}],
+"step05-03-recent-after-a-local-submit.png": [{"at": [3, 34], "colour": "#2f81f7", "why": "Home is the open tab", "tolerance": 6}, {"box": [140, 275, 560, 90], "colour": "#15294a", "min": 300, "why": "the local review is marked Submitted", "tolerance": 12}],
+"step05-09-recent-after-a-submitted-request.png": [{"at": [3, 34], "colour": "#2f81f7", "why": "Home is the open tab", "tolerance": 6}, {"box": [140, 275, 700, 90], "colour": "#15294a", "min": 300, "why": "the request is marked Submitted", "tolerance": 12}],
+"step05-11-the-same-reason-in-settings.png": [{"box": [372, 105, 736, 700], "colour": "#f85149", "min": 100, "why": "why they are not shown", "tolerance": 40}],
+"step05-14-the-app-s-message.png": [{"box": [890, 380, 470, 130], "colour": "#f85149", "min": 100, "why": "the refusal", "tolerance": 40}]
+}

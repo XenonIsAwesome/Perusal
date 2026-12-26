@@ -1,0 +1,3 @@
+$ perusal-cli ci status https://github.com/XenonIsAwesome/perusal-corpus/pull/15
+checks none  head 2efd5c8  https://github.com/XenonIsAwesome/perusal-corpus/pull/15/checks
+[exit 0]

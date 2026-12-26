@@ -1,0 +1,5 @@
+$ perusal-cli preset list -C $SANDBOX/corpus
+SCOPE    NAME           DEFAULT  FILTER         SORT
+project  local-project  no       additions > 0
+global   cli-global     no       additions > 0
+[exit 0]

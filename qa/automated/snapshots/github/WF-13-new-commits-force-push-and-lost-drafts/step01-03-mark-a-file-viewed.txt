@@ -1,0 +1,3 @@
+$ perusal-cli viewed mark config/carriers.json
+✓ marked 1 file viewed (paths config/carriers.json)    progress 1 / 2 viewed (50.0%)
+[exit 0]

@@ -1,0 +1,4 @@
+$ perusal-cli review check
+! review #1  2 new commits on the host (pinned 57d5196, host f1e5851)  ·  request open  ·  CI none
+next: perusal-cli review update --dry-run
+[exit 0]

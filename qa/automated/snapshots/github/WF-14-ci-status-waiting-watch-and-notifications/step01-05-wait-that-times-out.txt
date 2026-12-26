@@ -1,0 +1,5 @@
+$ perusal-cli ci wait https://github.com/XenonIsAwesome/perusal-corpus/pull/12 --timeout 1m
+checks pending: 7 of 8 done
+error[timeout] gave up after 60s: checks still pending
+  next: open https://github.com/XenonIsAwesome/perusal-corpus/pull/12/checks
+[exit 11]

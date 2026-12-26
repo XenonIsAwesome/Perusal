@@ -1,0 +1,10 @@
+$ perusal-cli files --exclude-noisy
+STATUS    PATH                          +ADD  -DEL  FLAGS
+added     engine/filter/src/unwraps.rs     3     0
+modified  gateway/router.go                1     0
+modified  proto/parcel.pb.go               1     0
+modified  proto/parcel.proto               1     0
+modified  services/ingest/rates.py         6     6  whitespace
+modified  services/ingest/tracker.py      19    19  whitespace
+modified  web/src/api.ts                   1     0
+[exit 0]

@@ -1,0 +1,3 @@
+$ perusal-cli completions fish
+complete --keep-order --exclusive --command perusal-cli --arguments "(PERUSAL_COMPLETE=fish perusal-cli -- (commandline --current-process --tokenize --cut-at-cursor) (commandline --current-token))"
+[exit 0]
