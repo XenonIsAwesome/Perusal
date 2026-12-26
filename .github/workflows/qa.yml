@@ -93,7 +93,7 @@ jobs:
             libfontconfig1-dev libfreetype6-dev libssl-dev libasound2-dev libvulkan-dev \
             python3 asciinema xvfb xauth xdotool imagemagick xclip openbox x11-utils \
             mesa-vulkan-drivers fonts-dejavu-core fonts-inter fonts-jetbrains-mono rpm cpio zsh fish \
-            dunst libnotify-bin dbus tesseract-ocr xdg-utils zip libxfixes3
+            dunst libnotify-bin dbus tesseract-ocr xdg-utils zip libxfixes3 libnss3-tools
           command -v pwsh # the runner ships PowerShell, which WF-19 loads
 
       - name: A browser for the extension's button (WF-20)

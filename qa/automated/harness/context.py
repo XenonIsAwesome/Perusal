@@ -251,6 +251,29 @@ class Context:
         """Records a shell line: pipes, redirections, signals."""
         return self.terminal(step, label, ["sh", "-c", script], display=script, **kwargs)
 
+    def web(self, step, label, action, url, *args):
+        """The local GitLab's web page in a browser (`harness/web.js`), signed in with the stack's test account."""
+        profile = os.path.join(self.sandbox, "web-home")
+        database = os.path.join(profile, ".pki", "nssdb")
+        if not os.path.exists(database):
+            os.makedirs(database)
+            for command in (["-N", "--empty-password"], ["-A", "-n", "qa", "-t", "C,,", "-i",
+                                                         self.env["PERUSAL_CA_FILE"]]):
+                subprocess.run(["certutil", "-d", f"sql:{database}", *command], check=True, capture_output=True,
+                               timeout=60)
+        modules = subprocess.run(["npm", "root", "-g"], check=True, capture_output=True, text=True).stdout.strip()
+        browsers = os.environ.get("PLAYWRIGHT_BROWSERS_PATH") or os.path.expanduser("~/.cache/ms-playwright")
+        picture = os.path.join(self.results, f"step{step:02}-web-{label_slug(label)}.png")
+        os.makedirs(self.results, exist_ok=True)
+        script = os.path.join(os.path.dirname(os.path.abspath(__file__)), "web.js")
+        self.terminal(step, label, ["node", script, action, url, picture, *args], timeout=600, env={
+            "HOME": profile, "NODE_PATH": modules, "PLAYWRIGHT_BROWSERS_PATH": browsers, "CHROMIUM_KEEP_HOME": "1",
+            "GITLAB_USER": os.environ["GITLAB_USER"], "GITLAB_PASSWORD": os.environ["GITLAB_PASSWORD"]})
+
+    def has_web(self):
+        """Whether this run can open the forge's web page: the local GitLab, whose test account's password is public."""
+        return self.forge.name == "gitlab" and not self.forge.read_only and "GITLAB_PASSWORD" in os.environ
+
     def note(self, step, label, text):
         """A snapshot that says what a step did not run, and why."""
         stem = self._stem(step, label)

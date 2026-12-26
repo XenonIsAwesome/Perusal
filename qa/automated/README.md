@@ -95,6 +95,12 @@ It exits 1 if any spot has another colour. The committed pictures, one folder pe
 python3 qa/automated/run.py run --type gui --save-screenshots qa/automated/screenshots
 ```
 
+## Browser checks
+
+On the local GitLab, WF-10 and WF-11 also open the request's web page (`harness/web.js`): it needs `certutil`
+(`libnss3-tools`) to make the stack's certificate authority trusted in the test's own browser profile.
+`qa/manual/smoke.js` goes through the manual QA helper once, start to export; CI runs it on the GitHub job.
+
 ## What the GUI workflows do on a forge
 
 WF-24 and WF-25 post, push, and open requests. They run those steps on the local GitLab, and on GitHub only with
@@ -152,6 +158,10 @@ the corpus: `PERUSAL_QA_GITHUB_REPO=owner/name`; GitHub Enterprise: `PERUSAL_QA_
 `PERUSAL_QA_GITHUB_READONLY=1` posts nothing on GitHub: a workflow passes what it ran and stops at its first disposable
 request (`read-only.txt` says so). CI uses it.
 
+CI's GitHub job does post (`PERUSAL_QA_GITHUB_WRITES=1`), with the secret `PERUSAL_QA_GITHUB_WRITE_TOKEN`: a
+fine-grained token for the corpus repository alone with "Contents" and "Pull requests" both "Read and write". It posts on
+throwaway requests that it closes again.
+
 `PERUSAL_QA_GITHUB_VIEWED_TOKEN` is for GitHub's "Viewed" box (WF-09 step 5): the file is marked, the box is read back
 over GraphQL, and it is unmarked again. The box is private to the token's owner, so this also runs read-only. It is a
 fine-grained token for the corpus repository alone with "Pull requests: read and write" and "Contents: read-only"; CI
@@ -160,7 +170,9 @@ takes it from the repository secret of the same name and fails without it.
 **gitlab.com**: the same corpus as merge requests, read only: `GITLAB_URL=https://gitlab.com`,
 `GITLAB_PROJECT=XenonIsAwesome/perusal-corpus`, `GITLAB_TOKEN` (scope `read_api`) and `PERUSAL_QA_GITLAB_READONLY=1`, with
 `--forge gitlab`. Perusal asks for `api` to sign in or preflight a submit, so those commands are marked `NOT CHECKED`
-(a workflow stops at a refused sign-in). The GUI workflows are not run there:
+(a workflow stops at a refused sign-in). With `PERUSAL_QA_GITLAB_COM_SUBMIT_TOKEN` (scope `api`) a sign-in or a submit
+preview refused that way is run again with it, and WF-17 signs in with it; nothing is posted. CI requires it. The GUI
+workflows are not run there:
 they stop at once and say so. gitlab.com rate limits a run: on a read-only forge the harness waits as long as it
 is told and runs the command again.
 

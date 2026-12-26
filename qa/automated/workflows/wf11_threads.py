@@ -136,7 +136,11 @@ def threads_on_the_host(ctx):
         ctx.record(3, label, *args, "--yes", timeout=120)
 
     # step 6: a comment on a whole file is listed by its path
-    made.file_comment(path, old_path, f"About the whole file ({mark}).")
+    if ctx.has_web():
+        ctx.web(6, "comment icon in the file header", "comment-file", made.url, path,
+                f"About the whole file ({mark}).")
+    else:
+        made.file_comment(path, old_path, f"About the whole file ({mark}).")
     ctx.record(6, "thread list", "thread", "list", "--state", "all", expect=[re.escape(path)])
     whole = next(t for t in threads(ctx) if any(f"About the whole file ({mark})" in b for b in bodies(t)))
     shown = ctx.record(6, "the file thread", "thread", "show", whole["id"], expect=[re.escape(path)])
