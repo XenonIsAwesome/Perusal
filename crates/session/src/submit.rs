@@ -275,7 +275,7 @@ pub fn settle_failure(store: &Store, review: i64, built: &Built, e: Error, keep:
         };
         let drafts = match deleted {
             Ok(_) if keep => "You kept the drafts (--keep-drafts): delete the posted ones, or a later submit posts them again.".to_string(),
-            Ok(n) => format!("The {n} posted drafts have been deleted and the others are kept."),
+            Ok(n) => deleted_note(n),
             Err(e) => format!("The posted drafts could not be deleted ({e}): delete them before submitting again."),
         };
         let summary = if published.summary {
@@ -556,6 +556,14 @@ fn submit_github(store: &Store, review: i64, mr: &MrRef, built: &Built, keep: bo
     Ok(())
 }
 
+/// What happened to the drafts the host did take.
+fn deleted_note(n: usize) -> String {
+    match n {
+        1 => "The posted draft has been deleted and the others are kept.".to_string(),
+        _ => format!("The {n} posted drafts have been deleted and the others are kept."),
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -571,6 +579,15 @@ mod tests {
             old_side: old,
             stale: false,
         }
+    }
+
+    #[test]
+    fn one_posted_draft_is_not_plural() {
+        assert_eq!(
+            super::deleted_note(1),
+            "The posted draft has been deleted and the others are kept."
+        );
+        assert!(super::deleted_note(2).starts_with("The 2 posted drafts have been"));
     }
 
     #[test]
