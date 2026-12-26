@@ -68,8 +68,8 @@ def scripts(ctx):
               "\"perusal-cli comp\"'", expect=[r"completions"])
     if shutil.which("elvish"):
         ctx.terminal(3, "elvish loads it", ["elvish", "-norc"],
-                     inputs=[(r"# ", "eval (perusal-cli completions elvish | slurp)\r"),
-                             (r"# ", "put (has-key $edit:completion:arg-completer perusal-cli)\r"),
+                     inputs=[(r"[#>] ", "eval (perusal-cli completions elvish | slurp)\r"),  # # as root, > otherwise
+                             (r"[#>] ", "put (has-key $edit:completion:arg-completer perusal-cli)\r"),
                              (r"\$true|\$false", "exit\r")], expect=[r"\$true"])
     else:
         ctx.unchecked("WF-19 step 3: elvish is not installed, its script is printed but not loaded")
