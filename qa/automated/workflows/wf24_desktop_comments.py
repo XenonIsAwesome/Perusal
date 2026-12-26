@@ -330,6 +330,7 @@ def closing(ctx):
     ctx.screenshot(app, 5, "cancel stays",
                        [*TWO_AI_DRAFTS, lacks((461, 317, 558, 266), BUTTON, "the prompt is gone", most=100)])
     app.click(*WINDOW_CLOSE)
+    app.wait_for(QUIT_PROMPT)  # a slow machine shows it late, and the click is lost
     app.click(*KEEP, settle=False)
     app.wait_exit()
     ctx.check(len(draft_bodies(ctx, url)) == 2, "Keep for later lost a draft")
@@ -338,6 +339,7 @@ def closing(ctx):
                        TWO_AI_DRAFTS)
     triage(ctx, app, url)
     app.click(*WINDOW_CLOSE)
+    app.wait_for(QUIT_PROMPT)  # a slow machine shows it late, and the click is lost
     app.click(*DISCARD, settle=False)
     app.wait_exit()
     ctx.cli("comment", "list", "-r", url, expect_exit=3)  # the review and its drafts are gone
@@ -397,6 +399,7 @@ def submitting(ctx):
     app.type(ctx.posted("QA: submitted while quitting."))
     app.key("ctrl+Return")
     app.click(*WINDOW_CLOSE)
+    app.wait_for(QUIT_PROMPT)  # a slow machine shows it late, and the click is lost
     app.click(*SUBMIT)  # opens Finish review; the app stays open until it is posted
     ctx.screenshot(app, 5, "submit from the quit prompt",
                    FINISH_DIALOG)
