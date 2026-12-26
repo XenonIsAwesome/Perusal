@@ -3,7 +3,7 @@
 from harness.context import workflow
 from harness.corpus import git
 from harness.layout import *  # noqa: F403
-from pixels import has, lacks
+from pixels import at, has, lacks
 
 FIRST, SECOND = (1290, 290), (1290, 340)  # the two newest commits of the Commits panel
 HEADER_BOX = (400, 45, 700, 34)
@@ -80,8 +80,10 @@ def avatars(ctx):
                         avatar(434, 577, BG, "inside the comment's card")]
         ctx.screenshot(app, 2, "thread authors on the overview", authors)
         app.key("o")
+        card = at(396, 500, ACCENT, "the card of a thread on a line")
+        app.wait_for([card], timeout=90)  # the threads arrive after the diff
         ctx.screenshot(app, 2, "thread authors in the diff",
-                       [avatar(463, 494, SURFACE, "the author of a thread on a line"), CODE_TAB])
+                       [card, avatar(463, 494, SURFACE, "the author of a thread on a line"), CODE_TAB])
 
 
 def ci_and_link(ctx):
