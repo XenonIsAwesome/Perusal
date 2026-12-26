@@ -152,7 +152,7 @@ impl GitHub {
         }
     }
     /// Every pull request in the repositories you can push to (the ones you can review with effect), newest activity first.
-    /// Capped at the 40 most recently pushed repositories with 30 pull requests each; repositories are queried concurrently
+    /// Capped at the 40 most recently pushed repositories with 100 pull requests each; repositories are queried concurrently
     /// and one failing repository is skipped.
     async fn reviewable(&self, host: &str, state: StateFilter) -> Result<Vec<RemoteMr>> {
         let repos: Vec<Value> = check(self.req(reqwest::Method::GET, "/user/repos?affiliation=owner,collaborator,organization_member&sort=pushed&per_page=100").send().await).await?.json().await.map_err(|e| Error::Offline(e.to_string()))?;
@@ -181,7 +181,7 @@ impl GitHub {
                 set.spawn(async move {
                     let g = GitHub { http, api, token };
                     let url = format!(
-                        "/repos/{n}/pulls?state={st}&sort=updated&direction=desc&per_page=30"
+                        "/repos/{n}/pulls?state={st}&sort=updated&direction=desc&per_page={PAGE}"
                     );
                     let mut last = None;
                     for attempt in 0..2 {

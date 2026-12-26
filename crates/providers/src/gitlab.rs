@@ -24,7 +24,7 @@ impl GitLab {
             let (http, api, token) = (self.http.clone(), self.api.clone(), self.token.clone());
             set.spawn(async move {
                 let g = GitLab { http, api, token };
-                let v: Vec<Value> = check(g.req(reqwest::Method::GET, &format!("/projects/{id}/merge_requests?state={st}&order_by=updated_at&sort=desc&per_page=30")).send().await).await?.json().await.map_err(|e| Error::Offline(e.to_string()))?;
+                let v: Vec<Value> = check(g.req(reqwest::Method::GET, &format!("/projects/{id}/merge_requests?state={st}&order_by=updated_at&sort=desc&per_page={PAGE}")).send().await).await?.json().await.map_err(|e| Error::Offline(e.to_string()))?;
                 Ok::<_, Error>(v)
             });
         }

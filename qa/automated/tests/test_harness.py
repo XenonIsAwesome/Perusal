@@ -98,6 +98,8 @@ class Forges(unittest.TestCase):
         ctx.forge = forge.Forge("gitlab", "https://gitlab.com/a/b", "secret-token", read_only=True)
         with self.assertRaises(context.ReadOnly):
             ctx.app()
+        with self.assertRaises(context.ReadOnly):
+            ctx.sign_in()
 
     def test_a_rate_limit_is_waited_out_only_when_read_only(self):
         script = "if [ -e seen ]; then echo ok; else touch seen; echo 'rate limited, retry in 7s'; exit 5; fi"

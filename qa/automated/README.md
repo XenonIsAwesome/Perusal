@@ -16,7 +16,7 @@ The build packages are those of `.github/workflows/ci.yml`. On top of them, on U
 
 ```sh
 sudo apt-get install -y git python3 asciinema xvfb xdotool imagemagick xclip openbox x11-utils \
-     mesa-vulkan-drivers fonts-dejavu-core
+     mesa-vulkan-drivers fonts-dejavu-core fonts-inter fonts-jetbrains-mono
 ```
 
 | Package | For |
@@ -28,6 +28,7 @@ sudo apt-get install -y git python3 asciinema xvfb xdotool imagemagick xclip ope
 | `xclip` | reading what the app put on the clipboard |
 | `openbox` | a window manager, for the window steps (move, resize, maximize, minimize) |
 | `x11-utils` | `xwininfo`, to see whether the window is on screen |
+| `fonts-inter`, `fonts-jetbrains-mono` | the app's own fonts; without them text is wider and the GUI tests' positions miss |
 | `mesa-vulkan-drivers` | the software Vulkan driver the app renders with when there is no GPU |
 | `python3` 3.9+ | the runner; standard library only |
 

@@ -17,7 +17,8 @@ DRAFT_MARK = (398, 380)  # beside the line, once the card is folded
 PANEL_DISCARD_FIRST, PANEL_EDIT_SECOND = (1454, 594), (1422, 666)
 # The first thread card under line 13 of #2, once it is the bot's: its header is at y 495.
 CARD_Y = 495
-RAW_X = {"github": 1027, "gitlab": 993}
+# The raw-source button of the bot's thread, with and without a resolve button beside it.
+RAW_X = {True: 993, False: 1027}
 # The card of a thread of one's own under line 1: its edit and delete buttons put these at the same place on each host.
 # Without a resolve button (the host refuses GraphQL), Reply moves into its place.
 REPLY, RESOLVE, LIKE = (962, 314), (997, 314), (1031, 314)
@@ -175,20 +176,22 @@ def cli_threads(ctx, url):
 def thread(ctx):
     """Step 3 on #2, whose threads other people wrote: the card, its reply and its raw source."""
     url = ctx.url(2)
+    raw_x = RAW_X[ctx.forge.resolves_threads()]
     below = BOT_BELOW[ctx.forge.name]
     with opened(ctx, url) as app:
         app.wait_for([at(396, 500, ACCENT)], timeout=90)  # the threads arrive after the diff
-        if ctx.forge.name == "github":
+        # Where the host tells which thread is resolved (GraphQL on GitHub) that one is folded away by itself
+        if ctx.forge.name == "github" and not any(t["resolved"] for t in cli_threads(ctx, url)):
             app.click(417, CARD_Y)  # collapse the first card, so the bot's thread is the first
         ctx.screenshot(app, 3, "the bot thread and its reply",
                        [at(396, below, DIFF_GREEN, "the card ends after one reply"), at(396, 500, ACCENT, "an open thread"),
                         has((400, 520, 720, 90), CHIP, "inline code is drawn as code", least=1000, tolerance=2)])
-        app.click(RAW_X[ctx.forge.name], CARD_Y)
+        app.click(raw_x, CARD_Y)
         app.move(760, 250)
         ctx.screenshot(app, 3, "raw markdown",
                        [at(396, 500, ACCENT, "the same card"),
                         lacks((400, 520, 720, 90), CHIP, "the source has no code chips", most=100, tolerance=2)])
-        app.click(RAW_X[ctx.forge.name], CARD_Y)
+        app.click(raw_x, CARD_Y)
     replying(ctx)
 
 

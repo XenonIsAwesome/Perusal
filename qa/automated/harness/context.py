@@ -270,9 +270,15 @@ class Context:
         os.chmod(path, 0o755)
         return path
 
+    def _not_on_read_only_gitlab(self):
+        """gitlab.com: a `read_api` token cannot sign in, and the spots of the GUI workflows were never measured there."""
+        if self.info.type == "gui" and self.forge and self.forge.name == "gitlab" and self.forge.read_only:
+            raise ReadOnly("GUI workflows run on GitHub and the local GitLab, not on a read-only GitLab")
+
     def sign_in(self):
         """Saves the forge token for the forge's host only. The app then runs without `PERUSAL_TOKEN`, which it would send
         to every configured host (gitlab.com too) as soon as it lists My reviews."""
+        self._not_on_read_only_gitlab()
         if not self.forge or self._signed_in:
             return
         host = urlsplit(self.forge.repo_url).netloc
@@ -288,9 +294,7 @@ class Context:
         No test may start a real agent or browser: AI runs a script that answers at once (`set_agent` replaces it) and
         `xdg-open` only writes down what it was given (`self.opened`)."""
         self._allow("gui")
-        if self.info.type == "gui" and self.forge and self.forge.name == "gitlab" and self.forge.read_only:
-            # gitlab.com: a `read_api` token cannot sign in, and the spots were never measured there
-            raise ReadOnly("GUI workflows run on GitHub and the local GitLab, not on a read-only GitLab")
+        self._not_on_read_only_gitlab()
         self.sign_in()
         self.script("xdg-open", f'echo "$@" >> "{self.opened}"\n')
         if not os.path.exists(os.path.join(self.sandbox, "fakes", "agent")):
