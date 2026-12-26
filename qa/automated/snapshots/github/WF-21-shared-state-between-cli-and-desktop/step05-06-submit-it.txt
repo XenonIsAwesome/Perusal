@@ -1,5 +1,5 @@
-$ perusal-cli submit -r https://github.com/XenonIsAwesome/perusal-corpus/pull/59 --verdict comment --yes
+$ perusal-cli submit -r https://github.com/XenonIsAwesome/perusal-corpus/pull/65 --verdict comment --yes
 --verdict comment: 1 inline · 0 general · 0 folded into the summary
-✓ posted the review to github.com/XenonIsAwesome/perusal-corpus #59 as XenonIsAwesome (1 comment); review marked submitted (1 draft deleted)
+✓ posted the review to github.com/XenonIsAwesome/perusal-corpus #65 as XenonIsAwesome (1 comment); review marked submitted (1 draft deleted)
 warning[progress] 0 of 1 files viewed (allowed)
 [exit 0]

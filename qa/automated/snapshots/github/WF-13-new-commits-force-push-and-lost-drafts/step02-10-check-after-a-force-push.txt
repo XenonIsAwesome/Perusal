@@ -1,4 +1,4 @@
-$ perusal-cli review check -r https://github.com/XenonIsAwesome/perusal-corpus/pull/55
-! review #3  force-pushed: the host's head f4c6864 does not contain the pinned 710fd32  ·  request open  ·  CI none
+$ perusal-cli review check -r https://github.com/XenonIsAwesome/perusal-corpus/pull/66
+! review #3  force-pushed: the host's head 554bab2 does not contain the pinned 9c773fb  ·  request open  ·  CI none
 next: perusal-cli review update --dry-run
 [exit 0]

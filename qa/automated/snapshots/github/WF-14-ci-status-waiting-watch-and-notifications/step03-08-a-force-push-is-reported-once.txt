@@ -1,5 +1,3 @@
-$ perusal-cli watch https://github.com/XenonIsAwesome/perusal-corpus/pull/56 --once --jsonl
-{"event":"ci_changed","url":"https://github.com/XenonIsAwesome/perusal-corpus/pull/56","at":"2026-12-26T10:22:32Z","detail":{"from":"none","to":"pending","head":"f3802f7fd57d1d8d990416099b3b923904babc34"}}
-cannot send desktop notifications: cannot start notify-send: No such file or directory (os error 2)
-warning[notification_failed] cannot start notify-send: No such file or directory (os error 2)
+$ perusal-cli watch https://github.com/XenonIsAwesome/perusal-corpus/pull/61 --once --jsonl
+
 [exit 0]
