@@ -34,6 +34,7 @@ class Forge:
     token: str = ""
     numbers: dict = None  # corpus request number -> number on this host
     read_only: bool = False  # nothing may be posted on this host
+    submit_token: str = None  # read-only gitlab.com: one with `api` scope, for sign-in and submit previews alone
 
     def request_url(self, request):
         """The URL of corpus request `#request` (catalogue numbering, which is GitHub's)."""
@@ -94,7 +95,7 @@ class Forge:
     @property
     def secrets(self):
         viewed = os.environ.get("PERUSAL_QA_GITHUB_VIEWED_TOKEN") if self.name == "github" else None
-        return [t for t in (self.token, viewed) if t]
+        return [t for t in (self.token, viewed, self.submit_token) if t]
 
 
 def gitlab_numbers(corpus_dir):
@@ -127,5 +128,6 @@ def select(name, env=None, corpus_dir=None):
         if not url.startswith("https://"):
             raise ForgeUnavailable(f"Perusal only speaks HTTPS, GITLAB_URL is {env['GITLAB_URL']}")
         return Forge("gitlab", url, env["GITLAB_TOKEN"], gitlab_numbers(corpus_dir) if corpus_dir else {},
-                     read_only=env.get("PERUSAL_QA_GITLAB_READONLY") == "1")
+                     read_only=env.get("PERUSAL_QA_GITLAB_READONLY") == "1",
+                     submit_token=env.get("PERUSAL_QA_GITLAB_COM_SUBMIT_TOKEN") or None)
     raise ValueError(f"unknown forge '{name}' (use {' or '.join(NAMES)})")

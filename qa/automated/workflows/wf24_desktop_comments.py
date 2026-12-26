@@ -1,9 +1,12 @@
 """WF-24: comments, threads, submit and AI in the desktop app."""
 
 import os
+import re
 import time
 
+from harness import ocr
 from harness.context import workflow
+from harness.mockhost import MockHost
 from harness.layout import *  # noqa: F403
 from pixels import at, has, lacks
 
@@ -76,6 +79,7 @@ def comments_threads_submit_and_ai(ctx):
     ai(ctx)
     closing(ctx)
     submitting(ctx)
+    submitting_in_part(ctx)
 
 
 def opened(ctx, url, changes=True):
@@ -406,3 +410,39 @@ def submitting(ctx):
         found = sum(text in body for body in posted)
         ctx.check(found == 1, f"{text!r} is on the host {found} times, expected once")
     app.close()
+
+
+def submitting_in_part(ctx):
+    """Step 5: a host that takes only part of a review says so, and only what it did not take stays a draft. GitHub's
+    submit is one call that cannot take part, so this is GitLab's."""
+    if ctx.forge.name != "gitlab" or not ctx.may_write():
+        return
+    made = ctx.disposable(fresh=True)
+    url = made.url
+    ctx.cli("review", "open", url, timeout=300)
+    path = ctx.cli_json("files", "-r", url)[0]["path"]
+    ctx.cli("comment", "add", "-r", url, "--path", path, "--line", "1", ctx.posted("QA: taken."))
+    ctx.cli("comment", "add", "-r", url, ctx.posted("QA: kept back."))
+
+    def only_the_first(_path):
+        first = made._call("GET", f"/merge_requests/{made.number}/draft_notes")[0]["id"]
+        made._call("PUT", f"/merge_requests/{made.number}/draft_notes/{first}/publish")
+        return 204
+
+    part = ("POST", r"/draft_notes/bulk_publish$", only_the_first, {}, None)
+    with MockHost(ctx.forge.api, [part]) as mock:
+        ctx.env["PERUSAL_API_BASE"] = mock.url
+        try:
+            app = opened(ctx, url, changes=False)
+            app.key("f")
+            app.click(*POST_REVIEW)
+            app.wait_stable(quiet=5, timeout=90)
+            ctx.screenshot(app, 5, "only part was posted",
+                           [has((0, 40, 1480, 850), DANGER, "a warning", least=40, tolerance=30)])
+            shown = ocr.read(app, (0, 40, 1480, 850), ctx.sandbox)
+            ctx.check(re.search(r"(?i)only|some|part", shown), f"the app does not say that part was posted: {shown}")
+            app.close()
+        finally:
+            del ctx.env["PERUSAL_API_BASE"]
+    left = draft_bodies(ctx, url)
+    ctx.check(len(left) == 1 and "kept back" in left[0], f"after a partial submit these drafts are left: {left}")

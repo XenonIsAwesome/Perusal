@@ -69,6 +69,13 @@ def label_slug(label):
     return re.sub(r"[^a-z0-9]+", "-", label.lower()).strip("-")[:50]
 
 
+def _posts_nothing(shown):
+    """A sign-in, or a `submit` that cannot send: a preview, or one with nobody to say yes."""
+    if "auth login" in shown:
+        return True
+    return "perusal-cli submit" in shown and "--yes" not in shown
+
+
 class Context:
     def __init__(self, info, results, sandbox, bin_dir, corpus, forge=None):
         self.info = info  # the catalogue's Workflow
@@ -212,7 +219,16 @@ class Context:
                 break
         self.artifacts += [f"{stem}.cast", f"{stem}.txt"]
         shown = display or " ".join(argv)
-        if self.forge and self.forge.read_only and code == 4 and NEEDS_WRITE in text:
+        refused = self.forge and self.forge.read_only and code == 4 and NEEDS_WRITE in text
+        if refused and self.forge.submit_token and not inputs and _posts_nothing(shown):
+            # again with the token that may submit, in every place this command was given the read-only one
+            given = dict(self.env, **(env or {}))
+            swapped = {k: self.forge.submit_token for k, v in given.items() if v == self.forge.token}
+            code, text = terminal.record(list(argv), stem, dict(given, **swapped),
+                                         cwd or os.path.join(self.sandbox, "cwd"), self.secrets, timeout, inputs,
+                                         display)
+            refused = code == 4 and NEEDS_WRITE in text
+        if refused:
             why = "Perusal refuses a read-only token here"
             if "auth login" in shown:  # nothing after a sign-in works without it
                 raise ReadOnly(f"{why}: {shown}")
