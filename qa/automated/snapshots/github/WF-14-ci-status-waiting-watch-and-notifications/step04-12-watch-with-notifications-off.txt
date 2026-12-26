@@ -1,3 +1,3 @@
-$ perusal-cli watch https://github.com/XenonIsAwesome/perusal-corpus/pull/62 --once --jsonl
-{"event":"new_commits","url":"https://github.com/XenonIsAwesome/perusal-corpus/pull/62","at":"2026-12-26T11:19:35Z","detail":{"old":"c7b5566d66a65a143a48e3afb55023904b264fdc","new":"0dd99980583f31930aa5cd040fc36a82cb43b729"}}
+$ perusal-cli watch https://github.com/XenonIsAwesome/perusal-corpus/pull/70 --once --jsonl
+{"event":"new_commits","url":"https://github.com/XenonIsAwesome/perusal-corpus/pull/70","at":"2026-12-26T14:18:35Z","detail":{"old":"ac1b4f696d9d69d75215944408d83cd9caaab3b7","new":"654adab0072e299fdb7e8327cb8d249858cb95dc"}}
 [exit 0]

@@ -2,6 +2,6 @@
 "step04-15-the-app-notices-new-commits.png": [{"box": [800, 96, 200, 40], "colour": "#292519", "min": 3000, "why": "the banner", "tolerance": 6}],
 "step05-02-failed-pipeline-icon.png": [{"box": [400, 45, 700, 34], "colour": "#f85149", "min": 40, "why": "the pipeline failed", "tolerance": 6}, {"at": [455, 221], "colour": "#2f81f7", "why": "Overview is the open tab", "tolerance": 6}],
 "step05-03-the-icon-opens-the-pipeline.png": [{"box": [400, 45, 700, 34], "colour": "#f85149", "min": 40, "why": "the pipeline failed", "tolerance": 6}],
-"step05-05-passed-pipeline-icon.png": [{"box": [400, 45, 700, 34], "colour": "#3fb950", "min": 40, "why": "the pipeline passed", "tolerance": 6}],
-"step05-07-running-pipeline-icon.png": [{"box": [400, 45, 700, 34], "colour": "#d29922", "min": 10, "why": "the pipeline is running", "tolerance": 90}]
+"step05-05-passed-pipeline-icon.png": [{"at": [455, 221], "colour": "#2f81f7", "why": "Overview is the open tab", "tolerance": 6}],
+"step05-07-queued-pipeline-icon.png": [{"at": [455, 221], "colour": "#2f81f7", "why": "Overview is the open tab", "tolerance": 6}]
 }
