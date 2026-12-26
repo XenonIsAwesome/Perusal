@@ -68,7 +68,6 @@ def watching(ctx):
     """Step 3: the numbered requests are only watched; events are made on a request of the test's own."""
     once(ctx, 3, "first watch of a closed request", ctx.url(19), absent=[r'"event"'])
     once(ctx, 3, "watch 9 once", ctx.url(9), absent=[r'"event"'])
-    checks(ctx)
     ctx.unchecked("WF-14 step 3: #19 is closed already, so `--until closed` on it would never end; `--until` is run on "
                   "a request of the test's own")
     if not ctx.may_write():
@@ -85,6 +84,11 @@ def watching(ctx):
         once(ctx, 3, f"watch after {label}", url, expect=events)
         # another event (the pipeline starting) may still follow; this one must not come again
         once(ctx, 3, f"{label} is reported once", url, absent=events)
+        # a change of checks is an event: on GitHub the pipeline of the push, on GitLab (where this request has no
+        # pipeline) a status set on its head
+        if label == "new commits" and ctx.forge.name == "gitlab":
+            made.commit_status("success")
+            once(ctx, 3, "watch after a check passed", url, expect=[r'"ci_(changed|finished)"'])
         if label == "new commits" and ctx.forge.name == "github":
             ctx.record(3, "wait for the checks of the push", "watch", url, "--until", "ci_changed", "--interval", "5",
                        "--jsonl", expect=['"ci_changed"'], timeout=600)
@@ -104,20 +108,6 @@ def watching(ctx):
     ctx.record(3, "wait until merged", "watch", url, "--until", "merged", "--interval", "5", "--jsonl",
                expect=['"merged"'], timeout=300)
     later.join()
-
-
-def checks(ctx):
-    """A change of checks is an event. A status is set on a numbered request only on the local GitLab, then reset; on
-    GitHub the pipeline of the test's own push is that change (below)."""
-    if ctx.forge.name != "gitlab" or not ctx.may_write():
-        return
-    url = ctx.url(13)
-    once(ctx, 3, "watch the pipeline request", url, absent=[r'"event"'])
-    try:
-        ctx.activity("set-status", "ci-running", "success")
-        once(ctx, 3, "watch after its status changed", url, expect=[r'"ci_(changed|finished)"'])
-    finally:
-        ctx.reset_corpus("ci-running")
 
 
 def notifications(ctx, log):

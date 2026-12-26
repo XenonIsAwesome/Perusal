@@ -125,6 +125,10 @@ class Disposable:
             return info["head"]["sha"]
         return (info.get("diff_refs") or {}).get("head_sha")
 
+    def commit_status(self, state):
+        """Sets a check on the head of a GitLab request, as a CI system outside GitLab's own would."""
+        self._call("POST", f"/statuses/{self.head()}", {"state": state, "name": "qa/manual"})
+
     def file_comment(self, path, old_path, body):
         """A comment on a whole file, as the web page's comment icon in the file header makes it."""
         info = self._info()
