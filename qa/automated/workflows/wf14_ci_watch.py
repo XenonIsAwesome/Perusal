@@ -10,6 +10,7 @@ from harness.hybrid import gui_open
 from harness.layout import *  # noqa: F403
 from pixels import at, has, lacks
 
+MUTED = "#8d96a0"
 HEADER_BOX = (400, 45, 700, 34)
 
 
@@ -148,18 +149,45 @@ def notifications(ctx, log):
     ctx.record(4, "everything on", "notify", "set", "all", "on")
 
 
-def icons(ctx, app):
-    """Step 5: a check when done, a breathing dot while running."""
-    gui_open(ctx, 5, "open a passed request", ctx.url(1), app=app)
-    ctx.screenshot(app, 5, "passed pipeline icon", [has(HEADER_BOX, SUCCESS, "the pipeline passed", least=40)])
-    gui_open(ctx, 5, "open a running request", ctx.url(12), app=app)
-    running_ = has(HEADER_BOX, AMBER, "the pipeline is running", least=10, tolerance=90)
-    ctx.screenshot(app, 5, "running pipeline icon", [running_])
+def header_marks(app):
+    """The runs of green in the header, left to right: the "Open" badge, then the CI icon of a passed pipeline."""
+    runs = []
+    for x in sorted({x for x, _ in app.image().matches(HEADER_BOX, SUCCESS)}):
+        if runs and x - runs[-1][-1] <= 12:
+            runs[-1].append(x)
+        else:
+            runs.append([x])
+    return runs
+
+
+def breathing_icon(ctx, app, number, colour, label):
+    """The icon right of the "Open" badge: it is drawn in `colour` and keeps changing."""
+    gui_open(ctx, 5, f"open a {label} request", ctx.url(number), app=app)
+    app.wait_for([has(HEADER_BOX, SUCCESS, "the Open badge", least=20)])
+    badge = header_marks(app)[0][-1]
+    box = (badge + 18, HEADER_BOX[1], 36, HEADER_BOX[3])
+    app.wait_for([has(box, colour, f"the {label} icon", least=10, tolerance=45)])
+    ctx.screenshot(app, 5, f"{label} pipeline icon", [OVERVIEW_TAB])
     frames = set()
     for _ in range(6):
-        frames.add(app.pixels(HEADER_BOX))
+        frames.add(app.pixels(box))
         time.sleep(0.35)
-    ctx.check(len(frames) > 2, "the running icon does not breathe")
+    ctx.check(len(frames) > 2, f"the {label} icon does not breathe")
+
+
+def icons(ctx, app):
+    """Step 5: a check when done; while queued a clock and while running a spinner, both breathing."""
+    gui_open(ctx, 5, "open a passed request", ctx.url(1), app=app)
+    app.wait_for([has(HEADER_BOX, SUCCESS, "the Open badge and the check", least=60)])
+    ctx.screenshot(app, 5, "passed pipeline icon", [OVERVIEW_TAB])
+    runs = header_marks(app)
+    ctx.check(len(runs) == 2 and len(runs[1]) >= 10, f"no check mark beside the Open badge: {[len(r) for r in runs]}")
+    breathing_icon(ctx, app, 12, MUTED, "queued")
+    if ctx.forge.name == "gitlab":
+        breathing_icon(ctx, app, 13, AMBER, "running")
+    else:
+        ctx.unchecked("WF-14 step 5: no request of the corpus on GitHub stays running; the running icon is checked on "
+                      "the local GitLab")
 
 
 def desktop(ctx, log):
