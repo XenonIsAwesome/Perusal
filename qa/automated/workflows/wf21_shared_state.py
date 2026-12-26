@@ -13,7 +13,7 @@ LOCAL_DRAFT = has((390, 330, 740, 90), AMBER, "the draft's card in the local dif
 # the presets menu with two presets saved
 NAME_FIELD, SAVE_GLOBALLY = (1220, 354), (1322, 396)
 SAVE_FOR_PROJECT, PRESET_ROW = (1158, 396), 58
-THIRD_STAR = (1022, 488)
+THIRD_STAR, FIFTH_STAR = (1022, 488), (1398, 463)
 AGENT = 'echo "QA fake answer: the limit is inclusive."\n'
 
 
@@ -187,7 +187,13 @@ def saved_while_open(ctx, app, url):
     ctx.record(4, "save while the menu is open", "preset", "save", "while-menu", "--filter", "deletions > 0")
     app.click(760, 700)
     app.click(1449, 155)
-    ctx.screenshot(app, 4, "the menu lists it when opened again", [menu_lists(6)])
+    ctx.screenshot(app, 4, "the menu lists it when opened again", [menu_lists(5)])
+    # the menu shows five and scrolls: the fifth is the one saved while it was open, which its star proves
+    for wanted in (True, False):
+        app.click(*FIFTH_STAR)
+        default = [p["name"] for p in ctx.cli_json("preset", "list") if p["default"]]
+        ctx.check(default == (["while-menu"] if wanted else []),
+                  f"the menu does not list the preset saved while it was open fifth: default {default}")
     app.click(760, 700)
     ctx.record(4, "nothing was lost", "preset", "list",
                expect=[r"while-menu", r"while-settings", r"app-global", r"cli-project|cli-global"])

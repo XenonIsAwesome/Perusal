@@ -116,19 +116,17 @@ def activity(ctx, app):
 def recent(ctx, repo, first):
     """Step 4: from Home's Recent list, a review whose head has moved, and one with a base that is not the default."""
     pin(ctx, 4, "pin 9 before reopening", ctx.url(9), first)
-    base = git(repo, "rev-parse", "corpus/pr/multi-commit~1")
+    base = git(repo, "rev-parse", "corpus/pr/multi-commit~2")
     ctx.record(4, "a local review with another base", "review", "open", ".:corpus/pr/multi-commit", "--base",
-               "corpus/pr/multi-commit~1", cwd=repo, expect=[base[:7]])
+               "corpus/pr/multi-commit~2", cwd=repo, expect=[base[:7]])
     narrowed = len(ctx.cli_json("files", "-r", ".:corpus/pr/multi-commit", cwd=repo))
     default = len(git(repo, "diff", "--name-only", "corpus/trunk...corpus/pr/multi-commit").split())
     ctx.check(narrowed != default, f"the other base lists as many files as the default one ({default})")
     with ctx.app() as app:
-        # newest first: #9, the request of the test's own (when the run may write), #10, then the local review;
-        # opening the local one puts it first and #9 second
-        local = 3 if ctx.may_write() else 2
-        ctx.screenshot(app, 4, "the recent list", [has((131, RECENT_ROWS[local] - 8, 22, 16), ACCENT, "the local one",
+        # newest first: the local review (the command line just read it), then #9
+        ctx.screenshot(app, 4, "the recent list", [has((131, RECENT_ROWS[0] - 8, 22, 16), ACCENT, "the local one",
                                                        least=1)])
-        app.click(400, RECENT_ROWS[local])
+        app.click(400, RECENT_ROWS[0])
         settled(app)
         ctx.screenshot(app, 4, "the local review keeps its base",
                        [BAR_READY, NO_BANNER, *rows(narrowed)])
