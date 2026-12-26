@@ -1,5 +1,6 @@
 """WF-06: a very large review on the command line, then the same requests in the app, opened with `gui open`."""
 
+import os
 import time
 
 from harness.context import workflow
@@ -57,6 +58,8 @@ def command_line(ctx):
         ctx.unchecked("WF-06 timing budgets are for a release build (--bin-dir target/release)")
 
     ctx.record(2, "generate", "dev", "gen", "./big", "--files", "10000", "--lines", "500000", timeout=900)
+    os.sync()  # the bench times the CPU: the generator's half a million lines are written out first
+    time.sleep(10)
     ctx.record(2, "bench", "dev", "bench", expect_exit=0 if "release" in ctx.bin_dir else (0, 1), timeout=900)
 
 

@@ -5,6 +5,7 @@ a numbered request of the corpus.
 On GitHub an earlier disposable request whose branch still exists is reopened and used again, so that runs do not pile
 up requests where the branches cannot be deleted (some proxies refuse it)."""
 
+import base64
 import json
 import os
 import re
@@ -42,6 +43,24 @@ class Disposable:
         if done.returncode or not found:
             raise DisposableError(f"corpus.py activity disposable failed: {done.stderr.strip() or done.stdout}")
         self._adopt(found.group(1), found.group(2), int(found.group(3)))
+        if forge.name == "gitlab":
+            self._await_ref()
+
+    def _await_ref(self):
+        """GitLab publishes a new request's git ref a moment after the request itself; opening it before that fails."""
+        ref = f"refs/merge-requests/{self.number}/head"
+        credentials = base64.b64encode(f"oauth2:{self.forge.token}".encode()).decode()
+        env = dict(os.environ, GIT_CONFIG_COUNT="1", GIT_CONFIG_KEY_0="http.extraHeader",
+                   GIT_CONFIG_VALUE_0=f"Authorization: Basic {credentials}")
+        if os.environ.get("PERUSAL_CA_FILE"):
+            env["GIT_SSL_CAINFO"] = os.environ["PERUSAL_CA_FILE"]
+        for _ in range(60):
+            listed = subprocess.run(["git", "ls-remote", f"{self.forge.repo_url}.git", ref], env=env,
+                                    capture_output=True, text=True, timeout=60)
+            if listed.stdout.strip():
+                return
+            time.sleep(2)
+        raise DisposableError(f"{self.url} has no {ref} after two minutes")
 
     def _gh(self, *args):
         return subprocess.run(["gh", "api", *args], capture_output=True, text=True,
