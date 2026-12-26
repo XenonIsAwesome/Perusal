@@ -55,8 +55,19 @@ workflows it runs. `results/` and `.cache/` are not committed; CI uploads `resul
 The hybrid workflows (WF-06, 07, 09, 13, 14, 18, 19, 20, 21) have the command line drive the desktop app and keep both
 kinds of evidence: `.txt` snapshots of each command and pictures of the app's window only. `harness/hybrid.py` has what
 they share: `gui_open` records `perusal-cli gui open` (which starts the app on the virtual desktop when none runs) and
-`gui_refresh` records `perusal-cli gui refresh`. Besides the packages above they use `zsh`, `fish`, `elvish` and `node`;
-without `elvish` its completion script is only printed (NOT CHECKED). Write steps follow the same rule as below:
+`gui_refresh` records `perusal-cli gui refresh`. Besides the packages above they use:
+
+- `zsh`, `fish`, `pwsh` and `elvish` load the completion scripts (WF-19; without `elvish` that one is NOT CHECKED).
+- `dunst`, `dbus-daemon`, `dunstctl` and `notify-send` (WF-14): a real notification daemon on a session bus of the
+  test's own, asked what it received (`harness/notifications.py`).
+- `tesseract` and ImageMagick (WF-06): the folder names and counts in the app are read from its picture
+  (`harness/ocr.py`).
+- `node`, a global `playwright` with its Chromium, `zip` and `xdg-utils` (WF-20): the extension is built and loaded
+  into Chromium, its button is clicked, and the browser opens the link with the handler `gui register` wrote
+  (`harness/browser.js`). The request page is a stub the browser serves itself, as the button depends on the address
+  alone.
+
+Write steps follow the same rule as below:
 
 ```sh
 python3 qa/automated/run.py run WF-06 WF-07 WF-09 WF-13 WF-14 WF-18 WF-19 WF-20 WF-21 --forge gitlab \
@@ -140,6 +151,11 @@ the corpus: `PERUSAL_QA_GITHUB_REPO=owner/name`; GitHub Enterprise: `PERUSAL_QA_
 
 `PERUSAL_QA_GITHUB_READONLY=1` posts nothing on GitHub: a workflow passes what it ran and stops at its first disposable
 request (`read-only.txt` says so). CI uses it.
+
+`PERUSAL_QA_GITHUB_VIEWED_TOKEN` is for GitHub's "Viewed" box (WF-09 step 5): the file is marked, the box is read back
+over GraphQL, and it is unmarked again. The box is private to the token's owner, so this also runs read-only. It is a
+fine-grained token for the corpus repository alone with "Pull requests: read and write" and "Contents: read-only"; CI
+takes it from the repository secret of the same name and fails without it.
 
 **gitlab.com**: the same corpus as merge requests, read only: `GITLAB_URL=https://gitlab.com`,
 `GITLAB_PROJECT=XenonIsAwesome/perusal-corpus`, `GITLAB_TOKEN` (scope `read_api`) and `PERUSAL_QA_GITLAB_READONLY=1`, with

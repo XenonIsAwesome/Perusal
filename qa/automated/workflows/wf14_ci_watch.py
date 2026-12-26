@@ -1,5 +1,5 @@
-"""WF-14: CI states, waiting, watching and desktop notifications, then the CI icon in the app. No notification daemon is
-needed: a `notify-send` script on the PATH writes down what would have been shown."""
+"""WF-14: CI states, waiting, watching and desktop notifications, then the CI icon in the app. The notifications go to a
+real daemon (dunst), which is asked what it received."""
 
 import os
 import threading
@@ -17,22 +17,12 @@ HEADER_BOX = (400, 45, 700, 34)
 @workflow("WF-14", forge=True)
 def ci_watch_and_notifications(ctx):
     """Steps 1 to 5."""
-    log = os.path.join(ctx.sandbox, "notifications.txt")
-    ctx.script("notify-send", f'echo "$@" >> "{log}"\n')
-    ctx.unchecked("WF-14 step 4: there is no notification daemon here; a `notify-send` script records what is shown")
+    daemon = ctx.notification_daemon()
     states(ctx)
     running(ctx)
     watching(ctx)
-    notifications(ctx, log)
-    desktop(ctx, log)
-
-
-def shown(log):
-    try:
-        with open(log) as handle:
-            return handle.read().splitlines()
-    except FileNotFoundError:
-        return []
+    notifications(ctx, daemon)
+    desktop(ctx, daemon)
 
 
 def states(ctx):
@@ -119,33 +109,33 @@ def watching(ctx):
     later.join()
 
 
-def notifications(ctx, log):
+def notifications(ctx, daemon):
     """Step 4 on the command line: what is switched on is sent, nothing else is."""
-    path = {"PATH": f"{os.path.join(ctx.sandbox, 'fakes')}{os.pathsep}{ctx.env['PATH']}"}
     ctx.record(4, "notification switches", "notify", "list", expect=[r"ci_failed"])
     ctx.record(4, "switch one off and on", "notify", "set", "ci_failed", "off")
     ctx.record(4, "switch it on", "notify", "set", "ci_failed", "on")
-    ctx.record(4, "test notification", "notify", "test", env=path)
-    ctx.check(len(shown(log)) == 1, f"`notify test` showed {shown(log)}")
+    ctx.record(4, "test notification", "notify", "test")
+    received = daemon.shown()
+    ctx.check(len(received) == 1 and received[0].startswith("Perusal: "), f"`notify test` showed {received}")
     if not ctx.may_write():
         ctx.unchecked("WF-14 step 4: notifications of real events need writes; set PERUSAL_QA_GITHUB_WRITES=1")
         return
     made = ctx.disposable(fresh=True)
     watch = ["watch", made.url, "--once", "--jsonl"]
-    ctx.record(4, "start watching", *watch, env=path, timeout=300)
+    ctx.record(4, "start watching", *watch, timeout=300)
     for label, switch, expected in (("on", ("new_commits", "on"), 1), ("off", ("new_commits", "off"), 0)):
         ctx.record(4, f"new commits {label}", "notify", "set", *switch)
-        before = len(shown(log))
+        before = len(daemon.shown())
         ctx.activity("push-more", made.slug)
-        ctx.record(4, f"watch with the event {label}", *watch, env=path, expect=[r"new_commits"], timeout=300)
-        ctx.check(len(shown(log)) - before == expected,
-                  f"with new_commits {label}: {shown(log)[before:]} was shown, expected {expected}")
+        ctx.record(4, f"watch with the event {label}", *watch, expect=[r"new_commits"], timeout=300)
+        ctx.check(len(daemon.shown()) - before == expected,
+                  f"with new_commits {label}: {daemon.shown()[before:]} was shown, expected {expected}")
     ctx.record(4, "event on again", "notify", "set", "new_commits", "on")
     ctx.record(4, "everything off", "notify", "set", "all", "off")
-    before = len(shown(log))
+    before = len(daemon.shown())
     ctx.activity("push-more", made.slug)
-    ctx.record(4, "watch with notifications off", *watch, env=path, expect=[r"new_commits"], timeout=300)
-    ctx.check(len(shown(log)) == before, f"shown although all notifications are off: {shown(log)[before:]}")
+    ctx.record(4, "watch with notifications off", *watch, expect=[r"new_commits"], timeout=300)
+    ctx.check(len(daemon.shown()) == before, f"shown although all notifications are off: {daemon.shown()[before:]}")
     ctx.record(4, "everything on", "notify", "set", "all", "on")
 
 
@@ -190,7 +180,7 @@ def icons(ctx, app):
                       "the local GitLab")
 
 
-def desktop(ctx, log):
+def desktop(ctx, daemon):
     """Steps 4 and 5 in the app: it notifies of new commits, and the icon of a failed pipeline opens it."""
     app = gui_open(ctx, 5, "open the failing request in the app", ctx.url(11))
     failed = has(HEADER_BOX, DANGER, "the pipeline failed", least=40)
@@ -209,10 +199,10 @@ def desktop(ctx, log):
     ctx.env["PERUSAL_POLL_SECS"] = "5"
     app = gui_open(ctx, 4, "open a request of the test's own", made.url)
     app.wait_stable(quiet=8, timeout=60)  # the first poll records where the request stands
-    before = len(shown(log))
+    before = len(daemon.shown())
     ctx.activity("push-more", made.slug)
     app.wait_for([has((800, 96, 200, 40), "#292519", "the banner", least=3000)])
     app.wait_stable(quiet=4, timeout=60)
     ctx.screenshot(app, 4, "the app notices new commits", [has((800, 96, 200, 40), "#292519", "the banner",
                                                               least=3000)])
-    ctx.check(len(shown(log)) > before, "the app sent no desktop notification of the new commits")
+    ctx.check(len(daemon.shown()) > before, "the app sent no desktop notification of the new commits")

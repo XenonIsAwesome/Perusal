@@ -93,7 +93,8 @@ class Forge:
 
     @property
     def secrets(self):
-        return [self.token] if self.token else []
+        viewed = os.environ.get("PERUSAL_QA_GITHUB_VIEWED_TOKEN") if self.name == "github" else None
+        return [t for t in (self.token, viewed) if t]
 
 
 def gitlab_numbers(corpus_dir):

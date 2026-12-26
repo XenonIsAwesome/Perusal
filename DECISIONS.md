@@ -403,6 +403,8 @@
 ## QA in CI (PER-86)
 - `.github/workflows/qa.yml` is separate from `ci.yml`, runs on pull requests only, and has one job per forge (`run.py run --all`), so gui and hybrid tests are included as they land.
 - GitHub is read only in CI (`PERUSAL_QA_GITHUB_READONLY=1`): a workflow passes what it ran and stops at its first disposable request; posting is covered by the GitLab run. The token needs no write permission either.
+- One exception (PER-85): GitHub's "Viewed" box has no GitLab counterpart, so WF-09 sets, reads and clears it with a second token, `PERUSAL_QA_GITHUB_VIEWED_TOKEN`, used for that alone; the box is private to the token's owner.
+- PER-85: what was left for a person is automated instead: PowerShell completions, a real notification daemon (dunst), the app's folder names and counts (OCR) and the extension button in Chromium.
 - The GitHub job fails, naming the secret, when `PERUSAL_QA_GITHUB_TOKEN` is missing, and `--require-forge` fails a run whose forge is not set up: a green check never means "skipped".
 - The workflow's own token is `contents: read` and checkouts keep no credentials.
 - gitlab.com has its own job (matrix entry `gitlab.com`), read only with a `read_api` token. Perusal refuses that token for sign-in and submit preflight (it asks for `api`), so the harness marks those commands `NOT CHECKED` instead of taking a token that can write; the local GitLab job checks them.

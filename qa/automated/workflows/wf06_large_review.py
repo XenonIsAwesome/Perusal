@@ -3,10 +3,26 @@
 import os
 import time
 
+from harness import ocr
 from harness.context import workflow
 from harness.hybrid import current_path, gui_open
 from harness.layout import *  # noqa: F403
 from pixels import at, has, lacks
+
+
+TREE_PANEL = (0, 260, 380, 600)
+
+
+def compressed(ctx, app):
+    """Step 3 on a request with single-child folders (#7 has none): one row names the whole chain."""
+    app = gui_open(ctx, 3, "open a request with single-child folders", ctx.url(24), app=app)
+    app.key("o")
+    app.key("t")
+    ctx.screenshot(app, 3, "compressed folders", [CODE_TAB, BAR_READY])
+    shown = ocr.read(app, TREE_PANEL, ctx.sandbox)
+    for text in ("engine/filter/src", "services/ingest", "web/src"):
+        ctx.check(text in shown, f"the app's tree does not name {text!r} in one row: {shown[:300]}")
+    app.key("t")
 
 
 # where the folder icon of a folder two levels down is in the tree
@@ -20,6 +36,7 @@ def very_large_review(ctx):
     app = gui_open(ctx, 3, "open the huge request in the app", ctx.url(7))
     huge(ctx, app)
     large_file(ctx, app)
+    compressed(ctx, app)
 
 
 def timed(ctx, label, *args):
@@ -70,8 +87,9 @@ def huge(ctx, app):
     app.key("t")
     ctx.screenshot(app, 3, "as a tree", [has((10, row(0) - 10, 45, 20), AMBER, "a folder row", least=20), CODE_TAB,
                    has(TREE_DEPTH, AMBER, "a folder two levels down", least=5, tolerance=30)])
-    ctx.unchecked("WF-06 step 3: the app's folder counts and compressed names are text in the picture; the command "
-                  "line's tree is checked")
+    shown = ocr.read(app, TREE_PANEL, ctx.sandbox)
+    for text in ("archive", "records", "0/600", "0/588"):
+        ctx.check(text in shown, f"the app's tree does not show {text!r}: {shown[:300]}")
     app.click(30, row(0))
     ctx.screenshot(app, 3, "a folder collapsed", [CODE_TAB, BAR_READY,
                    lacks(TREE_DEPTH, AMBER, "the folders under it are gone", most=0, tolerance=30)])

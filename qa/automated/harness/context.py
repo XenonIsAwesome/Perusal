@@ -22,7 +22,7 @@ from urllib.parse import urlsplit
 
 import pixels
 
-from . import gui, terminal
+from . import gui, notifications, terminal
 from .disposable import Disposable
 
 # Settings of the person running the harness that must not leak into a test.
@@ -81,6 +81,7 @@ class Context:
         self._counts = {}
         self._desktop = None
         self._apps = []
+        self._daemon = None
         self._attached = 0
         self._signed_in = False
         self.notes = []
@@ -370,6 +371,15 @@ class Context:
         self._apps.append(app)
         return app
 
+    def notification_daemon(self):
+        """A real notification daemon for this test: the command line and the app send to it from here on."""
+        if self._daemon is None:
+            if self._desktop is None:
+                self._desktop = gui.Desktop()
+            self._daemon = notifications.Daemon(self._desktop.display, self.sandbox)
+            self.env["DBUS_SESSION_BUS_ADDRESS"] = self._daemon.address
+        return self._daemon
+
     def set_agent(self, body):
         """The script the app runs as its AI agent; the prompt is its last argument."""
         self.cli("config", "set", "agent_command", self.script("agent", body))
@@ -411,6 +421,8 @@ class Context:
             made.close()
         for app in self._apps:
             app.close()
+        if self._daemon:
+            self._daemon.close()
         if self._desktop:
             self._desktop.close()
         log = os.path.join(self.results, "app.log")

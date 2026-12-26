@@ -73,7 +73,10 @@ def scripts(ctx):
                              (r"\$true|\$false", "exit\r")], expect=[r"\$true"])
     else:
         ctx.unchecked("WF-19 step 3: elvish is not installed, its script is printed but not loaded")
-    ctx.unchecked("WF-19 step 3: PowerShell is not installed, its script is printed but not loaded")
+    ctx.check(shutil.which("pwsh"), "PowerShell (pwsh) is not installed")
+    ctx.shell(3, "powershell loads it", "pwsh -NoProfile -Command \"perusal-cli completions powershell | Out-String | "
+              "Invoke-Expression; (TabExpansion2 'perusal-cli rev' 15).CompletionMatches.CompletionText\"",
+              expect=[r"(?m)^review\s*$"], timeout=300)
 
 
 def tab(ctx, label, line, expect=(), absent=()):

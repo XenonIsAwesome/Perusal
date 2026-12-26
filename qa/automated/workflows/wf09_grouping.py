@@ -1,6 +1,10 @@
 """WF-09: grouping rules, batches, viewed marks and walk, shared with the app."""
 
+import json
+import os
 import re
+import time
+import urllib.request
 
 from harness.context import workflow
 from harness.hybrid import current_path, gui_open, gui_refresh
@@ -107,6 +111,10 @@ def walk(ctx):
 def sync(ctx):
     """Step 5. GitHub keeps the mark (over GraphQL); GitLab has no viewed state to tell, so it only warns."""
     path = "native/ring.hpp"
+    token = os.environ.get("PERUSAL_QA_GITHUB_VIEWED_TOKEN")
+    if ctx.forge.name == "github" and token:
+        viewed_box(ctx, path, token)
+        return
     if ctx.forge.name == "gitlab":
         ctx.record(5, "mark and sync", "viewed", "mark", path, "--sync", expect=[r"(?i)warning"])
     elif not ctx.may_write():
@@ -118,6 +126,39 @@ def sync(ctx):
     else:
         ctx.record(5, "mark and sync", "viewed", "mark", path, "--sync", expect_exit=(0, 4, 6))
         ctx.unchecked("WF-09 step 5: the host refuses GraphQL to this token, so GitHub's Viewed box is not set")
+
+
+def viewed_box(ctx, path, token):
+    """GitHub's own Viewed box, set, read back and cleared with a token for that alone: the box is private to the token's
+    owner, so it is also set on a run that only reads."""
+    env = {"PERUSAL_TOKEN": token, "XDG_CONFIG_HOME": os.path.join(ctx.sandbox, "viewed-config")}
+    ctx.record(5, "mark and sync", "viewed", "mark", path, "--sync", env=env, absent=[r"(?i)warning"], timeout=300)
+    state = viewed_state(ctx, path, token, "VIEWED")
+    ctx.check(state == "VIEWED", f"GitHub does not show {path} as Viewed: {state}")
+    ctx.record(5, "unmark and sync", "viewed", "unmark", path, "--sync", env=env, absent=[r"(?i)warning"], timeout=300)
+    state = viewed_state(ctx, path, token, "UNVIEWED")
+    ctx.check(state == "UNVIEWED", f"GitHub still has {path} as {state} after unmarking")
+
+
+def viewed_state(ctx, path, token, wanted):
+    """What GitHub says of the file, asked a few times: a change can take a moment to be readable."""
+    owner, repo = ctx.forge.project.split("/")
+    query = ("query($o:String!,$r:String!,$n:Int!){repository(owner:$o,name:$r){pullRequest(number:$n){"
+             "files(first:100){nodes{path viewerViewedState}}}}}")
+    body = json.dumps({"query": query, "variables": {"o": owner, "r": repo, "n": ctx.forge.number(24)}}).encode()
+    request = urllib.request.Request("https://api.github.com/graphql", data=body,
+                                     headers={"Authorization": f"Bearer {token}", "Content-Type": "application/json"})
+    state = None
+    for _ in range(5):
+        with urllib.request.urlopen(request, timeout=60) as got:
+            answer = json.load(got)
+        ctx.check("errors" not in answer, f"GitHub refused the question: {answer.get('errors')}")
+        nodes = answer["data"]["repository"]["pullRequest"]["files"]["nodes"]
+        state = next((n["viewerViewedState"] for n in nodes if n["path"] == path), None)
+        if state == wanted:
+            break
+        time.sleep(2)
+    return state
 
 
 def desktop(ctx):

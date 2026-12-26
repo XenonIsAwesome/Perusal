@@ -2,6 +2,7 @@
 app, and the `perusal://` link the browser extension's button holds, run through the registered handler."""
 
 import os
+import shutil
 import subprocess
 
 from harness.context import workflow
@@ -94,12 +95,30 @@ def link(ctx, huge, small):
     settled(app)
     ctx.screenshot(app, 3, "the link opened the request", [OVERVIEW_TAB, BAR_READY, ONE_DRAFT])
     # one is running: the handler hands the link over and ends
-    ctx.shell(3, "click another with the app running", f"{program} '{links['huge']}'", env=env, timeout=60)
+    # one is running: the button in a real browser; the browser hands its link to the registered handler
+    click_button(ctx, env, huge)
     app.wait_stable(quiet=4, timeout=600)
     app.wait_for([BAR_READY], timeout=600)
     app.key("o")
     ctx.screenshot(app, 3, "the running app opened it", [CODE_TAB, BAR_READY,
                    badge(0, SUCCESS, "the huge request's files")], timeout=120)
     app.close()
-    ctx.unchecked("WF-20 step 3: clicking the extension's button in a browser needs a person; its link is made with "
-                  "extension/detect.js")
+
+
+def click_button(ctx, env, url):
+    """The extension as `extension/build.sh` makes it, in Chromium, on the request's address. The browser opens the
+    link with the system's `xdg-open`, which finds the handler `gui register` wrote: nothing here is faked."""
+    repo = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "..")
+    copy = os.path.join(ctx.sandbox, "extension")
+    shutil.copytree(os.path.join(repo, "extension"), copy, ignore=shutil.ignore_patterns("dist"))
+    subprocess.run(["bash", os.path.join(copy, "build.sh")], check=True, capture_output=True, timeout=120)
+    browsers = os.environ.get("PLAYWRIGHT_BROWSERS_PATH") or os.path.expanduser("~/.cache/ms-playwright")
+    modules = subprocess.run(["npm", "root", "-g"], check=True, capture_output=True, text=True).stdout.strip()
+    # the real xdg-open, not the one that only writes down what the app wanted opened
+    path = f"{ctx.bin_dir}{os.pathsep}{os.environ['PATH']}"
+    script = os.path.join(repo, "qa", "automated", "harness", "browser.js")
+    ctx.shell(3, "click the extension's button in a browser",
+              f"node {script} {copy}/dist/chromium {ctx.sandbox}/browser-profile '{url}' {ctx.forge.name}",
+              # CHROMIUM_KEEP_HOME: some machines wrap Chromium to give it a home of its own, where the handler is not
+              env=dict(env, PATH=path, NODE_PATH=modules, PLAYWRIGHT_BROWSERS_PATH=browsers, CHROMIUM_KEEP_HOME="1"),
+              expect=[r"button: Open in Perusal -> perusal://open\?url=https%3A"], timeout=180)
