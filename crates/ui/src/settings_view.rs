@@ -90,6 +90,8 @@ pub struct SettingsView {
     dd_query: String,
     dd_for: Option<u8>,
     stab: u8,
+    /// Where the open tab is scrolled to; another tab starts at its top.
+    tab_scroll: gpui::ScrollHandle,
     editing_rule: Option<String>,
     presets: perusal_core::presets::Presets,
     presets_error: Option<String>,
@@ -148,6 +150,7 @@ impl SettingsView {
             dd_query: String::new(),
             dd_for: None,
             stab: 0,
+            tab_scroll: gpui::ScrollHandle::new(),
             editing_rule: None,
             presets: Default::default(),
             presets_error: None,
@@ -692,6 +695,9 @@ impl SettingsView {
     }
     /// Switches the settings tab (reloading what the Presets and Keyboard tabs show).
     fn select_tab(&mut self, i: u8) {
+        if i != self.stab {
+            self.tab_scroll.set_offset(Default::default());
+        }
         self.stab = i;
         self.dd = None;
         self.msg = None;
@@ -2555,6 +2561,7 @@ impl gpui::Render for SettingsView {
                 .child(
                     div()
                         .id("settings-scroll")
+                        .track_scroll(&self.tab_scroll)
                         .flex_1()
                         .min_h_0()
                         .overflow_y_scroll()

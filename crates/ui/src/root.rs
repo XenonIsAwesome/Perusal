@@ -1740,6 +1740,9 @@ impl Root {
                                 dot.opacity(0.15),
                             ))
                         })
+                        .when(r.state == "submitted", |d| {
+                            d.child(badge("Submitted", p.accent, p.accent.opacity(0.15)))
+                        })
                         .into_any_element()
                 };
                 let title_text = r.title.clone();
@@ -1788,7 +1791,11 @@ impl Root {
                                     .gap_2()
                                     .when(r.drafts > 0, |d| {
                                         d.child(badge(
-                                            format!("{} drafts", r.drafts),
+                                            format!(
+                                                "{} draft{}",
+                                                r.drafts,
+                                                if r.drafts == 1 { "" } else { "s" }
+                                            ),
                                             p.accent,
                                             p.accent.opacity(0.15),
                                         ))
