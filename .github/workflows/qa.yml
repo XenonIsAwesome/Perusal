@@ -167,7 +167,7 @@ jobs:
 
       # on their own too: a few pictures are hard to find among a thousand text files
       - name: Screenshots
-        if: always()
+        if: always() && matrix.forge != 'gitlab.com' # the app is not run there, so there are none
         uses: actions/upload-artifact@v4
         with:
           name: qa-screenshots-${{ matrix.forge }}
