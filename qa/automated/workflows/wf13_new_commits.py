@@ -2,6 +2,7 @@
 on (the same SHAs in the offline fixture and on both hosts), so the host has moved on without anything being posted."""
 
 import os
+import time
 
 from harness.context import workflow
 from harness.corpus import git
@@ -27,6 +28,8 @@ def new_commits_and_force_push(ctx):
     pinned_and_updated(ctx, heads["new-commits"])
     app = in_the_app(ctx, heads)
     activity(ctx, app)
+    app.close()  # still on the request of its own, it could reorder Recent under step 4
+    time.sleep(1.1)  # Recent is ordered by the second a review was last opened
     recent(ctx, repo, heads["new-commits"])
 
 

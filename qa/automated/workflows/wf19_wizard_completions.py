@@ -67,10 +67,12 @@ def scripts(ctx):
     ctx.shell(3, "fish loads it", "fish --no-config -c 'perusal-cli completions fish | source; and complete -C "
               "\"perusal-cli comp\"'", expect=[r"completions"])
     if shutil.which("elvish"):
+        # elvish redraws its prompt line in place, so the `>` or `#` is mostly gone from the text the test reads; the
+        # `user@host` at the right stays, and is drawn only once elvish listens
         ctx.terminal(3, "elvish loads it", ["elvish", "-norc"],
-                     inputs=[(r"[#>] ", "eval (perusal-cli completions elvish | slurp)\r"),  # # as root, > otherwise
-                             (r"[#>] ", "put (has-key $edit:completion:arg-completer perusal-cli)\r"),
-                             (r"\$true|\$false", "exit\r")], expect=[r"\$true"])
+                     inputs=[(r"\w@\w", "eval (perusal-cli completions elvish | slurp); "
+                              "put (has-key $edit:completion:arg-completer perusal-cli)\r"),
+                             (r"(\$true|\$false)[\s\S]*\w@\w", "exit\r")], expect=[r"\$true"])
     else:
         ctx.unchecked("WF-19 step 3: elvish is not installed, its script is printed but not loaded")
     ctx.check(shutil.which("pwsh"), "PowerShell (pwsh) is not installed")
