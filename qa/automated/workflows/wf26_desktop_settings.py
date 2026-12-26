@@ -287,6 +287,7 @@ def interface(ctx, app):
                    [has(FILES_AREA, BG, "the diff reaches further left", least=5000),
                     has(RIGHT_EDGE, SURFACE, "the right panel reaches further left", least=7000)])
     app.drag((1310, 527), (1310, 650))  # the pane divider between Commits and Drafts
+    app.move(760, 700)  # a hovered divider is highlighted
     ctx.screenshot(app, 3, "the commits pane made taller",
                    [has(PANE_DIVIDER_LOW, DIVIDER, "the divider moved down", least=90, tolerance=3),
                     lacks((1295, 515, 30, 25), DIVIDER, "and left where it was", most=0, tolerance=3)])
