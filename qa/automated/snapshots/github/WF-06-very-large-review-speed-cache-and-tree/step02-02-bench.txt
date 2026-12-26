@@ -1,5 +1,5 @@
 $ perusal-cli dev bench
-large file (50k lines): diff=510.815495ms (57141 rows) highlight=605.272495ms (307143 spans) split=970.371µs (49998 pairs)
-files=10000 open=764.982227ms warm_open=19.435828ms filter=973.623µs sort=13.744636ms peak_rss=133MB
+large file (50k lines): diff=581.372418ms (57141 rows) highlight=611.914174ms (307143 spans) split=987.385µs (49998 pairs)
+files=10000 open=771.723666ms warm_open=24.125206ms filter=1.030968ms sort=14.490184ms peak_rss=134MB
 budget (open<1s, warm open<200ms, filter<100ms, sort<100ms, mem<1GB, 50k-line file prepared<1.5s): PASS
 [exit 0]

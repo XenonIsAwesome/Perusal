@@ -1,3 +1,4 @@
 $ perusal-cli viewed list
-no results
+PATH             STATUS  +ADD  -DEL  VIEWED
+native/ring.hpp  added      3     0  yes
 [exit 0]
