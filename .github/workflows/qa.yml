@@ -69,7 +69,8 @@ jobs:
             libxkbcommon-dev libxkbcommon-x11-dev libwayland-dev \
             libx11-dev libx11-xcb-dev libxcb1-dev libxcb-render0-dev libxcb-shape0-dev libxcb-xfixes0-dev \
             libfontconfig1-dev libfreetype6-dev libssl-dev libasound2-dev libvulkan-dev \
-            python3 asciinema xvfb xauth xdotool imagemagick mesa-vulkan-drivers fonts-dejavu-core rpm cpio
+            python3 asciinema xvfb xauth xdotool imagemagick xclip openbox x11-utils \
+            mesa-vulkan-drivers fonts-dejavu-core fonts-inter fonts-jetbrains-mono rpm cpio
 
       - uses: dtolnay/rust-toolchain@stable
       - uses: Swatinem/rust-cache@v2

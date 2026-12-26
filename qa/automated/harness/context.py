@@ -15,8 +15,12 @@ import json
 import os
 import re
 import subprocess
+import sys
 import time
 from dataclasses import dataclass
+from urllib.parse import urlsplit
+
+import pixels
 
 from . import gui, terminal
 from .disposable import Disposable
@@ -77,6 +81,10 @@ class Context:
         self._counts = {}
         self._desktop = None
         self._apps = []
+        self._signed_in = False
+        self.notes = []
+        self.spots = {}
+        self.opened = os.path.join(sandbox, "opened.txt")  # what the app asked the browser to open
         self._disposables = []
         self.env = self._environment()
 
@@ -108,7 +116,8 @@ class Context:
         """Lets git fetch a private corpus project: the sandboxed HOME has none of the user's credential helpers. The
         helper reads the token from the environment, so it is never written to disk."""
         key = f"credential.{'/'.join(self.forge.repo_url.split('/')[:3])}.helper"
-        helper = '!f(){ echo username=oauth2; echo "password=$PERUSAL_TOKEN"; };f'
+        helper = '!f(){ echo username=oauth2; echo "password=$PERUSAL_QA_TOKEN"; };f'
+        env["PERUSAL_QA_TOKEN"] = self.forge.token
         subprocess.run(["git", "config", "--file", os.path.join(env["HOME"], ".gitconfig"), key, helper], check=True)
 
     # ------------------------------------------------------------------------------------- shared
@@ -130,12 +139,13 @@ class Context:
         time.sleep(min(int(found.group(1)), 120) + 1)
         return True
 
-    def disposable(self):
-        """A fresh request of the corpus this test may post on; removed when the test ends."""
+    def disposable(self, fresh=False):
+        """A request of the corpus this test may post on; removed when the test ends. `fresh` asks for one that no earlier
+        run has used, for a test whose pictures show what is on it."""
         self.check(self.forge is not None, "this test is not registered with forge=True")
         if self.forge.read_only:
             raise ReadOnly(f"posting to {self.forge.host} is off (PERUSAL_QA_{self.forge.name.upper()}_READONLY)")
-        made = Disposable(self.forge, self.corpus, os.path.join(self.sandbox, "disposable"))
+        made = Disposable(self.forge, self.corpus, os.path.join(self.sandbox, "disposable"), fresh)
         self._disposables.append(made)
         return made
 
@@ -146,10 +156,10 @@ class Context:
     def corpus_clone(self, name="corpus"):
         return self.corpus.clone(os.path.join(self.sandbox, name))
 
-    def cli(self, *args, cwd=None, expect_exit=0, timeout=120):
+    def cli(self, *args, cwd=None, expect_exit=0, timeout=120, stdin=None):
         """Runs `perusal-cli` without recording it and returns its standard output."""
         for attempt in range(RETRIES + 1):
-            done = subprocess.run(["perusal-cli", *args], capture_output=True, text=True, env=self.env,
+            done = subprocess.run(["perusal-cli", *args], capture_output=True, text=True, env=self.env, input=stdin,
                                   cwd=cwd or os.path.join(self.sandbox, "cwd"), timeout=timeout,
                                   executable=os.path.join(self.bin_dir, "perusal-cli"))
             if not self._waited_out_rate_limit(done.stdout + done.stderr, attempt):
@@ -225,24 +235,106 @@ class Context:
 
     # ---------------------------------------------------------------------------------------- gui
 
-    def app(self, *args, cwd=None, onboarded=True):
-        """Starts `perusal` with `args` on the virtual desktop. First-run setup is skipped unless `onboarded=False`."""
+    def unchecked(self, text):
+        """Something the run could not check here; printed with the result."""
+        if text not in self.notes:
+            self.notes.append(text)
+
+    def may_write(self):
+        """Whether this run may change the corpus on the forge (post, push, open requests). The local GitLab stack is a
+        throwaway; the public GitHub repository only with `PERUSAL_QA_GITHUB_WRITES=1`."""
+        return self.forge is not None and not self.forge.read_only and (
+            self.forge.name == "gitlab" or os.environ.get("PERUSAL_QA_GITHUB_WRITES") == "1")
+
+    def posted(self, text):
+        """A comment the test posts, with the footer the person running it wants on posted text."""
+        footer = os.environ.get("PERUSAL_QA_COMMENT_FOOTER", "")
+        return f"{text}\n\n{footer}" if footer else text
+
+    def activity(self, *args):
+        """`scripts/corpus.py activity ...` of the corpus checkout, on the selected forge."""
+        self.check(self.may_write(), "this run may not change the corpus on the forge")
+        done = subprocess.run([sys.executable, "-B", os.path.join("scripts", "corpus.py"), "--forge", self.forge.name,
+                               "activity", *args], cwd=self.corpus.checkout(), capture_output=True, text=True,
+                              timeout=600)
+        self.check(done.returncode == 0, f"corpus.py activity {' '.join(args)}: {done.stderr.strip()[-600:]}")
+        return done.stdout
+
+    def script(self, name, body):
+        """A shell script on the app's PATH."""
+        folder = os.path.join(self.sandbox, "fakes")
+        os.makedirs(folder, exist_ok=True)
+        path = os.path.join(folder, name)
+        with open(path, "w") as handle:
+            handle.write("#!/bin/sh\n" + body)
+        os.chmod(path, 0o755)
+        return path
+
+    def _not_on_read_only_gitlab(self):
+        """gitlab.com: a `read_api` token cannot sign in, and the spots of the GUI workflows were never measured there."""
+        if self.info.type == "gui" and self.forge and self.forge.name == "gitlab" and self.forge.read_only:
+            raise ReadOnly("GUI workflows run on GitHub and the local GitLab, not on a read-only GitLab")
+
+    def sign_in(self):
+        """Saves the forge token for the forge's host only. The app then runs without `PERUSAL_TOKEN`, which it would send
+        to every configured host (gitlab.com too) as soon as it lists My reviews."""
+        self._not_on_read_only_gitlab()
+        if not self.forge or self._signed_in:
+            return
+        host = urlsplit(self.forge.repo_url).netloc
+        if self.forge.name == "gitlab":
+            self.cli("host", "add", host, "--kind", "gitlab")
+        self.cli("auth", "login", host, "--token-stdin", stdin=self.forge.token + "\n")
+        self.env.pop("PERUSAL_TOKEN", None)
+        self._signed_in = True
+
+    def app(self, *args, cwd=None, onboarded=True, window_manager=None):
+        """Starts `perusal` with `args` on the virtual desktop. First-run setup is skipped unless `onboarded=False`.
+
+        No test may start a real agent or browser: AI runs a script that answers at once (`set_agent` replaces it) and
+        `xdg-open` only writes down what it was given (`self.opened`)."""
         self._allow("gui")
+        self._not_on_read_only_gitlab()
+        self.sign_in()
+        self.script("xdg-open", f'echo "$@" >> "{self.opened}"\n')
+        if not os.path.exists(os.path.join(self.sandbox, "fakes", "agent")):
+            self.set_agent('echo "QA fake answer."\n')
         if onboarded:
             self.cli("config", "set", "onboarded", "true")
         if self._desktop is None:
-            self._desktop = gui.Desktop()
+            self._desktop = gui.Desktop(window_manager=window_manager)
         os.makedirs(self.results, exist_ok=True)
-        app = gui.App([os.path.join(self.bin_dir, "perusal"), *args], self.env,
+        env = dict(self.env, PATH=f"{os.path.join(self.sandbox, 'fakes')}{os.pathsep}{self.env['PATH']}")
+        app = gui.App([os.path.join(self.bin_dir, "perusal"), *args], env,
                       cwd or os.path.join(self.sandbox, "cwd"), os.path.join(self.results, "app.log"), self._desktop)
         self._apps.append(app)
         return app
 
-    def screenshot(self, app, step, label):
+    def set_agent(self, body):
+        """The script the app runs as its AI agent; the prompt is its last argument."""
+        self.cli("config", "set", "agent_command", self.script("agent", body))
+
+    def screenshot(self, app, step, label, spots=(), timeout=90):
+        """Waits until every spot holds, saves the window and checks the saved picture. A gui workflow needs spots."""
         self._allow("gui")
+        spots = list(spots)
+        self.check(spots or self.info.type != "gui", f"{self.info.id}: a screenshot of a gui test needs pixel spots")
         path = f"{self._stem(step, label)}.png"
+        if spots:
+            try:
+                app.wait_for(spots, timeout)
+            except gui.GuiError:
+                app.screenshot(path)  # keep what it looked like
+                raise
         app.screenshot(path)
         self.artifacts.append(path)
+        if spots:
+            wrong = pixels.failures(pixels.read_png(path), spots)
+            self.check(not wrong, f"{os.path.basename(path)}: {'; '.join(wrong)}")
+            self.spots[os.path.basename(path)] = spots
+            with open(os.path.join(self.results, pixels.MANIFEST), "w") as handle:
+                lines = [f"{json.dumps(k)}: {json.dumps(v)}" for k, v in sorted(self.spots.items())]
+                handle.write("{\n" + ",\n".join(lines) + "\n}\n")
         return path
 
     # ------------------------------------------------------------------------------------ the end

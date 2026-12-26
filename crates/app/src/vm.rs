@@ -20,6 +20,8 @@ pub struct ReviewVm {
     pub hide_whitespace: bool,
     /// When set, only these paths (a commit or commit range) are listed.
     pub commit_scope: Option<HashSet<String>>,
+    /// Files at the end of `files` that only the selected commits touch (added and removed again, say).
+    scope_only: usize,
     pub visible: Vec<usize>,
     batches: Vec<Vec<usize>>,
     pub cursor: usize,
@@ -57,6 +59,7 @@ impl ReviewVm {
             remote_counts: Default::default(),
             hide_whitespace: false,
             commit_scope: None,
+            scope_only: 0,
             visible: vec![],
             batches: vec![],
             cursor: 0,
@@ -68,12 +71,37 @@ impl ReviewVm {
         let _ = vm.refresh();
         vm
     }
+    /// Lists only what the selected commits changed (`files` is their own diff), or the whole review again with `None`.
+    /// A file the commits touch that the review's diff no longer shows is added at the end while they are selected, so the
+    /// indices of the review's files (manual groups) stay as they are. Call `refresh` afterwards.
+    pub fn set_commit_scope(&mut self, files: Option<Vec<FileStat>>) {
+        self.files.truncate(self.files.len() - self.scope_only);
+        self.scope_only = 0;
+        self.commit_scope = files.map(|files| {
+            let paths = files.iter().map(|f| f.path.clone()).collect();
+            let known: HashSet<&str> = self.files.iter().map(|f| f.path.as_str()).collect();
+            let extra: Vec<FileStat> = files
+                .into_iter()
+                .filter(|f| !known.contains(f.path.as_str()))
+                .collect();
+            self.scope_only = extra.len();
+            self.files.extend(extra);
+            paths
+        });
+    }
+    /// The files of the whole review, whatever is selected in the commit graph.
+    pub fn review_files(&self) -> &[FileStat] {
+        &self.files[..self.files.len() - self.scope_only]
+    }
     /// Recomputes visible files and batches after any filter/sort/scope change.
     pub fn refresh(&mut self) -> Result<(), String> {
         self.ensure_content()?;
         let mut idx = perusal_filter::filter(&self.files, &self.filter)?;
         if let Some(scope) = &self.commit_scope {
             idx.retain(|&i| scope.contains(&self.files[i].path));
+        } else {
+            let n = self.files.len() - self.scope_only;
+            idx.retain(|&i| i < n);
         }
         if self.hide_whitespace {
             idx.retain(|&i| !self.files[i].ws_only());
@@ -304,7 +332,7 @@ impl ReviewVm {
     /// (viewed, total) honoring the noisy-file setting.
     pub fn progress(&self) -> (usize, usize) {
         let it = self
-            .files
+            .review_files()
             .iter()
             .filter(|f| !(self.exclude_noisy_from_progress && f.noisy()));
         let (mut v, mut t) = (0, 0);
@@ -522,6 +550,26 @@ mod tests {
         vm.commit_scope = Some(["c/bar.rs".to_string()].into());
         vm.refresh().unwrap();
         assert_eq!(vm.batch_count(), 1);
+    }
+    #[test]
+    fn a_commit_scope_lists_files_the_review_diff_does_not_have() {
+        let (_s, mut vm) = setup();
+        let total = vm.progress().1;
+        let mut scratch = vm.files[0].clone();
+        scratch.path = "notes.tmp".into();
+        vm.set_commit_scope(Some(vec![scratch]));
+        vm.refresh().unwrap();
+        let listed: Vec<&str> = vm
+            .visible
+            .iter()
+            .map(|&i| vm.files[i].path.as_str())
+            .collect();
+        assert_eq!(listed, ["notes.tmp"]);
+        assert_eq!(vm.progress().1, total, "progress counts the review's files");
+        vm.set_commit_scope(None);
+        vm.refresh().unwrap();
+        assert!(vm.visible.iter().all(|&i| vm.files[i].path != "notes.tmp"));
+        assert_eq!((vm.files.len(), vm.visible.len()), (total, total));
     }
     #[test]
     fn host_threads_count_as_comments() {

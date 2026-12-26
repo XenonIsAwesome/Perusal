@@ -43,20 +43,47 @@ fn commit_by_commit_review_scopes_files() {
     let mut vm = ReviewVm::new(&s, r, files);
     let mut gv = GraphVm::load(&d, &base, "feat", 3).unwrap();
     gv.click(1);
-    vm.commit_scope = gv.scope(&d).unwrap();
+    vm.set_commit_scope(gv.scope(&d).unwrap());
     vm.refresh().unwrap();
     assert_eq!(vm.visible.len(), 1);
     assert_eq!(vm.files[vm.visible[0]].path, "y");
     gv.select_range(0, 2);
-    vm.commit_scope = gv.scope(&d).unwrap();
+    vm.set_commit_scope(gv.scope(&d).unwrap());
     vm.refresh().unwrap();
     assert_eq!(vm.visible.len(), 3);
     gv.select_range(2, 3);
     assert_eq!(gv.selection, Some((0, 2))); // context commit rows cannot be selected
     gv.clear();
-    vm.commit_scope = gv.scope(&d).unwrap();
+    vm.set_commit_scope(gv.scope(&d).unwrap());
     vm.refresh().unwrap();
     assert_eq!(vm.visible.len(), 3);
+    let _ = std::fs::remove_dir_all(&d);
+}
+
+#[test]
+fn a_commit_that_only_removes_a_scratch_file_lists_it() {
+    let d = repo("graph-scratch");
+    commit(&d, "a", "1\n", "base");
+    g(&d, &["checkout", "-qb", "feat"]);
+    commit(&d, "notes.tmp", "scratch\n", "add notes");
+    g(&d, &["rm", "-q", "notes.tmp"]);
+    g(&d, &["commit", "-qm", "drop notes"]);
+    commit(&d, "kept", "k\n", "c3");
+    let base = perusal_gitops::local_base(&d, "feat", None).unwrap();
+    let files = perusal_diff::index_range(&d, &base, "feat").unwrap();
+    let s = Store::memory().unwrap();
+    let r = s.open_review("k", "t", "feat", files.len() as u32).unwrap();
+    let mut vm = ReviewVm::new(&s, r, files);
+    let mut gv = GraphVm::load(&d, &base, "feat", 3).unwrap();
+    gv.click(1); // newest first: c3, drop notes, add notes
+    vm.set_commit_scope(gv.scope(&d).unwrap());
+    vm.refresh().unwrap();
+    let listed: Vec<&str> = vm
+        .visible
+        .iter()
+        .map(|&i| vm.files[i].path.as_str())
+        .collect();
+    assert_eq!(listed, ["notes.tmp"]);
     let _ = std::fs::remove_dir_all(&d);
 }
 

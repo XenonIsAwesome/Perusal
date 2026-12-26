@@ -483,7 +483,8 @@ impl View {
         if let Ok(Some((file, commits))) = m.store.position(m.vm.review) {
             if let Some((n, o)) = commits {
                 if m.graph.restore(&n, &o) {
-                    m.vm.commit_scope = m.graph.scope(&m.repo).ok().flatten();
+                    m.vm.set_commit_scope(m.graph.scope(&m.repo).ok().flatten());
+                    m.vm.sync_review_state(&m.store);
                     let _ = m.vm.refresh();
                 }
             }
@@ -1199,18 +1200,10 @@ impl View {
             .filter(|d| d.file.as_deref() == Some(path.as_str()))
         {
             // a stale draft's line numbers belong to older code: no "replaces" text from them, and the card says Outdated
-            let orig = (!d.stale && d.body.contains("```suggestion"))
-                .then(|| {
-                    d.start_line.zip(d.end_line).and_then(|(a, b)| {
-                        let t = perusal_gitops::show(&self.m.repo, &self.m.head, path)?;
-                        let v: Vec<&str> = t
-                            .lines()
-                            .skip(a.saturating_sub(1) as usize)
-                            .take((b + 1).saturating_sub(a) as usize)
-                            .collect();
-                        (!v.is_empty()).then(|| v.join("\n"))
-                    })
-                })
+            let orig = d
+                .body
+                .contains("```suggestion")
+                .then(|| self.draft_original(&d))
                 .flatten();
             out.push((
                 d.end_line.or(d.start_line),
@@ -1568,6 +1561,17 @@ impl View {
             snippet,
             old_side: false,
         })
+    }
+    /// The lines a draft's suggestion would replace. A stale draft's line numbers belong to older code: none.
+    fn draft_original(&self, d: &perusal_core::store::Draft) -> Option<String> {
+        let (a, b) = d.start_line.zip(d.end_line).filter(|_| !d.stale)?;
+        let t = perusal_gitops::show(&self.m.repo, &self.m.head, d.file.as_deref()?)?;
+        let v: Vec<&str> = t
+            .lines()
+            .skip(a.saturating_sub(1) as usize)
+            .take((b + 1).saturating_sub(a) as usize)
+            .collect();
+        (!v.is_empty()).then(|| v.join("\n"))
     }
     /// The selected lines as they will look after the change (for suggested edits).
     fn selection_new_text(&self) -> Option<String> {
@@ -2035,7 +2039,7 @@ impl View {
     }
     fn clear_scope(&mut self) {
         self.m.graph.clear();
-        self.m.vm.commit_scope = None;
+        self.m.vm.set_commit_scope(None);
         let _ = self.m.vm.refresh();
         self.reload();
     }
@@ -2049,7 +2053,10 @@ impl View {
             (true, Some((a, _))) => self.m.graph.select_range(a, i),
             _ => self.m.graph.click(i),
         }
-        self.m.vm.commit_scope = self.m.graph.scope(&self.m.repo).ok().flatten();
+        self.m
+            .vm
+            .set_commit_scope(self.m.graph.scope(&self.m.repo).ok().flatten());
+        self.m.vm.sync_review_state(&self.m.store);
         let _ = self.m.vm.refresh();
         self.reload();
     }
@@ -2479,7 +2486,13 @@ impl View {
             .settings
             .agent_timeout()
             .unwrap_or(std::time::Duration::MAX);
-        let changed: Vec<String> = self.m.vm.files.iter().map(|f| f.path.clone()).collect();
+        let changed: Vec<String> = self
+            .m
+            .vm
+            .review_files()
+            .iter()
+            .map(|f| f.path.clone())
+            .collect();
         let rctx = ReviewContext {
             mr_url: self.m.web_url.clone(),
             threads: self
@@ -2974,6 +2987,7 @@ impl View {
                         let _ = t.m.store.delete_draft(id);
                         t.note(NKind::Success, "Comment published.", None);
                         t.resync();
+                        t.refresh_now(cx); // the draft is gone: show the host's copy, not a gap until the next poll
                     }
                     Err(e) => {
                         let e = t.submit_failed(&built, e);
@@ -3041,6 +3055,7 @@ impl View {
                     "Review posted to the host. Your drafts were cleared.",
                     Some("posted"),
                 );
+                self.refresh_now(cx);
             }
             Err(e) => self.submit_msg = Some((false, e)),
         }
@@ -7905,13 +7920,22 @@ impl View {
                         .child("Nothing to preview yet.")
                         .into_any_element()
                 } else {
+                    // an edited draft replaces the lines it is anchored to, a new comment the selected ones
+                    let replaced = match editing {
+                        Some(id) => self
+                            .m
+                            .store
+                            .draft(self.m.vm.review, id)
+                            .ok()
+                            .flatten()
+                            .and_then(|d| self.draft_original(&d)),
+                        None => sel.as_ref().and_then(|_| self.selection_new_text()),
+                    };
                     kit::markdown_view_ctx(
                         &markdown::parse(&self.comment.f.text),
                         &p,
                         &mono,
-                        sel.as_ref()
-                            .and_then(|_| self.selection_new_text())
-                            .as_deref(),
+                        replaced.as_deref(),
                     )
                     .text_sm()
                     .into_any_element()
@@ -7940,6 +7964,10 @@ impl View {
                     .on_click(cx.listener(move |this, _, _, cx| {
                         if let Some(c) = this.composer.as_mut() {
                             c.preview = set;
+                            // the click blurred the editor: back on Write, typing and Ctrl+Enter work again
+                            if !set {
+                                this.focus = Some(Fid::Comment);
+                            }
                         }
                         cx.stop_propagation();
                         cx.notify();

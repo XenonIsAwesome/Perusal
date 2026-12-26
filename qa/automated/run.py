@@ -57,6 +57,9 @@ def parser():
     run.add_argument("--results", default=os.environ.get("PERUSAL_QA_RESULTS", os.path.join(HERE, "results")))
     run.add_argument("--bin-dir", default=os.environ.get("PERUSAL_QA_BIN_DIR"),
                      help="folder with `perusal` and `perusal-cli` (default: target/debug)")
+    run.add_argument("--save-screenshots", metavar="DIR",
+                     help="also copy the screenshots and pixel spots of passing workflows to DIR/<forge>/ "
+                          "(the committed ones are in qa/automated/screenshots)")
     run.add_argument("--build", action="store_true", help="cargo build both binaries first")
     run.add_argument("--snapshots", default=os.environ.get("PERUSAL_QA_SNAPSHOTS"), metavar="DIR",
                      help="also save the text snapshots of terminal workflows under DIR/<forge>/ (committed: "
@@ -101,7 +104,10 @@ def run_one(info, test, args, bin_dir, corpus, selected_forge, forge_problem):
         try:
             test.run(ctx)
             ctx.verify_artifacts()
-            return "pass", f"{len(ctx.artifacts)} files in {folder}"
+            if args.save_screenshots and ctx.spots:
+                save_screenshots(folder, os.path.join(args.save_screenshots, args.forge, info.folder))
+            notes = "".join(f"; NOT CHECKED: {note}" for note in ctx.notes)
+            return "pass", f"{len(ctx.artifacts)} files in {folder}{notes}"
         except context.ReadOnly as stop:  # not every artifact of the type may exist yet
             os.makedirs(folder, exist_ok=True)
             with open(os.path.join(folder, "read-only.txt"), "w") as handle:
@@ -119,6 +125,11 @@ def run_one(info, test, args, bin_dir, corpus, selected_forge, forge_problem):
                 saved = os.path.join(args.snapshots, args.forge, info.folder)
                 snapshots.save(folder, saved, {sandbox: "$SANDBOX", os.path.abspath(args.cache): "$CACHE",
                                                ROOT: "$PERUSAL"}, ctx.secrets)
+
+
+def save_screenshots(results, kept):
+    shutil.rmtree(kept, ignore_errors=True)
+    shutil.copytree(results, kept, ignore=shutil.ignore_patterns("*.log", "*.txt", "*.cast"))
 
 
 def run(args, flows, tests):

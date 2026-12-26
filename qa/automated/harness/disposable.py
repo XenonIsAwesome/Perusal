@@ -25,10 +25,10 @@ class DisposableError(Exception):
 
 
 class Disposable:
-    def __init__(self, forge, corpus, directory):
+    def __init__(self, forge, corpus, directory, fresh=False):
         """`directory` is scratch space: `corpus.py` writes its build next to its scripts, so they are copied."""
         self.forge = forge
-        if forge.name == "github" and self._reopen():
+        if forge.name == "github" and not fresh and self._reopen():
             return
         source = corpus.checkout()
         for name in ("scripts", "fixtures"):

@@ -1,6 +1,6 @@
 use perusal_providers::{github::GitHub, gitlab::GitLab, *};
 use serde_json::json;
-use wiremock::matchers::{body_partial_json, header, method, path};
+use wiremock::matchers::{body_partial_json, header, method, path, query_param};
 use wiremock::{Mock, MockServer, ResponseTemplate};
 
 fn gh(s: &MockServer) -> GitHub {
@@ -789,7 +789,7 @@ async fn github_reviewable_lists_pulls_of_repos_you_can_push_to() {
     let s = MockServer::start().await;
     Mock::given(method("GET")).and(path("/user/repos")).respond_with(ResponseTemplate::new(200).set_body_json(json!([
         {"full_name":"o/rw","permissions":{"push":true}}, {"full_name":"o/ro","permissions":{"push":false}}, {"full_name":"o/old","archived":true,"permissions":{"push":true}}]))).mount(&s).await;
-    Mock::given(method("GET")).and(path("/repos/o/rw/pulls")).respond_with(ResponseTemplate::new(200).set_body_json(json!([
+    Mock::given(method("GET")).and(path("/repos/o/rw/pulls")).and(query_param("per_page", "100")).respond_with(ResponseTemplate::new(200).set_body_json(json!([
         {"html_url":"https://x/o/rw/pull/1","title":"A","number":1,"state":"open","merged_at":null,"updated_at":"2026","user":{"login":"al"},"assignees":[],"labels":[{"name":"bug"}],"body":"b","draft":false,"requested_reviewers":[{"login":"me"}]}]))).expect(1).mount(&s).await;
     let l = gh(&s)
         .my_reviews("github.com", Role::Reviewable, StateFilter::Open)
@@ -814,7 +814,7 @@ async fn gitlab_reviewable_lists_mrs_of_projects_with_developer_access() {
         .mount(&s)
         .await;
     for id in [7, 8] {
-        Mock::given(method("GET")).and(path(format!("/projects/{id}/merge_requests"))).respond_with(ResponseTemplate::new(if id == 8 { 403 } else { 200 }).set_body_json(json!([
+        Mock::given(method("GET")).and(path(format!("/projects/{id}/merge_requests"))).and(query_param("per_page", "100")).respond_with(ResponseTemplate::new(if id == 8 { 403 } else { 200 }).set_body_json(json!([
             {"web_url":"https://h/g/p/-/merge_requests/3","iid":3,"title":"T","state":"opened","updated_at":"2026","author":{"username":"u"},"assignees":[],"reviewers":[],"labels":["x"],"description":"","draft":false}]))).mount(&s).await;
     }
     let l = gl(&s)
