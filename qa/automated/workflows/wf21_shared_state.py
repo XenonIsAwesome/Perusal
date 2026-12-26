@@ -15,6 +15,30 @@ NAME_FIELD, SAVE_GLOBALLY = (1220, 354), (1322, 396)
 AGENT = 'echo "QA fake answer: the limit is inclusive."\n'
 
 
+def menu_lists(count):
+    """The presets menu lists `count` presets: its save buttons sit a preset's height lower for each."""
+    return has((1057, 332 + 58 * (count - 1), 185, 28), BUTTON, f"{count} presets above the save buttons", least=1500)
+
+
+# the chat panel's blue bubble with the question, and the viewed mark at the end of the second file row
+QUESTION = has((1200, 290, 270, 60), ACCENT, "the question asked on the command line", least=2000)
+SECOND_VIEWED = has((350, row(1) - 9, 20, 18), SUCCESS, "test_tracker, second by `path desc`, is viewed", least=60,
+                    tolerance=30)
+
+
+# the copy buttons of the two error messages in the app
+PRESETS_COPY = (1078, 283)
+REFUSAL_COPY = (1314, 416)
+
+
+def same_words(ctx, app, printed):
+    """What the app says, copied from it, is in what the command line printed; line breaks aside."""
+    app.move(760, 700)
+    copied = app.clipboard()
+    ctx.check(len(copied) > 20 and "".join(copied.split()) in "".join(printed.split()),
+              f"the app says {copied!r}, the command line {printed!r}")
+
+
 @workflow("WF-21", forge=True)
 def cli_and_app_share_state(ctx):
     """Steps 1 to 5 on #1, #24 and a local branch."""
@@ -71,20 +95,20 @@ def shown_in_app(ctx, repo, link, url):
     app = gui_open(ctx, 2, "open 1 by URL", url)
     app.key("o")
     ctx.screenshot(app, 2, "the CLI's draft, viewed mark, sort and chat on 1",
-                   [ONE_DRAFT, CODE_TAB,
+                   [ONE_DRAFT, CODE_TAB, SECOND_VIEWED,
                     has((100, 90, 1300, 40), SUCCESS, "the progress bar shows the viewed file", least=2000,
                         tolerance=30)])
     app.click(1262, 202)  # Ask AI
-    ctx.screenshot(app, 2, "the chat", [has((1141, 230, 339, 500), SURFACE, "the chat panel", least=20000)])
+    ctx.screenshot(app, 2, "the chat", [QUESTION])
     app.click(1178, 202)  # Review
     app.click(1449, 155)  # presets
-    ctx.screenshot(app, 2, "presets on 1", [has((1050, 300, 220, 140), BUTTON, "the save buttons", least=1000)])
+    ctx.screenshot(app, 2, "presets on 1", [menu_lists(2)])
     app.click(760, 700)
     name = os.path.basename(repo)
     gui_open(ctx, 2, "the local branch by relative path", f"{name}:{BRANCH}", app=app, cwd=os.path.dirname(repo))
     ctx.screenshot(app, 2, "the local draft by relative path", [ONE_DRAFT, LOCAL_DRAFT])
     app.click(1449, 155)
-    ctx.screenshot(app, 2, "its presets", [has((1050, 300, 220, 140), BUTTON, "the save buttons", least=1000)])
+    ctx.screenshot(app, 2, "its presets", [menu_lists(2)])
     app.click(760, 700)
     gui_open(ctx, 2, "the same branch by symlink", f"{link}:{BRANCH}", app=app)
     ctx.screenshot(app, 2, "the symlink is the same review", [ONE_DRAFT, LOCAL_DRAFT])
@@ -147,8 +171,7 @@ def saved_while_open(ctx, app, url):
     ctx.record(4, "save while the menu is open", "preset", "save", "while-menu", "--filter", "deletions > 0")
     app.click(760, 700)
     app.click(1449, 155)
-    ctx.screenshot(app, 4, "the menu lists it when opened again", [has((1050, 300, 220, 400), BUTTON,
-                                                                      "the save buttons", least=1000)])
+    ctx.screenshot(app, 4, "the menu lists it when opened again", [menu_lists(5)])
     app.click(760, 700)
     ctx.record(4, "nothing was lost", "preset", "list",
                expect=[r"while-menu", r"while-settings", r"app-global", r"cli-project|cli-global"])
@@ -193,6 +216,8 @@ def same_errors(ctx, app, url):
     app.key("s", "5")
     ctx.screenshot(app, 5, "the same reason in Settings", [has((372, 105, 736, 700), DANGER, "why they are not shown",
                                                               least=100, tolerance=40)])
+    app.click(*PRESETS_COPY)
+    same_words(ctx, app, ctx.cli_any("preset", "list"))
     app.key("Escape")
     with open(presets, "w") as handle:
         handle.write(good)
@@ -202,3 +227,5 @@ def same_errors(ctx, app, url):
     ctx.record(5, "the same from the app", "gui", "open", missing, expect=[r"the running app is opening"])
     ctx.screenshot(app, 5, "the app's message", [has((890, 380, 470, 130), DANGER, "the refusal", least=100,
                                                    tolerance=40)])
+    app.click(*REFUSAL_COPY)
+    same_words(ctx, app, ctx.cli_any("review", "open", missing))

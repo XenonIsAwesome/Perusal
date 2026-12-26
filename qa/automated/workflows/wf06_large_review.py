@@ -3,9 +3,13 @@
 import time
 
 from harness.context import workflow
-from harness.hybrid import gui_open
+from harness.hybrid import current_path, gui_open
 from harness.layout import *  # noqa: F403
 from pixels import at, has, lacks
+
+
+# where the folder icon of a folder two levels down is in the tree
+TREE_DEPTH = (60, 325, 30, 20)
 
 
 @workflow("WF-06", forge=True)
@@ -29,21 +33,27 @@ def command_line(ctx):
     cold = time.monotonic()
     ctx.record(1, "open cold", "review", "open", huge, expect=[r"10,000"], timeout=600)
     cold = time.monotonic() - cold
+    again = time.monotonic()
     ctx.record(1, "open again", "review", "open", huge, expect=[r"10,000"], timeout=600)
+    again = time.monotonic() - again
     ctx.record(1, "first page", "files", "--limit", "20", expect=[r"20 of 10000 shown"])
-    ctx.record(1, "tree", "files", "--tree", "--limit", "40", expect=[r"records/"])
+    # one folder per line, `a/b/` for single-child chains, each with its viewed count
+    ctx.record(1, "tree", "files", "--tree", "--limit", "40", expect=[r"records/  588 files, 0 viewed"])
     ctx.record(1, "summary by extension", "files", "summary", "--by", "ext", expect=[r"files\s+10,000"])
     listed, warm = timed(ctx, "warm `files --limit 20`", "files", "--limit", "20")
     filtered, narrowing = timed(ctx, "warm filter", "files", "--filter", "additions > 3", "--limit", "20")
-    ctx.shell(1, "timings", f"echo 'cold open: {cold:.1f} s'; echo '{listed}'; echo '{filtered}'")
-    # the 200 ms and 100 ms budgets hold for a release build (`dev bench` checks them); a debug build gets ten times that
-    ctx.check(warm < 2.0 and narrowing < 1.0, f"a cached review is slow: {listed}, {filtered}")
+    ctx.shell(1, "timings", f"echo 'cold open: {cold:.1f} s'; echo 'cached open: {again:.1f} s'; echo '{listed}'; "
+              f"echo '{filtered}'")
+    # the budgets are for a release build; a debug build gets ten times each. "About a second" for a cached open has
+    # the calls to the host in it (head, threads), so it gets two
+    slack = 1 if "release" in ctx.bin_dir else 10
+    ctx.check(again < 2.0 * slack and warm < 0.2 * slack and narrowing < 0.1 * slack,
+              f"a cached review is slow: cached open {again:.2f} s, {listed}, {filtered}")
+    if slack > 1:
+        ctx.unchecked("WF-06 timing budgets are for a release build (--bin-dir target/release)")
 
     ctx.record(2, "generate", "dev", "gen", "./big", "--files", "10000", "--lines", "500000", timeout=900)
-    release = "release" in ctx.bin_dir
-    ctx.record(2, "bench", "dev", "bench", expect_exit=0 if release else (0, 1), timeout=900)
-    if not release:
-        ctx.unchecked("WF-06 step 2: `dev bench` budgets are for a release build (--bin-dir target/release)")
+    ctx.record(2, "bench", "dev", "bench", expect_exit=0 if "release" in ctx.bin_dir else (0, 1), timeout=900)
 
 
 def huge(ctx, app):
@@ -51,9 +61,13 @@ def huge(ctx, app):
     app.key("o")
     ctx.screenshot(app, 3, "ten thousand files as a list", [CODE_TAB, *selected(0), BAR_READY])
     app.key("t")
-    ctx.screenshot(app, 3, "as a tree", [has((10, row(0) - 10, 45, 20), AMBER, "a folder row", least=20), CODE_TAB])
+    ctx.screenshot(app, 3, "as a tree", [has((10, row(0) - 10, 45, 20), AMBER, "a folder row", least=20), CODE_TAB,
+                   has(TREE_DEPTH, AMBER, "a folder two levels down", least=5, tolerance=30)])
+    ctx.unchecked("WF-06 step 3: the app's folder counts and compressed names are text in the picture; the command "
+                  "line's tree is checked")
     app.click(30, row(0))
-    ctx.screenshot(app, 3, "a folder collapsed", [CODE_TAB, BAR_READY])
+    ctx.screenshot(app, 3, "a folder collapsed", [CODE_TAB, BAR_READY,
+                   lacks(TREE_DEPTH, AMBER, "the folders under it are gone", most=0, tolerance=30)])
     app.click(30, row(0))
     app.key("t")
     app.click(700, 155)
@@ -69,6 +83,8 @@ def huge(ctx, app):
     ctx.screenshot(app, 3, "go to file", [has((431, 130, 618, 36), "#1a2c45", "the best match is picked", least=15000)])
     app.key("Return")
     ctx.screenshot(app, 3, "went to the file", [CODE_TAB, BAR_READY])
+    shown = current_path(ctx, app)
+    ctx.check(shown == "records/json/shard04/record_04000.json", f"go to file landed on {shown!r}")
 
 
 def large_file(ctx, app):
@@ -78,6 +94,8 @@ def large_file(ctx, app):
     app.key("ctrl+shift+p")
     app.type("depot_table")
     app.key("Return")
+    shown = current_path(ctx, app)
+    ctx.check(shown == "data/depot_table.py", f"go to file landed on {shown!r}")
     ctx.screenshot(app, 4, "the fifty thousand line file is collapsed",
                    [has((386, 270, 744, 20), HUNK, "the collapsed note", least=9000), CODE_TAB])
     app.click(1066, 280)  # Show anyway

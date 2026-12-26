@@ -1,7 +1,9 @@
 """WF-09: grouping rules, batches, viewed marks and walk, shared with the app."""
 
+import re
+
 from harness.context import workflow
-from harness.hybrid import gui_open, gui_refresh
+from harness.hybrid import current_path, gui_open, gui_refresh
 from harness.layout import *  # noqa: F403
 from pixels import at, has, lacks
 
@@ -32,13 +34,33 @@ def group_and_step(ctx):
     ctx.record(1, "batches", "batch", "list")
     before = batches(ctx)
     ctx.check(any(len(b) > 1 for b in before), f"no name-stem pair grouped together: {before}")
-    ctx.record(1, "next and mark", "batch", "next", "--mark")
-    ctx.record(1, "back", "batch", "back")
+    follow(ctx)
     ctx.record(1, "a manual group", "batch", "group", "native/codec.cpp", "proto/parcel.proto")
     after = batches(ctx)
     ctx.check(any({"native/codec.cpp", "proto/parcel.proto"} == set(b) for b in after),
               f"the manual group does not override the rules: {after}")
     ctx.record(1, "progress", "viewed", "progress")
+
+
+def follow(ctx):
+    """Next and Back walk the filtered, sorted files; only `--mark` marks."""
+    ctx.record(1, "a filter and a sort", "review", "view", "--filter", "additions > 1", "--sort", "path desc")
+    order = [f["path"] for f in ctx.cli_json("files", "--saved")]
+    ctx.check(order == sorted(order, reverse=True) and len(order) < 16, f"the saved view is not applied: {order}")
+    ctx.record(1, "show the first of the view", "batch", "show", "1")
+    first = ctx.cli_json("batch", "show")["paths"]
+    second = ctx.cli_json("batch", "next")["paths"]
+    ctx.check(second != first and second[0] in order and order.index(second[0]) > order.index(first[0]),
+              f"next does not follow the view: {first} then {second} of {order}")
+    ctx.check(not ctx.cli_json("viewed", "list"), "`batch next` marked a file viewed by itself")
+    ctx.record(1, "next and mark", "batch", "next", "--mark")
+    marked = [f["path"] for f in ctx.cli_json("viewed", "list")]
+    ctx.check(marked == second, f"`--mark` marked {marked}, not {second}")
+    back = ctx.cli_json("batch", "back")["paths"]
+    ctx.check(back == second, f"back went to {back}, not to {second}")
+    ctx.record(1, "back once more", "batch", "back", expect=[re.escape(first[0])])
+    ctx.cli("viewed", "unmark", "--all")
+    ctx.cli("review", "view", "--clear")
 
 
 def undo(ctx):
@@ -62,10 +84,14 @@ def rules(ctx):
 def walk(ctx):
     """Step 4, typed at a real terminal: mark, next, back, quit."""
     prompt = r"walk"
+    start = ctx.cli_json("batch", "show")["batch"]
     ctx.record(4, "walk through batches", "walk", "--pager", "cat", timeout=180,
                inputs=[(prompt, "v\r"), (prompt, "\r"), (prompt, "\r"), (prompt, "b\r"), (prompt, "q\r")],
                expect=[r"viewed", r"native/|engine/|gateway/"])
     ctx.check(ctx.cli_json("viewed", "list"), "`v` in walk marked nothing")
+    # two Enters forward and one back: the position `batch` commands read is the one walk left
+    stopped = ctx.cli_json("batch", "show")["batch"]
+    ctx.check(stopped == start + 1, f"walk left the position at batch {stopped}, expected {start + 1}")
 
 
 def sync(ctx):
@@ -88,10 +114,19 @@ def desktop(ctx):
     ctx.cli("viewed", "unmark", "--all")
     ctx.cli("config", "set", "group_related", "false")  # one file per batch: the positions below count rows
     ctx.cli("review", "view", "--sort", "path desc")
-    ctx.cli("batch", "next")
+    current = ctx.cli_json("batch", "next")["paths"][0]
+    order = [f["path"] for f in ctx.cli_json("files", "--saved")]
+    after = order[(order.index(current) + 1) % len(order)]
     app = gui_open(ctx, 6, "open the review in the app", ctx.url(24))
     app.key("o")
     ctx.screenshot(app, 6, "the command line's view and position", [CODE_TAB, *rows(16), BAR_READY])
+    shown = current_path(ctx, app)
+    ctx.check(shown == current, f"the app is on {shown!r}, the command line on {current!r}")
+    app.key("Return")
+    shown = current_path(ctx, app)
+    now = ctx.cli_json("batch", "show")["paths"]
+    ctx.check(shown == after and now == [after],
+              f"after Enter the app shows {shown!r} and the command line {now}, expected {after!r}")
 
     ctx.cli("review", "view", "--clear")
     ctx.cli("batch", "group", "native/codec.cpp", "proto/parcel.proto")
@@ -100,6 +135,7 @@ def desktop(ctx):
     ctx.cli("batch", "ungroup", "--all")
     gui_refresh(ctx, 6, "refresh after ungrouping", app)
 
+    app.click(200, row(15))  # the current file is out of the way of the rows picked below
     app.click(200, row(2), modifier="ctrl")
     app.click(200, row(4) + BELOW, modifier="ctrl")
     app.move(760, 700)  # the hover colour would hide the picked one

@@ -3,6 +3,7 @@ needed: a `notify-send` script on the PATH writes down what would have been show
 
 import os
 import threading
+import time
 
 from harness.context import workflow
 from harness.hybrid import gui_open
@@ -17,6 +18,7 @@ def ci_watch_and_notifications(ctx):
     """Steps 1 to 5."""
     log = os.path.join(ctx.sandbox, "notifications.txt")
     ctx.script("notify-send", f'echo "$@" >> "{log}"\n')
+    ctx.unchecked("WF-14 step 4: there is no notification daemon here; a `notify-send` script records what is shown")
     states(ctx)
     running(ctx)
     watching(ctx)
@@ -66,6 +68,9 @@ def watching(ctx):
     """Step 3: the numbered requests are only watched; events are made on a request of the test's own."""
     once(ctx, 3, "first watch of a closed request", ctx.url(19), absent=[r'"event"'])
     once(ctx, 3, "watch 9 once", ctx.url(9), absent=[r'"event"'])
+    checks(ctx)
+    ctx.unchecked("WF-14 step 3: #19 is closed already, so `--until closed` on it would never end; `--until` is run on "
+                  "a request of the test's own")
     if not ctx.may_write():
         ctx.unchecked("WF-14 step 3 events (push, reply, close, reopen, merge) need writes; set "
                       "PERUSAL_QA_GITHUB_WRITES=1")
@@ -80,8 +85,14 @@ def watching(ctx):
         once(ctx, 3, f"watch after {label}", url, expect=events)
         # another event (the pipeline starting) may still follow; this one must not come again
         once(ctx, 3, f"{label} is reported once", url, absent=events)
-    ctx.activity("close", made.slug)
-    once(ctx, 3, "watch after closing", url, expect=['"closed"'])
+        if label == "new commits" and ctx.forge.name == "github":
+            ctx.record(3, "wait for the checks of the push", "watch", url, "--until", "ci_changed", "--interval", "5",
+                       "--jsonl", expect=['"ci_changed"'], timeout=600)
+    later = threading.Timer(15, lambda: ctx.activity("close", made.slug))
+    later.start()
+    ctx.record(3, "wait until closed", "watch", url, "--until", "closed", "--interval", "5", "--jsonl",
+               expect=['"closed"'], timeout=300)
+    later.join()
     # `--until` blocks until the event it waits for: the request is reopened while it waits
     later = threading.Timer(15, lambda: ctx.activity("reopen", made.slug))
     later.start()
@@ -93,6 +104,20 @@ def watching(ctx):
     ctx.record(3, "wait until merged", "watch", url, "--until", "merged", "--interval", "5", "--jsonl",
                expect=['"merged"'], timeout=300)
     later.join()
+
+
+def checks(ctx):
+    """A change of checks is an event. A status is set on a numbered request only on the local GitLab, then reset; on
+    GitHub the pipeline of the test's own push is that change (below)."""
+    if ctx.forge.name != "gitlab" or not ctx.may_write():
+        return
+    url = ctx.url(13)
+    once(ctx, 3, "watch the pipeline request", url, absent=[r'"event"'])
+    try:
+        ctx.activity("set-status", "ci-running", "success")
+        once(ctx, 3, "watch after its status changed", url, expect=[r'"ci_(changed|finished)"'])
+    finally:
+        ctx.reset_corpus("ci-running")
 
 
 def notifications(ctx, log):
@@ -125,6 +150,20 @@ def notifications(ctx, log):
     ctx.record(4, "everything on", "notify", "set", "all", "on")
 
 
+def icons(ctx, app):
+    """Step 5: a check when done, a breathing dot while running."""
+    gui_open(ctx, 5, "open a passed request", ctx.url(1), app=app)
+    ctx.screenshot(app, 5, "passed pipeline icon", [has(HEADER_BOX, SUCCESS, "the pipeline passed", least=40)])
+    gui_open(ctx, 5, "open a running request", ctx.url(12), app=app)
+    running_ = has(HEADER_BOX, AMBER, "the pipeline is running", least=10, tolerance=90)
+    ctx.screenshot(app, 5, "running pipeline icon", [running_])
+    frames = set()
+    for _ in range(6):
+        frames.add(app.pixels(HEADER_BOX))
+        time.sleep(0.35)
+    ctx.check(len(frames) > 2, "the running icon does not breathe")
+
+
 def desktop(ctx, log):
     """Steps 4 and 5 in the app: it notifies of new commits, and the icon of a failed pipeline opens it."""
     app = gui_open(ctx, 5, "open the failing request in the app", ctx.url(11))
@@ -136,6 +175,7 @@ def desktop(ctx, log):
     with open(ctx.opened) as handle:
         opened = handle.read().split()
     ctx.check(opened == [pipeline], f"the icon opened {opened}, expected {pipeline}")
+    icons(ctx, app)
     app.close()
     if not ctx.may_write():
         return

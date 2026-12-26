@@ -169,6 +169,13 @@ class Context:
                    f"perusal-cli {' '.join(args)}: exit {done.returncode}, expected {expect_exit}: {done.stderr}")
         return done.stdout
 
+    def cli_any(self, *args, timeout=300):
+        """Everything `perusal-cli` prints, whatever its exit code: for comparing an error with the app's."""
+        done = subprocess.run(["perusal-cli", *args], capture_output=True, text=True, env=self.env,
+                              cwd=os.path.join(self.sandbox, "cwd"), timeout=timeout,
+                              executable=os.path.join(self.bin_dir, "perusal-cli"))
+        return done.stdout + done.stderr
+
     def cli_json(self, *args, **kwargs):
         return json.loads(self.cli(*args, "--json", **kwargs))["data"]
 

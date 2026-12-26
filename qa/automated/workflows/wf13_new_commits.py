@@ -97,6 +97,7 @@ def activity(ctx, app):
     ctx.record(2, "review open disposable", "review", "open", made.url, timeout=300)
     path = ctx.cli_json("files", "-r", made.url)[0]["path"]
     ctx.record(2, "draft on it", "comment", "add", "--path", path, "--line", "1", "Kept across the pushes.")
+    ctx.record(2, "a viewed mark on a file the pushes leave alone", "viewed", "mark", path, "-r", made.url)
     gui_open(ctx, 2, "open the disposable request", made.url, app=app)
     for kind, label, said in (("push-more", "new commits", r"new commit"), ("force-push", "a force push",
                                                                           r"force-pushed")):
@@ -105,7 +106,11 @@ def activity(ctx, app):
         app.wait_stable(quiet=2, timeout=30)
         app.key("F5")  # Refresh: fetch the new commits, CI and comments
         app.wait_stable(quiet=5, timeout=90)
-        ctx.screenshot(app, 2, f"after {label}", [ONE_DRAFT, BAR_READY])
+        ctx.screenshot(app, 2, f"after {label}", [ONE_DRAFT, BAR_READY, NO_BANNER])
+        pinned = ctx.cli_json("review", "show", "-r", made.url)["head"]
+        ctx.check(made.head().startswith(pinned), f"Refresh did not move the review: {pinned}, host {made.head()}")
+        marked = [f["path"] for f in ctx.cli_json("viewed", "list", "-r", made.url)]
+        ctx.check(path in marked, f"the unchanged file lost its viewed mark: {marked}")
 
 
 def recent(ctx, repo, first):

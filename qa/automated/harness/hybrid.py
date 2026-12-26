@@ -1,5 +1,9 @@
 """What the hybrid workflows share: `perusal-cli gui open` and `gui refresh` driving the desktop app."""
 
+import os
+
+from pixels import read_png
+
 from .layout import BAR_READY
 
 
@@ -27,3 +31,22 @@ def settled(app, timeout=240, ready=(BAR_READY,)):
     """Waits until `ready` holds (by default: a review is on screen, dark theme) and the window has stopped changing."""
     app.wait_for(list(ready), timeout=timeout)
     app.wait_stable(quiet=4, timeout=60)
+
+
+# the diff's file header: the path, then its copy button; the line counts are further right
+PATH_ROW = (400, 238, 550, 16)
+
+
+def current_path(ctx, app):
+    """The path of the file on screen, taken with the copy button after it in the diff's header."""
+    path = os.path.join(ctx.sandbox, "header.png")
+    app.screenshot(path)
+    image = read_png(path)
+    x, y, width, height = PATH_ROW
+    fill = image.at(x + width - 1, y)
+    drawn = [column for column in range(x, x + width)
+             if any(image.at(column, row) != fill for row in range(y, y + height))]
+    ctx.check(drawn, "no file header on screen")
+    app.click(drawn[-1] - 5, y + height // 2)
+    app.move(760, 700)
+    return app.clipboard()

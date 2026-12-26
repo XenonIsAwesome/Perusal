@@ -200,6 +200,11 @@ class App:
                        stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=30)
         self.key("ctrl+v")
 
+    def clipboard(self):
+        """What the app last put on the clipboard: text the runner can compare, which a picture is not."""
+        done = subprocess.run(["xclip", "-selection", "clipboard", "-o"], env=self.env, capture_output=True, timeout=30)
+        return done.stdout.decode(errors="replace")
+
     def move(self, x, y):
         self.xdotool("mousemove", "--window", self.window, str(x), str(y))
         time.sleep(0.2)  # the app has to see the pointer arrive before a button goes down
