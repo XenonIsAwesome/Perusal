@@ -89,11 +89,12 @@ def tabs(ctx, repo, url):
     other = os.path.join(ctx.sandbox, "other.sqlite")
     home = os.path.join(ctx.sandbox, "nowhere")
     ctx.record(4, "a review in a database of its own", "--db", mine, "-C", repo, "review", "open", ":feature")
-    tab(ctx, "tab after --db", f"perusal-cli --db {mine} -r ", expect=[r"feature \(local\)|#1"])
-    tab(ctx, "tab on a target", f"perusal-cli --db {mine} review open ", expect=[r"#1", r"@last"])
-    tab(ctx, "a database that is not there", f"perusal-cli --db {other} -r ", expect=[r"@last"],
-        absent=[r"feature \(local\)"])
-    tab(ctx, "a home that is not there", f"perusal-cli --home {home} -r ", expect=[r"@last"])
+    # the default database has a review #2 that mine does not: what is offered says which one was read
+    tab(ctx, "tab in the default database", "perusal-cli -r ", expect=[r"#2"])
+    tab(ctx, "tab after --db", f"perusal-cli --db {mine} -r ", expect=[r"#1"], absent=[r"#2"])
+    tab(ctx, "tab on a target", f"perusal-cli --db {mine} review open ", expect=[r"#1", r"@last"], absent=[r"#2"])
+    tab(ctx, "a database that is not there", f"perusal-cli --db {other} -r ", expect=[r"@last"], absent=[r"#\d"])
+    tab(ctx, "a home that is not there", f"perusal-cli --home {home} -r ", expect=[r"@last"], absent=[r"#\d"])
     ctx.check(not os.path.exists(other) and not os.path.exists(home), "completion created a database or a folder")
     ctx.record(4, "open the request", "review", "open", url, timeout=300)
     tab(ctx, "tab offers the request", "perusal-cli -r ", expect=[r"@last[\s\S]*#\d"])

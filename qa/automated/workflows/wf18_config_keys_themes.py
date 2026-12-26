@@ -54,13 +54,16 @@ def settings(ctx):
     ctx.record(1, "keys", "keys", "list", expect=[r"next_file\s+n"])
     ctx.record(1, "rebind", "keys", "set", "next_file", "j", expect=[r"next_file = j"])
     ctx.record(1, "keys reset", "keys", "reset")
+    ctx.record(1, "the key is back", "keys", "list", expect=[r"next_file\s+n\s+n\s"])
     ctx.record(1, "themes", "theme", "list", expect=[r"github-light"])
     ctx.record(1, "buttons", "controls", "list", expect=[r"ai_review"])
     ctx.record(1, "hide a button", "controls", "hide", "ai_review", expect=[r"hidden: ai_review"])
     ctx.record(1, "show them all", "controls", "reset")
+    ctx.record(1, "nothing hidden", "controls", "list", expect=[r"ai_review\s+TopBar\s+no\s"])
     ctx.record(1, "where the files are", "config", "path", expect=[r"settings\.toml", r"keymap\.toml"])
     ctx.record(1, "something to reset", "config", "set", "files_tree", "true")
     ctx.record(1, "reset everything", "config", "reset", "--yes")
+    ctx.check(ctx.cli("config", "get", "files_tree").strip() == "false", "`config reset` kept files_tree")
     ctx.record(1, "use the light theme", "theme", "use", "light", expect=[r"theme = light"])
 
 

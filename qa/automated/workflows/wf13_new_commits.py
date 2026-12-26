@@ -119,6 +119,9 @@ def recent(ctx, repo, first):
     base = git(repo, "rev-parse", "corpus/pr/multi-commit~1")
     ctx.record(4, "a local review with another base", "review", "open", ".:corpus/pr/multi-commit", "--base",
                "corpus/pr/multi-commit~1", cwd=repo, expect=[base[:7]])
+    narrowed = len(ctx.cli_json("files", "-r", ".:corpus/pr/multi-commit", cwd=repo))
+    default = len(git(repo, "diff", "--name-only", "corpus/trunk...corpus/pr/multi-commit").split())
+    ctx.check(narrowed != default, f"the other base lists as many files as the default one ({default})")
     with ctx.app() as app:
         # newest first: #9, the request of the test's own (when the run may write), #10, then the local review;
         # opening the local one puts it first and #9 second
@@ -127,7 +130,8 @@ def recent(ctx, repo, first):
                                                        least=1)])
         app.click(400, RECENT_ROWS[local])
         settled(app)
-        ctx.screenshot(app, 4, "the local review keeps its base", [BAR_READY, NO_BANNER])
+        ctx.screenshot(app, 4, "the local review keeps its base",
+                       [BAR_READY, NO_BANNER, *rows(narrowed)])
         app.key("Escape")
         app.click(56, 17)  # Home
         app.click(400, RECENT_ROWS[1])

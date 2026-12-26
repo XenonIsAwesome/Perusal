@@ -40,6 +40,10 @@ def command_line(ctx):
     # one folder per line, `a/b/` for single-child chains, each with its viewed count
     ctx.record(1, "tree", "files", "--tree", "--limit", "40", expect=[r"records/  588 files, 0 viewed"])
     ctx.record(1, "summary by extension", "files", "summary", "--by", "ext", expect=[r"files\s+10,000"])
+    # #7 has no folder with a single child, #24 does; opened last so the large review's timings are its own
+    ctx.record(1, "open 24", "review", "open", ctx.url(24), timeout=300)
+    ctx.record(1, "single-child folders", "files", "--tree", expect=[r"engine/filter/src/  2 files, 0 viewed"])
+    ctx.record(1, "back to the large one", "review", "open", huge, expect=[r"10,000"], timeout=600)
     listed, warm = timed(ctx, "warm `files --limit 20`", "files", "--limit", "20")
     filtered, narrowing = timed(ctx, "warm filter", "files", "--filter", "additions > 3", "--limit", "20")
     ctx.shell(1, "timings", f"echo 'cold open: {cold:.1f} s'; echo 'cached open: {again:.1f} s'; echo '{listed}'; "

@@ -12,6 +12,8 @@ BRANCH = "corpus/pr/grouping"
 LOCAL_DRAFT = has((390, 330, 740, 90), AMBER, "the draft's card in the local diff", least=100, tolerance=20)
 # the presets menu with two presets saved
 NAME_FIELD, SAVE_GLOBALLY = (1220, 354), (1322, 396)
+SAVE_FOR_PROJECT, PRESET_ROW = (1158, 396), 58
+THIRD_STAR = (1022, 488)
 AGENT = 'echo "QA fake answer: the limit is inclusive."\n'
 
 
@@ -140,6 +142,11 @@ def made_in_app(ctx, app, url):
     app.type("app-global")
     app.click(*SAVE_GLOBALLY)
     app.click(760, 700)
+    app.click(1449, 155)  # a preset of the project too; one more is listed above the field now
+    app.click(NAME_FIELD[0], NAME_FIELD[1] + PRESET_ROW)
+    app.type("app-project")
+    app.click(SAVE_FOR_PROJECT[0], SAVE_FOR_PROJECT[1] + PRESET_ROW)
+    app.click(760, 700)
     app.click(560, 340)  # a line of the diff
     app.key("a")
     app.type("Asked in the app?")
@@ -151,7 +158,10 @@ def made_in_app(ctx, app, url):
     ctx.record(3, "the app's draft", "comment", "list", "-r", url, expect=[r"Draft written in the app"])
     ctx.record(3, "the app's viewed mark", "viewed", "list", "-r", url, expect=[r"tracker\.py"])
     ctx.record(3, "the app's filter", "review", "view", "-r", url, expect=[r"additions > 0"])
-    ctx.record(3, "the app's preset", "preset", "list", expect=[r"app-global"])
+    ctx.record(3, "the app's presets", "preset", "list", "-r", url, expect=[r"app-global", r"app-project"])
+    saved = {p["name"]: p["scope"] for p in ctx.cli_json("preset", "list", "-r", url)}
+    ctx.check(saved.get("app-global") == "global" and saved.get("app-project") == "project",
+              f"the app's presets are not where it saved them: {saved}")
     ctx.record(3, "the app's question", "ai", "chat", "show", "-r", url, expect=[r"Asked in the app\?"])
 
 
@@ -164,6 +174,12 @@ def saved_while_open(ctx, app, url):
     app.key("Escape")
     app.key("s", "5")
     ctx.screenshot(app, 4, "Settings lists it when opened again", [at(821, 163, ACCENT, "the presets tab")])
+    # the star of the third global preset: that it is `while-settings` there is read back from the command line
+    for wanted in (True, False):
+        app.click(*THIRD_STAR)
+        default = [p["name"] for p in ctx.cli_json("preset", "list") if p["default"]]
+        ctx.check(default == (["while-settings"] if wanted else []),
+                  f"the third preset in Settings is not the one saved while it was open: default {default}")
     app.key("Escape")
     ctx.record(4, "still there after Settings closed", "preset", "list",
                expect=[r"while-settings", r"app-global", r"cli-global"])
@@ -171,7 +187,7 @@ def saved_while_open(ctx, app, url):
     ctx.record(4, "save while the menu is open", "preset", "save", "while-menu", "--filter", "deletions > 0")
     app.click(760, 700)
     app.click(1449, 155)
-    ctx.screenshot(app, 4, "the menu lists it when opened again", [menu_lists(5)])
+    ctx.screenshot(app, 4, "the menu lists it when opened again", [menu_lists(6)])
     app.click(760, 700)
     ctx.record(4, "nothing was lost", "preset", "list",
                expect=[r"while-menu", r"while-settings", r"app-global", r"cli-project|cli-global"])

@@ -66,7 +66,11 @@ def follow(ctx):
 def undo(ctx):
     ctx.record(2, "show the first batch", "batch", "show", "1")
     ctx.record(2, "ungroup", "batch", "ungroup", "native/codec.cpp")
-    ctx.record(2, "viewed list", "viewed", "list")
+    ungrouped = batches(ctx)
+    ctx.check(not any({"native/codec.cpp", "proto/parcel.proto"} <= set(b) for b in ungrouped),
+              f"`batch ungroup` left the manual group: {ungrouped}")
+    ctx.cli("viewed", "mark", "native/ring.hpp")
+    ctx.record(2, "viewed list", "viewed", "list", expect=[r"native/ring\.hpp"])
     ctx.record(2, "unmark all", "viewed", "unmark", "--all")
     ctx.check(not ctx.cli_json("viewed", "list"), "a viewed mark is left after `viewed unmark --all`")
 
@@ -74,11 +78,17 @@ def undo(ctx):
 def rules(ctx):
     ctx.record(3, "add the go rule", "rules", "add", "go", "--pattern", GO_RULE)
     ctx.record(3, "test it", "rules", "test", "go", expect=[r"router"])
+    def go():
+        return next((r for r in ctx.cli_json("rules", "list") if r["id"] == "go"), None)
+
     ctx.record(3, "disable", "rules", "disable", "go")
+    ctx.check(go()["enabled"] is False, f"`rules disable` left the rule on: {go()}")
     ctx.record(3, "enable", "rules", "enable", "go")
+    ctx.check(go()["enabled"] is True, f"`rules enable` left the rule off: {go()}")
     ctx.shell(3, "remove without yes", "perusal-cli rules remove go < /dev/null", expect_exit=7, expect=[r"--yes"])
     ctx.check("go" in {r["id"] for r in ctx.cli_json("rules", "list")}, "a refused removal dropped the rule")
     ctx.record(3, "remove", "rules", "remove", "go", "--yes")
+    ctx.check(go() is None, f"`rules remove --yes` kept the rule: {go()}")
 
 
 def walk(ctx):
@@ -104,6 +114,7 @@ def sync(ctx):
         ctx.unchecked("WF-09 step 5 changes the Viewed box on GitHub; set PERUSAL_QA_GITHUB_WRITES=1")
     elif ctx.forge.resolves_threads():
         ctx.record(5, "mark and sync", "viewed", "mark", path, "--sync", absent=[r"(?i)warning"])
+        ctx.unchecked("WF-09 step 5: GitHub's Viewed box is not read back; a person looks at the request's page")
     else:
         ctx.record(5, "mark and sync", "viewed", "mark", path, "--sync", expect_exit=(0, 4, 6))
         ctx.unchecked("WF-09 step 5: the host refuses GraphQL to this token, so GitHub's Viewed box is not set")

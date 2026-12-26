@@ -52,7 +52,9 @@ def command_line(ctx):
                expect=[r"(?i)binary", r"assets/poster\.png", r"[0-9.]+ [KM]B"])
     opened(ctx, 3, 4)
     ctx.record(3, "renames", "diff", "--all", "--max-lines", "0",
-               expect=[r"gateway/routes\.go\s+renamed from gateway/router\.go",
+               # read from the old name: only the lines that changed are counted, or nothing at all
+               expect=[r"gateway/routes\.go\s+renamed from gateway/router\.go\s+\+2 -2",
+                       r"renamed from docs/guide\.md, content unchanged",
                        r"services/pricing/rates\.py\s+renamed from services/ingest/rates\.py"])
 
 
