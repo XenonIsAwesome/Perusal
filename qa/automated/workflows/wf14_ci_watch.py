@@ -114,8 +114,9 @@ def notifications(ctx, daemon):
     ctx.record(4, "notification switches", "notify", "list", expect=[r"ci_failed"])
     ctx.record(4, "switch one off and on", "notify", "set", "ci_failed", "off")
     ctx.record(4, "switch it on", "notify", "set", "ci_failed", "on")
+    before = len(daemon.shown())  # the watches above notified too
     ctx.record(4, "test notification", "notify", "test")
-    received = daemon.shown()
+    received = daemon.shown()[before:]
     ctx.check(len(received) == 1 and received[0].startswith("Perusal: "), f"`notify test` showed {received}")
     if not ctx.may_write():
         ctx.unchecked("WF-14 step 4: notifications of real events need writes; set PERUSAL_QA_GITHUB_WRITES=1")
