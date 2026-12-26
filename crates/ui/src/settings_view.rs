@@ -2528,7 +2528,7 @@ impl gpui::Render for SettingsView {
                         .child(seg_icon("md-rnd", ic::VISIBILITY, "Rendered", s.markdown == MdMode::Rendered, &p).on_click(cx.listener(|this, _, _, cx| { this.settings.markdown = MdMode::Rendered; this.changed(cx); }))).into_any_element())),
                 4 => div().flex().flex_col().gap_3().child(section("Filter and sort presets"))
                     .child(div().text_xs().text_color(p.muted).child("Presets set a filter and a sort in one click. A project's default wins over the global default when a review opens. Save new ones from the bookmark button in a review, or add them here."))
-                    .children(self.presets_error.clone().map(|e| div().text_sm().text_color(p.danger).child(e)))
+                    .children(self.presets_error.clone().map(|e| div().flex().items_start().gap_1().text_sm().text_color(p.danger).child(div().flex_1().min_w_0().child(e.clone())).child(kit::copy_btn("preset-load-copy", e, &p))))
                     .children(preset_groups.into_iter().filter(|_| self.presets_error.is_none())).child(preset_form).children(self.msg.clone().map(|(ok, m)| div().flex().items_start().gap_1().text_sm().text_color(if ok { p.success } else { p.danger }).child(div().flex_1().min_w_0().child(m.clone())).children((!ok).then(|| kit::copy_btn("preset-err-copy", m, &p))))),
                 5 => div().flex().flex_col().child(section("AI features"))
                     .child(row("Disable AI features", "Hide AI review, Ask AI and every Generate with AI button and shortcut, for a review screen without any AI. Nothing else is changed", div().id("sw-ai").cursor_pointer().child(switch(!s.ai_enabled, &p)).on_click(cx.listener(|this, _, _, cx| {
