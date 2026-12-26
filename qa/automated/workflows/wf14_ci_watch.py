@@ -152,7 +152,7 @@ def notifications(ctx, log):
 def header_marks(app):
     """The runs of green in the header, left to right: the "Open" badge, then the CI icon of a passed pipeline."""
     runs = []
-    for x in sorted({x for x, _ in app.image().matches(HEADER_BOX, SUCCESS)}):
+    for x in sorted({x for x, _ in app.image().matches(HEADER_BOX, SUCCESS, 30)}):
         if runs and x - runs[-1][-1] <= 12:
             runs[-1].append(x)
         else:
@@ -163,7 +163,7 @@ def header_marks(app):
 def breathing_icon(ctx, app, number, colour, label):
     """The icon right of the "Open" badge: it is drawn in `colour` and keeps changing."""
     gui_open(ctx, 5, f"open a {label} request", ctx.url(number), app=app)
-    app.wait_for([has(HEADER_BOX, SUCCESS, "the Open badge", least=20)])
+    app.wait_for([has(HEADER_BOX, SUCCESS, "the Open badge", least=40, tolerance=30)])
     badge = header_marks(app)[0][-1]
     box = (badge + 18, HEADER_BOX[1], 36, HEADER_BOX[3])
     app.wait_for([has(box, colour, f"the {label} icon", least=10, tolerance=45)])
@@ -178,7 +178,7 @@ def breathing_icon(ctx, app, number, colour, label):
 def icons(ctx, app):
     """Step 5: a check when done; while queued a clock and while running a spinner, both breathing."""
     gui_open(ctx, 5, "open a passed request", ctx.url(1), app=app)
-    app.wait_for([has(HEADER_BOX, SUCCESS, "the Open badge and the check", least=60)])
+    app.wait_for([has(HEADER_BOX, SUCCESS, "the Open badge and the check", least=150, tolerance=30)])
     ctx.screenshot(app, 5, "passed pipeline icon", [OVERVIEW_TAB])
     runs = header_marks(app)
     ctx.check(len(runs) == 2 and len(runs[1]) >= 10, f"no check mark beside the Open badge: {[len(r) for r in runs]}")
