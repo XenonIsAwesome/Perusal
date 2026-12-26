@@ -63,6 +63,9 @@ python3 qa/automated/run.py run WF-06 WF-07 WF-09 WF-13 WF-14 WF-18 WF-19 WF-20 
         --save-screenshots qa/automated/screenshots --snapshots qa/automated/snapshots
 ```
 
+On a read-only GitLab (gitlab.com in CI) a hybrid workflow runs its command line steps up to the first use of the app
+and stops there: a `read_api` token cannot sign in.
+
 ## Screenshots and pixel checks
 
 Every screenshot of a GUI workflow states what must be seen in it: the colour at a point, or how much of a colour a box

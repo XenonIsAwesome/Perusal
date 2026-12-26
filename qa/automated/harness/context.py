@@ -304,6 +304,8 @@ class Context:
         self._not_on_read_only_gitlab()
         if not self.forge or self._signed_in:
             return
+        if self.forge.name == "gitlab" and self.forge.read_only:  # as for a recorded `auth login` that is refused
+            raise ReadOnly("Perusal refuses a read-only token here, so the workflow cannot sign in")
         host = urlsplit(self.forge.repo_url).netloc
         if self.forge.name == "gitlab":
             self.cli("host", "add", host, "--kind", "gitlab")

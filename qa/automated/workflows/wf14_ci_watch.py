@@ -43,7 +43,7 @@ def states(ctx):
                expect=[r'"ci_finished"'], timeout=300)
     ctx.record(1, "wait that times out", "ci", "wait", ctx.url(12), "--timeout", "1m", expect_exit=11,
                expect=[r"timeout"], timeout=300)
-    split = (f"perusal-cli ci wait {ctx.url(12)} --jsonl --timeout 20s > out 2> err; code=$?; "
+    split = (f"perusal-cli ci wait {ctx.url(12)} --jsonl --timeout 1m > out 2> err; code=$?; "
              "echo '-- stdout'; cat out; echo '-- stderr'; cat err; exit $code")
     ctx.shell(1, "progress goes to stderr", split, expect_exit=11, timeout=300)
     with open(ctx.path("out")) as out, open(ctx.path("err")) as err:
