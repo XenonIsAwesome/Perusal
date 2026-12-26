@@ -62,7 +62,8 @@ def conversation(cards, forge):
     """About `cards` comments are on the Overview, and none of them is still a draft."""
     box, least, most_for_one = CARDS[forge]
     spots = [has(box, SURFACE, f"{cards} comment(s) in the conversation", least=least[cards]), OVERVIEW_TAB,
-             lacks((390, 440, 740, 400), DRAFT_BADGE, "no draft is left in the conversation", most=20)]
+             # right of the avatars: an orange one's edge has the badge's brown
+             lacks((450, 440, 680, 400), DRAFT_BADGE, "no draft is left in the conversation", most=20)]
     if cards == 1:
         spots.append(lacks(box, SURFACE, "only one comment", most=most_for_one))
     return spots
