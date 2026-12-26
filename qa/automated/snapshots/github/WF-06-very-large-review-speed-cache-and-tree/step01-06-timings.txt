@@ -1,5 +1,6 @@
-$ echo 'cold open: 3.4 s'; echo 'warm `files --limit 20`: 186 ms'; echo 'warm filter: 111 ms'
-cold open: 3.4 s
-warm `files --limit 20`: 186 ms
-warm filter: 111 ms
+$ echo 'cold open: 3.3 s'; echo 'cached open: 1.1 s'; echo 'warm `files --limit 20`: 51 ms'; echo 'warm filter: 30 ms'
+cold open: 3.3 s
+cached open: 1.1 s
+warm `files --limit 20`: 51 ms
+warm filter: 30 ms
 [exit 0]

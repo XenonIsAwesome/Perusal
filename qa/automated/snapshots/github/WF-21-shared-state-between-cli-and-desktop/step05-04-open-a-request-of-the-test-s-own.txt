@@ -1,8 +1,8 @@
-$ perusal-cli review open https://github.com/XenonIsAwesome/perusal-corpus/pull/54
-opening https://github.com/XenonIsAwesome/perusal-corpus/pull/54
-✓ opened review #3  qa: disposable request tmp-20261226091423
-  target    https://github.com/XenonIsAwesome/perusal-corpus/pull/54  pull request by XenonIsAwesome · open · CI none
-  base      029a73b (merge-base with corpus/base/tmp-20261226091423)   head 44078ed
+$ perusal-cli review open https://github.com/XenonIsAwesome/perusal-corpus/pull/59
+opening https://github.com/XenonIsAwesome/perusal-corpus/pull/59
+✓ opened review #3  qa: disposable request tmp-20261226102844
+  target    https://github.com/XenonIsAwesome/perusal-corpus/pull/59  pull request by XenonIsAwesome · open · CI none
+  base      029a73b (merge-base with corpus/base/tmp-20261226102844)   head 2bf7dd0
   files     1   +1 -0    noisy 0 · generated 0 · binary 0
   progress  0 / 1 viewed · 0 drafts
   this is now the current review, so the next commands need no --review

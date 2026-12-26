@@ -1,4 +1,0 @@
-$ perusal-cli review check -r https://github.com/XenonIsAwesome/perusal-corpus/pull/50
-! review #3  1 new commit on the host (pinned 520d8e7, host 34d5728)  ·  request open  ·  CI none
-next: perusal-cli review update --dry-run
-[exit 0]

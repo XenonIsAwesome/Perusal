@@ -1,6 +1,6 @@
 $ perusal-cli review list --status submitted
 ID  CUR  KIND    TITLE                                      VIEWED  TOTAL  DRAFTS  PIN  STATE      REQUEST  TARGET
- 3  yes  remote  qa: disposable request tmp-20261226091423       0      1       0  no   submitted  open     https://github.com/XenonIsAwesome/perusal-corpus/pull/54
+ 3  yes  remote  qa: disposable request tmp-20261226102844       0      1       0  no   submitted  open     https://github.com/XenonIsAwesome/perusal-corpus/pull/59
  2  no   local   corpus/pr/grouping (local)                      0     16       0  no   submitted           $SANDBOX/corpus:corpus/pr/grouping
 next: perusal-cli review use <ID>
 [exit 0]

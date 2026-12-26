@@ -1,3 +1,0 @@
-$ perusal-cli watch https://github.com/XenonIsAwesome/perusal-corpus/pull/51 --once --jsonl
-
-[exit 0]
