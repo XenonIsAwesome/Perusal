@@ -1,3 +1,0 @@
-$ perusal-cli gui open https://localhost:8929/root/perusal-corpus/-/merge_requests/37
-the running app is opening https://localhost:8929/root/perusal-corpus/-/merge_requests/37
-[exit 0]

@@ -1,0 +1,3 @@
+$ perusal-cli viewed mark docs/qa-activity/20261226T103946.md -r https://localhost:8929/root/perusal-corpus/-/merge_requests/49
+✓ marked 1 file viewed (paths docs/qa-activity/20261226T103946.md)    progress 1 / 1 viewed (100.0%)
+[exit 0]

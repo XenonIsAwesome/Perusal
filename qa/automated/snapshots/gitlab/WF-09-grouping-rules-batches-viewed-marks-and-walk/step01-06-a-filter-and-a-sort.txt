@@ -1,0 +1,5 @@
+$ perusal-cli review view --filter 'additions > 1' --sort 'path desc'
+saved view: filter `additions > 1`  sort `path desc`
+7 of 16 files · grouping on → 5 batches
+next: perusal-cli files --saved
+[exit 0]

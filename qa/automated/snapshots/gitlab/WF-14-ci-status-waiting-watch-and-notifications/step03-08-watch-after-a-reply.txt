@@ -1,3 +1,0 @@
-$ perusal-cli watch https://localhost:8929/root/perusal-corpus/-/merge_requests/38 --once --jsonl
-{"event":"new_thread","url":"https://localhost:8929/root/perusal-corpus/-/merge_requests/38","at":"2026-12-26T09:24:04Z","detail":{"thread":"4f4ab30ec9f124491eb75bdfaf2931aaf62c7295","path":null,"line":null,"comment":"68","author":"root","body":"QA: a reply."}}
-[exit 0]

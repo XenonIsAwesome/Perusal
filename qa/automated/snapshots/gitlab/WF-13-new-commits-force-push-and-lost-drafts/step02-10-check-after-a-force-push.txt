@@ -1,0 +1,4 @@
+$ perusal-cli review check -r https://localhost:8929/root/perusal-corpus/-/merge_requests/49
+! review #3  force-pushed: the host's head f04318c does not contain the pinned ea7e213  ·  request open  ·  CI none
+next: perusal-cli review update --dry-run
+[exit 0]

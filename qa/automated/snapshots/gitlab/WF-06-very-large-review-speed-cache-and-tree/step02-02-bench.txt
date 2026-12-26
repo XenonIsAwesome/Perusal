@@ -1,6 +1,5 @@
 $ perusal-cli dev bench
-large file (50k lines): diff=8.837660103s (57141 rows) highlight=1.840198871s (307143 spans) split=1.71497ms (49998 pairs)
-files=10000 open=798.733906ms warm_open=48.395565ms filter=4.638679ms sort=64.190964ms peak_rss=148MB
-budget (open<1s, warm open<200ms, filter<100ms, sort<100ms, mem<1GB, 50k-line file prepared<1.5s): FAIL
-error[internal] performance budget failed: files=10000 open=798.733906ms warm_open=48.395565ms filter=4.638679ms sort=64.190964ms peak_rss=148MB
-[exit 1]
+large file (50k lines): diff=495.86912ms (57141 rows) highlight=796.852663ms (307143 spans) split=1.102067ms (49998 pairs)
+files=10000 open=763.788696ms warm_open=18.671514ms filter=1.202619ms sort=13.625216ms peak_rss=133MB
+budget (open<1s, warm open<200ms, filter<100ms, sort<100ms, mem<1GB, 50k-line file prepared<1.5s): PASS
+[exit 0]

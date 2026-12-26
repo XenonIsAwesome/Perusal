@@ -1,3 +1,0 @@
-$ perusal-cli watch https://localhost:8929/root/perusal-corpus/-/merge_requests/38 --once --jsonl
-
-[exit 0]

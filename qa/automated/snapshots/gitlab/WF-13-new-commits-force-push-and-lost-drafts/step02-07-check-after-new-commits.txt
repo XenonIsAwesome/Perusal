@@ -1,4 +1,0 @@
-$ perusal-cli review check -r https://localhost:8929/root/perusal-corpus/-/merge_requests/37
-! review #3  1 new commit on the host (pinned 7b715e3, host 7319f78)  ·  request open  ·  CI none
-next: perusal-cli review update --dry-run
-[exit 0]

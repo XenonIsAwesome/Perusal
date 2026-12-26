@@ -1,0 +1,6 @@
+$ perusal-cli watch https://localhost:8929/root/perusal-corpus/-/merge_requests/51 --until closed --interval 5 --jsonl
+watching root/perusal-corpus!51 every 5s. Ctrl+C to stop.
+{"event":"closed","url":"https://localhost:8929/root/perusal-corpus/-/merge_requests/51","at":"2026-12-26T10:50:06Z","detail":{}}
+cannot send desktop notifications: cannot start notify-send: No such file or directory (os error 2)
+warning[notification_failed] cannot start notify-send: No such file or directory (os error 2)
+[exit 0]
