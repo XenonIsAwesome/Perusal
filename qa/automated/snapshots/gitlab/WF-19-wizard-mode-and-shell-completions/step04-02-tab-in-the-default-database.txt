@@ -1,0 +1,7 @@
+$ bash --norc --noprofile -i
+bash-5.2# source <(perusal-cli completions bash)
+bash-5.2# perusal-cli -r 
+.      @last  #1     #2
+exit
+exit
+[exit 0]

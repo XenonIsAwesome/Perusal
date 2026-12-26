@@ -1,3 +1,3 @@
-$ perusal-cli watch https://localhost:8929/root/perusal-corpus/-/merge_requests/51 --once --jsonl
-{"event":"new_thread","url":"https://localhost:8929/root/perusal-corpus/-/merge_requests/51","at":"2026-12-26T10:49:46Z","detail":{"thread":"fb4e05dc5037faa905fda72c2432c3dc204a644e","path":null,"line":null,"comment":"114","author":"root","body":"QA: a reply."}}
+$ perusal-cli watch https://localhost:8929/root/perusal-corpus/-/merge_requests/55 --once --jsonl
+{"event":"new_thread","url":"https://localhost:8929/root/perusal-corpus/-/merge_requests/55","at":"2026-12-26T11:48:11Z","detail":{"thread":"f22bb4e7baa6ff253fe20346677f65f73a0cf414","path":null,"line":null,"comment":"124","author":"root","body":"QA: a reply."}}
 [exit 0]

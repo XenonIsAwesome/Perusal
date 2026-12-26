@@ -1,7 +1,7 @@
 $ perusal-cli --db $SANDBOX/mine.sqlite -C $SANDBOX/gen review open :feature
 ✓ opened review #1  feature (local)
   target    $SANDBOX/gen:feature  local branch
-  base      814d85c (merge-base with main)   head 12c0f20
+  base      6c7f0c6 (merge-base with main)   head b663450
   files     3   +30 -30    noisy 0 · generated 0 · binary 0
   progress  0 / 3 viewed · 0 drafts
   this is now the current review, so the next commands need no --review

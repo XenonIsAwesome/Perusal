@@ -1,3 +1,3 @@
-$ perusal-cli watch https://localhost:8929/root/perusal-corpus/-/merge_requests/52 --once --jsonl
-{"event":"new_commits","url":"https://localhost:8929/root/perusal-corpus/-/merge_requests/52","at":"2026-12-26T10:50:56Z","detail":{"old":"13d3390384b5424f2fa04a9fcd3b7cc50c247eec","new":"57a8841abffe1dee327fa35e7eb2332ddf3f8920"}}
+$ perusal-cli watch https://localhost:8929/root/perusal-corpus/-/merge_requests/56 --once --jsonl
+{"event":"new_commits","url":"https://localhost:8929/root/perusal-corpus/-/merge_requests/56","at":"2026-12-26T11:49:20Z","detail":{"old":"cd7b40258709c7790cf3201daa82c905509f483a","new":"b4d7a65556189c035265e5926a39223da6f9f403"}}
 [exit 0]
