@@ -1,0 +1,4 @@
+$ perusal-cli comment add --path services/ingest/poll.py --line 1 'A draft that should move with its line.'
+✓ draft #1  services/ingest/poll.py:1 (new side) · commentable
+next: perusal-cli comment list
+[exit 0]

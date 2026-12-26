@@ -1,0 +1,12 @@
+$ elvish -norc
+)                                      root@vm
+$                                                                     root@vm
+e                                                                    root@vm
+d                                                                   root@vm
+i                                                                  root@vm
+t                                                                 root@vm
+$edit:                                                                root@vm
+)                           root@vm
+▶ $true
+exit                                                                               root@vm
+[exit 0]

@@ -1,0 +1,5 @@
+$ perusal-cli cache prune --older-than 1d --yes
+removed 1 entry, 26.2 KB
+KIND   NAME                                  SIZE  IDLE DAYS  USED BY
+clone  git.qa.invalid__nobody__uses-this  26.2 KB          5
+[exit 0]

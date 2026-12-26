@@ -1,0 +1,7 @@
+$ bash --norc --noprofile -i
+bash-5.2# source <(perusal-cli completions bash)
+bash-5.2# perusal-cli --db $SANDBOX/mine.sqlite -r 
+.      @last  #1
+exit
+exit
+[exit 0]

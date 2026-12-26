@@ -1,0 +1,9 @@
+$ perusal-cli keys set next_file j
+error[invalid_input] $SANDBOX/config/perusal/keymap.toml does not load (TOML parse error at line 7, column 10
+  |
+7 | broken = =
+  |          ^
+invalid string
+expected `"`, `'`
+), so the app is using the defaults: fix it, or run `perusal-cli keys reset`
+[exit 2]

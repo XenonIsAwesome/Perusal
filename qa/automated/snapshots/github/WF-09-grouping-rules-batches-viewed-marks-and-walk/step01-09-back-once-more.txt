@@ -1,0 +1,5 @@
+$ perusal-cli batch back
+batch 1 / 5    1 file    +2 -0   single
+STATUS  PATH                 +ADD  -DEL  FLAGS
+added   proto/parcel_pb2.py     2     0
+[exit 0]

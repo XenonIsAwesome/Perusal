@@ -1,0 +1,6 @@
+$ perusal-cli batch show 1
+batch 1 / 10    2 files    +7 -0   auto
+STATUS  PATH                             +ADD  -DEL  FLAGS
+added   engine/filter/src/depot.rs          3     0
+added   engine/filter/src/depot_test.rs     4     0
+[exit 0]

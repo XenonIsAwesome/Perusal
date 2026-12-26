@@ -1,0 +1,3 @@
+$ perusal-cli watch https://localhost:8929/root/perusal-corpus/-/merge_requests/63 --once --jsonl
+{"event":"new_commits","url":"https://localhost:8929/root/perusal-corpus/-/merge_requests/63","at":"2026-12-26T14:18:33Z","detail":{"old":"6ff079ae9a22df8efcf32423380628f3909a930e","new":"73d9b4aa09fff25a705370836f628ad477884b92"}}
+[exit 0]

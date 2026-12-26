@@ -1,0 +1,3 @@
+$ perusal-cli controls hide ai_review
+hidden: ai_review; the desktop app shows it from its next start
+[exit 0]

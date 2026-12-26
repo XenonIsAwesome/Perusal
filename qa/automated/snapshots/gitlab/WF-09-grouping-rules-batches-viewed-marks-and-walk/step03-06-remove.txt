@@ -1,0 +1,3 @@
+$ perusal-cli rules remove go --yes
+removed rule go
+[exit 0]

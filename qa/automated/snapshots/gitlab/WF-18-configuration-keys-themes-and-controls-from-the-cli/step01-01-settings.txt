@@ -1,0 +1,46 @@
+$ perusal-cli config list
+SECTION        KEY                    VALUE         DEFAULT       TYPE         GUI-ONLY
+review         group_related          false         false         bool         no
+review         group_rules            5 entries     5 entries     array        no
+review         hide_whitespace        false         false         bool         no
+review         files_tree             false         false         bool         no
+review         publish_instantly      false         false         bool         yes
+review         diff_mode              unified       unified       enum         yes
+review         markdown               source        source        enum         yes
+review         first_view             overview      overview      enum         yes
+review         batch_view             panes         panes         enum         yes
+review         pane_arrangement       auto          auto          enum         yes
+ai             ai_enabled             true          true          bool         yes
+ai             agent                  claude        claude        enum         no
+ai             agent_path                                         string       no
+ai             agent_command                                      string       no
+ai             model                                              string       no
+ai             effort                                             string       no
+ai             agent_timeout_mins     15            15            integer      no
+ai             ai_egg_seen            false         false         bool         yes
+hosts          hosts                  2 entries     2 entries     array        no
+hosts          oauth_client_ids       0 entries     0 entries     object       no
+notifications  desktop_notifications  true          true          bool         yes
+notifications  desktop_events         0 entries     0 entries     object       yes
+interface      theme                  dark          dark          string       yes
+interface      follow_os              false         false         bool         yes
+interface      theme_light            github-light  github-light  string       yes
+interface      theme_dark             dark          dark          string       yes
+interface      home_tab               recent        recent        enum         yes
+interface      onboarded              false         false         bool         yes
+interface      custom_titlebar        true          true          bool         yes
+interface      commits_height         none          none          number|none  yes
+interface      left_width             380.0         380.0         number       yes
+interface      right_width            340.0         340.0         number       yes
+interface      left_open              true          true          bool         yes
+interface      right_open             true          true          bool         yes
+interface      ui_font                                            string       yes
+interface      code_font                                          string       yes
+interface      line_height            1.0           1.0           number       yes
+interface      ligatures              true          true          bool         yes
+interface      zoom_code_only         true          true          bool         yes
+interface      reduced_motion         false         false         bool         yes
+interface      vim_keys               false         false         bool         yes
+interface      hidden_controls                                    list         yes
+next: perusal-cli config get <KEY>
+[exit 0]

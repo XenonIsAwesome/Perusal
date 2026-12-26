@@ -1,0 +1,4 @@
+$ perusal-cli rules add go --pattern '^(?P<stem>.*?)(_test)?\.go$'
+added rule go
+next: perusal-cli rules test go
+[exit 0]

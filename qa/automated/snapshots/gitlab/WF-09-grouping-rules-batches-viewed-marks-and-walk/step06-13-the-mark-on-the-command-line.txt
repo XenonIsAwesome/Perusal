@@ -1,0 +1,4 @@
+$ perusal-cli viewed list
+PATH                        STATUS  +ADD  -DEL  VIEWED
+engine/filter/src/depot.rs  added      3     0  yes
+[exit 0]

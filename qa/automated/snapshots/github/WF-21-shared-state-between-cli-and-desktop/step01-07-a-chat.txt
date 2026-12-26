@@ -1,0 +1,5 @@
+$ perusal-cli ai ask 'Is the limit inclusive?' -r https://github.com/XenonIsAwesome/perusal-corpus/pull/1
+asking claude (Ctrl+C stops it)
+saved to the review chat; --as-draft turns an answer into a draft on the selection
+QA fake answer: the limit is inclusive.
+[exit 0]

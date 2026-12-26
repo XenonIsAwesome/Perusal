@@ -1,0 +1,3 @@
+$ fish --no-config -c 'perusal-cli completions fish | source; and complete -C "perusal-cli comp"'
+completions	Print the shell completion script (source it, or save it where the shell looks)
+[exit 0]

@@ -1,0 +1,5 @@
+$ perusal-cli preset save while-menu --filter 'deletions > 0'
+saved while-menu (global)
+  filter  deletions > 0
+  sort    (none)
+[exit 0]

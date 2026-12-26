@@ -1,0 +1,3 @@
+$ perusal-cli theme check my-theme.toml
+my-theme.toml: ok
+[exit 0]

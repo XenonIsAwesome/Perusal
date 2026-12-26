@@ -1,0 +1,6 @@
+$ perusal-cli watch https://localhost:8929/root/perusal-corpus/-/merge_requests/62 --once --jsonl
+{"event":"force_pushed","url":"https://localhost:8929/root/perusal-corpus/-/merge_requests/62","at":"2026-12-26T14:17:18Z","detail":{"old":"cb48a285960cb3769c538489bfc880ecf2e9d310","new":"3f72976f1c4083fa4184d17fd4aeeb4891d0209a"}}
+cannot send desktop notifications: cannot start notify-send: No such file or directory (os error 2)
+{"event":"ci_changed","url":"https://localhost:8929/root/perusal-corpus/-/merge_requests/62","at":"2026-12-26T14:17:18Z","detail":{"from":"success","to":"none","head":"3f72976f1c4083fa4184d17fd4aeeb4891d0209a"}}
+warning[notification_failed] cannot start notify-send: No such file or directory (os error 2)
+[exit 0]

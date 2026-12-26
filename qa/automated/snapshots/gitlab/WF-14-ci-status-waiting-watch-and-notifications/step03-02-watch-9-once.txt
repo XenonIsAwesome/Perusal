@@ -1,0 +1,3 @@
+$ perusal-cli watch https://localhost:8929/root/perusal-corpus/-/merge_requests/9 --once --jsonl
+nothing to compare with yet: this state is now the starting point
+[exit 0]

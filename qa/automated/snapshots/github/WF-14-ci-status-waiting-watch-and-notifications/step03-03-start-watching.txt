@@ -1,0 +1,3 @@
+$ perusal-cli watch https://github.com/XenonIsAwesome/perusal-corpus/pull/69 --once --jsonl
+nothing to compare with yet: this state is now the starting point
+[exit 0]

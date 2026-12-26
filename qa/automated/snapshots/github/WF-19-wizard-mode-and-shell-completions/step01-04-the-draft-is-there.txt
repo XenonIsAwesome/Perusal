@@ -1,0 +1,5 @@
+$ perusal-cli comment list
+ID  WHERE            BY   COMMENT
+ 1  src/m1/f1.txt:2  you  Looks wrong.
+next: perusal-cli comment show <ID>
+[exit 0]

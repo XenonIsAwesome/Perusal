@@ -1,0 +1,25 @@
+$ perusal-cli controls list
+ID              ZONE          HIDDEN  AI   LABEL
+rename          TopBar        no      no   Rename review
+ci              TopBar        no      no   CI status
+refresh         TopBar        no      no   Refresh
+ai_review       TopBar        no      yes  AI review
+request_review  TopBar        no      no   Request a review
+gen_filter      FilterRow     no      yes  Generate a filter with AI
+whitespace      FilterRow     no      no   Hide whitespace-only changes
+sort            FilterRow     no      no   Sort
+presets         FilterRow     no      no   Filter and sort presets
+fold_all        FilesPanel    no      no   Expand / collapse folders
+files_view      FilesPanel    no      no   Flat list / tree
+ask_ai_tab      RightTabs     no      yes  Ask AI tab
+nav             FloatingBar   no      no   Previous / next batch
+viewed          FloatingBar   no      no   Mark as viewed
+global_comment  FloatingBar   no      no   Comment on the whole review
+diff_mode       FloatingBar   no      no   Unified / side by side
+md_mode         FloatingBar   no      no   Markdown source / rendered
+batch_view      FloatingBar   no      no   Batch layout
+fullscreen      FloatingBar   no      no   Full screen
+finish          FloatingBar   no      no   Finish review
+sel_comment     SelectionBar  no      no   Comment on selection
+sel_ask_ai      SelectionBar  no      yes  Ask AI about selection
+[exit 0]

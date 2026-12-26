@@ -1,0 +1,10 @@
+$ perusal-cli ci status https://github.com/XenonIsAwesome/perusal-corpus/pull/14
+checks canceled  head e8086ef  https://github.com/XenonIsAwesome/perusal-corpus/pull/14/checks
+  none      review            https://github.com/XenonIsAwesome/perusal-corpus/actions/runs/51784809907/job/160092455472
+  none      slow-integration  https://github.com/XenonIsAwesome/perusal-corpus/actions/runs/51784809914/job/160092390523
+  none      external-status   https://github.com/XenonIsAwesome/perusal-corpus/actions/runs/51784809907/job/160092390402
+  none      docs-preview      https://github.com/XenonIsAwesome/perusal-corpus/actions/runs/51784809914/job/160092390148
+  none      pending-status    https://github.com/XenonIsAwesome/perusal-corpus/actions/runs/51784809907/job/160092389903
+  canceled  unit-tests        https://github.com/XenonIsAwesome/perusal-corpus/actions/runs/51784809914/job/160092389150
+  canceled  cancels-itself    https://github.com/XenonIsAwesome/perusal-corpus/actions/runs/51784809914/job/160092388719
+[exit 0]

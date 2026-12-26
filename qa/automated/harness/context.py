@@ -22,7 +22,7 @@ from urllib.parse import urlsplit
 
 import pixels
 
-from . import gui, terminal
+from . import gui, notifications, terminal
 from .disposable import Disposable
 
 # Settings of the person running the harness that must not leak into a test.
@@ -69,6 +69,13 @@ def label_slug(label):
     return re.sub(r"[^a-z0-9]+", "-", label.lower()).strip("-")[:50]
 
 
+def _posts_nothing(shown):
+    """A sign-in, or a `submit` that cannot send: a preview, or one with nobody to say yes."""
+    if "auth login" in shown:
+        return True
+    return "perusal-cli submit" in shown and "--yes" not in shown
+
+
 class Context:
     def __init__(self, info, results, sandbox, bin_dir, corpus, forge=None):
         self.info = info  # the catalogue's Workflow
@@ -81,6 +88,8 @@ class Context:
         self._counts = {}
         self._desktop = None
         self._apps = []
+        self._daemon = None
+        self._attached = 0
         self._signed_in = False
         self.notes = []
         self.spots = {}
@@ -168,6 +177,13 @@ class Context:
                    f"perusal-cli {' '.join(args)}: exit {done.returncode}, expected {expect_exit}: {done.stderr}")
         return done.stdout
 
+    def cli_any(self, *args, timeout=300):
+        """Everything `perusal-cli` prints, whatever its exit code: for comparing an error with the app's."""
+        done = subprocess.run(["perusal-cli", *args], capture_output=True, text=True, env=self.env,
+                              cwd=os.path.join(self.sandbox, "cwd"), timeout=timeout,
+                              executable=os.path.join(self.bin_dir, "perusal-cli"))
+        return done.stdout + done.stderr
+
     def cli_json(self, *args, **kwargs):
         return json.loads(self.cli(*args, "--json", **kwargs))["data"]
 
@@ -203,7 +219,16 @@ class Context:
                 break
         self.artifacts += [f"{stem}.cast", f"{stem}.txt"]
         shown = display or " ".join(argv)
-        if self.forge and self.forge.read_only and code == 4 and NEEDS_WRITE in text:
+        refused = self.forge and self.forge.read_only and code == 4 and NEEDS_WRITE in text
+        if refused and self.forge.submit_token and not inputs and _posts_nothing(shown):
+            # again with the token that may submit, in every place this command was given the read-only one
+            given = dict(self.env, **(env or {}))
+            swapped = {k: self.forge.submit_token for k, v in given.items() if v == self.forge.token}
+            code, text = terminal.record(list(argv), stem, dict(given, **swapped),
+                                         cwd or os.path.join(self.sandbox, "cwd"), self.secrets, timeout, inputs,
+                                         display)
+            refused = code == 4 and NEEDS_WRITE in text
+        if refused:
             why = "Perusal refuses a read-only token here"
             if "auth login" in shown:  # nothing after a sign-in works without it
                 raise ReadOnly(f"{why}: {shown}")
@@ -254,11 +279,26 @@ class Context:
     def activity(self, *args):
         """`scripts/corpus.py activity ...` of the corpus checkout, on the selected forge."""
         self.check(self.may_write(), "this run may not change the corpus on the forge")
+        pushed = next((d for d in self._disposables if args[0] in ("push-more", "force-push") and d.slug in args), None)
+        before = pushed.head() if pushed else None
         done = subprocess.run([sys.executable, "-B", os.path.join("scripts", "corpus.py"), "--forge", self.forge.name,
                                "activity", *args], cwd=self.corpus.checkout(), capture_output=True, text=True,
                               timeout=600)
         self.check(done.returncode == 0, f"corpus.py activity {' '.join(args)}: {done.stderr.strip()[-600:]}")
+        # GitLab shows a push to a merge request only once its background job has run
+        deadline = time.monotonic() + 180
+        while pushed and pushed.head() == before and time.monotonic() < deadline:
+            time.sleep(2)
+        self.check(not pushed or pushed.head() != before, f"{self.forge.host} does not show the push")
         return done.stdout
+
+    def reset_corpus(self, *slugs):
+        """`scripts/corpus.py reset`: puts requests an activity changed back to their canonical state."""
+        self.check(self.may_write(), "this run may not change the corpus on the forge")
+        done = subprocess.run([sys.executable, "-B", os.path.join("scripts", "corpus.py"), "--forge", self.forge.name,
+                               "reset", *slugs], cwd=self.corpus.checkout(), capture_output=True, text=True,
+                              timeout=600)
+        self.check(done.returncode == 0, f"corpus.py reset {' '.join(slugs)}: {done.stderr.strip()[-600:]}")
 
     def script(self, name, body):
         """A shell script on the app's PATH."""
@@ -281,6 +321,8 @@ class Context:
         self._not_on_read_only_gitlab()
         if not self.forge or self._signed_in:
             return
+        if self.forge.name == "gitlab" and self.forge.read_only:  # as for a recorded `auth login` that is refused
+            raise ReadOnly("Perusal refuses a read-only token here, so the workflow cannot sign in")
         host = urlsplit(self.forge.repo_url).netloc
         if self.forge.name == "gitlab":
             self.cli("host", "add", host, "--kind", "gitlab")
@@ -288,12 +330,39 @@ class Context:
         self.env.pop("PERUSAL_TOKEN", None)
         self._signed_in = True
 
-    def app(self, *args, cwd=None, onboarded=True, window_manager=None):
-        """Starts `perusal` with `args` on the virtual desktop. First-run setup is skipped unless `onboarded=False`.
+    def gui_env(self, onboarded=True, window_manager=None):
+        """The environment a `perusal-cli` command needs to start the app itself (`gui open` with no app running):
+        the virtual desktop, the fakes, and `PERUSAL_GUI` set to a wrapper that writes down the app's pid."""
+        self._prepare_app(onboarded, window_manager)
+        wrapper = self.script("perusal-gui", f'echo $$ >> "{self._pids}"\n'
+                              f'exec "{os.path.join(self.bin_dir, "perusal")}" "$@" >> '
+                              f'"{os.path.join(self.results, "app.log")}" 2>&1\n')
+        return {"DISPLAY": self._desktop.display, "PERUSAL_GUI": wrapper, "PATH": self._app_path()}
 
-        No test may start a real agent or browser: AI runs a script that answers at once (`set_agent` replaces it) and
-        `xdg-open` only writes down what it was given (`self.opened`)."""
-        self._allow("gui")
+    def started_app(self):
+        """The window of the app the last command started through `gui_env`. It waits for a start it has not seen yet:
+        a command that starts the app in the background returns before the app has written its pid."""
+        deadline = time.monotonic() + 30
+        pids = []
+        while len(pids) <= self._attached and time.monotonic() < deadline:
+            time.sleep(0.2)
+            if os.path.exists(self._pids):
+                with open(self._pids) as handle:
+                    pids = handle.read().split()
+        self.check(len(pids) > self._attached, "no app was started")
+        self._attached = len(pids)
+        app = gui.App.attach(self._desktop, self.env, int(pids[-1]), os.path.join(self.results, "app.log"))
+        self._apps.append(app)
+        return app
+
+    @property
+    def _pids(self):
+        return os.path.join(self.sandbox, "app.pids")
+
+    def _app_path(self):
+        return f"{os.path.join(self.sandbox, 'fakes')}{os.pathsep}{self.env['PATH']}"
+
+    def _prepare_app(self, onboarded, window_manager):
         self._not_on_read_only_gitlab()
         self.sign_in()
         self.script("xdg-open", f'echo "$@" >> "{self.opened}"\n')
@@ -304,11 +373,28 @@ class Context:
         if self._desktop is None:
             self._desktop = gui.Desktop(window_manager=window_manager)
         os.makedirs(self.results, exist_ok=True)
-        env = dict(self.env, PATH=f"{os.path.join(self.sandbox, 'fakes')}{os.pathsep}{self.env['PATH']}")
+
+    def app(self, *args, cwd=None, onboarded=True, window_manager=None):
+        """Starts `perusal` with `args` on the virtual desktop. First-run setup is skipped unless `onboarded=False`.
+
+        No test may start a real agent or browser: AI runs a script that answers at once (`set_agent` replaces it) and
+        `xdg-open` only writes down what it was given (`self.opened`)."""
+        self._allow("gui")
+        self._prepare_app(onboarded, window_manager)
+        env = dict(self.env, PATH=self._app_path())
         app = gui.App([os.path.join(self.bin_dir, "perusal"), *args], env,
                       cwd or os.path.join(self.sandbox, "cwd"), os.path.join(self.results, "app.log"), self._desktop)
         self._apps.append(app)
         return app
+
+    def notification_daemon(self):
+        """A real notification daemon for this test: the command line and the app send to it from here on."""
+        if self._daemon is None:
+            if self._desktop is None:
+                self._desktop = gui.Desktop()
+            self._daemon = notifications.Daemon(self._desktop.display, self.sandbox)
+            self.env["DBUS_SESSION_BUS_ADDRESS"] = self._daemon.address
+        return self._daemon
 
     def set_agent(self, body):
         """The script the app runs as its AI agent; the prompt is its last argument."""
@@ -351,6 +437,8 @@ class Context:
             made.close()
         for app in self._apps:
             app.close()
+        if self._daemon:
+            self._daemon.close()
         if self._desktop:
             self._desktop.close()
         log = os.path.join(self.results, "app.log")

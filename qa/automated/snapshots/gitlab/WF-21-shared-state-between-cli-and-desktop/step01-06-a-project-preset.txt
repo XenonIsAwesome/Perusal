@@ -1,0 +1,5 @@
+$ perusal-cli preset save cli-project --filter 'path != "x"' --project -r https://localhost:8929/root/perusal-corpus/-/merge_requests/1
+saved cli-project (project)
+  filter  path != "x"
+  sort    (none)
+[exit 0]

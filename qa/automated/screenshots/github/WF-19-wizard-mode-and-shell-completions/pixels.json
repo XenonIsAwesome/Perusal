@@ -1,0 +1,3 @@
+{
+"step04-10-the-request-in-the-app.png": [{"at": [455, 221], "colour": "#2f81f7", "why": "Overview is the open tab", "tolerance": 6}, {"box": [386, 795, 748, 70], "colour": "#277332", "min": 500, "why": "the floating bar with Finish review", "tolerance": 6}]
+}

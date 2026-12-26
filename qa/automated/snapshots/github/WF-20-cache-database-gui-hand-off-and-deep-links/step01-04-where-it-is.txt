@@ -1,0 +1,4 @@
+$ perusal-cli cache path
+$SANDBOX/perusal/cache
+$SANDBOX/perusal/snapshots
+[exit 0]

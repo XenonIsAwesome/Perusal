@@ -1,0 +1,10 @@
+$ perusal-cli review open https://localhost:8929/root/perusal-corpus/-/merge_requests/6
+opening https://localhost:8929/root/perusal-corpus/-/merge_requests/6
+✓ opened review #1  data: refresh the depot tables
+  target    https://localhost:8929/root/perusal-corpus/-/merge_requests/6  merge request by root · open · CI passed
+  base      65933ff (merge-base with corpus/base/large-files)   head 944abfa
+  files     4   +6,553 -6,552    noisy 3 · generated 0 · binary 0
+  progress  0 / 4 viewed · 0 drafts
+  this is now the current review, so the next commands need no --review
+next: perusal-cli files summary
+[exit 0]

@@ -1,0 +1,3 @@
+$ perusal-cli gui register
+registered $SANDBOX/fakes/perusal-gui as the perusal:// handler ($SANDBOX/share/applications/perusal.desktop)
+[exit 0]

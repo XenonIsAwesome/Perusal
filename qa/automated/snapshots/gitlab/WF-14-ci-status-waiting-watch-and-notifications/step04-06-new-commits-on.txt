@@ -1,0 +1,3 @@
+$ perusal-cli notify set new_commits on
+new_commits was already on
+[exit 0]

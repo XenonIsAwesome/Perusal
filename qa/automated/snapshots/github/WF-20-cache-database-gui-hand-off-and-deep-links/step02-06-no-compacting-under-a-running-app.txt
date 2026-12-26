@@ -1,0 +1,4 @@
+$ perusal-cli db vacuum --yes
+error[invalid_input] the database is in use, so it was not compacted
+  next: close the desktop app (and any other perusal-cli), then: perusal-cli db vacuum
+[exit 2]

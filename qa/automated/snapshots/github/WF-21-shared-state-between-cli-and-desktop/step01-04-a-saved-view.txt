@@ -1,0 +1,5 @@
+$ perusal-cli review view --sort 'path desc' -r https://github.com/XenonIsAwesome/perusal-corpus/pull/1
+saved view: filter ``  sort `path desc`
+2 of 2 files · grouping off → 2 batches
+next: perusal-cli files --saved
+[exit 0]

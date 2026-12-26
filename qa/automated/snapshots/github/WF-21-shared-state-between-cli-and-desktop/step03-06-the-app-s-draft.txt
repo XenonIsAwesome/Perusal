@@ -1,0 +1,5 @@
+$ perusal-cli comment list -r https://github.com/XenonIsAwesome/perusal-corpus/pull/1
+ID  WHERE                          BY   COMMENT
+ 3  services/ingest/tracker.py:37  you  Draft written in the app.
+next: perusal-cli comment show <ID>
+[exit 0]

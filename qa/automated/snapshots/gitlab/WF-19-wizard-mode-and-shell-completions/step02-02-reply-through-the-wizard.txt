@@ -1,0 +1,81 @@
+$ perusal-cli thread reply -r https://localhost:8929/root/perusal-corpus/-/merge_requests/1 --wizard
+perusal-cli 0.1.0 · Command wizard
+Build a command interactively. Ctrl+C cancels; nothing runs until the last step.
+
+Current command
+  $ perusal-cli thread reply --review https://localhost:8929/root/perusal-corpus/-/merge_requests/1
+
+THREAD REPLY · REQUIRED
+? ID
+? ID a
+? ID ab
+? ID abc
+? ID abcb
+? ID abcb1
+? ID abcb15
+? ID abcb15e
+? ID abcb15ec
+? ID abcb15ec0
+? ID abcb15ec07
+? ID abcb15ec07d
+? ID abcb15ec07d6
+? ID abcb15ec07d65
+? ID abcb15ec07d659
+? ID abcb15ec07d6590
+? ID abcb15ec07d6590d
+? ID abcb15ec07d6590db
+? ID abcb15ec07d6590dbf
+? ID abcb15ec07d6590dbf8
+? ID abcb15ec07d6590dbf8d
+? ID abcb15ec07d6590dbf8d9
+? ID abcb15ec07d6590dbf8d9d
+? ID abcb15ec07d6590dbf8d9d7
+? ID abcb15ec07d6590dbf8d9d74
+? ID abcb15ec07d6590dbf8d9d74c
+? ID abcb15ec07d6590dbf8d9d74c2
+? ID abcb15ec07d6590dbf8d9d74c27
+? ID abcb15ec07d6590dbf8d9d74c274
+? ID abcb15ec07d6590dbf8d9d74c274e
+? ID abcb15ec07d6590dbf8d9d74c274ed
+? ID abcb15ec07d6590dbf8d9d74c274edd
+? ID abcb15ec07d6590dbf8d9d74c274edde
+? ID abcb15ec07d6590dbf8d9d74c274edde1
+? ID abcb15ec07d6590dbf8d9d74c274edde1e
+? ID abcb15ec07d6590dbf8d9d74c274edde1ee
+? ID abcb15ec07d6590dbf8d9d74c274edde1ee5
+? ID abcb15ec07d6590dbf8d9d74c274edde1ee54
+? ID abcb15ec07d6590dbf8d9d74c274edde1ee54a
+? ID abcb15ec07d6590dbf8d9d74c274edde1ee54a0
+? ID abcb15ec07d6590dbf8d9d74c274edde1ee54a03
+> ID abcb15ec07d6590dbf8d9d74c274edde1ee54a03
+
+
+Current command
+  $ perusal-cli thread reply abcb15ec07d6590dbf8d9d74c274edde1ee54a03 --review https://localhost:8929/root/perusal-corpus/-/merge_requests/1
+
+THREAD REPLY · COMMON OPTIONS
+? BODY
+? BODY Q
+? BODY QA
+? BODY QA
+? BODY QA r
+? BODY QA re
+? BODY QA rep
+? BODY QA repl
+? BODY QA reply
+> BODY QA reply
+
+
+Current command
+  $ perusal-cli thread reply abcb15ec07d6590dbf8d9d74c274edde1ee54a03 'QA reply' --review https://localhost:8929/root/perusal-corpus/-/merge_requests/1
+? Add --resolve? (y/N)
+? Add --resolve? (y/N) n
+> Add --resolve? No
+
+
+Command ready
+  $ perusal-cli thread reply abcb15ec07d6590dbf8d9d74c274edde1ee54a03 'QA reply' --review https://localhost:8929/root/perusal-corpus/-/merge_requests/1
+This posts to localhost:8929/root/perusal-corpus !1 as root.
+> Run this command? Yes
+✓ replied to thread abcb15ec07d6590dbf8d9d74c274edde1ee54a03
+[exit 0]

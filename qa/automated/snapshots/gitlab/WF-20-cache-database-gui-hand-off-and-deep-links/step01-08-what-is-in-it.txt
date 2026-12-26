@@ -1,0 +1,13 @@
+$ perusal-cli db stats
+$SANDBOX/perusal/perusal.sqlite
+2.0 MB
+chat               0
+drafts             0
+file_index         2
+groups             0
+journal            0
+review_pos         0
+review_ui          0
+reviews            2
+viewed             0
+[exit 0]

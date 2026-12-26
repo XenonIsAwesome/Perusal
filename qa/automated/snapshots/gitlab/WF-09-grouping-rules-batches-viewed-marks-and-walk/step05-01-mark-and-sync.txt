@@ -1,0 +1,4 @@
+$ perusal-cli viewed mark native/ring.hpp --sync
+✓ marked 1 file viewed (paths native/ring.hpp)    progress 3 / 16 viewed (18.8%)
+warning[sync_not_supported] localhost:8929 keeps no viewed state: the marks stay on this machine
+[exit 0]

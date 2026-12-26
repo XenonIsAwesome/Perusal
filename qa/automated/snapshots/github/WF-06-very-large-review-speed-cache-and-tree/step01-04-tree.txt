@@ -1,0 +1,161 @@
+$ perusal-cli files --tree --limit 40
+archive/  600 files, 0 viewed, +300 -0
+  records/  588 files, 0 viewed, +294 -0
+    go/  98 files, 0 viewed, +0 -0
+      shard00/  3 files, 0 viewed, +0 -0
+        record_08510.go  +0 -0
+        record_08732.go  +0 -0
+        record_08954.go  +0 -0
+      shard01/  3 files, 0 viewed, +0 -0
+        record_08474.go  +0 -0
+        record_08696.go  +0 -0
+        record_08918.go  +0 -0
+      shard02/  3 files, 0 viewed, +0 -0
+        record_08438.go  +0 -0
+        record_08660.go  +0 -0
+        record_08882.go  +0 -0
+      shard03/  3 files, 0 viewed, +0 -0
+        record_08402.go  +0 -0
+        record_08624.go  +0 -0
+        record_08846.go  +0 -0
+      shard04/  2 files, 0 viewed, +0 -0
+        record_08588.go  +0 -0
+        record_08810.go  +0 -0
+      shard05/  3 files, 0 viewed, +0 -0
+        record_08552.go  +0 -0
+        record_08774.go  +0 -0
+        record_08996.go  +0 -0
+      shard06/  3 files, 0 viewed, +0 -0
+        record_08516.go  +0 -0
+        record_08738.go  +0 -0
+        record_08960.go  +0 -0
+      shard07/  3 files, 0 viewed, +0 -0
+        record_08480.go  +0 -0
+        record_08702.go  +0 -0
+        record_08924.go  +0 -0
+      shard08/  2 files, 0 viewed, +0 -0
+        record_08444.go  +0 -0
+        record_08666.go  +0 -0
+      shard09/  3 files, 0 viewed, +0 -0
+        record_08408.go  +0 -0
+        record_08630.go  +0 -0
+        record_08852.go  +0 -0
+      shard10/  2 files, 0 viewed, +0 -0
+        record_08594.go  +0 -0
+        record_08816.go  +0 -0
+      shard11/  2 files, 0 viewed, +0 -0
+        record_08558.go  +0 -0
+        record_08780.go  +0 -0
+      shard12/  3 files, 0 viewed, +0 -0
+        record_08522.go  +0 -0
+        record_08744.go  +0 -0
+        record_08966.go  +0 -0
+      shard13/  3 files, 0 viewed, +0 -0
+        record_08486.go  +0 -0
+        record_08708.go  +0 -0
+        record_08930.go  +0 -0
+      shard14/  3 files, 0 viewed, +0 -0
+        record_08450.go  +0 -0
+        record_08672.go  +0 -0
+        record_08894.go  +0 -0
+      shard15/  2 files, 0 viewed, +0 -0
+        record_08414.go  +0 -0
+        record_08636.go  +0 -0
+      shard16/  2 files, 0 viewed, +0 -0
+        record_08600.go  +0 -0
+        record_08822.go  +0 -0
+      shard17/  2 files, 0 viewed, +0 -0
+        record_08564.go  +0 -0
+        record_08786.go  +0 -0
+      shard18/  3 files, 0 viewed, +0 -0
+        record_08528.go  +0 -0
+        record_08750.go  +0 -0
+        record_08972.go  +0 -0
+      shard19/  3 files, 0 viewed, +0 -0
+        record_08492.go  +0 -0
+        record_08714.go  +0 -0
+        record_08936.go  +0 -0
+      shard20/  3 files, 0 viewed, +0 -0
+        record_08456.go  +0 -0
+        record_08678.go  +0 -0
+        record_08900.go  +0 -0
+      shard21/  3 files, 0 viewed, +0 -0
+        record_08420.go  +0 -0
+        record_08642.go  +0 -0
+        record_08864.go  +0 -0
+      shard22/  2 files, 0 viewed, +0 -0
+        record_08606.go  +0 -0
+        record_08828.go  +0 -0
+      shard23/  2 files, 0 viewed, +0 -0
+        record_08570.go  +0 -0
+        record_08792.go  +0 -0
+      shard24/  3 files, 0 viewed, +0 -0
+        record_08534.go  +0 -0
+        record_08756.go  +0 -0
+        record_08978.go  +0 -0
+      shard25/  3 files, 0 viewed, +0 -0
+        record_08498.go  +0 -0
+        record_08720.go  +0 -0
+        record_08942.go  +0 -0
+      shard26/  3 files, 0 viewed, +0 -0
+        record_08462.go  +0 -0
+        record_08684.go  +0 -0
+        record_08906.go  +0 -0
+      shard27/  3 files, 0 viewed, +0 -0
+        record_08426.go  +0 -0
+        record_08648.go  +0 -0
+        record_08870.go  +0 -0
+      shard28/  2 files, 0 viewed, +0 -0
+        record_08612.go  +0 -0
+        record_08834.go  +0 -0
+      shard29/  2 files, 0 viewed, +0 -0
+        record_08576.go  +0 -0
+        record_08798.go  +0 -0
+      shard30/  3 files, 0 viewed, +0 -0
+        record_08540.go  +0 -0
+        record_08762.go  +0 -0
+        record_08984.go  +0 -0
+      shard31/  3 files, 0 viewed, +0 -0
+        record_08504.go  +0 -0
+        record_08726.go  +0 -0
+... [10352 lines left out of the snapshot] ...
+    record_01957.ts  +3 -1
+    record_02678.go  +4 -1
+    record_03399.rs  +5 -1
+    record_04120.json  +2 -1
+    record_04841.md  +3 -1
+    record_05562.py  +4 -1
+    record_06283.ts  +5 -1
+    record_07004.go  +2 -1
+    record_07725.rs  +3 -1
+    record_09167.md  +0 -11
+  shard5/  13 files, 0 viewed, +43 -26
+    record_00103.ts  +5 -1
+    record_00824.go  +2 -1
+    record_01545.rs  +3 -1
+    record_02266.json  +4 -1
+    record_02987.md  +5 -1
+    record_03708.py  +2 -1
+    record_04429.ts  +3 -1
+    record_05150.go  +5 -1
+    record_05871.rs  +5 -1
+    record_06592.json  +2 -1
+    record_07313.md  +3 -1
+    record_08034.py  +4 -1
+    record_09476.go  +0 -14
+  shard6/  13 files, 0 viewed, +42 -19
+    record_00412.json  +2 -1
+    record_01133.md  +3 -1
+    record_01854.py  +4 -1
+    record_02575.ts  +5 -1
+    record_03296.go  +2 -1
+    record_04017.rs  +3 -1
+    record_04738.json  +4 -1
+    record_05459.md  +5 -1
+    record_06180.py  +2 -1
+    record_06901.ts  +3 -1
+    record_07622.go  +4 -1
+    record_08343.rs  +5 -1
+    record_09064.json  +0 -7
+Cargo.lock  +2400 -0
+[exit 0]

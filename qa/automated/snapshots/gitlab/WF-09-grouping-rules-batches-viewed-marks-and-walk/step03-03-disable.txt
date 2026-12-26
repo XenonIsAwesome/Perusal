@@ -1,0 +1,3 @@
+$ perusal-cli rules disable go
+disabled rule go
+[exit 0]

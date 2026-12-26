@@ -1,0 +1,10 @@
+$ perusal-cli review open https://localhost:8929/root/perusal-corpus/-/merge_requests/22
+opening https://localhost:8929/root/perusal-corpus/-/merge_requests/22
+✓ opened review #3  config: odd files
+  target    https://localhost:8929/root/perusal-corpus/-/merge_requests/22  merge request by root · open · CI passed
+  base      74b161c (merge-base with corpus/base/edge-files)   head 4690bba
+  files     14   +12 -3    noisy 0 · generated 0 · binary 0
+  progress  0 / 14 viewed · 0 drafts
+  this is now the current review, so the next commands need no --review
+next: perusal-cli files summary
+[exit 0]

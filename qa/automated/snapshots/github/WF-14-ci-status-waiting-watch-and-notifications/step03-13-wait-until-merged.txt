@@ -1,0 +1,8 @@
+$ perusal-cli watch https://github.com/XenonIsAwesome/perusal-corpus/pull/69 --until merged --interval 5 --jsonl
+watching XenonIsAwesome/perusal-corpus#69 every 5s. Ctrl+C to stop.
+{"event":"ci_changed","url":"https://github.com/XenonIsAwesome/perusal-corpus/pull/69","at":"2026-12-26T14:17:45Z","detail":{"from":"pending","to":"running","head":"4c82b4f9b677a816e08dacbea9477c8581c7bfed"}}
+cannot send desktop notifications: cannot start notify-send: No such file or directory (os error 2)
+{"event":"ci_changed","url":"https://github.com/XenonIsAwesome/perusal-corpus/pull/69","at":"2026-12-26T14:17:50Z","detail":{"from":"running","to":"success","head":"4c82b4f9b677a816e08dacbea9477c8581c7bfed"}}
+{"event":"merged","url":"https://github.com/XenonIsAwesome/perusal-corpus/pull/69","at":"2026-12-26T14:18:00Z","detail":{}}
+warning[notification_failed] cannot start notify-send: No such file or directory (os error 2)
+[exit 0]

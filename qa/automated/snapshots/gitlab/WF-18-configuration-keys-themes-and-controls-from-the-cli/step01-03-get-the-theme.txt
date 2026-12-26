@@ -1,0 +1,3 @@
+$ perusal-cli config get theme
+light
+[exit 0]

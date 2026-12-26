@@ -1,0 +1,4 @@
+$ perusal-cli comment add -r https://github.com/XenonIsAwesome/perusal-corpus/pull/1 --path services/ingest/test_tracker.py --line 18 'Draft written on the command line.'
+✓ draft #1  services/ingest/test_tracker.py:18 (new side) · commentable
+next: perusal-cli comment list
+[exit 0]

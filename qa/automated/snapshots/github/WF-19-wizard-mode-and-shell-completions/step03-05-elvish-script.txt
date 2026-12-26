@@ -1,0 +1,9 @@
+$ perusal-cli completions elvish
+
+set edit:completion:arg-completer[perusal-cli] = { |@words|
+    var index = (count $words)
+    set index = (- $index 1)
+
+    put (env _CLAP_IFS="\n" _CLAP_COMPLETE_INDEX=(to-string $index) PERUSAL_COMPLETE="elvish" perusal-cli -- $@words) | to-lines
+}
+[exit 0]

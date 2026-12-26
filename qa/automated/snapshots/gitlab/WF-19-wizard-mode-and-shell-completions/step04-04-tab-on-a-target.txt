@@ -1,0 +1,10 @@
+$ bash --norc --noprofile -i
+bash-5.2# source <(perusal-cli completions bash)
+bash-5.2# perusal-cli --db $SANDBOX/mine.sqlite review open 
+.           --head      --help      --jsonl     --count     --no-pager  --print
+@last       --no-use    --review    --fields    --quiet     --yes       --offline
+#1          --no-fetch  --repo      --limit     --verbose   --dry-run   --db
+--base      --title     --json      --offset    --color     --wizard    --home
+exit
+exit
+[exit 0]

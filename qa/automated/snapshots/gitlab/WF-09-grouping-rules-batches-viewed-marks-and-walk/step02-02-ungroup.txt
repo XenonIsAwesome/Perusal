@@ -1,0 +1,3 @@
+$ perusal-cli batch ungroup native/codec.cpp
+dissolved the manual batch of 1 file
+[exit 0]

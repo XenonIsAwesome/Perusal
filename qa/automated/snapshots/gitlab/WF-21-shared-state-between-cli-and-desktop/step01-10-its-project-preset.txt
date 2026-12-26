@@ -1,0 +1,5 @@
+$ perusal-cli preset save local-project --filter 'additions > 0' --project
+saved local-project (project)
+  filter  additions > 0
+  sort    (none)
+[exit 0]

@@ -1,0 +1,8 @@
+$ perusal-cli preset list
+SCOPE    NAME            DEFAULT  FILTER         SORT
+project  local-project   no       additions > 0
+global   app-global      no       additions > 0  path desc
+global   cli-global      no       additions > 0
+global   while-menu      no       deletions > 0
+global   while-settings  no       deletions > 0
+[exit 0]
