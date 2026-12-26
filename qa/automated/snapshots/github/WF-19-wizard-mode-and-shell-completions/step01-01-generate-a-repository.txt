@@ -1,0 +1,3 @@
+$ perusal-cli dev gen $SANDBOX/gen --files 3 --lines 30
+generated 3 files in $SANDBOX/gen (branches main and feature)
+[exit 0]

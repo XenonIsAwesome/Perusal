@@ -1,0 +1,3 @@
+$ perusal-cli viewed unmark --all
+✓ marked 2 files unviewed (all files), 14 already unviewed    progress 0 / 16 viewed (0.0%)
+[exit 0]

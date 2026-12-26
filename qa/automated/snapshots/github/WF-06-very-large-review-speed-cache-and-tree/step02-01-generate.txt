@@ -1,0 +1,3 @@
+$ perusal-cli dev gen ./big --files 10000 --lines 500000
+generated 10000 files in ./big (branches main and feature)
+[exit 0]

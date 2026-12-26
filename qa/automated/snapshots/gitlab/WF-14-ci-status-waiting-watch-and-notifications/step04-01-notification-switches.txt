@@ -1,0 +1,13 @@
+$ perusal-cli notify list
+EVENT        NOTIFIES  OWN SETTING  WHEN
+all          yes       yes          Desktop notifications at all
+merged       yes       yes          A merge request you have open was merged
+closed       yes       yes          It was closed without merging
+reopened     yes       yes          A closed one was reopened
+new_commits  yes       yes          Commits were pushed to it
+force_push   yes       yes          It was force-pushed
+ci_passed    yes       yes          Its pipeline or checks succeeded
+ci_failed    yes       yes          Its pipeline or checks failed
+ai_done      yes       yes          An AI review or answer is ready
+posted       yes       yes          Your review was sent to the host
+[exit 0]

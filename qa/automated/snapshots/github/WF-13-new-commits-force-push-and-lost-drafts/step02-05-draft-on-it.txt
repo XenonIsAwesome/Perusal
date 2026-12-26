@@ -1,0 +1,4 @@
+$ perusal-cli comment add --path docs/qa-activity/20261226T090137.md --line 1 'Kept across the pushes.'
+✓ draft #3  docs/qa-activity/20261226T090137.md:1 (new side) · commentable
+next: perusal-cli comment list
+[exit 0]

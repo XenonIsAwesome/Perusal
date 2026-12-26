@@ -1,0 +1,3 @@
+$ perusal-cli theme path
+$SANDBOX/config/perusal/themes
+[exit 0]

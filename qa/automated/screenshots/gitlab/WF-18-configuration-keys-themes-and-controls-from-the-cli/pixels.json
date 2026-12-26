@@ -1,0 +1,11 @@
+{
+"step02-04-the-app-is-light.png": [{"at": [455, 221], "colour": "#0969da", "why": "Overview, in the light theme", "tolerance": 6}, {"box": [0, 400, 370, 200], "colour": "#f6f8fa", "min": 60000, "why": "a light Files panel", "tolerance": 6}],
+"step04-04-the-app-saved-a-filter.png": [{"box": [510, 255, 60, 26], "colour": "#2f81f7", "min": 20, "why": "Merged is picked", "tolerance": 40}],
+"step04-09-settings-are-not-saved.png": [{"box": [372, 105, 736, 85], "colour": "#f85149", "min": 200, "why": "why nothing is saved", "tolerance": 40}],
+"step04-10-a-key-is-not-saved.png": [{"box": [372, 105, 736, 85], "colour": "#f85149", "min": 200, "why": "why nothing is saved", "tolerance": 40}, {"at": [949, 250], "colour": "#2f81f7", "why": "the keyboard tab is open", "tolerance": 6}, {"box": [385, 265, 700, 525], "colour": "#f85149", "min": 50, "why": "why the key is not saved", "tolerance": 40}],
+"step04-11-reset-all-refuses-too.png": [{"box": [372, 105, 736, 85], "colour": "#f85149", "min": 200, "why": "why nothing is saved", "tolerance": 40}, {"at": [949, 250], "colour": "#2f81f7", "why": "the keyboard tab is open", "tolerance": 6}, {"box": [385, 265, 700, 525], "colour": "#f85149", "min": 50, "why": "why the key is not saved", "tolerance": 40}],
+"step04-12-a-filter-is-not-saved.png": [{"box": [0, 0, 1480, 900], "colour": "#f85149", "min": 100, "why": "the notice", "tolerance": 40}],
+"step05-03-next-file-is-n-in-the-app.png": [{"at": [949, 163], "colour": "#2f81f7", "why": "the keyboard tab is open", "tolerance": 6}],
+"step05-08-n-moves-to-the-next-file.png": [{"at": [1, 302], "colour": "#2f81f7", "why": "row 2 has the accent edge", "tolerance": 6}, {"at": [370, 292], "colour": "#19283c", "why": "row 2 is highlighted", "tolerance": 6}, {"at": [578, 221], "colour": "#2f81f7", "why": "Changes is the open tab", "tolerance": 6}],
+"step05-09-n-moves-back.png": [{"at": [1, 272], "colour": "#2f81f7", "why": "row 1 has the accent edge", "tolerance": 6}, {"at": [370, 262], "colour": "#19283c", "why": "row 1 is highlighted", "tolerance": 6}, {"at": [578, 221], "colour": "#2f81f7", "why": "Changes is the open tab", "tolerance": 6}]
+}

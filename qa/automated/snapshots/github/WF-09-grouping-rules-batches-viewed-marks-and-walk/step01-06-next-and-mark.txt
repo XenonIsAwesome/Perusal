@@ -1,0 +1,6 @@
+$ perusal-cli batch next --mark
+marked 2 files viewed
+batch 2 / 9    1 file    +1 -0   single
+STATUS    PATH               +ADD  -DEL  FLAGS
+modified  gateway/router.go     1     0
+[exit 0]

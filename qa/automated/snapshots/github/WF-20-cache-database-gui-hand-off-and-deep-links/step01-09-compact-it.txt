@@ -1,0 +1,3 @@
+$ perusal-cli db vacuum --yes
+compacted $SANDBOX/perusal/perusal.sqlite: 2.0 MB -> 2.0 MB
+[exit 0]

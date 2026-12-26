@@ -1,0 +1,7 @@
+$ perusal-cli batch group native/codec.cpp proto/parcel.proto
+made a manual batch of 2 files
+batch 4 / 10    2 files    +5 -0   manual
+STATUS    PATH                +ADD  -DEL  FLAGS
+modified  native/codec.cpp       4     0
+modified  proto/parcel.proto     1     0
+[exit 0]

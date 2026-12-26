@@ -1,0 +1,6 @@
+$ perusal-cli review update
+review #1: new commits 57d5196 → f1e5851  (moved)
+  drafts    1 kept · 0 need a new place
+  viewed    0 kept · 1 changed and unmarked: config/carriers.json
+  files     3 in the review now
+[exit 0]

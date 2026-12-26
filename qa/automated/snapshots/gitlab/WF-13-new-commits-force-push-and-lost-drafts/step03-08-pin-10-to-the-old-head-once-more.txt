@@ -1,0 +1,12 @@
+$ perusal-cli review open https://localhost:8929/root/perusal-corpus/-/merge_requests/10 --head 2555f5d88aec83f2979dd30b346738513a2b57d6
+opening https://localhost:8929/root/perusal-corpus/-/merge_requests/10
+✓ reopened review #2  web: show the parcel weight
+  target    https://localhost:8929/root/perusal-corpus/-/merge_requests/10  merge request by root · open · CI passed
+  base      02e0c3f (merge-base with corpus/trunk)   head 2555f5d
+  host      has 82a9798 (this review is pinned to 2555f5d): perusal-cli review update
+  files     3   +3 -1    noisy 0 · generated 0 · binary 0
+  progress  0 / 3 viewed · 1 draft
+  Moved to the force-pushed head. 1 draft needs a new place: check it.
+  this is now the current review, so the next commands need no --review
+next: perusal-cli review update
+[exit 0]

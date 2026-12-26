@@ -1,0 +1,6 @@
+$ perusal-cli ci wait https://localhost:8929/root/perusal-corpus/-/merge_requests/11 --jsonl
+checks failed: 0 of 0 done
+{"event":"ci_state","url":"https://localhost:8929/root/perusal-corpus/-/merge_requests/11","at":"2026-12-26T09:21:39Z","state":"failed","head":"f39fdc4b39df2c35c1a9587d5144ae8bf5c07947","done":0,"total":0}
+{"event":"ci_finished","url":"https://localhost:8929/root/perusal-corpus/-/merge_requests/11","at":"2026-12-26T09:21:39Z","state":"failed","head":"f39fdc4b39df2c35c1a9587d5144ae8bf5c07947","timed_out":false,"failed_jobs":[],"ci_url":"https://localhost:8929/root/perusal-corpus/-/pipelines/13"}
+{"schema":1,"ok":false,"command":"ci wait","warnings":[],"hints":[],"error":{"code":"ci_failed","exit":10,"message":"checks failed","hint":"open https://localhost:8929/root/perusal-corpus/-/pipelines/13","retryable":false,"item":{"url":"https://localhost:8929/root/perusal-corpus/-/merge_requests/11","ci_url":"https://localhost:8929/root/perusal-corpus/-/pipelines/13","head":"f39fdc4b39df2c35c1a9587d5144ae8bf5c07947","request_state":"open","state":"failed","finished":true,"jobs":[],"unreadable":[]}}}
+[exit 10]

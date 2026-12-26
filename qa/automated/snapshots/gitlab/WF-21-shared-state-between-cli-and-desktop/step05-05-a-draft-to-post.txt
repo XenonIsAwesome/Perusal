@@ -1,0 +1,4 @@
+$ perusal-cli comment add -r https://localhost:8929/root/perusal-corpus/-/merge_requests/41 --path docs/qa-activity/20261226T093018.md --line 1 'QA: posted from the command line.'
+✓ draft #4  docs/qa-activity/20261226T093018.md:1 (new side) · commentable
+next: perusal-cli comment list
+[exit 0]

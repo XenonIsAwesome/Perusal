@@ -1,0 +1,4 @@
+$ perusal-cli comment add 'QA: added while the app is open.' -r https://localhost:8929/root/perusal-corpus/-/merge_requests/1
+✓ draft #1  general
+next: perusal-cli comment list
+[exit 0]

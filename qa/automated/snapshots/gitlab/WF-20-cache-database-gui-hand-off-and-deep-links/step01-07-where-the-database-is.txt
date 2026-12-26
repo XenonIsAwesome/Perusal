@@ -1,0 +1,3 @@
+$ perusal-cli db path
+$SANDBOX/perusal/perusal.sqlite
+[exit 0]

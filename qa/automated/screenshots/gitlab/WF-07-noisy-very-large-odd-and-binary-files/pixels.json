@@ -1,0 +1,12 @@
+{
+"step04-02-a-very-large-file-starts-collapsed.png": [{"box": [386, 270, 744, 20], "colour": "#111c2e", "min": 9000, "why": "the collapsed note", "tolerance": 6}, {"at": [578, 221], "colour": "#2f81f7", "why": "Changes is the open tab", "tolerance": 6}],
+"step04-03-expanded.png": [{"box": [386, 270, 744, 520], "colour": "#12261e", "min": 3000, "why": "its changed lines", "tolerance": 6}, {"at": [578, 221], "colour": "#2f81f7", "why": "Changes is the open tab", "tolerance": 6}],
+"step04-04-a-file-over-five-megabytes-starts-collapsed.png": [{"box": [386, 270, 744, 20], "colour": "#111c2e", "min": 9000, "why": "the collapsed note", "tolerance": 6}, {"box": [386, 295, 744, 450], "colour": "#12261e", "max": 0, "why": "no lines yet", "tolerance": 6}],
+"step04-06-a-lockfile-starts-collapsed.png": [{"box": [386, 270, 744, 20], "colour": "#111c2e", "min": 9000, "why": "the collapsed note", "tolerance": 6}, {"box": [386, 295, 744, 450], "colour": "#12261e", "max": 0, "why": "no lines yet", "tolerance": 6}],
+"step04-07-the-lockfile-expanded.png": [{"box": [386, 270, 744, 520], "colour": "#12261e", "min": 100000, "why": "its lines", "tolerance": 6}],
+"step04-09-a-picture-before-and-after.png": [{"box": [386, 270, 370, 260], "colour": "#102030", "min": 1000, "why": "the old logo on the left", "tolerance": 6}, {"box": [760, 270, 370, 260], "colour": "#b4283c", "min": 3000, "why": "the new logo on the right", "tolerance": 6}],
+"step04-10-a-binary-file.png": [{"box": [386, 270, 744, 22], "colour": "#111c2e", "min": 9000, "why": "a note instead of lines", "tolerance": 6}],
+"step04-12-a-name-with-spaces.png": [{"box": [386, 270, 744, 520], "colour": "#12261e", "min": 3000, "why": "its line", "tolerance": 6}, {"at": [578, 221], "colour": "#2f81f7", "why": "Changes is the open tab", "tolerance": 6}],
+"step04-13-a-very-long-line.png": [{"box": [386, 270, 744, 520], "colour": "#12261e", "min": 3000, "why": "the line", "tolerance": 6}, {"at": [578, 221], "colour": "#2f81f7", "why": "Changes is the open tab", "tolerance": 6}],
+"step04-14-a-mode-change-says-so.png": [{"box": [386, 270, 744, 20], "colour": "#111c2e", "min": 9000, "why": "a note, not an empty panel", "tolerance": 6}, {"at": [578, 221], "colour": "#2f81f7", "why": "Changes is the open tab", "tolerance": 6}]
+}

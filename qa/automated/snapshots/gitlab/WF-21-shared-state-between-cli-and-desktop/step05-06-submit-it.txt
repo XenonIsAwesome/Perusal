@@ -1,0 +1,5 @@
+$ perusal-cli submit -r https://localhost:8929/root/perusal-corpus/-/merge_requests/41 --verdict comment --yes
+--verdict comment: 1 inline · 0 general · 0 folded into the summary
+✓ posted the review to localhost:8929/root/perusal-corpus !41 as root (1 comment); review marked submitted (1 draft deleted)
+warning[progress] 0 of 1 files viewed (allowed)
+[exit 0]

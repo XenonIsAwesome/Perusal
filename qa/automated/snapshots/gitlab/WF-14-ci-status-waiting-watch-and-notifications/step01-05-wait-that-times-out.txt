@@ -1,0 +1,5 @@
+$ perusal-cli ci wait https://localhost:8929/root/perusal-corpus/-/merge_requests/12 --timeout 1m
+checks pending: 0 of 0 done
+error[timeout] gave up after 60s: checks still pending
+  next: open https://localhost:8929/root/perusal-corpus/-/pipelines/14
+[exit 11]

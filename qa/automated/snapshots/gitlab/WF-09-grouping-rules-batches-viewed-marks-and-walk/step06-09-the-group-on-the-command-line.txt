@@ -1,0 +1,17 @@
+$ perusal-cli batch list
+BATCH  NOW  KIND    FILES  +ADD  -DEL  VIEWED  PATHS
+    1  no   single      1     3     0       0  engine/filter/src/depot.rs
+    2  no   single      1     4     0       0  engine/filter/src/depot_test.rs
+    3  yes  manual      4    11     0       0  gateway/router.go,native/codec.cpp,native/codec.h,native/codec_test.cpp
+    4  no   single      1     1     0       0  gateway/router_test.go
+    5  no   single      1     3     0       0  native/ring.hpp
+    6  no   single      1     1     0       0  native/ring.tpp
+    7  no   single      1     1     0       0  proto/parcel.pb.go
+    8  no   single      1     1     0       0  proto/parcel.proto
+    9  no   single      1     2     0       0  proto/parcel_pb2.py
+   10  no   single      1     1     1       0  services/ingest/test_tracker.py
+   11  no   single      1     1     0       0  services/ingest/tracker.py
+   12  no   single      1     1     1       0  web/src/api.test.ts
+   13  no   single      1     1     0       0  web/src/api.ts
+next: perusal-cli batch show
+[exit 0]
