@@ -1,0 +1,152 @@
+"""WF-14: CI states, waiting, watching and desktop notifications, then the CI icon in the app. No notification daemon is
+needed: a `notify-send` script on the PATH writes down what would have been shown."""
+
+import os
+import threading
+
+from harness.context import workflow
+from harness.hybrid import gui_open
+from harness.layout import *  # noqa: F403
+from pixels import at, has, lacks
+
+HEADER_BOX = (400, 45, 700, 34)
+
+
+@workflow("WF-14", forge=True)
+def ci_watch_and_notifications(ctx):
+    """Steps 1 to 5."""
+    log = os.path.join(ctx.sandbox, "notifications.txt")
+    ctx.script("notify-send", f'echo "$@" >> "{log}"\n')
+    states(ctx)
+    running(ctx)
+    watching(ctx)
+    notifications(ctx, log)
+    desktop(ctx, log)
+
+
+def shown(log):
+    try:
+        with open(log) as handle:
+            return handle.read().splitlines()
+    except FileNotFoundError:
+        return []
+
+
+def states(ctx):
+    """Step 1: every state."""
+    for number, state in ((1, "success"), (14, "canceled"), (15, "none")):
+        ctx.record(1, f"status of {number}", "ci", "status", ctx.url(number), expect=[rf"checks {state}"],
+                   timeout=300)
+    ctx.record(1, "wait for a failed pipeline", "ci", "wait", ctx.url(11), "--jsonl", expect_exit=10,
+               expect=[r'"ci_finished"'], timeout=300)
+    ctx.record(1, "wait that times out", "ci", "wait", ctx.url(12), "--timeout", "1m", expect_exit=11,
+               expect=[r"timeout"], timeout=300)
+
+
+def running(ctx):
+    """Step 2. New commits go to a numbered request only on the throwaway local GitLab, which is reset afterwards."""
+    pushed = ctx.forge.name == "gitlab" and ctx.may_write()
+    if pushed:
+        ctx.activity("push-more", "ci-running")
+    else:
+        ctx.unchecked("WF-14 step 2: new commits on the numbered request #13 are pushed only on the local GitLab")
+    try:
+        ctx.record(2, "wait for a running pipeline", "ci", "wait", ctx.url(13), "--timeout", "1m",
+                   expect_exit=11 if pushed else (0, 11), timeout=300)
+    finally:
+        if pushed:
+            ctx.reset_corpus("ci-running")
+
+
+def once(ctx, step, label, url, **kwargs):
+    return ctx.record(step, label, "watch", url, "--once", "--jsonl", timeout=300, **kwargs)
+
+
+def watching(ctx):
+    """Step 3: the numbered requests are only watched; events are made on a request of the test's own."""
+    once(ctx, 3, "first watch of a closed request", ctx.url(19), absent=[r'"event"'])
+    once(ctx, 3, "watch 9 once", ctx.url(9), absent=[r'"event"'])
+    if not ctx.may_write():
+        ctx.unchecked("WF-14 step 3 events (push, reply, close, reopen, merge) need writes; set "
+                      "PERUSAL_QA_GITHUB_WRITES=1")
+        return
+    made = ctx.disposable(fresh=True)
+    url = made.url
+    once(ctx, 3, "start watching", url, absent=[r'"event"'])
+    for label, activity, events in (("new commits", ("push-more",), ["new_commits"]),
+                                    ("a force push", ("force-push",), ["force_pushed"]),
+                                    ("a reply", ("reply",), [r"new_thread|thread_reply"])):
+        ctx.activity(*activity, made.slug, *((ctx.posted("QA: a reply."),) if activity == ("reply",) else ()))
+        once(ctx, 3, f"watch after {label}", url, expect=events)
+        # another event (the pipeline starting) may still follow; this one must not come again
+        once(ctx, 3, f"{label} is reported once", url, absent=events)
+    ctx.activity("close", made.slug)
+    once(ctx, 3, "watch after closing", url, expect=['"closed"'])
+    # `--until` blocks until the event it waits for: the request is reopened while it waits
+    later = threading.Timer(15, lambda: ctx.activity("reopen", made.slug))
+    later.start()
+    ctx.record(3, "wait until reopened", "watch", url, "--until", "reopened", "--interval", "5", "--jsonl",
+               expect=['"reopened"'], timeout=300)
+    later.join()
+    later = threading.Timer(15, lambda: ctx.activity("merge", made.slug))
+    later.start()
+    ctx.record(3, "wait until merged", "watch", url, "--until", "merged", "--interval", "5", "--jsonl",
+               expect=['"merged"'], timeout=300)
+    later.join()
+
+
+def notifications(ctx, log):
+    """Step 4 on the command line: what is switched on is sent, nothing else is."""
+    path = {"PATH": f"{os.path.join(ctx.sandbox, 'fakes')}{os.pathsep}{ctx.env['PATH']}"}
+    ctx.record(4, "notification switches", "notify", "list", expect=[r"ci_failed"])
+    ctx.record(4, "switch one off and on", "notify", "set", "ci_failed", "off")
+    ctx.record(4, "switch it on", "notify", "set", "ci_failed", "on")
+    ctx.record(4, "test notification", "notify", "test", env=path)
+    ctx.check(len(shown(log)) == 1, f"`notify test` showed {shown(log)}")
+    if not ctx.may_write():
+        ctx.unchecked("WF-14 step 4: notifications of real events need writes; set PERUSAL_QA_GITHUB_WRITES=1")
+        return
+    made = ctx.disposable(fresh=True)
+    watch = ["watch", made.url, "--once", "--jsonl"]
+    ctx.record(4, "start watching", *watch, env=path, timeout=300)
+    for label, switch, expected in (("on", ("new_commits", "on"), 1), ("off", ("new_commits", "off"), 0)):
+        ctx.record(4, f"new commits {label}", "notify", "set", *switch)
+        before = len(shown(log))
+        ctx.activity("push-more", made.slug)
+        ctx.record(4, f"watch with the event {label}", *watch, env=path, expect=[r"new_commits"], timeout=300)
+        ctx.check(len(shown(log)) - before == expected,
+                  f"with new_commits {label}: {shown(log)[before:]} was shown, expected {expected}")
+    ctx.record(4, "event on again", "notify", "set", "new_commits", "on")
+    ctx.record(4, "everything off", "notify", "set", "all", "off")
+    before = len(shown(log))
+    ctx.activity("push-more", made.slug)
+    ctx.record(4, "watch with notifications off", *watch, env=path, expect=[r"new_commits"], timeout=300)
+    ctx.check(len(shown(log)) == before, f"shown although all notifications are off: {shown(log)[before:]}")
+    ctx.record(4, "everything on", "notify", "set", "all", "on")
+
+
+def desktop(ctx, log):
+    """Steps 4 and 5 in the app: it notifies of new commits, and the icon of a failed pipeline opens it."""
+    app = gui_open(ctx, 5, "open the failing request in the app", ctx.url(11))
+    failed = has(HEADER_BOX, DANGER, "the pipeline failed", least=40)
+    ctx.screenshot(app, 5, "failed pipeline icon", [failed, OVERVIEW_TAB])
+    app.click(*app.find(DANGER, HEADER_BOX))
+    ctx.screenshot(app, 5, "the icon opens the pipeline", [failed])
+    pipeline = f"{ctx.url(11)}/{'pipelines' if ctx.forge.name == 'gitlab' else 'checks'}"
+    with open(ctx.opened) as handle:
+        opened = handle.read().split()
+    ctx.check(opened == [pipeline], f"the icon opened {opened}, expected {pipeline}")
+    app.close()
+    if not ctx.may_write():
+        return
+    made = ctx.disposable(fresh=True)
+    ctx.env["PERUSAL_POLL_SECS"] = "5"
+    app = gui_open(ctx, 4, "open a request of the test's own", made.url)
+    app.wait_stable(quiet=8, timeout=60)  # the first poll records where the request stands
+    before = len(shown(log))
+    ctx.activity("push-more", made.slug)
+    app.wait_for([has((800, 96, 200, 40), "#292519", "the banner", least=3000)])
+    app.wait_stable(quiet=4, timeout=60)
+    ctx.screenshot(app, 4, "the app notices new commits", [has((800, 96, 200, 40), "#292519", "the banner",
+                                                              least=3000)])
+    ctx.check(len(shown(log)) > before, "the app sent no desktop notification of the new commits")

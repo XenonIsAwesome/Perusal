@@ -4,6 +4,7 @@ import hashlib
 import os
 import select
 import shutil
+import signal
 import subprocess
 import time
 
@@ -66,6 +67,38 @@ class Desktop:
             self.server.kill()
 
 
+class _Started:
+    """As much of `subprocess.Popen` as `App` needs, for a process that is not a child of this one."""
+
+    def __init__(self, pid):
+        self.pid, self.returncode = pid, None
+
+    def poll(self):
+        try:
+            with open(f"/proc/{self.pid}/stat") as handle:
+                gone = handle.read().rsplit(")", 1)[1].split()[0] == "Z"
+        except FileNotFoundError:
+            gone = True
+        self.returncode = 0 if gone else None
+        return self.returncode
+
+    def terminate(self):
+        if self.poll() is None:
+            os.kill(self.pid, signal.SIGTERM)
+
+    def kill(self):
+        if self.poll() is None:
+            os.kill(self.pid, signal.SIGKILL)
+
+    def wait(self, timeout=None):
+        deadline = time.monotonic() + (timeout or 60)
+        while self.poll() is None:
+            if time.monotonic() >= deadline:
+                raise subprocess.TimeoutExpired(str(self.pid), timeout)
+            time.sleep(0.2)
+        return self.returncode
+
+
 class App:
     """The running desktop app. Use as a context manager, or call `close`."""
 
@@ -83,6 +116,17 @@ class App:
         except BaseException:
             self.close()
             raise
+
+    @classmethod
+    def attach(cls, desktop, env, pid, log="", settle=60):
+        """The window of an app another program started (`perusal-cli gui open`); `close` stops it by its pid."""
+        app = cls.__new__(cls)
+        app.env = dict(env, DISPLAY=desktop.display)
+        app.process, app.log = _Started(pid), log
+        app.window = app._find_window(settle)
+        app.xdotool("windowfocus", "--sync", app.window)
+        app.wait_stable()
+        return app
 
     def __enter__(self):
         return self

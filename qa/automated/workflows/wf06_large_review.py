@@ -1,0 +1,89 @@
+"""WF-06: a very large review on the command line, then the same requests in the app, opened with `gui open`."""
+
+import time
+
+from harness.context import workflow
+from harness.hybrid import gui_open
+from harness.layout import *  # noqa: F403
+from pixels import at, has, lacks
+
+
+@workflow("WF-06", forge=True)
+def very_large_review(ctx):
+    """Steps 1 to 4 on #7 and #6."""
+    command_line(ctx)
+    app = gui_open(ctx, 3, "open the huge request in the app", ctx.url(7))
+    huge(ctx, app)
+    large_file(ctx, app)
+
+
+def timed(ctx, label, *args):
+    started = time.monotonic()
+    ctx.cli(*args)
+    spent = time.monotonic() - started
+    return f"{label}: {spent * 1000:.0f} ms", spent
+
+
+def command_line(ctx):
+    huge = ctx.url(7)
+    cold = time.monotonic()
+    ctx.record(1, "open cold", "review", "open", huge, expect=[r"10,000"], timeout=600)
+    cold = time.monotonic() - cold
+    ctx.record(1, "open again", "review", "open", huge, expect=[r"10,000"], timeout=600)
+    ctx.record(1, "first page", "files", "--limit", "20", expect=[r"20 of 10000 shown"])
+    ctx.record(1, "tree", "files", "--tree", "--limit", "40", expect=[r"records/"])
+    ctx.record(1, "summary by extension", "files", "summary", "--by", "ext", expect=[r"files\s+10,000"])
+    listed, warm = timed(ctx, "warm `files --limit 20`", "files", "--limit", "20")
+    filtered, narrowing = timed(ctx, "warm filter", "files", "--filter", "additions > 3", "--limit", "20")
+    ctx.shell(1, "timings", f"echo 'cold open: {cold:.1f} s'; echo '{listed}'; echo '{filtered}'")
+    # the 200 ms and 100 ms budgets hold for a release build (`dev bench` checks them); a debug build gets ten times that
+    ctx.check(warm < 2.0 and narrowing < 1.0, f"a cached review is slow: {listed}, {filtered}")
+
+    ctx.record(2, "generate", "dev", "gen", "./big", "--files", "10000", "--lines", "500000", timeout=900)
+    release = "release" in ctx.bin_dir
+    ctx.record(2, "bench", "dev", "bench", expect_exit=0 if release else (0, 1), timeout=900)
+    if not release:
+        ctx.unchecked("WF-06 step 2: `dev bench` budgets are for a release build (--bin-dir target/release)")
+
+
+def huge(ctx, app):
+    """Step 3: list, tree, filter and go to a file."""
+    app.key("o")
+    ctx.screenshot(app, 3, "ten thousand files as a list", [CODE_TAB, *selected(0), BAR_READY])
+    app.key("t")
+    ctx.screenshot(app, 3, "as a tree", [has((10, row(0) - 10, 45, 20), AMBER, "a folder row", least=20), CODE_TAB])
+    app.click(30, row(0))
+    ctx.screenshot(app, 3, "a folder collapsed", [CODE_TAB, BAR_READY])
+    app.click(30, row(0))
+    app.key("t")
+    app.click(700, 155)
+    app.type('path ~ "record_00074"')
+    app.key("Return")
+    app.click(760, 700)
+    ctx.screenshot(app, 3, "filtered", [*rows(1, shift=-28), CODE_TAB])  # one file: no hint about picking several
+    app.click(700, 155)
+    app.key("ctrl+a", "BackSpace", "Return")
+    app.click(760, 700)
+    app.key("ctrl+shift+p")
+    app.type("record_04000")
+    ctx.screenshot(app, 3, "go to file", [has((431, 130, 618, 36), "#1a2c45", "the best match is picked", least=15000)])
+    app.key("Return")
+    ctx.screenshot(app, 3, "went to the file", [CODE_TAB, BAR_READY])
+
+
+def large_file(ctx, app):
+    """Step 4: the 50,000-line file of #6, opened in the same window."""
+    app = gui_open(ctx, 4, "open the large files request", ctx.url(6), app=app)
+    app.key("o")
+    app.key("ctrl+shift+p")
+    app.type("depot_table")
+    app.key("Return")
+    ctx.screenshot(app, 4, "the fifty thousand line file is collapsed",
+                   [has((386, 270, 744, 20), HUNK, "the collapsed note", least=9000), CODE_TAB])
+    app.click(1066, 280)  # Show anyway
+    app.wait_stable(quiet=4, timeout=90)
+    ctx.screenshot(app, 4, "expanded", [has(DIFF, ADDED, "its changed lines", least=3000), CODE_TAB])
+    top = app.pixels()
+    app.click(760, 500, button=5, repeat=60)  # the wheel
+    ctx.check(app.pixels() != top, "scrolling the large file changed nothing")
+    ctx.screenshot(app, 4, "scrolled down", [CODE_TAB, BAR_READY])

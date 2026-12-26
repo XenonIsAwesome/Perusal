@@ -62,7 +62,7 @@ def parser():
                           "(the committed ones are in qa/automated/screenshots)")
     run.add_argument("--build", action="store_true", help="cargo build both binaries first")
     run.add_argument("--snapshots", default=os.environ.get("PERUSAL_QA_SNAPSHOTS"), metavar="DIR",
-                     help="also save the text snapshots of terminal workflows under DIR/<forge>/ (committed: "
+                     help="also save the text snapshots of terminal and hybrid workflows under DIR/<forge>/ (committed: "
                           "qa/automated/snapshots)")
     run.add_argument("--require-forge", action="store_true",
                      help="for CI: fail at once if the forge is not configured, instead of skipping its workflows")
@@ -121,7 +121,7 @@ def run_one(info, test, args, bin_dir, corpus, selected_forge, forge_problem):
             return "fail", context.terminal.redact(f"{type(error).__name__}: {error}", ctx.secrets)
         finally:
             ctx.close()
-            if args.snapshots and info.type == "terminal":
+            if args.snapshots and info.type != "gui":
                 saved = os.path.join(args.snapshots, args.forge, info.folder)
                 snapshots.save(folder, saved, {sandbox: "$SANDBOX", os.path.abspath(args.cache): "$CACHE",
                                                ROOT: "$PERUSAL"}, ctx.secrets)

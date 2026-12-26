@@ -285,11 +285,11 @@ PER-33, PER-40, PER-45, PER-46 and PER-73 are lint, format and test-code tickets
 3. Read the odd files of #22 (symlinks, mode changes, empty, CRLF, no final newline, unicode and spaced names, very long line) and the binaries and renames of #5 and #4:
    ```sh
    perusal-cli review open $C/pull/22
-   perusal-cli diff --max-lines 0
+   perusal-cli diff --all --max-lines 0
    perusal-cli review open $C/pull/5
-   perusal-cli diff --max-lines 0
+   perusal-cli diff --all --max-lines 0
    perusal-cli review open $C/pull/4
-   perusal-cli diff --max-lines 0
+   perusal-cli diff --all --max-lines 0
    ```
 4. In the app open #6, #5 and #22 and expand a collapsed file.
 
@@ -353,6 +353,7 @@ PER-33, PER-40, PER-45, PER-46 and PER-73 are lint, format and test-code tickets
 1. Group and step through:
    ```sh
    perusal-cli review open $C/pull/24
+   perusal-cli config set group_related true
    perusal-cli rules list
    perusal-cli files --group
    perusal-cli batch list
@@ -509,6 +510,8 @@ PER-33, PER-40, PER-45, PER-46 and PER-73 are lint, format and test-code tickets
 - Status is new commits or force-pushed; `--strict` exits 6; dry run matches the real update.
 - Drafts move with their lines or stay marked Outdated; viewed marks drop only for changed files.
 - The app shows the banner, on an open review and when reopened.
+- Until "Move to latest", the app stays on the commit the review was opened at, also after reopening and with
+  `gui open`.
 - The base is the same after reopening.
 
 ## WF-14: CI status, waiting, watch and notifications
