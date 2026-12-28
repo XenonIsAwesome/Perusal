@@ -152,6 +152,7 @@ pub fn parse_changed_text(patch: &str) -> std::collections::HashMap<String, Stri
 pub fn digits(n: u32) -> usize { n.max(1).ilog10() as usize + 1 }
 
 pub mod rules;
+pub mod symbols;
 pub use rules::{group_files, GroupRule};
 
 #[cfg(test)]

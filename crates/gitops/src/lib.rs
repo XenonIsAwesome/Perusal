@@ -166,6 +166,31 @@ pub fn file_changed_between(dir: &Path, old_base: &str, old_head: &str, new_base
     show(dir, old_head, path) != show(dir, new_head, path) || show(dir, old_base, path) != show(dir, new_base, path)
 }
 
+/// Lists all tracked file paths at `rev` using only tree objects (no blob fetches on partial clones).
+pub fn ls_tree(dir: &Path, rev: &str) -> Result<Vec<String>> {
+    let o = Command::new("git")
+        .args(["-c", "core.quotepath=off", "ls-tree", "-r", "--name-only", "-z", rev])
+        .current_dir(dir)
+        .output()
+        .map_err(|e| e.to_string())?;
+    if !o.status.success() {
+        return Err(redact(&String::from_utf8_lossy(&o.stderr)));
+    }
+    Ok(String::from_utf8_lossy(&o.stdout)
+        .split('\0')
+        .filter(|s| !s.is_empty())
+        .map(String::from)
+        .collect())
+}
+
+/// True when `dir` is configured as a partial/promisor clone (reading arbitrary blobs would hit the network).
+pub fn is_partial_clone(dir: &Path) -> bool {
+    git(dir, &["config", "--get", "remote.origin.promisor"])
+        .map(|v| v.eq_ignore_ascii_case("true"))
+        .unwrap_or(false)
+        || git(dir, &["config", "--get", "extensions.partialclone"]).is_ok()
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -225,6 +250,34 @@ mod tests {
         let snap = d.join("snap"); export_tree(&d, "feat", &snap).unwrap(); assert_eq!(std::fs::read_to_string(snap.join("x")).unwrap(), "x"); assert!(!snap.join(".git").exists());
         assert!(patch(&d, "main", "feat").unwrap().contains("+x"));
         assert_eq!(show(&d, "feat", "x").unwrap(), "x"); std::fs::write(d.join("nl"), "a\nb\n").unwrap(); g(&d, &["add", "-A"]); g(&d, &["commit", "-qm", "nl"]); assert_eq!(show(&d, "feat", "nl").unwrap(), "a\nb\n"); assert!(show(&d, "main", "x").is_none());
+        let _ = std::fs::remove_dir_all(&d);
+    }
+    #[test] fn ls_tree_and_partial_clone() {
+        let d = repo();
+        g(&d, &["init", "-q", "-b", "main"]);
+        std::fs::create_dir_all(d.join("src/sub")).unwrap();
+        std::fs::write(d.join("src/main.rs"), "fn main() {}\n").unwrap();
+        std::fs::write(d.join("src/sub/my file.rs"), "pub fn f() {}\n").unwrap();
+        std::fs::write(d.join("old.rs"), "fn old() {}\n").unwrap();
+        g(&d, &["add", "-A"]);
+        g(&d, &["commit", "-qm", "base"]);
+        let base_files = ls_tree(&d, "main").unwrap();
+        assert!(base_files.contains(&"src/main.rs".to_string()));
+        assert!(base_files.contains(&"src/sub/my file.rs".to_string()));
+        assert!(base_files.contains(&"old.rs".to_string()));
+        assert_eq!(base_files.len(), 3);
+        assert!(!is_partial_clone(&d));
+
+        g(&d, &["checkout", "-qb", "feat"]);
+        std::fs::remove_file(d.join("old.rs")).unwrap();
+        std::fs::write(d.join("new.rs"), "fn new_fn() {}\n").unwrap();
+        g(&d, &["add", "-A"]);
+        g(&d, &["commit", "-qm", "change"]);
+        let head_files = ls_tree(&d, "feat").unwrap();
+        assert!(!head_files.contains(&"old.rs".to_string()));
+        assert!(head_files.contains(&"new.rs".to_string()));
+        assert!(head_files.contains(&"src/sub/my file.rs".to_string()));
+        assert_eq!(head_files.len(), 3);
         let _ = std::fs::remove_dir_all(&d);
     }
 }

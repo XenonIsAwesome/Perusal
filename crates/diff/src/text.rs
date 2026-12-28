@@ -102,7 +102,7 @@ pub fn language_for_ext(ext: &str) -> &'static str {
     }
 }
 
-fn ts_language(name: &str) -> Option<tree_sitter::Language> {
+pub(crate) fn ts_language(name: &str) -> Option<tree_sitter::Language> {
     Some(match name {
         "rust" => tree_sitter_rust::LANGUAGE.into(), "python" => tree_sitter_python::LANGUAGE.into(),
         "javascript" => tree_sitter_javascript::LANGUAGE.into(), "typescript" => tree_sitter_typescript::LANGUAGE_TYPESCRIPT.into(), "tsx" => tree_sitter_typescript::LANGUAGE_TSX.into(),

@@ -148,3 +148,10 @@ Push a tag like `v1.2.3` to build and publish: `.deb`, `.rpm`, AppImage, Flatpak
 - **Go to file:** `Ctrl+Shift+P` opens a file search (file-name matches first); Enter jumps to the batch that holds the file. Files hidden by the current filter say so.
 - **Rebinding in the app:** Settings > Keyboard lists every shortcut; click one and press the new key (Esc cancels, conflicts and keys the app keeps for itself are refused). Changes apply at once and are written to `keymap.toml`, which then holds only your overrides.
 - **👍 toggle:** the 👍 button on a thread card is highlighted when you already liked that comment and then removes your reaction; otherwise it adds one.
+
+## Code Map
+- Switch to the **Code Map** tab in the centre pane (or press `d`, rebindable in Settings > Keyboard) to view an interactive Mermaid / Draw.io style diagram of the repository (works for both remote and local reviews, and follows the selected commit scope).
+- **Colors:** **grey** for unchanged parts, **green** for added, **yellow** for modified/renamed, and **red** for removed. Counts for each status appear in the toolbar legend.
+- **Click to jump to diff:** clicking any changed file navigates straight to its diff; clicking a symbol (function, struct, impl method, class, etc.) jumps straight to that symbol's lines in the diff. Clicking a collapsed folder expands/collapses it, and large unchanged directories show a clickable `+N more unchanged` bucket.
+- **Views and layout:** toggle **Files** / **Symbols** (expand changed files into their functions/types with call edges, or toggle a single file with its tree icon), **Full repo** / **Changed focus** (hide unrelated unchanged folders), **LR** / **TD** flow direction, and expand/collapse unchanged folders.
+- **Navigation and export:** drag the background to pan, scroll (or use `Ctrl` + wheel / `−` `+`) to zoom around the cursor, double-click the background or press **Fit** to frame the diagram, `Ctrl+F` searches and centers matching nodes, and the copy button exports the diagram as Mermaid `flowchart` markup.
