@@ -162,6 +162,8 @@ pub struct MapOptions {
     pub show_symbols: bool,
     pub show_tests: bool,
     pub show_coverage: bool,
+    /// Legend status filter: when non-empty, only files whose status is in the set are shown.
+    pub status_filter: HashSet<NodeStatus>,
     pub expanded_files: HashSet<String>,
     pub expanded_dirs: HashSet<String>,
     pub collapsed_dirs: HashSet<String>,
@@ -176,6 +178,7 @@ impl Default for MapOptions {
             show_symbols: false,
             show_tests: true,
             show_coverage: true,
+            status_filter: HashSet::new(),
             expanded_files: HashSet::new(),
             expanded_dirs: HashSet::new(),
             collapsed_dirs: HashSet::new(),
@@ -1298,6 +1301,14 @@ struct Builder<'a> {
 }
 
 impl<'a> Builder<'a> {
+    fn status_visible(&self, s: NodeStatus) -> bool {
+        self.opts.status_filter.is_empty() || self.opts.status_filter.contains(&s)
+    }
+
+    fn path_status(&self, path: &str) -> NodeStatus {
+        self.data.changed.get(path).map(|c| c.status).unwrap_or(NodeStatus::Unchanged)
+    }
+
     fn unit_size(&self, u: &Unit) -> (f32, f32) {
         match u {
             Unit::Node(i) => (self.nodes[*i].w, self.nodes[*i].h),
@@ -1348,6 +1359,7 @@ impl<'a> Builder<'a> {
             && !status.is_changed()
             && !self.neighbor_paths.contains(path))
             || (self.opts.scope == MapScope::ChangedOnly && !status.is_changed())
+            || !self.status_visible(status)
         {
             return None;
         }
@@ -1551,6 +1563,7 @@ impl<'a> Builder<'a> {
             && !d.status.is_changed()
             && !all_p.iter().any(|p| self.neighbor_paths.contains(p)))
             || (self.opts.scope == MapScope::ChangedOnly && !d.status.is_changed())
+            || !all_p.iter().any(|p| self.status_visible(self.path_status(p)))
         {
             return None;
         }
@@ -2549,6 +2562,41 @@ mod tests {
                 }
             }
         }
+    }
+
+    #[test]
+    fn legend_status_filter_shows_only_selected_statuses() {
+        let data = sample_data();
+        let file_statuses = |opts: &MapOptions| -> Vec<(String, NodeStatus)> {
+            build_layout(&data, opts)
+                .nodes
+                .iter()
+                .filter(|n| n.kind == NodeKind::File)
+                .map(|n| (n.path.clone(), n.status))
+                .collect()
+        };
+
+        let mut opts = MapOptions::default();
+        opts.status_filter.insert(NodeStatus::Added);
+        let only_added = file_statuses(&opts);
+        assert_eq!(only_added, vec![("src/auth/new.rs".to_string(), NodeStatus::Added)]);
+        let layout = build_layout(&data, &opts);
+        assert!(!layout.groups.iter().any(|g| g.path == "src/legacy"));
+        assert!(!layout.nodes.iter().any(|n| n.path == "src/unchanged"));
+        // Legend counts stay global so the user can still see what is hidden.
+        assert_eq!(layout.counts.unchanged, 3);
+
+        opts.status_filter.insert(NodeStatus::Removed);
+        let mut paths: Vec<String> = file_statuses(&opts).into_iter().map(|x| x.0).collect();
+        paths.sort();
+        assert_eq!(paths, vec!["src/auth/new.rs".to_string(), "src/legacy/old.rs".to_string()]);
+
+        let mut unch = MapOptions::default();
+        unch.status_filter.insert(NodeStatus::Unchanged);
+        let layout = build_layout(&data, &unch);
+        assert!(layout.nodes.iter().all(|n| n.status == NodeStatus::Unchanged || n.kind == NodeKind::Module));
+        assert!(layout.nodes.iter().any(|n| n.path == "src/unchanged"));
+        assert!(!layout.nodes.iter().any(|n| n.path == "src/auth/new.rs"));
     }
 
     #[test]

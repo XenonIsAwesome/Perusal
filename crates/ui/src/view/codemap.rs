@@ -215,22 +215,57 @@ impl View {
             .map(|l| l.counts)
             .unwrap_or_default();
 
-        let legend = |label: &'static str, count: usize, color: gpui::Hsla| {
+        let status_filter = self.map_opts.status_filter.clone();
+        let legend = |id: &'static str, status: NodeStatus, count: usize, color: gpui::Hsla| {
+            let selected = status_filter.contains(&status);
+            let dimmed = !status_filter.is_empty() && !selected;
             div()
+                .id(id)
+                .cursor_pointer()
                 .flex()
                 .items_center()
                 .gap(px(5.0))
                 .px_2()
                 .py(px(2.0))
                 .rounded_full()
-                .bg(color.opacity(0.14))
                 .border_1()
-                .border_color(color.opacity(0.5))
+                .when(!selected, |d| d.bg(color.opacity(0.14)).border_color(color.opacity(0.5)))
+                .when(selected, |d| d.bg(color.opacity(0.32)).border_color(color))
+                .when(dimmed, |d| d.opacity(0.4))
+                .hover(move |s| s.bg(color.opacity(0.24)))
                 .text_xs()
                 .font_weight(FontWeight::MEDIUM)
                 .child(div().size(px(8.0)).rounded_full().bg(color))
-                .child(format!("{label} ({count})"))
+                .child(format!("{} ({count})", status.label()))
+                .when(selected, |d| d.child(icon(ic::CHECK, 11.0, color)))
         };
+        let legend_chip = |this: &mut Self, id: &'static str, status: NodeStatus, count: usize, color: gpui::Hsla, cx: &mut Context<Self>| {
+            let tip_txt = if this.map_opts.status_filter.contains(&status) {
+                format!("Showing {} files. Click to remove from the filter.", status.label().to_lowercase())
+            } else {
+                format!("Click to show only {} files (click others to add them).", status.label().to_lowercase())
+            };
+            tip(
+                legend(id, status, count, color).on_click(cx.listener(move |this, _, _, cx| {
+                    if !this.map_opts.status_filter.remove(&status) {
+                        this.map_opts.status_filter.insert(status);
+                        if status == NodeStatus::Unchanged && this.map_opts.scope == MapScope::ChangedOnly {
+                            this.map_opts.scope = MapScope::FullCodebase;
+                        }
+                    }
+                    this.relayout_map();
+                    this.map_needs_fit = true;
+                    cx.notify();
+                })),
+                tip_txt,
+                &p,
+            )
+        };
+        let chip_unchanged = legend_chip(self, "map-legend-unchanged", NodeStatus::Unchanged, counts.unchanged, p.muted, cx);
+        let chip_added = legend_chip(self, "map-legend-added", NodeStatus::Added, counts.added, p.success, cx);
+        let chip_modified = legend_chip(self, "map-legend-modified", NodeStatus::Modified, counts.modified, p.warn, cx);
+        let chip_removed = legend_chip(self, "map-legend-removed", NodeStatus::Removed, counts.removed, p.danger, cx);
+        let has_status_filter = !status_filter.is_empty();
 
         let seg_txt = |id: &'static str, label: &'static str, on: bool| {
             kit::seg_cell(id, label, on, &p)
@@ -253,12 +288,33 @@ impl View {
             .border_color(p.border)
             .bg(p.surface)
             .child(
-                legend("Unchanged", counts.unchanged, p.muted)
-                    .when(scope == MapScope::ChangedOnly, |d| d.opacity(0.45)),
+                div()
+                    .when(scope == MapScope::ChangedOnly && !has_status_filter, |d| d.opacity(0.45))
+                    .child(chip_unchanged),
             )
-            .child(legend("Added", counts.added, p.success))
-            .child(legend("Modified", counts.modified, p.warn))
-            .child(legend("Removed", counts.removed, p.danger))
+            .child(chip_added)
+            .child(chip_modified)
+            .child(chip_removed)
+            .when(has_status_filter, |d| {
+                d.child(
+                    div()
+                        .id("map-legend-clear")
+                        .px_2()
+                        .py(px(2.0))
+                        .rounded_full()
+                        .text_xs()
+                        .text_color(p.muted)
+                        .cursor_pointer()
+                        .hover(move |s| s.bg(p.hover).text_color(p.fg))
+                        .child("Show all")
+                        .on_click(cx.listener(|this, _, _, cx| {
+                            this.map_opts.status_filter.clear();
+                            this.relayout_map();
+                            this.map_needs_fit = true;
+                            cx.notify();
+                        })),
+                )
+            })
             .child(div().flex_1())
             .child(
                 seg_box(&p)
