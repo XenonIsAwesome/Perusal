@@ -508,7 +508,7 @@ pub fn load_map_data(
         let name = file_name(p);
         if name == "Cargo.toml" {
             manifests += 1;
-            if let Some(src) = perusal_gitops::show(repo, head_rev, p) {
+            if let Some(src) = perusal_gitops::show_local(repo, head_rev, p) {
                 if let Some(pkg) = parse_cargo_package_name(&src) {
                     let dir = parent_dir(p);
                     let entry = ["src/lib.rs", "src/main.rs"]
@@ -525,7 +525,7 @@ pub fn load_map_data(
             }
         } else if name == "package.json" {
             manifests += 1;
-            if let Some(src) = perusal_gitops::show(repo, head_rev, p) {
+            if let Some(src) = perusal_gitops::show_local(repo, head_rev, p) {
                 let imps = extract_imports(p, "", &src);
                 if !imps.is_empty() {
                     raw_imports.insert(p.clone(), imps);
@@ -545,8 +545,8 @@ pub fn load_map_data(
             continue;
         }
         let old_p = cf.old_path.as_deref().unwrap_or(&cf.path);
-        let old_sz = perusal_gitops::blob_size(repo, base_rev, old_p).unwrap_or(0);
-        let new_sz = perusal_gitops::blob_size(repo, head_rev, &cf.path).unwrap_or(0);
+        let old_sz = perusal_gitops::blob_size_local(repo, base_rev, old_p).unwrap_or(0);
+        let new_sz = perusal_gitops::blob_size_local(repo, head_rev, &cf.path).unwrap_or(0);
         if old_sz > 200_000 || new_sz > 200_000 {
             continue;
         }
@@ -555,12 +555,12 @@ pub fn load_map_data(
         let old_src = if cf.status == NodeStatus::Added {
             String::new()
         } else {
-            perusal_gitops::show(repo, base_rev, old_p).unwrap_or_default()
+            perusal_gitops::show_local(repo, base_rev, old_p).unwrap_or_default()
         };
         let new_src = if cf.status == NodeStatus::Removed {
             String::new()
         } else {
-            perusal_gitops::show(repo, head_rev, &cf.path).unwrap_or_default()
+            perusal_gitops::show_local(repo, head_rev, &cf.path).unwrap_or_default()
         };
         if !lang.is_empty() {
             let syms = diff_symbols(lang, &old_src, &new_src);
@@ -582,10 +582,10 @@ pub fn load_map_data(
         .collect();
     if !perusal_gitops::is_partial_clone(repo) && source_files.len() <= 400 {
         for p in source_files {
-            if perusal_gitops::blob_size(repo, head_rev, p).unwrap_or(0) > 150_000 {
+            if perusal_gitops::blob_size_local(repo, head_rev, p).unwrap_or(0) > 150_000 {
                 continue;
             }
-            if let Some(src) = perusal_gitops::show(repo, head_rev, p) {
+            if let Some(src) = perusal_gitops::show_local(repo, head_rev, p) {
                 let lang = language_for_ext(file_ext(p));
                 let imps = extract_imports(p, lang, &src);
                 if !imps.is_empty() {
@@ -1980,6 +1980,65 @@ mod tests {
         assert!(data.file_edges.contains(&("src/main.rs".into(), "src/util.rs".into())));
         assert!(data.file_symbols.contains_key("src/auth.rs"));
 
+        let _ = std::fs::remove_dir_all(&d);
+    }
+
+    #[test]
+    fn load_map_data_works_offline_on_partial_clone() {
+        let d = std::env::temp_dir().join(format!("perusal-codemap-offline-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&d);
+        let up = d.join("up");
+        std::fs::create_dir_all(up.join("src")).unwrap();
+        let g = |dir: &Path, a: &[&str]| {
+            let ok = Command::new("git")
+                .args(["-c", "user.name=t", "-c", "user.email=t@t"])
+                .args(a)
+                .current_dir(dir)
+                .status()
+                .unwrap()
+                .success();
+            assert!(ok, "git {a:?} failed");
+        };
+        g(&up, &["init", "-q", "-b", "main"]);
+        std::fs::write(up.join("Cargo.toml"), "[package]\nname = \"demo\"\n").unwrap();
+        std::fs::write(up.join("src/keep.rs"), "pub fn keep() {}\n").unwrap();
+        std::fs::write(up.join("src/mod_me.rs"), "pub fn f() {}\n").unwrap();
+        std::fs::write(up.join("src/old.rs"), "pub fn old() {}\n").unwrap();
+        g(&up, &["add", "-A"]);
+        g(&up, &["commit", "-qm", "base"]);
+        let base_sha = perusal_gitops::git(&up, &["rev-parse", "HEAD"]).unwrap();
+
+        g(&up, &["checkout", "-qb", "pr"]);
+        std::fs::write(up.join("src/mod_me.rs"), "pub fn f() { let _ = 1; }\n").unwrap();
+        std::fs::write(up.join("src/new.rs"), "pub fn n() {}\n").unwrap();
+        std::fs::remove_file(up.join("src/old.rs")).unwrap();
+        g(&up, &["add", "-A"]);
+        g(&up, &["commit", "-qm", "change"]);
+        g(&up, &["update-ref", "refs/pull/42/head", "HEAD"]);
+        g(&up, &["checkout", "-q", "main"]);
+        g(&up, &["config", "uploadpack.allowFilter", "true"]);
+        g(&up, &["config", "uploadpack.allowAnySHA1InWant", "true"]);
+
+        let c = perusal_gitops::cache_dir(&d.join("cache"), "host/o/r");
+        perusal_gitops::ensure_clone(&format!("file://{}", up.display()), &c).unwrap();
+        let head_sha = perusal_gitops::fetch_mr(&c, false, 42).unwrap();
+        // Remove upstream completely so any network/remote read would fail.
+        std::fs::remove_dir_all(&up).unwrap();
+
+        assert!(perusal_gitops::is_partial_clone(&c));
+        let files = vec![
+            FileStat::new("src/new.rs", Status::Added, 1, 0),
+            FileStat::new("src/mod_me.rs", Status::Modified, 1, 1),
+            FileStat::new("src/old.rs", Status::Deleted, 0, 1),
+        ];
+        let visible: HashSet<usize> = (0..files.len()).collect();
+        let data = load_map_data(&c, &base_sha, &head_sha, "offline", &files, &visible, None);
+        let layout = build_layout(&data, &MapOptions::default());
+
+        assert_eq!(layout.counts.added, 1);
+        assert_eq!(layout.counts.modified, 1);
+        assert_eq!(layout.counts.removed, 1);
+        assert_eq!(layout.counts.unchanged, 2); // Cargo.toml + src/keep.rs
         let _ = std::fs::remove_dir_all(&d);
     }
 }

@@ -166,10 +166,12 @@ pub fn file_changed_between(dir: &Path, old_base: &str, old_head: &str, new_base
     show(dir, old_head, path) != show(dir, new_head, path) || show(dir, old_base, path) != show(dir, new_base, path)
 }
 
-/// Lists all tracked file paths at `rev` using only tree objects (no blob fetches on partial clones).
+/// Lists all tracked file paths at `rev` using only local tree objects (no blob fetches or network access).
 pub fn ls_tree(dir: &Path, rev: &str) -> Result<Vec<String>> {
     let o = Command::new("git")
-        .args(["-c", "core.quotepath=off", "ls-tree", "-r", "--name-only", "-z", rev])
+        .args(["--no-optional-locks", "-c", "core.quotepath=off", "ls-tree", "-r", "--name-only", "-z", rev])
+        .env("GIT_NO_LAZY_FETCH", "1")
+        .env("GIT_TERMINAL_PROMPT", "0")
         .current_dir(dir)
         .output()
         .map_err(|e| e.to_string())?;
@@ -181,6 +183,33 @@ pub fn ls_tree(dir: &Path, rev: &str) -> Result<Vec<String>> {
         .filter(|s| !s.is_empty())
         .map(String::from)
         .collect())
+}
+
+/// File content at a revision using only locally cached objects (never fetches from a promisor remote).
+pub fn show_local(dir: &Path, rev: &str, path: &str) -> Option<String> {
+    let o = Command::new("git")
+        .args(["--no-optional-locks", "show", &format!("{rev}:{path}")])
+        .env("GIT_NO_LAZY_FETCH", "1")
+        .env("GIT_TERMINAL_PROMPT", "0")
+        .current_dir(dir)
+        .output()
+        .ok()?;
+    o.status.success().then(|| String::from_utf8_lossy(&o.stdout).into_owned())
+}
+
+/// Size in bytes of a file at a revision using only locally cached objects (never fetches from a promisor remote).
+pub fn blob_size_local(dir: &Path, rev: &str, path: &str) -> Option<u64> {
+    let o = Command::new("git")
+        .args(["--no-optional-locks", "cat-file", "-s", &format!("{rev}:{path}")])
+        .env("GIT_NO_LAZY_FETCH", "1")
+        .env("GIT_TERMINAL_PROMPT", "0")
+        .current_dir(dir)
+        .output()
+        .ok()?;
+    if !o.status.success() {
+        return None;
+    }
+    String::from_utf8_lossy(&o.stdout).trim().parse().ok()
 }
 
 /// True when `dir` is configured as a partial/promisor clone (reading arbitrary blobs would hit the network).
@@ -278,6 +307,38 @@ mod tests {
         assert!(head_files.contains(&"new.rs".to_string()));
         assert!(head_files.contains(&"src/sub/my file.rs".to_string()));
         assert_eq!(head_files.len(), 3);
+        let _ = std::fs::remove_dir_all(&d);
+    }
+    #[test] fn offline_partial_clone_never_fetches() {
+        let d = repo();
+        let up = d.join("up");
+        std::fs::create_dir_all(&up).unwrap();
+        g(&up, &["init", "-q", "-b", "main"]);
+        std::fs::write(up.join("a.rs"), "pub fn a() {}\n").unwrap();
+        g(&up, &["add", "-A"]);
+        g(&up, &["commit", "-qm", "base"]);
+        g(&up, &["checkout", "-qb", "pr"]);
+        std::fs::write(up.join("a.rs"), "pub fn a() { println!(\"x\"); }\n").unwrap();
+        std::fs::write(up.join("b.rs"), "pub fn b() {}\n").unwrap();
+        g(&up, &["add", "-A"]);
+        g(&up, &["commit", "-qm", "change"]);
+        g(&up, &["update-ref", "refs/pull/9/head", "HEAD"]);
+        g(&up, &["checkout", "-q", "main"]);
+        g(&up, &["config", "uploadpack.allowFilter", "true"]);
+        g(&up, &["config", "uploadpack.allowAnySHA1InWant", "true"]);
+
+        let c = cache_dir(&d.join("cache"), "host/o/r");
+        ensure_clone(&format!("file://{}", up.display()), &c).unwrap();
+        let sha = fetch_mr(&c, false, 9).unwrap();
+        // Destroy upstream so any lazy fetch would fail.
+        std::fs::remove_dir_all(&up).unwrap();
+
+        assert!(is_partial_clone(&c));
+        let tree = ls_tree(&c, &sha).unwrap();
+        assert!(tree.contains(&"a.rs".to_string()));
+        assert!(tree.contains(&"b.rs".to_string()));
+        assert!(show_local(&c, &sha, "a.rs").is_none());
+        assert!(blob_size_local(&c, &sha, "a.rs").is_none());
         let _ = std::fs::remove_dir_all(&d);
     }
 }
