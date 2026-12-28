@@ -77,6 +77,7 @@ pub enum MapScope {
     #[default]
     FullCodebase,
     ChangedAndNeighbors,
+    ChangedOnly,
 }
 
 #[derive(Debug, Clone)]
@@ -811,9 +812,10 @@ impl<'a> Builder<'a> {
     fn emit_file(&mut self, path: &str, parent_group: Option<usize>) -> Option<Unit> {
         let cf = self.data.changed.get(path);
         let status = cf.map(|c| c.status).unwrap_or(NodeStatus::Unchanged);
-        if self.opts.scope == MapScope::ChangedAndNeighbors
+        if (self.opts.scope == MapScope::ChangedAndNeighbors
             && !status.is_changed()
-            && !self.neighbor_paths.contains(path)
+            && !self.neighbor_paths.contains(path))
+            || (self.opts.scope == MapScope::ChangedOnly && !status.is_changed())
         {
             return None;
         }
@@ -970,9 +972,10 @@ impl<'a> Builder<'a> {
         let mut all_p = HashSet::new();
         Self::collect_dir_paths(d, &mut all_p);
 
-        if self.opts.scope == MapScope::ChangedAndNeighbors
+        if (self.opts.scope == MapScope::ChangedAndNeighbors
             && !d.status.is_changed()
-            && !all_p.iter().any(|p| self.neighbor_paths.contains(p))
+            && !all_p.iter().any(|p| self.neighbor_paths.contains(p)))
+            || (self.opts.scope == MapScope::ChangedOnly && !d.status.is_changed())
         {
             return None;
         }
@@ -1057,13 +1060,13 @@ impl<'a> Builder<'a> {
             }
         }
 
-        let visible_un: Vec<&String> = if self.opts.scope == MapScope::ChangedAndNeighbors {
-            un_files
+        let visible_un: Vec<&String> = match self.opts.scope {
+            MapScope::ChangedOnly => Vec::new(),
+            MapScope::ChangedAndNeighbors => un_files
                 .into_iter()
                 .filter(|p| self.neighbor_paths.contains(*p))
-                .collect()
-        } else {
-            un_files
+                .collect(),
+            MapScope::FullCodebase => un_files,
         };
 
         let fold_bucket =
@@ -1909,6 +1912,19 @@ mod tests {
         let layout = build_layout(&data, &MapOptions { scope: MapScope::ChangedAndNeighbors, ..Default::default() });
         assert!(layout.nodes.iter().any(|n| n.path == "src/core/util.rs"));
         assert!(!layout.nodes.iter().any(|n| n.path == "src/unchanged"));
+    }
+
+    #[test]
+    fn changed_only_scope_hides_all_unchanged_files() {
+        let data = sample_data();
+        let layout = build_layout(&data, &MapOptions { scope: MapScope::ChangedOnly, ..Default::default() });
+        assert!(!layout.nodes.iter().any(|n| n.path == "src/core/util.rs"));
+        assert!(!layout.nodes.iter().any(|n| n.path == "src/unchanged"));
+        assert!(layout.nodes.iter().all(|n| n.status.is_changed()));
+        assert!(layout.groups.iter().all(|g| g.status.is_changed()));
+        assert!(layout.nodes.iter().any(|n| n.path == "src/auth/new.rs"));
+        assert!(layout.nodes.iter().any(|n| n.path == "src/core/engine.rs"));
+        assert!(layout.nodes.iter().any(|n| n.path == "src/legacy/old.rs"));
     }
 
     #[test]

@@ -230,7 +230,7 @@ impl View {
         };
 
         let show_syms = self.map_opts.show_symbols;
-        let focus_changed = self.map_opts.scope == MapScope::ChangedAndNeighbors;
+        let scope = self.map_opts.scope;
         let dir_td = self.map_opts.direction == Direction::TD;
 
         let toolbar = div()
@@ -243,7 +243,10 @@ impl View {
             .border_b_1()
             .border_color(p.border)
             .bg(p.surface)
-            .child(legend("Unchanged", counts.unchanged, p.muted))
+            .child(
+                legend("Unchanged", counts.unchanged, p.muted)
+                    .when(scope == MapScope::ChangedOnly, |d| d.opacity(0.45)),
+            )
             .child(legend("Added", counts.added, p.success))
             .child(legend("Modified", counts.modified, p.warn))
             .child(legend("Removed", counts.removed, p.danger))
@@ -270,7 +273,7 @@ impl View {
             )
             .child(
                 seg_box(&p)
-                    .child(seg_txt("map-full", "Full repo", !focus_changed).on_click(cx.listener(
+                    .child(seg_txt("map-full", "Full repo", scope == MapScope::FullCodebase).on_click(cx.listener(
                         |this, _, _, cx| {
                             this.map_opts.scope = MapScope::FullCodebase;
                             this.relayout_map();
@@ -278,9 +281,17 @@ impl View {
                             cx.notify();
                         },
                     )))
-                    .child(seg_txt("map-focus", "Changed focus", focus_changed).on_click(
+                    .child(seg_txt("map-focus", "Neighbors", scope == MapScope::ChangedAndNeighbors).on_click(
                         cx.listener(|this, _, _, cx| {
                             this.map_opts.scope = MapScope::ChangedAndNeighbors;
+                            this.relayout_map();
+                            this.map_needs_fit = true;
+                            cx.notify();
+                        }),
+                    ))
+                    .child(seg_txt("map-changed-only", "Changed only", scope == MapScope::ChangedOnly).on_click(
+                        cx.listener(|this, _, _, cx| {
+                            this.map_opts.scope = MapScope::ChangedOnly;
                             this.relayout_map();
                             this.map_needs_fit = true;
                             cx.notify();
