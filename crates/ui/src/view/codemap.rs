@@ -1,8 +1,15 @@
 //! Interactive Mermaid / Draw.io style Code Map view for the review screen.
 use super::*;
 use perusal_app::codemap::{
-    self, Camera, Direction, EdgeKind, MapEdge, MapLayout, MapScope, NodeKind, NodeStatus,
+    self, coverage_gradient_hsl, Camera, CoverageSource, Direction, EdgeKind, MapEdge, MapLayout,
+    MapScope, NodeKind, NodeStatus,
 };
+use perusal_diff::symbols::SymbolKind;
+
+fn cov_hsla(ratio: f32, dark: bool) -> gpui::Hsla {
+    let (h, s, l) = coverage_gradient_hsl(ratio, dark);
+    gpui::hsla(h, s, l, 1.0)
+}
 
 fn status_colors(status: NodeStatus, p: &Pal) -> (gpui::Hsla, gpui::Hsla, gpui::Hsla) {
     // (stripe/accent, border, fill)
@@ -230,6 +237,8 @@ impl View {
         };
 
         let show_syms = self.map_opts.show_symbols;
+        let show_tests = self.map_opts.show_tests;
+        let show_cov = self.map_opts.show_coverage;
         let scope = self.map_opts.scope;
         let dir_td = self.map_opts.direction == Direction::TD;
 
@@ -297,6 +306,23 @@ impl View {
                             cx.notify();
                         }),
                     )),
+            )
+            .child(
+                seg_box(&p)
+                    .child(seg_txt("map-tests", "Tests", show_tests).on_click(cx.listener(
+                        |this, _, _, cx| {
+                            this.map_opts.show_tests = !this.map_opts.show_tests;
+                            this.relayout_map();
+                            this.map_needs_fit = true;
+                            cx.notify();
+                        },
+                    )))
+                    .child(seg_txt("map-cov", "Coverage", show_cov).on_click(cx.listener(
+                        |this, _, _, cx| {
+                            this.map_opts.show_coverage = !this.map_opts.show_coverage;
+                            cx.notify();
+                        },
+                    ))),
             )
             .child(
                 seg_box(&p)
@@ -425,6 +451,9 @@ impl View {
         };
 
         let hover = self.map_hover;
+        let dark = self.theme.dark;
+        let show_cov = self.map_opts.show_coverage;
+        let show_tests = self.map_opts.show_tests;
         let find_cur_node: Option<usize> = if self.find_open && self.page == Page::Map {
             self.find_hits.get(self.find_cur).map(|h| h.row)
         } else {
@@ -472,7 +501,9 @@ impl View {
                     for e in &edges_for_paint {
                         let active = hover.map(|h| h == e.from || h == e.to).unwrap_or(false);
                         let color = if active {
-                            p.accent
+                            if e.kind == EdgeKind::Tests { p.ai } else { p.accent }
+                        } else if e.kind == EdgeKind::Tests {
+                            p.ai.opacity(if hover.is_some() { 0.25 } else { 0.72 })
                         } else if e.kind == EdgeKind::Hierarchy {
                             p.muted.opacity(0.38)
                         } else if e.status.is_changed() {
@@ -487,7 +518,7 @@ impl View {
                             p.muted.opacity(0.45)
                         };
                         let w = if active { 2.4 } else { 1.45 };
-                        let dashed = e.kind == EdgeKind::Call;
+                        let dashed = matches!(e.kind, EdgeKind::Call | EdgeKind::Tests);
                         if let Some((line, arrow)) = build_edge_path(e, cam, ox, oy, w, dashed) {
                             window.paint_path(line, color);
                             window.paint_path(arrow, color);
@@ -508,9 +539,20 @@ impl View {
                 continue;
             }
             let (stripe, border_col, _) = status_colors(g.status, &p);
+            let is_file = g.is_file_group;
+            let g_is_test = g.test_kind.is_some();
+            let g_cov = (show_cov && is_file && !g_is_test && g.status != NodeStatus::Removed)
+                .then_some(g.coverage)
+                .flatten();
+            let g_border = if let Some(cov) = g_cov {
+                cov_hsla(cov.ratio, dark)
+            } else if g_is_test {
+                p.ai.opacity(0.8)
+            } else {
+                border_col.opacity(0.65)
+            };
             let g_path = g.path.clone();
             let g_path_tog = g.path.clone();
-            let is_file = g.is_file_group;
             let fi = g.fi;
             let fill_col = match g.status {
                 NodeStatus::Unchanged => p.surface.opacity(0.55),
@@ -606,7 +648,13 @@ impl View {
                 });
 
             let tip_text = if is_file {
-                format!("{}\n{} (+{} −{})\nClick header to open diff", g.path, g.status.label(), g.additions, g.deletions)
+                let cov_line = match g.coverage {
+                    Some(c) if c.source == CoverageSource::Report => format!("\nCoverage: {}% (local report · {} tests, {} updated)", c.pct(), c.test_count, c.tests_changed),
+                    Some(c) if c.test_count == 0 => "\nStatic coverage: 0% (no linked tests found)".to_string(),
+                    Some(c) => format!("\nStatic coverage: {}% ({}/{} symbols · {} tests, {} updated)", c.pct(), c.covered_symbols, c.total_symbols, c.test_count, c.tests_changed),
+                    None => String::new(),
+                };
+                format!("{}\n{} (+{} −{}){}\nClick header to open diff", g.path, g.status.label(), g.additions, g.deletions, cov_line)
             } else {
                 format!("{}/\n{} ({} changed of {} files)\nClick to collapse", g.path, g.status.label(), g.changed_count, g.file_count)
             };
@@ -621,8 +669,9 @@ impl View {
                     .h(px(sh))
                     .rounded_md()
                     .border_1()
-                    .border_color(border_col.opacity(0.65))
-                    .when(!is_file && g.status == NodeStatus::Unchanged, |d| d.border_dashed())
+                    .when(g_cov.is_some(), |d| d.border_2())
+                    .border_color(g_border)
+                    .when((!is_file && g.status == NodeStatus::Unchanged) || g_is_test, |d| d.border_dashed())
                     .bg(fill_col)
                     .overflow_hidden()
                     .child(tip(hdr, tip_text, &p))
@@ -639,6 +688,14 @@ impl View {
                 continue;
             }
             let (stripe, border_col, bg_col) = status_colors(n.status, &p);
+            let is_test = n.test_kind.is_some() || matches!(n.kind, NodeKind::Symbol(SymbolKind::Test));
+            let node_cov = (show_cov
+                && !is_test
+                && n.status != NodeStatus::Removed
+                && !matches!(n.kind, NodeKind::Bucket))
+            .then_some(n.coverage)
+            .flatten();
+            let cov_color = node_cov.map(|c| cov_hsla(c.ratio, dark));
             let is_hov = hover == Some(ni);
             let is_find_cur = find_cur_node == Some(ni);
             let is_find = find_nodes.contains(&ni);
@@ -648,6 +705,10 @@ impl View {
                 p.warn
             } else if is_hov {
                 p.accent
+            } else if let Some(cc) = cov_color {
+                cc
+            } else if is_test {
+                p.ai.opacity(0.8)
             } else {
                 border_col
             };
@@ -657,36 +718,62 @@ impl View {
             let sub_sz = (10.0 * cam.zoom).clamp(7.5, 12.0);
             let stripe_w = (4.0 * cam.zoom).max(2.0);
 
-            let node_icon = match n.kind {
-                NodeKind::Module => ic::FOLDER,
-                NodeKind::Bucket => ic::UNFOLD_MORE,
-                NodeKind::File => match n.status {
-                    NodeStatus::Added => ic::ADD,
-                    NodeStatus::Modified => ic::EDIT,
-                    NodeStatus::Removed => ic::REMOVE,
-                    NodeStatus::Unchanged => ic::DESCRIPTION,
-                },
-                NodeKind::Symbol(_) => ic::CODE,
+            let node_icon = if is_test {
+                ic::CHECK_CIRCLE
+            } else {
+                match n.kind {
+                    NodeKind::Module => ic::FOLDER,
+                    NodeKind::Bucket => ic::UNFOLD_MORE,
+                    NodeKind::File => match n.status {
+                        NodeStatus::Added => ic::ADD,
+                        NodeStatus::Modified => ic::EDIT,
+                        NodeStatus::Removed => ic::REMOVE,
+                        NodeStatus::Unchanged => ic::DESCRIPTION,
+                    },
+                    NodeKind::Symbol(_) => ic::CODE,
+                }
             };
+
+            let cov_tip = match n.coverage.filter(|_| !is_test) {
+                Some(c) if c.source == CoverageSource::Report => {
+                    format!("\nCoverage: {}% (local report · {} tests, {} updated)", c.pct(), c.test_count, c.tests_changed)
+                }
+                Some(c) if matches!(n.kind, NodeKind::Symbol(_)) => {
+                    format!("\nStatic symbol coverage: {}%", c.pct())
+                }
+                Some(c) if c.test_count == 0 => {
+                    "\nStatic coverage: 0% (no linked tests found)".to_string()
+                }
+                Some(c) => {
+                    format!("\nStatic coverage: {}% ({}/{} symbols · {} tests, {} updated)", c.pct(), c.covered_symbols, c.total_symbols, c.test_count, c.tests_changed)
+                }
+                None => String::new(),
+            };
+            let test_tip = n
+                .test_kind
+                .map(|tk| format!("\n{}", tk.description()))
+                .unwrap_or_default();
 
             let tip_text = match n.kind {
                 NodeKind::File if n.fi.is_some() => format!(
-                    "{}\n{} (+{} −{})\nClick to jump to diff",
+                    "{}{}\n{} (+{} −{}){}\nClick to jump to diff",
                     n.path,
+                    test_tip,
                     n.status.label(),
                     n.additions,
-                    n.deletions
+                    n.deletions,
+                    cov_tip
                 ),
-                NodeKind::File => format!("{}\nUnchanged in this merge request", n.path),
+                NodeKind::File => format!("{}{}\nUnchanged in this merge request{}", n.path, test_tip, cov_tip),
                 NodeKind::Symbol(sk) => {
                     let ln = n
                         .line_target
                         .map(|(l, old)| if old { format!(" (old line {l})") } else { format!(" (line {l})") })
                         .unwrap_or_default();
-                    format!("{} {} in {}\n{}{}\nClick to jump to diff", sk.badge(), n.label, n.path, n.status.label(), ln)
+                    format!("{} {} in {}{}\n{}{}{}\nClick to jump to diff", sk.badge(), n.label, n.path, test_tip, n.status.label(), ln, cov_tip)
                 }
                 NodeKind::Module if n.path.is_empty() => format!("{}\n{}", n.label, n.sublabel),
-                NodeKind::Module => format!("{}/\n{}\nClick to expand / collapse", n.path, n.sublabel),
+                NodeKind::Module => format!("{}/{}\n{}{}\nClick to expand / collapse", n.path, test_tip, n.sublabel, cov_tip),
                 NodeKind::Bucket => format!("{}\nClick to show all unchanged files", n.label),
             };
 
@@ -701,6 +788,9 @@ impl View {
             let removed = n.status == NodeStatus::Removed;
             let viewed = n.viewed;
             let filtered_out = n.filtered_out;
+            let test_badge_label = n.test_kind.map(|tk| tk.label());
+            let show_pill = cam.zoom >= 0.52;
+            let node_status = n.status;
 
             let card = div()
                 .id(("mn", ni))
@@ -713,7 +803,8 @@ impl View {
                 .items_center()
                 .rounded_md()
                 .border_1()
-                .when(is_hov || is_find_cur, |d| d.border_2())
+                .when(is_hov || is_find_cur || cov_color.is_some(), |d| d.border_2())
+                .when(is_test && !is_hov && !is_find_cur, |d| d.border_dashed())
                 .border_color(ring_col)
                 .bg(if is_hov { p.hover } else { bg_col })
                 .when(filtered_out, |d| d.opacity(0.55))
@@ -771,7 +862,7 @@ impl View {
                             .px(px((7.0 * cam.zoom).max(3.0)))
                             .flex_1()
                             .min_w_0()
-                            .child(icon(node_icon, (14.0 * cam.zoom).clamp(9.0, 16.0), stripe))
+                            .child(icon(node_icon, (14.0 * cam.zoom).clamp(9.0, 16.0), if is_test { p.ai } else { stripe }))
                             .child(
                                 div()
                                     .flex()
@@ -798,6 +889,41 @@ impl View {
                                         )
                                     }),
                             )
+                            .when_some(test_badge_label.filter(|_| show_pill), |x, lbl| {
+                                x.child(
+                                    div()
+                                        .flex_none()
+                                        .px(px(4.0))
+                                        .py(px(1.0))
+                                        .rounded_sm()
+                                        .text_size(px((9.0 * cam.zoom).clamp(7.5, 10.5)))
+                                        .font_weight(FontWeight::BOLD)
+                                        .text_color(p.ai)
+                                        .bg(p.ai.opacity(0.16))
+                                        .child(lbl),
+                                )
+                            })
+                            .when_some(node_cov.zip(cov_color).filter(|_| show_pill), |x, (cov, cc)| {
+                                let txt = if cov.test_count == 0 && node_status.is_changed() && kind == NodeKind::File {
+                                    "0%!".to_string()
+                                } else if kind == NodeKind::File && cov.test_count > 0 {
+                                    format!("{}% · {}t", cov.pct(), cov.test_count)
+                                } else {
+                                    format!("{}%", cov.pct())
+                                };
+                                x.child(
+                                    div()
+                                        .flex_none()
+                                        .px(px(4.0))
+                                        .py(px(1.0))
+                                        .rounded_sm()
+                                        .text_size(px((9.0 * cam.zoom).clamp(7.5, 10.5)))
+                                        .font_weight(FontWeight::SEMIBOLD)
+                                        .text_color(cc)
+                                        .bg(cc.opacity(0.15))
+                                        .child(txt),
+                                )
+                            })
                             .when(viewed && cam.zoom >= 0.5, |x| {
                                 x.child(
                                     div()
@@ -912,15 +1038,55 @@ impl View {
             .absolute()
             .bottom(px(14.0))
             .left(px(16.0))
-            .px_3()
-            .py(px(5.0))
-            .rounded_md()
-            .bg(p.surface.opacity(0.9))
-            .border_1()
-            .border_color(p.border)
-            .text_xs()
-            .text_color(p.muted)
-            .child("Drag to pan · Scroll to zoom · Double-click to fit · Click a colored part to view its diff");
+            .flex()
+            .flex_col()
+            .gap_1()
+            .when(show_cov || show_tests, |d| {
+                let mut bar = div()
+                    .flex()
+                    .items_center()
+                    .gap_2()
+                    .px_3()
+                    .py(px(4.0))
+                    .rounded_md()
+                    .bg(p.surface.opacity(0.92))
+                    .border_1()
+                    .border_color(p.border)
+                    .text_xs()
+                    .text_color(p.muted);
+                if show_cov {
+                    let swatches: Vec<_> = [0.0f32, 0.17, 0.33, 0.5, 0.67, 0.83, 1.0]
+                        .into_iter()
+                        .map(|r| div().w(px(14.0)).h(px(8.0)).bg(cov_hsla(r, dark)))
+                        .collect();
+                    bar = bar
+                        .child("Outline = coverage:")
+                        .child("0%")
+                        .child(div().flex().rounded_sm().overflow_hidden().children(swatches))
+                        .child("100%");
+                }
+                if show_cov && show_tests {
+                    bar = bar.child("·");
+                }
+                if show_tests {
+                    bar = bar
+                        .child(div().w(px(14.0)).h(px(8.0)).rounded_sm().border_1().border_dashed().border_color(p.ai))
+                        .child("Tests / QA");
+                }
+                d.child(bar)
+            })
+            .child(
+                div()
+                    .px_3()
+                    .py(px(5.0))
+                    .rounded_md()
+                    .bg(p.surface.opacity(0.9))
+                    .border_1()
+                    .border_color(p.border)
+                    .text_xs()
+                    .text_color(p.muted)
+                    .child("Drag to pan · Scroll to zoom · Double-click to fit · Click a colored part to view its diff"),
+            );
 
         div()
             .id("map-viewport")

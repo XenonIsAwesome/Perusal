@@ -4,7 +4,7 @@
 use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet, VecDeque};
 use std::path::Path;
 
-use perusal_diff::symbols::{diff_symbols, extract_imports, DiffSymbol, PartStatus, SymbolKind};
+use perusal_diff::symbols::{classify_test_file, diff_symbols, extract_imports, extract_symbols, DiffSymbol, PartStatus, SymbolKind, TestKind};
 use perusal_diff::text::language_for_ext;
 use perusal_diff::{FileStat, Status};
 
@@ -63,6 +63,44 @@ pub enum EdgeKind {
     Hierarchy,
     Dependency,
     Call,
+    Tests,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum CoverageSource {
+    Report,
+    Static,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct CoverageInfo {
+    /// 0.0..=1.0 coverage ratio (from local report if present, else static symbol/test estimate).
+    pub ratio: f32,
+    pub source: CoverageSource,
+    pub test_count: usize,
+    pub tests_changed: usize,
+    pub covered_symbols: usize,
+    pub total_symbols: usize,
+}
+
+impl CoverageInfo {
+    pub fn pct(self) -> u32 {
+        (self.ratio.clamp(0.0, 1.0) * 100.0).round() as u32
+    }
+}
+
+/// Smooth coverage outline gradient in normalized HSL `(h 0..1, s, l)`:
+/// 0.0 = red (0°), 0.5 = amber/yellow (45°), 1.0 = emerald green (135°).
+pub fn coverage_gradient_hsl(ratio: f32, dark: bool) -> (f32, f32, f32) {
+    let r = ratio.clamp(0.0, 1.0);
+    let hue_deg = if r <= 0.5 {
+        r * 2.0 * 45.0
+    } else {
+        45.0 + (r - 0.5) * 2.0 * 90.0
+    };
+    let s = 0.78;
+    let l = if dark { 0.52 } else { 0.40 };
+    (hue_deg / 360.0, s, l)
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
@@ -99,6 +137,10 @@ pub struct MapData {
     pub changed: HashMap<String, ChangedFile>,
     pub file_edges: Vec<(String, String)>,
     pub file_symbols: HashMap<String, Vec<DiffSymbol>>,
+    pub test_files: HashMap<String, TestKind>,
+    pub test_links: Vec<(String, String)>,
+    pub file_coverage: HashMap<String, CoverageInfo>,
+    pub symbol_coverage: HashMap<(String, String), f32>,
 }
 
 impl MapData {
@@ -113,15 +155,33 @@ impl MapData {
     }
 }
 
-#[derive(Debug, Clone, Default)]
+#[derive(Debug, Clone)]
 pub struct MapOptions {
     pub direction: Direction,
     pub scope: MapScope,
     pub show_symbols: bool,
+    pub show_tests: bool,
+    pub show_coverage: bool,
     pub expanded_files: HashSet<String>,
     pub expanded_dirs: HashSet<String>,
     pub collapsed_dirs: HashSet<String>,
     pub expanded_buckets: HashSet<String>,
+}
+
+impl Default for MapOptions {
+    fn default() -> Self {
+        MapOptions {
+            direction: Direction::default(),
+            scope: MapScope::default(),
+            show_symbols: false,
+            show_tests: true,
+            show_coverage: true,
+            expanded_files: HashSet::new(),
+            expanded_dirs: HashSet::new(),
+            collapsed_dirs: HashSet::new(),
+            expanded_buckets: HashSet::new(),
+        }
+    }
 }
 
 #[derive(Debug, Clone)]
@@ -137,6 +197,8 @@ pub struct GroupBox {
     pub fi: Option<usize>,
     pub additions: u32,
     pub deletions: u32,
+    pub test_kind: Option<TestKind>,
+    pub coverage: Option<CoverageInfo>,
     pub x: f32,
     pub y: f32,
     pub w: f32,
@@ -160,6 +222,8 @@ pub struct MapNode {
     pub filtered_out: bool,
     pub has_symbols: bool,
     pub symbols_expanded: bool,
+    pub test_kind: Option<TestKind>,
+    pub coverage: Option<CoverageInfo>,
     pub group: Option<usize>,
     pub x: f32,
     pub y: f32,
@@ -598,13 +662,475 @@ pub fn load_map_data(
 
     let file_edges = resolve_imports(&all_paths, &raw_imports, &crate_entries);
 
+    // ---- Test/QA classification, links & offline coverage
+    let mut test_files: HashMap<String, TestKind> = HashMap::new();
+    for p in &all_paths {
+        if let Some(tk) = classify_test_file(p) {
+            test_files.insert(p.clone(), tk);
+        }
+    }
+
+    let mut test_link_set: BTreeSet<(String, String)> = BTreeSet::new();
+    for (from, to) in &file_edges {
+        if test_files.contains_key(from) && !test_files.contains_key(to) {
+            test_link_set.insert((from.clone(), to.clone()));
+        }
+    }
+    // Name-stem pairing via built-in grouping rules (e.g. foo.test.ts -> foo.ts, test_foo.py -> foo.py, foo_test.rs -> foo.rs)
+    let rule_stats: Vec<FileStat> = all_paths
+        .iter()
+        .map(|p| FileStat::new(p, Status::Modified, 0, 0))
+        .collect();
+    for group in perusal_diff::group_files(&rule_stats, &perusal_diff::rules::builtin_rules()) {
+        if group.len() < 2 {
+            continue;
+        }
+        let tests_in_g: Vec<&String> = group
+            .iter()
+            .map(|&i| &all_paths[i])
+            .filter(|p| test_files.contains_key(*p))
+            .collect();
+        let prods_in_g: Vec<&String> = group
+            .iter()
+            .map(|&i| &all_paths[i])
+            .filter(|p| !test_files.contains_key(*p))
+            .collect();
+        for t in tests_in_g {
+            for pr in &prods_in_g {
+                test_link_set.insert((t.clone(), (*pr).clone()));
+            }
+        }
+    }
+    let test_links: Vec<(String, String)> = test_link_set.into_iter().collect();
+
+    // Scan symbols for linked external test files (if not already parsed), capped at 100 files, strictly offline.
+    let mut linked_tests_to_scan: BTreeSet<String> = BTreeSet::new();
+    let mut prods_to_scan: BTreeSet<String> = BTreeSet::new();
+    for (t, pr) in &test_links {
+        if !file_symbols.contains_key(t) {
+            linked_tests_to_scan.insert(t.clone());
+        }
+        if !file_symbols.contains_key(pr) && (changed.contains_key(t) || changed.contains_key(pr)) {
+            prods_to_scan.insert(pr.clone());
+        }
+    }
+    for t in linked_tests_to_scan.into_iter().take(100) {
+        if perusal_gitops::blob_size_local(repo, head_rev, &t).unwrap_or(0) > 200_000 {
+            continue;
+        }
+        if let Some(src) = perusal_gitops::show_local(repo, head_rev, &t) {
+            let lang = language_for_ext(file_ext(&t));
+            if !lang.is_empty() {
+                let syms: Vec<DiffSymbol> = extract_symbols(lang, &src)
+                    .into_iter()
+                    .map(|s| DiffSymbol {
+                        name: s.name,
+                        kind: s.kind,
+                        status: PartStatus::Unchanged,
+                        old_lines: Some((s.start_line, s.end_line)),
+                        new_lines: Some((s.start_line, s.end_line)),
+                        calls: s.calls,
+                        is_test: s.is_test,
+                    })
+                    .collect();
+                if !syms.is_empty() {
+                    file_symbols.insert(t, syms);
+                }
+            }
+        }
+    }
+    for pr in prods_to_scan.into_iter().take(100) {
+        if perusal_gitops::blob_size_local(repo, head_rev, &pr).unwrap_or(0) > 200_000 {
+            continue;
+        }
+        if let Some(src) = perusal_gitops::show_local(repo, head_rev, &pr) {
+            let lang = language_for_ext(file_ext(&pr));
+            if !lang.is_empty() {
+                let syms: Vec<DiffSymbol> = extract_symbols(lang, &src)
+                    .into_iter()
+                    .map(|s| DiffSymbol {
+                        name: s.name,
+                        kind: s.kind,
+                        status: PartStatus::Unchanged,
+                        old_lines: Some((s.start_line, s.end_line)),
+                        new_lines: Some((s.start_line, s.end_line)),
+                        calls: s.calls,
+                        is_test: s.is_test,
+                    })
+                    .collect();
+                if !syms.is_empty() {
+                    file_symbols.insert(pr, syms);
+                }
+            }
+        }
+    }
+
+    let report_cov = load_local_coverage(repo);
+    let (file_coverage, symbol_coverage) = compute_coverage(
+        &all_paths,
+        &changed,
+        &test_files,
+        &test_links,
+        &file_symbols,
+        &report_cov,
+    );
+
     MapData {
         repo_title: title.to_string(),
         all_paths,
         changed,
         file_edges,
         file_symbols,
+        test_files,
+        test_links,
+        file_coverage,
+        symbol_coverage,
     }
+}
+
+fn normalize_cov_path(raw: &str, repo: &Path) -> String {
+    let p = raw.replace('\\', "/");
+    let repo_s = repo.to_string_lossy().replace('\\', "/");
+    let repo_prefix = repo_s.trim_end_matches('/');
+    let rel = if !repo_prefix.is_empty() {
+        p.strip_prefix(repo_prefix)
+            .map(|r| r.trim_start_matches('/'))
+            .unwrap_or(&p)
+    } else {
+        &p
+    };
+    rel.trim_start_matches("./").to_string()
+}
+
+/// Parses an LCOV report string into repo-relative path -> `0.0..=1.0` line coverage ratio.
+pub fn parse_lcov(src: &str, repo: &Path) -> HashMap<String, f32> {
+    let mut out = HashMap::new();
+    let mut cur_path: Option<String> = None;
+    let mut lf: Option<u64> = None;
+    let mut lh: Option<u64> = None;
+    let mut da_total: u64 = 0;
+    let mut da_hit: u64 = 0;
+
+    let flush = |out: &mut HashMap<String, f32>,
+                 cur_path: &mut Option<String>,
+                 lf: &mut Option<u64>,
+                 lh: &mut Option<u64>,
+                 da_total: &mut u64,
+                 da_hit: &mut u64| {
+        if let Some(p) = cur_path.take() {
+            let (total, hit) = match (*lf, *lh) {
+                (Some(t), Some(h)) if t > 0 => (t, h),
+                _ => (*da_total, *da_hit),
+            };
+            if total > 0 {
+                out.insert(p, (hit as f32 / total as f32).clamp(0.0, 1.0));
+            }
+        }
+        *lf = None;
+        *lh = None;
+        *da_total = 0;
+        *da_hit = 0;
+    };
+
+    for line in src.lines() {
+        let t = line.trim();
+        if let Some(sf) = t.strip_prefix("SF:") {
+            flush(&mut out, &mut cur_path, &mut lf, &mut lh, &mut da_total, &mut da_hit);
+            cur_path = Some(normalize_cov_path(sf.trim(), repo));
+        } else if let Some(v) = t.strip_prefix("LF:") {
+            lf = v.trim().parse().ok();
+        } else if let Some(v) = t.strip_prefix("LH:") {
+            lh = v.trim().parse().ok();
+        } else if let Some(da) = t.strip_prefix("DA:") {
+            let mut parts = da.split(',');
+            let _line_no = parts.next();
+            if let Some(cnt) = parts.next().and_then(|s| s.trim().parse::<u64>().ok()) {
+                da_total += 1;
+                if cnt > 0 {
+                    da_hit += 1;
+                }
+            }
+        } else if t == "end_of_record" {
+            flush(&mut out, &mut cur_path, &mut lf, &mut lh, &mut da_total, &mut da_hit);
+        }
+    }
+    flush(&mut out, &mut cur_path, &mut lf, &mut lh, &mut da_total, &mut da_hit);
+    out
+}
+
+fn xml_attr<'a>(tag: &'a str, name: &str) -> Option<&'a str> {
+    let key = format!("{name}=\"");
+    let start = tag.find(&key)? + key.len();
+    let rest = &tag[start..];
+    let end = rest.find('"')?;
+    Some(&rest[..end])
+}
+
+fn parse_cobertura(src: &str, repo: &Path) -> HashMap<String, f32> {
+    let mut out = HashMap::new();
+    let mut rest = src;
+    while let Some(pos) = rest.find("<class") {
+        let after = &rest[pos + 6..];
+        let next_ch = after.chars().next();
+        if !matches!(next_ch, Some(' ' | '\t' | '\n' | '\r')) {
+            rest = after;
+            continue;
+        }
+        let Some(end) = after.find('>') else { break };
+        let tag = &after[..end];
+        if let (Some(fname), Some(rate)) = (xml_attr(tag, "filename"), xml_attr(tag, "line-rate")) {
+            if let Ok(r) = rate.parse::<f32>() {
+                out.insert(normalize_cov_path(fname, repo), r.clamp(0.0, 1.0));
+            }
+        }
+        rest = &after[end + 1..];
+    }
+    out
+}
+
+fn parse_istanbul_summary(src: &str, repo: &Path) -> HashMap<String, f32> {
+    let mut out = HashMap::new();
+    // Each top-level entry is `"path/to/file": { "lines": { ..., "pct": 85.5 }, ... }`.
+    let mut lines_it = src.lines();
+    let mut cur_key: Option<String> = None;
+    let mut in_lines = false;
+    for line in &mut lines_it {
+        let t = line.trim();
+        if t.starts_with('"') && t.contains(": {") && !t.starts_with("\"lines\"") && !t.starts_with("\"statements\"") && !t.starts_with("\"functions\"") && !t.starts_with("\"branches\"") {
+            if let Some(after_q) = t.strip_prefix('"') {
+                if let Some(end_q) = after_q.find('"') {
+                    let k = &after_q[..end_q];
+                    cur_key = (k != "total").then(|| k.to_string());
+                    in_lines = false;
+                }
+            }
+        }
+        if let Some(key) = cur_key.clone() {
+            if let Some(pos) = t.find("\"lines\"") {
+                in_lines = true;
+                if let Some(pct_pos) = t[pos..].find("\"pct\"") {
+                    let num_s: String = t[pos + pct_pos + 5..]
+                        .chars()
+                        .skip_while(|c| matches!(c, ' ' | '\t' | ':'))
+                        .take_while(|c| c.is_ascii_digit() || *c == '.')
+                        .collect();
+                    if let Ok(pct) = num_s.parse::<f32>() {
+                        out.insert(normalize_cov_path(&key, repo), (pct / 100.0).clamp(0.0, 1.0));
+                        in_lines = false;
+                    }
+                }
+            } else if in_lines {
+                if let Some(pct_pos) = t.find("\"pct\"") {
+                    let num_s: String = t[pct_pos + 5..]
+                        .chars()
+                        .skip_while(|c| matches!(c, ' ' | '\t' | ':'))
+                        .take_while(|c| c.is_ascii_digit() || *c == '.')
+                        .collect();
+                    if let Ok(pct) = num_s.parse::<f32>() {
+                        out.insert(normalize_cov_path(&key, repo), (pct / 100.0).clamp(0.0, 1.0));
+                    }
+                    in_lines = false;
+                } else if t.contains('}') {
+                    in_lines = false;
+                }
+            }
+        }
+    }
+    out
+}
+
+/// Reads any existing local offline coverage report (`lcov.info`, `cobertura.xml`, `coverage-summary.json`).
+pub fn load_local_coverage(repo: &Path) -> HashMap<String, f32> {
+    for rel in [
+        "lcov.info",
+        "coverage/lcov.info",
+        "target/llvm-cov/lcov.info",
+        "target/coverage/lcov.info",
+    ] {
+        let p = repo.join(rel);
+        if let Ok(src) = std::fs::read_to_string(&p) {
+            let m = parse_lcov(&src, repo);
+            if !m.is_empty() {
+                return m;
+            }
+        }
+    }
+    for rel in ["coverage.xml", "cobertura.xml", "coverage/cobertura.xml"] {
+        let p = repo.join(rel);
+        if let Ok(src) = std::fs::read_to_string(&p) {
+            let m = parse_cobertura(&src, repo);
+            if !m.is_empty() {
+                return m;
+            }
+        }
+    }
+    let summary = repo.join("coverage/coverage-summary.json");
+    if let Ok(src) = std::fs::read_to_string(&summary) {
+        let m = parse_istanbul_summary(&src, repo);
+        if !m.is_empty() {
+            return m;
+        }
+    }
+    HashMap::new()
+}
+
+fn compute_coverage(
+    all_paths: &[String],
+    changed: &HashMap<String, ChangedFile>,
+    test_files: &HashMap<String, TestKind>,
+    test_links: &[(String, String)],
+    file_symbols: &HashMap<String, Vec<DiffSymbol>>,
+    report_cov: &HashMap<String, f32>,
+) -> (HashMap<String, CoverageInfo>, HashMap<(String, String), f32>) {
+    let mut prod_to_tests: HashMap<&str, Vec<&str>> = HashMap::new();
+    for (t, pr) in test_links {
+        prod_to_tests.entry(pr.as_str()).or_default().push(t.as_str());
+    }
+
+    let mut file_cov: HashMap<String, CoverageInfo> = HashMap::new();
+    let mut sym_cov: HashMap<(String, String), f32> = HashMap::new();
+
+    for p in all_paths {
+        if !is_source_file(p) || test_files.contains_key(p) {
+            continue;
+        }
+        let is_removed = changed.get(p).map(|c| c.status == NodeStatus::Removed).unwrap_or(false);
+        if is_removed {
+            continue;
+        }
+
+        let mut test_count = 0usize;
+        let mut tests_changed = 0usize;
+        let mut callees: HashSet<String> = HashSet::new();
+
+        // Inline tests inside this production file
+        let syms = file_symbols.get(p);
+        if let Some(list) = syms {
+            for s in list {
+                if s.kind == SymbolKind::Test {
+                    test_count += 1;
+                    if s.status != PartStatus::Unchanged {
+                        tests_changed += 1;
+                    }
+                    callees.extend(s.calls.iter().cloned());
+                } else if s.is_test {
+                    // Helpers inside #[cfg(test)] mod tests also exercise prod code
+                    callees.extend(s.calls.iter().cloned());
+                }
+            }
+        }
+
+        // External linked test files
+        if let Some(ext_tests) = prod_to_tests.get(p.as_str()) {
+            for tf in ext_tests {
+                let tf_changed = changed.contains_key(*tf);
+                if let Some(tsyms) = file_symbols.get(*tf) {
+                    let mut n_in_file = 0usize;
+                    let mut c_in_file = 0usize;
+                    for s in tsyms {
+                        if s.kind == SymbolKind::Test {
+                            n_in_file += 1;
+                            if tf_changed || s.status != PartStatus::Unchanged {
+                                c_in_file += 1;
+                            }
+                            callees.extend(s.calls.iter().cloned());
+                        } else if s.is_test {
+                            callees.extend(s.calls.iter().cloned());
+                        }
+                    }
+                    if n_in_file == 0 {
+                        test_count += 1;
+                        if tf_changed {
+                            tests_changed += 1;
+                        }
+                    } else {
+                        test_count += n_in_file;
+                        tests_changed += c_in_file;
+                    }
+                } else {
+                    test_count += 1;
+                    if tf_changed {
+                        tests_changed += 1;
+                    }
+                }
+            }
+        }
+
+        let prod_syms: Vec<&DiffSymbol> = syms
+            .map(|list| {
+                list.iter()
+                    .filter(|s| !s.is_test && s.status != PartStatus::Removed)
+                    .collect()
+            })
+            .unwrap_or_default();
+        let total_symbols = prod_syms.len();
+        let mut direct_set: HashSet<String> = HashSet::new();
+        let mut indirect_set: HashSet<String> = HashSet::new();
+
+        for s in &prod_syms {
+            let short = s.name.rsplit("::").next().unwrap_or(&s.name);
+            let hit = callees.contains(&s.name) || callees.contains(short);
+            if hit {
+                direct_set.insert(s.name.clone());
+            }
+        }
+        // 1-hop indirect coverage via intra-file calls from directly covered symbols
+        for s in &prod_syms {
+            if direct_set.contains(&s.name) {
+                for c in &s.calls {
+                    for target in &prod_syms {
+                        let tshort = target.name.rsplit("::").next().unwrap_or(&target.name);
+                        if !direct_set.contains(&target.name) && (c == &target.name || c == tshort) {
+                            indirect_set.insert(target.name.clone());
+                        }
+                    }
+                }
+            }
+        }
+
+        for s in &prod_syms {
+            let score = if direct_set.contains(&s.name) {
+                1.0
+            } else if indirect_set.contains(&s.name) {
+                0.5
+            } else {
+                0.0
+            };
+            sym_cov.insert((p.clone(), s.name.clone()), score);
+        }
+
+        let covered_symbols = direct_set.len() + indirect_set.len();
+        let (ratio, source) = if let Some(&rep) = report_cov.get(p) {
+            (rep.clamp(0.0, 1.0), CoverageSource::Report)
+        } else if total_symbols > 0 {
+            let computed =
+                ((direct_set.len() as f32 + 0.5 * indirect_set.len() as f32) / total_symbols as f32)
+                    .clamp(0.0, 1.0);
+            let final_r = if test_count > 0 && computed == 0.0 {
+                0.35
+            } else {
+                computed
+            };
+            (final_r, CoverageSource::Static)
+        } else {
+            let r = if test_count > 0 { 0.5 } else { 0.0 };
+            (r, CoverageSource::Static)
+        };
+
+        file_cov.insert(
+            p.clone(),
+            CoverageInfo {
+                ratio,
+                source,
+                test_count,
+                tests_changed,
+                covered_symbols,
+                total_symbols,
+            },
+        );
+    }
+
+    (file_cov, sym_cov)
 }
 
 // ============================================================
@@ -760,6 +1286,8 @@ struct Builder<'a> {
     dir_rep: HashMap<String, usize>,
     /// Pending call edges (from_node, to_node, status).
     call_edges: Vec<(usize, usize, NodeStatus)>,
+    /// Pending inline test edges (test_node, prod_node, status).
+    test_edges: Vec<(usize, usize, NodeStatus)>,
     /// Root hierarchy edges when no top-level dependency edges exist.
     hierarchy_edges: Vec<(usize, usize)>,
     /// Unit size cache (in local coordinates).
@@ -812,6 +1340,10 @@ impl<'a> Builder<'a> {
     fn emit_file(&mut self, path: &str, parent_group: Option<usize>) -> Option<Unit> {
         let cf = self.data.changed.get(path);
         let status = cf.map(|c| c.status).unwrap_or(NodeStatus::Unchanged);
+        let test_kind = self.data.test_files.get(path).copied();
+        if !self.opts.show_tests && test_kind.is_some() {
+            return None;
+        }
         if (self.opts.scope == MapScope::ChangedAndNeighbors
             && !status.is_changed()
             && !self.neighbor_paths.contains(path))
@@ -820,14 +1352,23 @@ impl<'a> Builder<'a> {
             return None;
         }
 
-        let syms = self.data.file_symbols.get(path);
-        let has_symbols = syms.map(|v| !v.is_empty()).unwrap_or(false);
+        let file_cov = self.data.file_coverage.get(path).copied();
+        let visible_syms: Vec<&DiffSymbol> = self
+            .data
+            .file_symbols
+            .get(path)
+            .map(|v| {
+                v.iter()
+                    .filter(|s| self.opts.show_tests || !s.is_test)
+                    .collect()
+            })
+            .unwrap_or_default();
+        let has_symbols = !visible_syms.is_empty();
         let expand_syms = has_symbols
             && ((self.opts.show_symbols && status.is_changed())
                 || self.opts.expanded_files.contains(path));
 
         if expand_syms {
-            let syms = syms.unwrap();
             let g_idx = self.groups.len();
             self.groups.push(GroupBox {
                 id: format!("fg:{path}"),
@@ -841,6 +1382,8 @@ impl<'a> Builder<'a> {
                 fi: cf.map(|c| c.fi),
                 additions: cf.map(|c| c.additions).unwrap_or(0),
                 deletions: cf.map(|c| c.deletions).unwrap_or(0),
+                test_kind,
+                coverage: file_cov,
                 x: 0.0,
                 y: 0.0,
                 w: 0.0,
@@ -851,11 +1394,31 @@ impl<'a> Builder<'a> {
             let mut name_to_node: HashMap<String, usize> = HashMap::new();
             let mut sym_nodes: Vec<(usize, &DiffSymbol)> = Vec::new();
 
-            for (si, sym) in syms.iter().enumerate() {
+            for (si, sym) in visible_syms.iter().enumerate() {
                 let s_status = NodeStatus::from(sym.status);
                 let line_target = match s_status {
                     NodeStatus::Removed => sym.old_lines.map(|(a, _)| (a, true)),
                     _ => sym.new_lines.map(|(a, _)| (a, false)).or_else(|| sym.old_lines.map(|(a, _)| (a, true))),
+                };
+                let sym_cov = if !sym.is_test && s_status != NodeStatus::Removed {
+                    self.data
+                        .symbol_coverage
+                        .get(&(path.to_string(), sym.name.clone()))
+                        .map(|&r| CoverageInfo {
+                            ratio: r,
+                            source: file_cov.map(|c| c.source).unwrap_or(CoverageSource::Static),
+                            test_count: usize::from(r > 0.0),
+                            tests_changed: 0,
+                            covered_symbols: usize::from(r > 0.0),
+                            total_symbols: 1,
+                        })
+                } else {
+                    None
+                };
+                let sym_test_kind = if sym.kind == SymbolKind::Test {
+                    Some(test_kind.unwrap_or(TestKind::Unit))
+                } else {
+                    None
                 };
                 let n_idx = self.nodes.len();
                 self.nodes.push(MapNode {
@@ -873,6 +1436,8 @@ impl<'a> Builder<'a> {
                     filtered_out: cf.map(|c| c.filtered_out).unwrap_or(false),
                     has_symbols: false,
                     symbols_expanded: false,
+                    test_kind: sym_test_kind,
+                    coverage: sym_cov,
                     group: Some(g_idx),
                     x: 0.0,
                     y: 0.0,
@@ -883,12 +1448,13 @@ impl<'a> Builder<'a> {
                 name_to_node.entry(short).or_insert(n_idx);
                 name_to_node.entry(sym.name.clone()).or_insert(n_idx);
                 kids.push(Unit::Node(n_idx));
-                sym_nodes.push((n_idx, sym));
+                sym_nodes.push((n_idx, *sym));
             }
 
-            // Record intra-file call edges
+            // Record intra-file call / test edges
             let mut seen_calls = HashSet::new();
             for (from_idx, sym) in sym_nodes {
+                let from_is_test = sym.kind == SymbolKind::Test;
                 for callee in &sym.calls {
                     if let Some(&to_idx) = name_to_node.get(callee) {
                         if to_idx != from_idx && seen_calls.insert((from_idx, to_idx)) {
@@ -899,7 +1465,11 @@ impl<'a> Builder<'a> {
                             } else {
                                 NodeStatus::Unchanged
                             };
-                            self.call_edges.push((from_idx, to_idx, edge_status));
+                            if from_is_test {
+                                self.test_edges.push((from_idx, to_idx, edge_status));
+                            } else {
+                                self.call_edges.push((from_idx, to_idx, edge_status));
+                            }
                         }
                     }
                 }
@@ -946,6 +1516,8 @@ impl<'a> Builder<'a> {
             filtered_out: cf.map(|c| c.filtered_out).unwrap_or(false),
             has_symbols,
             symbols_expanded: false,
+            test_kind,
+            coverage: file_cov,
             group: parent_group,
             x: 0.0,
             y: 0.0,
@@ -972,6 +1544,9 @@ impl<'a> Builder<'a> {
         let mut all_p = HashSet::new();
         Self::collect_dir_paths(d, &mut all_p);
 
+        if !self.opts.show_tests && all_p.iter().all(|p| self.data.test_files.contains_key(p)) {
+            return None;
+        }
         if (self.opts.scope == MapScope::ChangedAndNeighbors
             && !d.status.is_changed()
             && !all_p.iter().any(|p| self.neighbor_paths.contains(p)))
@@ -979,6 +1554,34 @@ impl<'a> Builder<'a> {
         {
             return None;
         }
+
+        let dir_cov = {
+            let mut sum = 0.0f32;
+            let mut cnt = 0usize;
+            let mut tc = 0usize;
+            let mut tchg = 0usize;
+            for p in &all_p {
+                if let Some(c) = self.data.file_coverage.get(p) {
+                    sum += c.ratio;
+                    cnt += 1;
+                    tc += c.test_count;
+                    tchg += c.tests_changed;
+                }
+            }
+            (cnt > 0).then_some(CoverageInfo {
+                ratio: sum / cnt as f32,
+                source: CoverageSource::Static,
+                test_count: tc,
+                tests_changed: tchg,
+                covered_symbols: 0,
+                total_symbols: 0,
+            })
+        };
+        let dir_test_kind = all_p
+            .iter()
+            .all(|p| self.data.test_files.contains_key(p))
+            .then(|| all_p.iter().find_map(|p| self.data.test_files.get(p).copied()))
+            .flatten();
 
         let collapsed = if d.status.is_changed() {
             self.opts.collapsed_dirs.contains(&d.path)
@@ -1008,6 +1611,8 @@ impl<'a> Builder<'a> {
                 filtered_out: false,
                 has_symbols: false,
                 symbols_expanded: false,
+                test_kind: dir_test_kind,
+                coverage: dir_cov,
                 group: parent_group,
                 x: 0.0,
                 y: 0.0,
@@ -1032,6 +1637,8 @@ impl<'a> Builder<'a> {
             fi: None,
             additions: d.additions,
             deletions: d.deletions,
+            test_kind: dir_test_kind,
+            coverage: dir_cov,
             x: 0.0,
             y: 0.0,
             w: 0.0,
@@ -1103,6 +1710,8 @@ impl<'a> Builder<'a> {
                 filtered_out: false,
                 has_symbols: false,
                 symbols_expanded: false,
+                test_kind: None,
+                coverage: None,
                 group: Some(g_idx),
                 x: 0.0,
                 y: 0.0,
@@ -1457,6 +2066,14 @@ pub fn build_layout(data: &MapData, opts: &MapOptions) -> MapLayout {
             neighbor_paths.insert(a.clone());
         }
     }
+    // Include unchanged test files linked to changed production files in Neighbors mode
+    for (t, pr) in &data.test_links {
+        if data.changed.contains_key(pr) && !data.changed.contains_key(t) {
+            neighbor_paths.insert(t.clone());
+        } else if data.changed.contains_key(t) && !data.changed.contains_key(pr) {
+            neighbor_paths.insert(pr.clone());
+        }
+    }
 
     let mut raw_root = DirNode::default();
     for p in &data.all_paths {
@@ -1476,6 +2093,7 @@ pub fn build_layout(data: &MapData, opts: &MapOptions) -> MapLayout {
         file_rep: HashMap::new(),
         dir_rep: HashMap::new(),
         call_edges: Vec::new(),
+        test_edges: Vec::new(),
         hierarchy_edges: Vec::new(),
         group_dims: HashMap::new(),
         group_children: HashMap::new(),
@@ -1528,6 +2146,8 @@ pub fn build_layout(data: &MapData, opts: &MapOptions) -> MapLayout {
             filtered_out: false,
             has_symbols: false,
             symbols_expanded: false,
+            test_kind: None,
+            coverage: None,
             group: None,
             x: 0.0,
             y: 0.0,
@@ -1584,10 +2204,36 @@ pub fn build_layout(data: &MapData, opts: &MapOptions) -> MapLayout {
     width += pad * 2.0;
     height += pad * 2.0;
 
-    // Resolve final edges (dependency, call, hierarchy)
+    // Resolve final edges (tests, dependency, call, hierarchy)
     let mut raw_edges: Vec<(usize, usize, EdgeKind, NodeStatus)> = Vec::new();
     let mut seen_edges: HashSet<(usize, usize, EdgeKind)> = HashSet::new();
+    let test_link_pairs: HashSet<(&str, &str)> = data
+        .test_links
+        .iter()
+        .map(|(a, b)| (a.as_str(), b.as_str()))
+        .collect();
+    if opts.show_tests {
+        for (a, b) in &data.test_links {
+            if let (Some(na), Some(nb)) =
+                (builder.resolve_node_for_path(a), builder.resolve_node_for_path(b))
+            {
+                if na != nb && seen_edges.insert((na, nb, EdgeKind::Tests)) {
+                    let st = if builder.nodes[na].status.is_changed()
+                        || builder.nodes[nb].status.is_changed()
+                    {
+                        NodeStatus::Modified
+                    } else {
+                        NodeStatus::Unchanged
+                    };
+                    raw_edges.push((na, nb, EdgeKind::Tests, st));
+                }
+            }
+        }
+    }
     for (a, b) in &data.file_edges {
+        if opts.show_tests && test_link_pairs.contains(&(a.as_str(), b.as_str())) {
+            continue;
+        }
         if let (Some(na), Some(nb)) = (builder.resolve_node_for_path(a), builder.resolve_node_for_path(b)) {
             if na != nb && seen_edges.insert((na, nb, EdgeKind::Dependency)) {
                 let st = if builder.nodes[na].status.is_changed() && builder.nodes[nb].status.is_changed() {
@@ -1601,6 +2247,11 @@ pub fn build_layout(data: &MapData, opts: &MapOptions) -> MapLayout {
                 };
                 raw_edges.push((na, nb, EdgeKind::Dependency, st));
             }
+        }
+    }
+    for (a, b, st) in &builder.test_edges {
+        if a != b && seen_edges.insert((*a, *b, EdgeKind::Tests)) {
+            raw_edges.push((*a, *b, EdgeKind::Tests, *st));
         }
     }
     for (a, b, st) in &builder.call_edges {
@@ -1738,6 +2389,7 @@ impl MapLayout {
             let arrow = match e.kind {
                 EdgeKind::Dependency => "-->",
                 EdgeKind::Call => "-.->",
+                EdgeKind::Tests => "-. tests .->",
                 EdgeKind::Hierarchy => "---",
             };
             out.push_str(&format!(
@@ -1807,6 +2459,7 @@ mod tests {
                     old_lines: Some((1, 4)),
                     new_lines: Some((1, 4)),
                     calls: vec!["run".into()],
+                    is_test: false,
                 },
                 DiffSymbol {
                     name: "run".into(),
@@ -1815,6 +2468,7 @@ mod tests {
                     old_lines: Some((6, 10)),
                     new_lines: Some((6, 12)),
                     calls: vec![],
+                    is_test: false,
                 },
                 DiffSymbol {
                     name: "deprecated".into(),
@@ -1823,6 +2477,7 @@ mod tests {
                     old_lines: Some((14, 18)),
                     new_lines: None,
                     calls: vec![],
+                    is_test: false,
                 },
             ],
         );
@@ -1842,6 +2497,10 @@ mod tests {
                 ("src/core/engine.rs".into(), "src/core/util.rs".into()),
             ],
             file_symbols,
+            test_files: HashMap::new(),
+            test_links: Vec::new(),
+            file_coverage: HashMap::new(),
+            symbol_coverage: HashMap::new(),
         }
     }
 
@@ -2055,6 +2714,99 @@ mod tests {
         assert_eq!(layout.counts.modified, 1);
         assert_eq!(layout.counts.removed, 1);
         assert_eq!(layout.counts.unchanged, 2); // Cargo.toml + src/keep.rs
+        let _ = std::fs::remove_dir_all(&d);
+    }
+
+    #[test]
+    fn coverage_gradient_and_lcov_parsing() {
+        let (h0, _, _) = coverage_gradient_hsl(0.0, true);
+        let (h5, _, _) = coverage_gradient_hsl(0.5, true);
+        let (h1, _, _) = coverage_gradient_hsl(1.0, true);
+        assert!((h0 - 0.0).abs() < 1e-4);
+        assert!((h5 - 45.0 / 360.0).abs() < 1e-4);
+        assert!((h1 - 135.0 / 360.0).abs() < 1e-4);
+
+        let repo = Path::new("/repo");
+        let lcov = "\
+SF:/repo/src/a.rs
+LF:10
+LH:8
+end_of_record
+SF:src/b.rs
+DA:1,2
+DA:2,0
+DA:3,1
+DA:4,0
+end_of_record
+";
+        let m = parse_lcov(lcov, repo);
+        assert!((m["src/a.rs"] - 0.8).abs() < 1e-4);
+        assert!((m["src/b.rs"] - 0.5).abs() < 1e-4);
+    }
+
+    #[test]
+    fn test_links_static_coverage_and_show_tests_toggle() {
+        let d = std::env::temp_dir().join(format!("perusal-codemap-cov-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&d);
+        std::fs::create_dir_all(d.join("src")).unwrap();
+        std::fs::create_dir_all(d.join("tests")).unwrap();
+        let g = |a: &[&str]| {
+            let ok = Command::new("git")
+                .args(["-c", "user.name=t", "-c", "user.email=t@t"])
+                .args(a)
+                .current_dir(&d)
+                .status()
+                .unwrap()
+                .success();
+            assert!(ok, "git {a:?} failed");
+        };
+        g(&["init", "-q", "-b", "main"]);
+        std::fs::write(d.join("Cargo.toml"), "[package]\nname = \"demo\"\n").unwrap();
+        std::fs::write(
+            d.join("src/calc.rs"),
+            "pub fn direct() { inner(); }\nfn inner() {}\npub fn untested() {}\n#[cfg(test)]\nmod tests {\n  use super::*;\n  #[test]\n  fn t_direct() { direct(); }\n}\n",
+        )
+        .unwrap();
+        std::fs::write(
+            d.join("tests/calc_int.rs"),
+            "use demo::calc;\n#[test]\nfn it_works() { calc::direct(); }\n",
+        )
+        .unwrap();
+        g(&["add", "-A"]);
+        g(&["commit", "-qm", "base"]);
+
+        g(&["checkout", "-qb", "feat"]);
+        std::fs::write(
+            d.join("src/calc.rs"),
+            "pub fn direct() { inner(); }\nfn inner() { let _ = 1; }\npub fn untested() {}\n#[cfg(test)]\nmod tests {\n  use super::*;\n  #[test]\n  fn t_direct() { direct(); }\n}\n",
+        )
+        .unwrap();
+        g(&["add", "-A"]);
+        g(&["commit", "-qm", "feat"]);
+
+        let files = perusal_diff::index_range(&d, "main", "feat").unwrap();
+        let visible: HashSet<usize> = (0..files.len()).collect();
+        let data = load_map_data(&d, "main", "feat", "demo", &files, &visible, None);
+        assert_eq!(data.test_files.get("tests/calc_int.rs"), Some(&TestKind::Integration));
+        let cov = data.file_coverage["src/calc.rs"];
+        assert_eq!(cov.source, CoverageSource::Static);
+        assert_eq!(cov.total_symbols, 3);
+        assert!((data.symbol_coverage[&("src/calc.rs".into(), "direct".into())] - 1.0).abs() < 1e-4);
+        assert!((data.symbol_coverage[&("src/calc.rs".into(), "inner".into())] - 0.5).abs() < 1e-4);
+        assert!((data.symbol_coverage[&("src/calc.rs".into(), "untested".into())] - 0.0).abs() < 1e-4);
+        assert!((cov.ratio - 0.5).abs() < 1e-4); // (1.0 + 0.5 + 0.0) / 3 = 0.5
+        assert!(cov.test_count >= 1);
+
+        let with_tests = build_layout(&data, &MapOptions { show_symbols: true, show_tests: true, ..Default::default() });
+        assert!(with_tests.edges.iter().any(|e| e.kind == EdgeKind::Tests));
+        assert!(with_tests.nodes.iter().any(|n| n.kind == NodeKind::Symbol(SymbolKind::Test)));
+
+        let no_tests = build_layout(&data, &MapOptions { show_symbols: true, show_tests: false, ..Default::default() });
+        assert!(!no_tests.edges.iter().any(|e| e.kind == EdgeKind::Tests));
+        assert!(!no_tests.nodes.iter().any(|n| n.kind == NodeKind::Symbol(SymbolKind::Test)));
+        assert!(!no_tests.nodes.iter().any(|n| n.path == "tests/calc_int.rs"));
+        assert!(no_tests.groups.iter().find(|g| g.path == "src/calc.rs").unwrap().coverage.is_some());
+
         let _ = std::fs::remove_dir_all(&d);
     }
 }

@@ -5,6 +5,93 @@ use regex::Regex;
 use tree_sitter::{Node, Parser};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum TestKind {
+    Unit,
+    Integration,
+    E2e,
+    Fuzz,
+}
+
+impl TestKind {
+    pub fn label(self) -> &'static str {
+        match self {
+            TestKind::Unit => "TEST",
+            TestKind::Integration => "INT",
+            TestKind::E2e => "E2E",
+            TestKind::Fuzz => "FUZZ",
+        }
+    }
+
+    pub fn description(self) -> &'static str {
+        match self {
+            TestKind::Unit => "Unit test",
+            TestKind::Integration => "Integration test",
+            TestKind::E2e => "E2E / QA test",
+            TestKind::Fuzz => "Fuzz test",
+        }
+    }
+}
+
+/// Classifies a repo-relative path as a unit, integration, E2E/QA, or fuzz test file.
+pub fn classify_test_file(path: &str) -> Option<TestKind> {
+    let lp = path.to_lowercase();
+    let name = lp.rsplit('/').next().unwrap_or(&lp);
+    let stem = name.rsplit_once('.').map(|x| x.0).unwrap_or(name);
+
+    if lp.starts_with("fuzz/")
+        || lp.contains("/fuzz/")
+        || stem.contains("_fuzz")
+        || stem.contains(".fuzz")
+    {
+        return Some(TestKind::Fuzz);
+    }
+    if lp.starts_with("e2e/")
+        || lp.contains("/e2e/")
+        || lp.starts_with("qa/")
+        || lp.contains("/qa/")
+        || lp.starts_with("cypress/")
+        || lp.contains("/cypress/")
+        || lp.starts_with("playwright/")
+        || lp.contains("/playwright/")
+        || name.contains(".e2e.")
+        || name.ends_with(".feature")
+    {
+        return Some(TestKind::E2e);
+    }
+    if lp.starts_with("tests/")
+        || lp.contains("/tests/")
+        || lp.starts_with("integration/")
+        || lp.contains("/integration/")
+        || name.contains(".integration.")
+    {
+        return Some(TestKind::Integration);
+    }
+    if lp.starts_with("__tests__/")
+        || lp.contains("/__tests__/")
+        || lp.starts_with("spec/")
+        || lp.contains("/spec/")
+        || name.contains(".test.")
+        || name.contains(".spec.")
+        || (name.starts_with("test_") && name.ends_with(".py"))
+        || name.ends_with("_test.py")
+        || name.ends_with("_test.rs")
+        || name.ends_with("_test.go")
+        || name.ends_with("_spec.rb")
+    {
+        return Some(TestKind::Unit);
+    }
+    let orig_name = path.rsplit('/').next().unwrap_or(path);
+    if orig_name.ends_with("Test.java")
+        || orig_name.ends_with("Tests.java")
+        || orig_name.ends_with("Test.cs")
+        || orig_name.ends_with("Tests.cs")
+    {
+        return Some(TestKind::Unit);
+    }
+    None
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum SymbolKind {
     Function,
     Struct,
@@ -16,6 +103,7 @@ pub enum SymbolKind {
     Module,
     Type,
     Const,
+    Test,
 }
 
 impl SymbolKind {
@@ -31,6 +119,7 @@ impl SymbolKind {
             SymbolKind::Module => "mod",
             SymbolKind::Type => "type",
             SymbolKind::Const => "const",
+            SymbolKind::Test => "test",
         }
     }
 }
@@ -50,6 +139,7 @@ pub struct Symbol {
     pub start_line: u32,
     pub end_line: u32,
     pub calls: Vec<String>,
+    pub is_test: bool,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -60,6 +150,7 @@ pub struct DiffSymbol {
     pub old_lines: Option<(u32, u32)>,
     pub new_lines: Option<(u32, u32)>,
     pub calls: Vec<String>,
+    pub is_test: bool,
 }
 
 fn node_text<'a>(node: Node<'_>, src: &'a str) -> &'a str {
@@ -85,6 +176,20 @@ fn last_ident(raw: &str) -> String {
     s.trim().to_string()
 }
 
+fn push_call(out: &mut Vec<String>, seen: &mut HashSet<String>, raw: &str) {
+    let name = raw.trim().trim_end_matches('!');
+    if !name.is_empty()
+        && name
+            .chars()
+            .next()
+            .map(|c| c.is_ascii_alphabetic() || c == '_')
+            .unwrap_or(false)
+        && seen.insert(name.to_string())
+    {
+        out.push(name.to_string());
+    }
+}
+
 fn collect_calls(node: Node<'_>, src: &str) -> Vec<String> {
     let mut seen = HashSet::new();
     let mut out = Vec::new();
@@ -100,18 +205,56 @@ fn collect_calls(node: Node<'_>, src: &str) -> Vec<String> {
             "macro_invocation" => n.child_by_field_name("macro").map(|c| node_text(c, src)),
             _ => None,
         };
-        if let Some(raw) = callee_raw {
-            let name = last_ident(raw);
-            if !name.is_empty()
-                && name
-                    .chars()
-                    .next()
-                    .map(|c| c.is_ascii_alphabetic() || c == '_')
-                    .unwrap_or(false)
-                && seen.insert(name.clone())
-            {
-                out.push(name);
+        if k == "token_tree" {
+            // Rust macro arguments (e.g. assert_eq!(add(1, 2), 3)) are unparsed token trees.
+            let txt = node_text(n, src);
+            let bytes = txt.as_bytes();
+            let mut i = 0;
+            while i < bytes.len() {
+                if bytes[i].is_ascii_alphabetic() || bytes[i] == b'_' {
+                    let start = i;
+                    while i < bytes.len() && (bytes[i].is_ascii_alphanumeric() || bytes[i] == b'_') {
+                        i += 1;
+                    }
+                    let ident = &txt[start..i];
+                    if bytes.get(i) == Some(&b':') && bytes.get(i + 1) == Some(&b':') {
+                        i += 2;
+                        let mstart = i;
+                        while i < bytes.len() && (bytes[i].is_ascii_alphanumeric() || bytes[i] == b'_') {
+                            i += 1;
+                        }
+                        let meth = &txt[mstart..i];
+                        let mut j = i;
+                        while j < bytes.len() && bytes[j].is_ascii_whitespace() {
+                            j += 1;
+                        }
+                        if !meth.is_empty() && bytes.get(j) == Some(&b'(') {
+                            push_call(&mut out, &mut seen, &format!("{ident}::{meth}"));
+                            push_call(&mut out, &mut seen, ident);
+                            push_call(&mut out, &mut seen, meth);
+                        }
+                    } else {
+                        let mut j = i;
+                        while j < bytes.len() && bytes[j].is_ascii_whitespace() {
+                            j += 1;
+                        }
+                        if bytes.get(j) == Some(&b'(') {
+                            push_call(&mut out, &mut seen, ident);
+                        }
+                    }
+                } else {
+                    i += 1;
+                }
             }
+        }
+        if let Some(raw) = callee_raw {
+            let trimmed = raw.trim().trim_end_matches('!');
+            if let Some((ty, meth)) = trimmed.rsplit_once("::") {
+                let ty_last = ty.rsplit("::").next().unwrap_or(ty);
+                push_call(&mut out, &mut seen, &format!("{ty_last}::{meth}"));
+                push_call(&mut out, &mut seen, ty_last);
+            }
+            push_call(&mut out, &mut seen, &last_ident(raw));
         }
         if n.child_count() > 0 && cur.goto_first_child() {
             continue;
@@ -155,13 +298,13 @@ fn extract_cpp_func_name(declarator: Node<'_>, src: &str) -> Option<String> {
     None
 }
 
-fn push_sym(out: &mut Vec<Symbol>, node: Node<'_>, src: &str, name: String, kind: SymbolKind) {
+fn push_sym(out: &mut Vec<Symbol>, node: Node<'_>, src: &str, name: String, kind: SymbolKind, is_test: bool) {
     if name.is_empty() {
         return;
     }
     let start_line = node.start_position().row as u32 + 1;
     let end_line = node.end_position().row as u32 + 1;
-    let calls = if matches!(kind, SymbolKind::Function | SymbolKind::Impl | SymbolKind::Class) {
+    let calls = if matches!(kind, SymbolKind::Function | SymbolKind::Impl | SymbolKind::Class | SymbolKind::Test) {
         collect_calls(node, src)
     } else {
         Vec::new()
@@ -172,10 +315,37 @@ fn push_sym(out: &mut Vec<Symbol>, node: Node<'_>, src: &str, name: String, kind
         start_line,
         end_line,
         calls,
+        is_test: is_test || kind == SymbolKind::Test,
     });
 }
 
-fn walk_rust_body(body: Node<'_>, src: &str, prefix: Option<&str>, out: &mut Vec<Symbol>) {
+fn preceding_rust_attrs<'a>(node: Node<'_>, src: &'a str) -> Vec<&'a str> {
+    let mut attrs = Vec::new();
+    let mut prev = node.prev_sibling();
+    while let Some(p) = prev {
+        if p.kind() == "attribute_item" {
+            attrs.push(node_text(p, src));
+            prev = p.prev_sibling();
+        } else if p.kind().contains("comment") {
+            prev = p.prev_sibling();
+        } else {
+            break;
+        }
+    }
+    attrs
+}
+
+fn is_rust_test_attr(attr: &str) -> bool {
+    let compact: String = attr.chars().filter(|c| !c.is_whitespace()).collect();
+    compact.contains("[test]") || compact.contains("::test]") || compact.contains("[rstest]") || compact.contains("::test(") || compact.contains("[test(")
+}
+
+fn is_rust_cfg_test(attr: &str) -> bool {
+    let compact: String = attr.chars().filter(|c| !c.is_whitespace()).collect();
+    compact.contains("cfg(test)")
+}
+
+fn walk_rust_body(body: Node<'_>, src: &str, prefix: Option<&str>, in_test_mod: bool, out: &mut Vec<Symbol>) {
     let mut cur = body.walk();
     if !cur.goto_first_child() {
         return;
@@ -185,25 +355,27 @@ fn walk_rust_body(body: Node<'_>, src: &str, prefix: Option<&str>, out: &mut Vec
         match n.kind() {
             "function_item" => {
                 if let Some(name) = n.child_by_field_name("name").map(|c| node_text(c, src)) {
-                    push_sym(out, n, src, qualify(prefix, name), SymbolKind::Function);
+                    let has_test_attr = preceding_rust_attrs(n, src).into_iter().any(is_rust_test_attr);
+                    let kind = if has_test_attr { SymbolKind::Test } else { SymbolKind::Function };
+                    push_sym(out, n, src, qualify(prefix, name), kind, in_test_mod || has_test_attr);
                 }
             }
             "struct_item" => {
                 if let Some(name) = n.child_by_field_name("name").map(|c| node_text(c, src)) {
-                    push_sym(out, n, src, qualify(prefix, name), SymbolKind::Struct);
+                    push_sym(out, n, src, qualify(prefix, name), SymbolKind::Struct, in_test_mod);
                 }
             }
             "enum_item" => {
                 if let Some(name) = n.child_by_field_name("name").map(|c| node_text(c, src)) {
-                    push_sym(out, n, src, qualify(prefix, name), SymbolKind::Enum);
+                    push_sym(out, n, src, qualify(prefix, name), SymbolKind::Enum, in_test_mod);
                 }
             }
             "trait_item" => {
                 if let Some(name) = n.child_by_field_name("name").map(|c| node_text(c, src)) {
                     let q = qualify(prefix, name);
-                    push_sym(out, n, src, q.clone(), SymbolKind::Trait);
+                    push_sym(out, n, src, q.clone(), SymbolKind::Trait, in_test_mod);
                     if let Some(b) = n.child_by_field_name("body") {
-                        walk_rust_body(b, src, Some(&q), out);
+                        walk_rust_body(b, src, Some(&q), in_test_mod, out);
                     }
                 }
             }
@@ -237,26 +409,26 @@ fn walk_rust_body(body: Node<'_>, src: &str, prefix: Option<&str>, out: &mut Vec
                         .unwrap_or(false);
                     if has_methods {
                         if let Some(b) = n.child_by_field_name("body") {
-                            walk_rust_body(b, src, Some(prefix_name), out);
+                            walk_rust_body(b, src, Some(prefix_name), in_test_mod, out);
                         }
                     } else {
-                        push_sym(out, n, src, impl_label, SymbolKind::Impl);
+                        push_sym(out, n, src, impl_label, SymbolKind::Impl, in_test_mod);
                     }
                 }
             }
             "mod_item" => {
                 if let Some(name) = n.child_by_field_name("name").map(|c| node_text(c, src)) {
+                    let is_test = in_test_mod || preceding_rust_attrs(n, src).into_iter().any(is_rust_cfg_test);
                     let q = qualify(prefix, name);
-                    push_sym(out, n, src, q.clone(), SymbolKind::Module);
-                    // Only descend into inline mod blocks that aren't test modules? No, include inline mods so edits inside are visible.
+                    push_sym(out, n, src, q.clone(), SymbolKind::Module, is_test);
                     if let Some(b) = n.child_by_field_name("body") {
-                        walk_rust_body(b, src, Some(&q), out);
+                        walk_rust_body(b, src, Some(&q), is_test, out);
                     }
                 }
             }
             "type_item" => {
                 if let Some(name) = n.child_by_field_name("name").map(|c| node_text(c, src)) {
-                    push_sym(out, n, src, qualify(prefix, name), SymbolKind::Type);
+                    push_sym(out, n, src, qualify(prefix, name), SymbolKind::Type, in_test_mod);
                 }
             }
             _ => {}
@@ -267,7 +439,7 @@ fn walk_rust_body(body: Node<'_>, src: &str, prefix: Option<&str>, out: &mut Vec
     }
 }
 
-fn walk_python(body: Node<'_>, src: &str, prefix: Option<&str>, out: &mut Vec<Symbol>) {
+fn walk_python(body: Node<'_>, src: &str, prefix: Option<&str>, in_test_class: bool, out: &mut Vec<Symbol>) {
     let mut cur = body.walk();
     if !cur.goto_first_child() {
         return;
@@ -277,15 +449,18 @@ fn walk_python(body: Node<'_>, src: &str, prefix: Option<&str>, out: &mut Vec<Sy
         match n.kind() {
             "function_definition" | "async_function_definition" => {
                 if let Some(name) = n.child_by_field_name("name").map(|c| node_text(c, src)) {
-                    push_sym(out, n, src, qualify(prefix, name), SymbolKind::Function);
+                    let is_test_fn = name.starts_with("test_");
+                    let kind = if is_test_fn { SymbolKind::Test } else { SymbolKind::Function };
+                    push_sym(out, n, src, qualify(prefix, name), kind, in_test_class || is_test_fn);
                 }
             }
             "class_definition" => {
                 if let Some(name) = n.child_by_field_name("name").map(|c| node_text(c, src)) {
+                    let is_tc = in_test_class || name.starts_with("Test");
                     let q = qualify(prefix, name);
-                    push_sym(out, n, src, q.clone(), SymbolKind::Class);
+                    push_sym(out, n, src, q.clone(), SymbolKind::Class, is_tc);
                     if let Some(b) = n.child_by_field_name("body") {
-                        walk_python(b, src, Some(&q), out);
+                        walk_python(b, src, Some(&q), is_tc, out);
                     }
                 }
             }
@@ -294,15 +469,18 @@ fn walk_python(body: Node<'_>, src: &str, prefix: Option<&str>, out: &mut Vec<Sy
                     match def.kind() {
                         "function_definition" | "async_function_definition" => {
                             if let Some(name) = def.child_by_field_name("name").map(|c| node_text(c, src)) {
-                                push_sym(out, n, src, qualify(prefix, name), SymbolKind::Function);
+                                let is_test_fn = name.starts_with("test_");
+                                let kind = if is_test_fn { SymbolKind::Test } else { SymbolKind::Function };
+                                push_sym(out, n, src, qualify(prefix, name), kind, in_test_class || is_test_fn);
                             }
                         }
                         "class_definition" => {
                             if let Some(name) = def.child_by_field_name("name").map(|c| node_text(c, src)) {
+                                let is_tc = in_test_class || name.starts_with("Test");
                                 let q = qualify(prefix, name);
-                                push_sym(out, n, src, q.clone(), SymbolKind::Class);
+                                push_sym(out, n, src, q.clone(), SymbolKind::Class, is_tc);
                                 if let Some(b) = def.child_by_field_name("body") {
-                                    walk_python(b, src, Some(&q), out);
+                                    walk_python(b, src, Some(&q), is_tc, out);
                                 }
                             }
                         }
@@ -316,6 +494,45 @@ fn walk_python(body: Node<'_>, src: &str, prefix: Option<&str>, out: &mut Vec<Sy
             break;
         }
     }
+}
+
+fn js_first_string_arg(call: Node<'_>, src: &str) -> Option<String> {
+    let args = call.child_by_field_name("arguments")?;
+    let mut cur = args.walk();
+    if !cur.goto_first_child() {
+        return None;
+    }
+    loop {
+        let a = cur.node();
+        if matches!(a.kind(), "string" | "template_string") {
+            let s = node_text(a, src).trim_matches(|c| c == '\'' || c == '"' || c == '`');
+            if !s.is_empty() {
+                return Some(s.to_string());
+            }
+        }
+        if !cur.goto_next_sibling() {
+            break;
+        }
+    }
+    None
+}
+
+fn js_callback_body(call: Node<'_>) -> Option<Node<'_>> {
+    let args = call.child_by_field_name("arguments")?;
+    let mut cur = args.walk();
+    if !cur.goto_first_child() {
+        return None;
+    }
+    loop {
+        let a = cur.node();
+        if matches!(a.kind(), "arrow_function" | "function_expression" | "function") {
+            return a.child_by_field_name("body");
+        }
+        if !cur.goto_next_sibling() {
+            break;
+        }
+    }
+    None
 }
 
 fn walk_js_ts(body: Node<'_>, src: &str, prefix: Option<&str>, out: &mut Vec<Symbol>) {
@@ -339,20 +556,39 @@ fn handle_js_ts_node(n: Node<'_>, src: &str, prefix: Option<&str>, out: &mut Vec
                 handle_js_ts_node(decl, src, prefix, out);
             }
         }
+        "expression_statement" => {
+            if let Some(call) = n.named_child(0).filter(|c| c.kind() == "call_expression") {
+                let callee = call
+                    .child_by_field_name("function")
+                    .map(|c| node_text(c, src))
+                    .unwrap_or("");
+                let root = callee.split('.').next().unwrap_or(callee);
+                if matches!(root, "describe") {
+                    let suite = js_first_string_arg(call, src).unwrap_or_else(|| "suite".to_string());
+                    let q = qualify(prefix, &suite);
+                    if let Some(body) = js_callback_body(call) {
+                        walk_js_ts(body, src, Some(&q), out);
+                    }
+                } else if matches!(root, "it" | "test") {
+                    let label = js_first_string_arg(call, src).unwrap_or_else(|| "test".to_string());
+                    push_sym(out, n, src, qualify(prefix, &label), SymbolKind::Test, true);
+                }
+            }
+        }
         "function_declaration" | "generator_function_declaration" => {
             if let Some(name) = n.child_by_field_name("name").map(|c| node_text(c, src)) {
-                push_sym(out, n, src, qualify(prefix, name), SymbolKind::Function);
+                push_sym(out, n, src, qualify(prefix, name), SymbolKind::Function, false);
             }
         }
         "method_definition" => {
             if let Some(name) = n.child_by_field_name("name").map(|c| node_text(c, src)) {
-                push_sym(out, n, src, qualify(prefix, name), SymbolKind::Function);
+                push_sym(out, n, src, qualify(prefix, name), SymbolKind::Function, false);
             }
         }
         "class_declaration" => {
             if let Some(name) = n.child_by_field_name("name").map(|c| node_text(c, src)) {
                 let q = qualify(prefix, name);
-                push_sym(out, n, src, q.clone(), SymbolKind::Class);
+                push_sym(out, n, src, q.clone(), SymbolKind::Class, false);
                 if let Some(b) = n.child_by_field_name("body") {
                     walk_js_ts(b, src, Some(&q), out);
                 }
@@ -361,12 +597,12 @@ fn handle_js_ts_node(n: Node<'_>, src: &str, prefix: Option<&str>, out: &mut Vec
         "interface_declaration" => {
             if let Some(name) = n.child_by_field_name("name").map(|c| node_text(c, src)) {
                 let q = qualify(prefix, name);
-                push_sym(out, n, src, q, SymbolKind::Interface);
+                push_sym(out, n, src, q, SymbolKind::Interface, false);
             }
         }
         "type_alias_declaration" => {
             if let Some(name) = n.child_by_field_name("name").map(|c| node_text(c, src)) {
-                push_sym(out, n, src, qualify(prefix, name), SymbolKind::Type);
+                push_sym(out, n, src, qualify(prefix, name), SymbolKind::Type, false);
             }
         }
         "lexical_declaration" | "variable_declaration" if prefix.is_none() => {
@@ -380,7 +616,7 @@ fn handle_js_ts_node(n: Node<'_>, src: &str, prefix: Option<&str>, out: &mut Vec
                         {
                             if matches!(val_n.kind(), "arrow_function" | "function_expression" | "function") {
                                 let name = node_text(name_n, src);
-                                push_sym(out, n, src, name.to_string(), SymbolKind::Function);
+                                push_sym(out, n, src, name.to_string(), SymbolKind::Function, false);
                             }
                         }
                     }
@@ -404,7 +640,12 @@ fn walk_go(root: Node<'_>, src: &str, out: &mut Vec<Symbol>) {
         match n.kind() {
             "function_declaration" => {
                 if let Some(name) = n.child_by_field_name("name").map(|c| node_text(c, src)) {
-                    push_sym(out, n, src, name.to_string(), SymbolKind::Function);
+                    let is_test = name.starts_with("Test")
+                        || name.starts_with("Benchmark")
+                        || name.starts_with("Fuzz")
+                        || name.starts_with("Example");
+                    let kind = if is_test { SymbolKind::Test } else { SymbolKind::Function };
+                    push_sym(out, n, src, name.to_string(), kind, is_test);
                 }
             }
             "method_declaration" => {
@@ -425,7 +666,7 @@ fn walk_go(root: Node<'_>, src: &str, out: &mut Vec<Symbol>) {
                     } else {
                         format!("{recv}::{name}")
                     };
-                    push_sym(out, n, src, q, SymbolKind::Function);
+                    push_sym(out, n, src, q, SymbolKind::Function, false);
                 }
             }
             "type_declaration" => {
@@ -443,7 +684,7 @@ fn walk_go(root: Node<'_>, src: &str, out: &mut Vec<Symbol>) {
                                         _ => SymbolKind::Type,
                                     })
                                     .unwrap_or(SymbolKind::Type);
-                                push_sym(out, spec, src, name.to_string(), kind);
+                                push_sym(out, spec, src, name.to_string(), kind, false);
                             }
                         }
                         if !tc.goto_next_sibling() {
@@ -471,14 +712,14 @@ fn walk_c_cpp(body: Node<'_>, src: &str, prefix: Option<&str>, out: &mut Vec<Sym
             "function_definition" => {
                 if let Some(decl) = n.child_by_field_name("declarator") {
                     if let Some(name) = extract_cpp_func_name(decl, src) {
-                        push_sym(out, n, src, qualify(prefix, &name), SymbolKind::Function);
+                        push_sym(out, n, src, qualify(prefix, &name), SymbolKind::Function, false);
                     }
                 }
             }
             "struct_specifier" => {
                 if let Some(name) = n.child_by_field_name("name").map(|c| node_text(c, src)) {
                     let q = qualify(prefix, name);
-                    push_sym(out, n, src, q.clone(), SymbolKind::Struct);
+                    push_sym(out, n, src, q.clone(), SymbolKind::Struct, false);
                     if let Some(b) = n.child_by_field_name("body") {
                         walk_c_cpp(b, src, Some(&q), out);
                     }
@@ -487,7 +728,7 @@ fn walk_c_cpp(body: Node<'_>, src: &str, prefix: Option<&str>, out: &mut Vec<Sym
             "class_specifier" => {
                 if let Some(name) = n.child_by_field_name("name").map(|c| node_text(c, src)) {
                     let q = qualify(prefix, name);
-                    push_sym(out, n, src, q.clone(), SymbolKind::Class);
+                    push_sym(out, n, src, q.clone(), SymbolKind::Class, false);
                     if let Some(b) = n.child_by_field_name("body") {
                         walk_c_cpp(b, src, Some(&q), out);
                     }
@@ -495,7 +736,7 @@ fn walk_c_cpp(body: Node<'_>, src: &str, prefix: Option<&str>, out: &mut Vec<Sym
             }
             "enum_specifier" => {
                 if let Some(name) = n.child_by_field_name("name").map(|c| node_text(c, src)) {
-                    push_sym(out, n, src, qualify(prefix, name), SymbolKind::Enum);
+                    push_sym(out, n, src, qualify(prefix, name), SymbolKind::Enum, false);
                 }
             }
             "namespace_definition" => {
@@ -528,7 +769,7 @@ fn walk_java(body: Node<'_>, src: &str, prefix: Option<&str>, out: &mut Vec<Symb
             "class_declaration" => {
                 if let Some(name) = n.child_by_field_name("name").map(|c| node_text(c, src)) {
                     let q = qualify(prefix, name);
-                    push_sym(out, n, src, q.clone(), SymbolKind::Class);
+                    push_sym(out, n, src, q.clone(), SymbolKind::Class, false);
                     if let Some(b) = n.child_by_field_name("body") {
                         walk_java(b, src, Some(&q), out);
                     }
@@ -537,7 +778,7 @@ fn walk_java(body: Node<'_>, src: &str, prefix: Option<&str>, out: &mut Vec<Symb
             "interface_declaration" => {
                 if let Some(name) = n.child_by_field_name("name").map(|c| node_text(c, src)) {
                     let q = qualify(prefix, name);
-                    push_sym(out, n, src, q.clone(), SymbolKind::Interface);
+                    push_sym(out, n, src, q.clone(), SymbolKind::Interface, false);
                     if let Some(b) = n.child_by_field_name("body") {
                         walk_java(b, src, Some(&q), out);
                     }
@@ -545,12 +786,33 @@ fn walk_java(body: Node<'_>, src: &str, prefix: Option<&str>, out: &mut Vec<Symb
             }
             "enum_declaration" => {
                 if let Some(name) = n.child_by_field_name("name").map(|c| node_text(c, src)) {
-                    push_sym(out, n, src, qualify(prefix, name), SymbolKind::Enum);
+                    push_sym(out, n, src, qualify(prefix, name), SymbolKind::Enum, false);
                 }
             }
             "method_declaration" | "constructor_declaration" => {
                 if let Some(name) = n.child_by_field_name("name").map(|c| node_text(c, src)) {
-                    push_sym(out, n, src, qualify(prefix, name), SymbolKind::Function);
+                    let is_test = n
+                        .child_by_field_name("modifiers")
+                        .or_else(|| {
+                            let mut c = n.walk();
+                            let mut found = None;
+                            if c.goto_first_child() {
+                                loop {
+                                    if c.node().kind() == "modifiers" {
+                                        found = Some(c.node());
+                                        break;
+                                    }
+                                    if !c.goto_next_sibling() {
+                                        break;
+                                    }
+                                }
+                            }
+                            found
+                        })
+                        .map(|m| node_text(m, src).contains("@Test"))
+                        .unwrap_or(false);
+                    let kind = if is_test { SymbolKind::Test } else { SymbolKind::Function };
+                    push_sym(out, n, src, qualify(prefix, name), kind, is_test);
                 }
             }
             _ => {}
@@ -598,6 +860,7 @@ fn extract_generic(src: &str) -> Vec<Symbol> {
                 start_line: *start as u32,
                 end_line: end,
                 calls: Vec::new(),
+                is_test: false,
             }
         })
         .collect()
@@ -621,8 +884,8 @@ pub fn extract_symbols(lang: &str, src: &str) -> Vec<Symbol> {
     let root = tree.root_node();
     let mut out = Vec::new();
     match lang {
-        "rust" => walk_rust_body(root, src, None, &mut out),
-        "python" => walk_python(root, src, None, &mut out),
+        "rust" => walk_rust_body(root, src, None, false, &mut out),
+        "python" => walk_python(root, src, None, false, &mut out),
         "javascript" | "typescript" | "tsx" => walk_js_ts(root, src, None, &mut out),
         "go" => walk_go(root, src, &mut out),
         "c" | "cpp" => walk_c_cpp(root, src, None, &mut out),
@@ -685,6 +948,7 @@ pub fn diff_symbols(lang: &str, old: &str, new: &str) -> Vec<DiffSymbol> {
                     old_lines: Some((os.start_line, os.end_line)),
                     new_lines: Some((ns.start_line, ns.end_line)),
                     calls: ns.calls.clone(),
+                    is_test: ns.is_test,
                 },
             ));
         } else {
@@ -698,6 +962,7 @@ pub fn diff_symbols(lang: &str, old: &str, new: &str) -> Vec<DiffSymbol> {
                     old_lines: None,
                     new_lines: Some((ns.start_line, ns.end_line)),
                     calls: ns.calls.clone(),
+                    is_test: ns.is_test,
                 },
             ));
         }
@@ -720,6 +985,7 @@ pub fn diff_symbols(lang: &str, old: &str, new: &str) -> Vec<DiffSymbol> {
                     old_lines: Some((os.start_line, os.end_line)),
                     new_lines: None,
                     calls: os.calls.clone(),
+                    is_test: os.is_test,
                 },
             ));
         }
@@ -980,5 +1246,49 @@ fn helper() {}
 
         let c = "#include \"local.h\"\n#include <stdio.h>\n";
         assert_eq!(extract_imports("src/a.c", "c", c), vec!["local.h"]);
+    }
+
+    #[test]
+    fn classifies_test_files_and_extracts_inline_tests() {
+        assert_eq!(classify_test_file("src/auth.test.ts"), Some(TestKind::Unit));
+        assert_eq!(classify_test_file("tests/contract.rs"), Some(TestKind::Integration));
+        assert_eq!(classify_test_file("e2e/login.spec.ts"), Some(TestKind::E2e));
+        assert_eq!(classify_test_file("qa/checkout.feature"), Some(TestKind::E2e));
+        assert_eq!(classify_test_file("fuzz/fuzz_targets/parser.rs"), Some(TestKind::Fuzz));
+        assert_eq!(classify_test_file("src/auth.rs"), None);
+
+        let rs = "\
+pub fn add(a: i32, b: i32) -> i32 { a + b }
+#[cfg(test)]
+mod tests {
+    use super::*;
+    fn helper() -> i32 { 1 }
+    #[test]
+    fn test_add() { assert_eq!(add(helper(), 2), 3); }
+}
+";
+        let syms = extract_symbols("rust", rs);
+        let add_fn = syms.iter().find(|s| s.name == "add").unwrap();
+        assert!(!add_fn.is_test);
+        let helper = syms.iter().find(|s| s.name == "tests::helper").unwrap();
+        assert!(helper.is_test && helper.kind == SymbolKind::Function);
+        let t = syms.iter().find(|s| s.name == "tests::test_add").unwrap();
+        assert!(t.is_test && t.kind == SymbolKind::Test);
+        assert!(t.calls.contains(&"add".to_string()));
+
+        let py = "class TestMath:\n    def test_sum(self):\n        return add(1, 2)\n";
+        let psyms = extract_symbols("python", py);
+        assert!(psyms.iter().find(|s| s.name == "TestMath").unwrap().is_test);
+        assert_eq!(psyms.iter().find(|s| s.name == "TestMath::test_sum").unwrap().kind, SymbolKind::Test);
+
+        let ts = "describe('auth', () => {\n  it('verifies token', () => { verify('x'); });\n  test('rejects empty', () => { verify(''); });\n});\n";
+        let tsyms = extract_symbols("typescript", ts);
+        assert!(tsyms.iter().any(|s| s.name == "auth::verifies token" && s.kind == SymbolKind::Test && s.calls.contains(&"verify".to_string())));
+        assert!(tsyms.iter().any(|s| s.name == "auth::rejects empty" && s.kind == SymbolKind::Test));
+
+        let go = "package p\nfunc Add(a, b int) int { return a + b }\nfunc TestAdd(t *testing.T) { Add(1, 2) }\n";
+        let gsyms = extract_symbols("go", go);
+        assert_eq!(gsyms.iter().find(|s| s.name == "TestAdd").unwrap().kind, SymbolKind::Test);
+        assert!(!gsyms.iter().find(|s| s.name == "Add").unwrap().is_test);
     }
 }
