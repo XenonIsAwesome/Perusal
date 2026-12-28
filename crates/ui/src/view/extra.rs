@@ -134,6 +134,7 @@ impl View {
             "clear_scope" => self.clear_scope(),
             "finish" => { if !self.instant() { self.finish_open = true; self.focus = Some(Fid::Summary); self.submit_msg = None; } }
             "overview" => { if self.info.is_some() { self.page = if self.page == Page::Overview { Page::Code } else { Page::Overview }; cx.notify(); } }
+            "code_map" => { self.page = if self.page == Page::Map { Page::Code } else { Page::Map }; if self.page == Page::Map { self.ensure_map_loaded(cx); } cx.notify(); }
             "refresh" => self.refresh(cx),
             "settings" => cx.emit(ViewEvent::OpenSettings),
             "palette" => { self.palette_open = true; self.pal_files = false; self.pal_in.f.clear(); self.pal_idx = 0; self.focus = Some(Fid::Palette); }

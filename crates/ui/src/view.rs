@@ -1,3 +1,4 @@
+mod codemap;
 mod extra;
 pub fn show_key_name(k: &str) -> String { extra::show_key(k) }
 use crate::icons as ic;
@@ -32,9 +33,9 @@ enum RightTab { Review, Ai }
 enum Side { Left, Right }
 #[derive(Clone, Copy)]
 enum Job { Chat, Review }
-/// The centre pane: the MR overview or the code (files and diff).
+/// The centre pane: the MR overview, the code (files and diff), or the interactive code map.
 #[derive(Clone, Copy, PartialEq)]
-enum Page { Overview, Code }
+enum Page { Overview, Code, Map }
 /// One occurrence found by Ctrl+F: the list row (diff) or page section (overview), which text of that row, and where in it.
 #[derive(Clone)]
 struct Hit { row: usize, part: usize, range: Range<usize> }
@@ -92,6 +93,7 @@ pub struct View {
     new_head: Option<String>, head_dismissed: bool, rev_open: bool, rev_in: Input, me: Option<String>, keys: std::collections::BTreeMap<String, String>, palette_open: bool, pal_files: bool, pal_in: Input, pal_idx: usize, help_open: bool,
     pub m: Model, settings: Settings, theme: Theme, pal: Pal, fonts: Fonts,
     refreshing: bool, md_srcs: HashMap<usize, String>, md_olds: HashMap<usize, String>, find_open: bool, find_in: Input, find_hits: Vec<Hit>, find_cur: usize, find_page: Page, ov_scroll: gpui::ScrollHandle,
+    map_data: Option<Arc<perusal_app::codemap::MapData>>, map_layout: Option<perusal_app::codemap::MapLayout>, map_opts: perusal_app::codemap::MapOptions, map_cam: perusal_app::codemap::Camera, map_needs_fit: bool, map_loading: bool, map_key: Option<(String, String, Option<Vec<String>>)>, map_hover: Option<usize>, map_pan_drag: Option<(f32, f32, f32, f32)>, b_map: FieldBounds, pending_scroll_line: Option<(usize, u32, bool)>,
     focus: Option<Fid>, gen: Input, sort_open: bool, gen_for: Option<perusal_agents::GenKind>, gen_busy: bool, gen_cancel: Arc<AtomicBool>, gen_msg: Option<String>, forced: HashSet<usize>, collapsed_files: HashSet<usize>, sym_path: Option<String>, filter: Input, sort: Input, comment: Input, ask: Input, summary: Input, preset_name: Input, rename: Input,
     b_body: FieldBounds, b_composer: FieldBounds, b_panes: FieldBounds,
     /// Split panes: per-pane lists, the tiling, whether the batch is shown in panes, and the drag in progress.
@@ -162,7 +164,8 @@ impl View {
         let chat = m.store.messages(m.vm.review).unwrap_or_default();
         let (title, mr_state) = (m.title.clone(), m.mr_state.clone());
         let (keys, key_err) = extra::load_keys(settings.vim_keys);
-        let mut v = View { liked: HashSet::new(), likes_for: vec![], new_head: None, head_dismissed: false, rev_open: false, rev_in: Input::new(""), me: None, keys, palette_open: false, pal_files: false, pal_in: Input::new(""), pal_idx: 0, help_open: false, refreshing: false, md_srcs: HashMap::new(), md_olds: HashMap::new(), find_open: false, find_in: Input::new(""), find_hits: vec![], find_cur: 0, find_page: Page::Code, ov_scroll: gpui::ScrollHandle::new(), pal: Pal::new(&theme), theme, fonts, focus: None, gen: Input::new(""), sort_open: false, gen_for: None, gen_busy: false, gen_cancel: Arc::new(AtomicBool::new(false)), gen_msg: None, forced: HashSet::new(), collapsed_files: HashSet::new(), sym_path: None, filter: Input::new(&f0), sort: Input::new(&s0), comment: Input::multi(""), ask: Input::new(""), summary: Input::multi(""), preset_name: Input::new(""), rename: Input::new(&title),
+        let mut v = View { liked: HashSet::new(), likes_for: vec![], new_head: None, head_dismissed: false, rev_open: false, rev_in: Input::new(""), me: None, keys, palette_open: false, pal_files: false, pal_in: Input::new(""), pal_idx: 0, help_open: false, refreshing: false, md_srcs: HashMap::new(), md_olds: HashMap::new(), find_open: false, find_in: Input::new(""), find_hits: vec![], find_cur: 0, find_page: Page::Code, ov_scroll: gpui::ScrollHandle::new(),
+            map_data: None, map_layout: None, map_opts: Default::default(), map_cam: Default::default(), map_needs_fit: true, map_loading: false, map_key: None, map_hover: None, map_pan_drag: None, b_map: new_bounds(), pending_scroll_line: None, pal: Pal::new(&theme), theme, fonts, focus: None, gen: Input::new(""), sort_open: false, gen_for: None, gen_busy: false, gen_cancel: Arc::new(AtomicBool::new(false)), gen_msg: None, forced: HashSet::new(), collapsed_files: HashSet::new(), sym_path: None, filter: Input::new(&f0), sort: Input::new(&s0), comment: Input::multi(""), ask: Input::new(""), summary: Input::multi(""), preset_name: Input::new(""), rename: Input::new(&title),
             b_body: new_bounds(), b_composer: new_bounds(), b_panes: new_bounds(), panes: vec![], layout: Layout::new(1, settings.pane_arrangement), batch_panes: settings.batch_view == BatchView::Panes, arrangement: settings.pane_arrangement, pane_drag: None, pane_hover: None, pane_from: 0, pane_snapped: false, fullscreen: false, wheel_acc: 0.0, zoom_at: None, zoom_in_at: None, zoom_ticking: false, error: None, zoom: 1.0, composer: None, finish_open: false, presets_open: false,
             shown: None, nav_changed: true, base: vec![], rows: vec![], md_rendered: false, md_was: false, md_jump: false, diff_mode: settings.diff_mode, sym_target: None,
             collapsed_c: HashSet::new(), raw_c: HashSet::new(), sel: None, anchor: None, dragging: false, row_y: HashMap::new(), sel_x: 0.0, sb_drag: None, hxs: vec![], hb_drag: None, hx_texts: vec![], saved_pos: None, gutter: HashMap::new(),
@@ -318,6 +321,28 @@ impl View {
             let first = self.rows.iter().position(|r| matches!(&r.kind, RowKind::MdBlock(lb) if lb.change != markdown::Change::None));
             if let Some(row) = first { if let Some(pn) = self.panes.get(self.pane_of(row)) { pn.list.scroll_to(gpui::ListOffset { item_ix: row.saturating_sub(pn.range.start).saturating_sub(1), offset_in_item: px(0.0) }); } }
         }
+        if let Some((target_fi, line_no, is_old)) = self.pending_scroll_line.take() {
+            let target_row = self.rows.iter().position(|r| {
+                if r.fi != target_fi { return false; }
+                match &r.kind {
+                    RowKind::Uni(rl) => {
+                        let no = if is_old { rl.line.old_no } else { rl.line.new_no };
+                        no.map(|n| n >= line_no).unwrap_or(false)
+                    }
+                    RowKind::Split(a, b) => {
+                        let no = if is_old { a.as_ref().and_then(|x| x.line.old_no) } else { b.as_ref().and_then(|x| x.line.new_no) };
+                        no.map(|n| n >= line_no).unwrap_or(false)
+                    }
+                    _ => false,
+                }
+            }).or_else(|| self.rows.iter().rposition(|r| r.fi == target_fi && matches!(r.kind, RowKind::Uni(_) | RowKind::Split(..))))
+              .or_else(|| self.rows.iter().position(|r| r.fi == target_fi && matches!(r.kind, RowKind::FileHeader)));
+            if let Some(row) = target_row {
+                if let Some(pn) = self.panes.get(self.pane_of(row)) {
+                    pn.list.scroll_to(gpui::ListOffset { item_ix: row.saturating_sub(pn.range.start).saturating_sub(2), offset_in_item: px(0.0) });
+                }
+            }
+        }
     }
 
     /// Comments for a file: (end line it belongs to, card). Remote threads (anyone's) and your own drafts.
@@ -467,7 +492,7 @@ impl View {
 
     // ---------- filter, sort, presets
     fn apply_filter(&mut self) {
-        match self.m.vm.set_filter(self.filter.f.text.trim()) { Ok(()) => { self.error = None; self.sug.clear(); self.remember_ui(); self.reload(); } Err(e) => self.error = Some(format!("Filter: {e}")) }
+        match self.m.vm.set_filter(self.filter.f.text.trim()) { Ok(()) => { self.error = None; self.sug.clear(); self.remember_ui(); self.sync_map_flags(); self.reload(); } Err(e) => self.error = Some(format!("Filter: {e}")) }
     }
     fn apply_sort(&mut self) {
         match self.m.vm.set_sort(self.sort.f.text.trim()) { Ok(()) => { self.error = None; self.sug.clear(); self.remember_ui(); self.reload(); } Err(e) => self.error = Some(format!("Sort: {e}")) }
@@ -587,7 +612,7 @@ impl View {
         // Saved locally first so nothing is lost if the host is unreachable; then posted right away.
         if let (Some(id), true) = (added, self.instant() || (publish && self.m.mr.is_some())) { self.publish_draft(id, cx); }
     }
-    fn toggle_viewed(&mut self) { if let Some(fi) = self.current_file() { let v = !self.m.vm.files[fi].viewed; for i in self.m.vm.current_batch().to_vec() { self.m.vm.set_viewed(&self.m.store, i, v); } } }
+    fn toggle_viewed(&mut self) { if let Some(fi) = self.current_file() { let v = !self.m.vm.files[fi].viewed; for i in self.m.vm.current_batch().to_vec() { self.m.vm.set_viewed(&self.m.store, i, v); } self.sync_map_flags(); } }
     fn next(&mut self) { self.m.vm.next(&self.m.store); self.reload(); }
     fn back(&mut self) { self.m.vm.back(); self.reload(); }
     fn step(&mut self, d: i32) { let n = self.m.vm.batch_count() as i32; if n > 0 { self.m.vm.cursor = (self.m.vm.cursor as i32 + d).rem_euclid(n) as usize; self.reload(); } }
@@ -595,10 +620,10 @@ impl View {
     fn diff_revs(&self) -> (String, String) {
         match self.m.vm.commit_scope.as_ref().and(self.m.graph.revs()) { Some(r) => r, None => (self.m.base_sha.clone(), self.m.branch.clone()) }
     }
-    fn clear_scope(&mut self) { self.m.graph.clear(); self.m.vm.commit_scope = None; let _ = self.m.vm.refresh(); self.reload(); }
-    fn pick_commit(&mut self, i: usize, shift: bool) { self.page = Page::Code;
+    fn clear_scope(&mut self) { self.m.graph.clear(); self.m.vm.commit_scope = None; let _ = self.m.vm.refresh(); self.invalidate_map(); self.reload(); }
+    fn pick_commit(&mut self, i: usize, shift: bool) { if self.page == Page::Overview { self.page = Page::Code; }
         if self.m.graph.selection == Some((i, i)) && !shift { self.clear_scope(); return; }
-        match (shift, self.m.graph.selection) { (true, Some((a, _))) => self.m.graph.select_range(a, i), _ => self.m.graph.click(i) } self.m.vm.commit_scope = self.m.graph.scope(&self.m.repo).ok().flatten(); let _ = self.m.vm.refresh(); self.reload();
+        match (shift, self.m.graph.selection) { (true, Some((a, _))) => self.m.graph.select_range(a, i), _ => self.m.graph.click(i) } self.m.vm.commit_scope = self.m.graph.scope(&self.m.repo).ok().flatten(); let _ = self.m.vm.refresh(); self.invalidate_map(); self.reload();
     }
     fn set_diff_mode(&mut self, m: DiffMode) { if self.diff_mode != m { self.diff_mode = m; self.shown = None; self.clear_selection(); } }
     fn click_file(&mut self, fi: usize, mods: gpui::Modifiers) {
@@ -710,7 +735,7 @@ impl View {
         new.vm.sync_review_state(&new.store); let _ = new.vm.refresh();
         let (new_tip, new_n) = (tip(&new), new.graph.rows.iter().filter(|r| r.in_mr).count());
         self.m = new; self.snap.head = self.m.branch.clone();
-        self.collapsed_files.clear(); self.forced.clear(); self.multi.clear(); self.clear_selection(); self.reload();
+        self.collapsed_files.clear(); self.forced.clear(); self.multi.clear(); self.clear_selection(); self.invalidate_map(); self.reload();
         self.report_moved();
         if old_tip != new_tip {
             self.note(NKind::Success, format!("Refreshed: now {new_n} commit{} (was {old_n}). Drafts were kept.", if new_n == 1 { "" } else { "s" }), None);
@@ -835,13 +860,23 @@ impl View {
             RowKind::MdBlock(lb) => markdown::block_texts(std::slice::from_ref(&lb.block)),
         }
     }
-    /// Finds every occurrence on the current page (diff rows; the overview recomputes itself while drawing).
+    /// Finds every occurrence on the current page (diff rows or map nodes; the overview recomputes itself while drawing).
     fn recompute_find(&mut self) {
         self.find_page = self.page;
         let q = self.find_in.f.text.clone();
         let mut hits = vec![];
         if !q.is_empty() && self.page == Page::Code {
             for (ix, r) in self.rows.iter().enumerate() { for (part, t) in self.row_texts(r).iter().enumerate() { for range in perusal_app::find::find_all(t, &q) { hits.push(Hit { row: ix, part, range }); } } }
+        } else if !q.is_empty() && self.page == Page::Map {
+            if let Some(layout) = &self.map_layout {
+                for (ni, n) in layout.nodes.iter().enumerate() {
+                    if let Some(r) = perusal_app::find::find_all(&n.label, &q).into_iter().next() {
+                        hits.push(Hit { row: ni, part: 0, range: r });
+                    } else if let Some(r) = perusal_app::find::find_all(&n.path, &q).into_iter().next() {
+                        hits.push(Hit { row: ni, part: 1, range: r });
+                    }
+                }
+            }
         }
         self.find_hits = hits; if self.find_cur >= self.find_hits.len() { self.find_cur = 0; }
     }
@@ -851,7 +886,17 @@ impl View {
     }
     fn scroll_to_hit(&mut self) {
         let Some(h) = self.find_hits.get(self.find_cur) else { return };
-        if self.page == Page::Code { if let Some(pn) = self.panes.get(self.pane_of(h.row)) { pn.list.scroll_to(gpui::ListOffset { item_ix: h.row.saturating_sub(pn.range.start).saturating_sub(3), offset_in_item: px(0.0) }); } } else { self.ov_scroll.scroll_to_item(h.row); }
+        if self.page == Page::Code { if let Some(pn) = self.panes.get(self.pane_of(h.row)) { pn.list.scroll_to(gpui::ListOffset { item_ix: h.row.saturating_sub(pn.range.start).saturating_sub(3), offset_in_item: px(0.0) }); } }
+        else if self.page == Page::Map {
+            if let Some(n) = self.map_layout.as_ref().and_then(|l| l.nodes.get(h.row)) {
+                let b = self.b_map.get();
+                let (vw, vh): (f32, f32) = (b.size.width.into(), b.size.height.into());
+                if vw > 20.0 && vh > 20.0 {
+                    self.map_cam.center_on(n.x + n.w * 0.5, n.y + n.h * 0.5, vw, vh);
+                    self.map_needs_fit = false;
+                }
+            }
+        } else { self.ov_scroll.scroll_to_item(h.row); }
     }
     /// The active search text while looking at the diff (empty otherwise); rendered Markdown blocks highlight with it.
     fn find_query(&self) -> String { if self.find_open && self.page == Page::Code { self.find_in.f.text.clone() } else { String::new() } }
@@ -1014,8 +1059,8 @@ impl View {
         } else {
             let name = perusal_app::keymap::press_name(ctrl, ks.modifiers.alt, ks.modifiers.shift, key, ks.key_char.as_deref());
             if let Some(a) = perusal_app::keymap::action_for(&self.keys, &name).map(str::to_string) {
-                // pages: any code-navigation key from the overview goes to the code first
-                if self.page == Page::Overview && matches!(a.as_str(), "next_file" | "prev_file" | "next_batch" | "prev_batch" | "toggle_viewed" | "toggle_split" | "toggle_markdown" | "clear_scope") { self.page = Page::Code; }
+                // pages: any code-navigation key from the overview or map goes to the code first
+                if matches!(self.page, Page::Overview | Page::Map) && matches!(a.as_str(), "next_file" | "prev_file" | "next_batch" | "prev_batch" | "toggle_viewed" | "toggle_split" | "toggle_markdown" | "clear_scope") { self.page = Page::Code; }
                 self.run_action(&a, cx);
             }
             else if ctrl { return; }
@@ -1056,7 +1101,7 @@ impl Render for View {
         let center = div().flex().flex_1().min_w_0().min_h_0().text_size(px(14.0 * z)).child(center);
 
         let footer = div().flex().items_center().gap_4().px_4().py(px(5.0)).bg(p.surface).border_t_1().border_color(p.border).text_xs().text_color(p.muted)
-            .children([("n / p", "file"), ("v", "viewed"), ("Enter", "next"), ("/", "filter"), ("c", "comment"), ("a", "ask AI")].into_iter().filter(|(k, _)| *k != "a" || self.settings.ai_on()).chain([ ("f", "finish"), ("u", "split"), ("m", "markdown"), ("t", "tree"), ("g", "group"), ("o", "overview"), ("s", "settings"), ("Esc", "home")])
+            .children([("n / p", "file"), ("v", "viewed"), ("Enter", "next"), ("/", "filter"), ("c", "comment"), ("a", "ask AI")].into_iter().filter(|(k, _)| *k != "a" || self.settings.ai_on()).chain([ ("f", "finish"), ("u", "split"), ("m", "markdown"), ("t", "tree"), ("g", "group"), ("o", "overview"), ("d", "map"), ("s", "settings"), ("Esc", "home")])
                 .map(|(k, l)| div().flex().items_center().gap_1().child(kbd(k, &p)).child(l)));
         let overlay = if self.rev_open { Some(self.reviewers_overlay(cx)) } else if self.help_open { Some(self.help_overlay(cx)) } else if self.palette_open { Some(self.palette_overlay(cx)) } else { self.finish_open.then(|| self.finish_overlay(cx).into_any_element()) };
 
@@ -1075,7 +1120,7 @@ impl Render for View {
             .on_mouse_up(MouseButton::Left, cx.listener(|this, _, _, cx| {
                 this.dragging = false; for i in [&mut this.filter, &mut this.sort, &mut this.comment, &mut this.ask, &mut this.summary, &mut this.preset_name, &mut this.rename, &mut this.gen, &mut this.pal_in, &mut this.rev_in] { i.dragging = false; }
                 if let Some((k, _)) = this.sb_drag.take() { if let Some(pn) = this.panes.get(k) { pn.list.scrollbar_drag_ended(); } }
-                this.hb_drag = None; this.pane_drag = None; this.pane_hover = None; this.pane_snapped = false;
+                this.hb_drag = None; this.pane_drag = None; this.pane_hover = None; this.pane_snapped = false; this.map_pan_drag = None;
                 if this.resizing.take().is_some() { this.settings.left_width = this.left_w; this.settings.right_width = this.right_w; this.save_settings(); }
                 if this.resizing_cd.take().is_some() { this.settings.commits_height = this.commits_h; this.save_settings(); }
                 cx.notify();
@@ -1084,6 +1129,12 @@ impl Render for View {
                 if ev.pressed_button != Some(MouseButton::Left) { return; }
                 let zoom = this.side_zoom(); let vw: f32 = w.viewport_size().width.into(); let x: f32 = ev.position.x.into(); let y: f32 = ev.position.y.into();
                 if let Some((y0, h0)) = this.resizing_cd { this.commits_h = Some((h0 + (y - y0)).clamp(60.0, 700.0)); cx.notify(); }
+                if let Some((x0, y0, px0, py0)) = this.map_pan_drag {
+                    this.map_cam.pan_x = px0 + (x - x0);
+                    this.map_cam.pan_y = py0 + (y - y0);
+                    this.map_needs_fit = false;
+                    cx.notify();
+                }
                 match this.resizing { Some(Side::Left) => { this.left_w = (x / zoom).clamp(200.0, 700.0); cx.notify(); } Some(Side::Right) => { this.right_w = ((vw - x) / zoom).clamp(220.0, 700.0); cx.notify(); } None => {} }
                 if let Some((k, grab)) = this.hb_drag { if let Some((ox, tw, max)) = this.hbar_geom(k) {
                     let thumb = (tw * tw / (tw + max)).max(28.0); let travel = (tw - thumb).max(1.0);
@@ -1560,9 +1611,14 @@ impl View {
                 if phase != gpui::DispatchPhase::Capture || !(ev.modifiers.control || ev.modifiers.platform) || !b.contains(&ev.position) { return; }
                 let dy: f32 = ev.delta.pixel_delta(px(20.0)).y.into();
                 let _ = me.update(cx, |this, cx| {
-                    this.wheel_acc += dy;
-                    let steps = (this.wheel_acc / 20.0).trunc();
-                    if steps != 0.0 { this.wheel_acc -= steps * 20.0; for _ in 0..steps.abs() as i32 { this.step_zoom(if steps > 0.0 { 1 } else { -1 }, cx); } }
+                    if this.page == Page::Map {
+                        let factor = (1.0 + dy * 0.004).clamp(0.75, 1.33);
+                        this.map_zoom_at(factor, ev.position.x.into(), ev.position.y.into());
+                    } else {
+                        this.wheel_acc += dy;
+                        let steps = (this.wheel_acc / 20.0).trunc();
+                        if steps != 0.0 { this.wheel_acc -= steps * 20.0; for _ in 0..steps.abs() as i32 { this.step_zoom(if steps > 0.0 { 1 } else { -1 }, cx); } }
+                    }
                     cx.notify();
                 });
                 cx.stop_propagation();
@@ -1664,23 +1720,25 @@ impl View {
         div().relative().flex_1().min_h_0().w_full().child(area).into_any_element()
     }
 
-    /// Centre pane: a switch between Overview and Changes (remote reviews only), then the chosen page.
+    /// Centre pane: tabs for Overview (remote only), Changes and Code Map, then the chosen page.
     fn center(&mut self, cx: &mut Context<Self>) -> AnyElement {
         if self.find_open && self.find_page != self.page { self.recompute_find(); }
         let p = self.pal;
-        let tabs = self.info.is_some().then(|| {
-            let tab = |id: &'static str, label: &'static str, i: ic::Icon, on: bool, to: Page, cx: &mut Context<Self>| div().id(id).flex().items_center().gap_2().px_4().py(px(7.0)).cursor_pointer().text_sm().font_weight(FontWeight::MEDIUM).text_color(if on { p.fg } else { p.muted })
-                .border_b_2().border_color(if on { p.accent } else { gpui::transparent_black() }).hover(move |s| s.text_color(p.fg)).child(icon(i, 16.0, if on { p.accent } else { p.muted })).child(label)
-                .on_click(cx.listener(move |this, _, _, cx| { this.page = to; cx.notify(); }));
-            let on = self.page == Page::Overview;
-            div().flex().items_center().gap_1().border_b_1().border_color(p.border).bg(p.surface)
-                .child(tab("pg-overview", "Overview", ic::DESCRIPTION, on, Page::Overview, cx)).child(tab("pg-code", "Changes", ic::DIFFERENCE, !on, Page::Code, cx))
-                .child(div().flex_1()).child(div().pr_3().text_xs().text_color(p.muted).child("O switches between them"))
-        });
+        let has_overview = self.info.is_some();
+        let tab = |id: &'static str, label: &'static str, i: ic::Icon, on: bool, to: Page, cx: &mut Context<Self>| div().id(id).flex().items_center().gap_2().px_4().py(px(7.0)).cursor_pointer().text_sm().font_weight(FontWeight::MEDIUM).text_color(if on { p.fg } else { p.muted })
+            .border_b_2().border_color(if on { p.accent } else { gpui::transparent_black() }).hover(move |s| s.text_color(p.fg)).child(icon(i, 16.0, if on { p.accent } else { p.muted })).child(label)
+            .on_click(cx.listener(move |this, _, _, cx| { this.page = to; if to == Page::Map { this.ensure_map_loaded(cx); } cx.notify(); }));
+        let tabs = div().flex().items_center().gap_1().border_b_1().border_color(p.border).bg(p.surface)
+            .when(has_overview, |d| d.child(tab("pg-overview", "Overview", ic::DESCRIPTION, self.page == Page::Overview, Page::Overview, cx)))
+            .child(tab("pg-code", "Changes", ic::DIFFERENCE, self.page == Page::Code, Page::Code, cx))
+            .child(tab("pg-map", "Code Map", ic::ACCOUNT_TREE, self.page == Page::Map, Page::Map, cx))
+            .child(div().flex_1()).child(div().pr_3().text_xs().text_color(p.muted).child(if has_overview { "O overview · D code map" } else { "D switches to code map" }));
         let drafts = self.m.store.drafts(self.m.vm.review).unwrap_or_default();
-        let inner = if self.page == Page::Overview && self.info.is_some() { self.overview_page(&drafts, cx) } else { self.code_center(cx).into_any_element() };
+        let inner = if self.page == Page::Overview && has_overview { self.overview_page(&drafts, cx) }
+            else if self.page == Page::Map { self.map_page(cx) }
+            else { self.code_center(cx).into_any_element() };
         let find = self.find_bar(cx);
-        div().relative().flex().flex_col().flex_1().min_w_0().h_full().children(tabs).child(inner).children(find).into_any_element()
+        div().relative().flex().flex_col().flex_1().min_w_0().h_full().child(tabs).child(inner).children(find).into_any_element()
     }
 
     /// The overview page: what the MR is about and the conversation that is not tied to a line.
