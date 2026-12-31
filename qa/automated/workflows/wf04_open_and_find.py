@@ -39,8 +39,10 @@ def open_recent_and_find(ctx):
         ctx.note(3, "mr list filters", "this sandbox's GitHub proxy refuses the account-wide search API that `mr list` "
                  "needs, so its --label, --draft and --query filters were not run against GitHub here")
     else:
-        for pattern in (r"footer", r"on-call"):
-            ctx.check(re.search(pattern, text), f"`mr list` does not list /{pattern}/")
+        # A project lists its 100 newest requests, and the throwaway ones of earlier runs fill that list on GitHub: no
+        # fixture is sure to be in it. Open ones are asked for alone below, where the closed throwaways do not count.
+        ctx.check(re.search(r"\s(merged|closed)\s", text), "`mr list --state all` lists no finished request")
+        ctx.record(3, "mr list open", *listing, expect=[r"on-call"], timeout=300)
         drafts = ctx.record(3, "mr list draft label", *listing, "--label", "needs-review", "--draft", "only",
                             expect=[r"on-call"], timeout=300)
         ctx.check("footer" not in drafts and "tracker" not in drafts, "the label and draft filters did not narrow")

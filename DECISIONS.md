@@ -417,3 +417,4 @@
 - PER-85: the Recent list marks a submitted review "Submitted", because the state was stored but never shown, so a review submitted with `perusal-cli submit` looked untouched in the app.
 - PER-85: a Settings tab starts at its top; the dialog kept one scroll position for all tabs.
 - PER-85: hybrid workflows write on the public GitHub only with `PERUSAL_QA_GITHUB_WRITES=1`, like the GUI ones; numbered requests get new commits only on the local GitLab, which is reset afterwards.
+- WF-04 does not expect a particular request in `mr list --state all`: a project lists its 100 newest, and the throwaway requests of earlier GitHub runs push the numbered ones out. Fixtures are looked for among the open ones.
