@@ -1,0 +1,3 @@
+$ perusal-cli preset delete big --yes
+deleted global preset big
+[exit 0]

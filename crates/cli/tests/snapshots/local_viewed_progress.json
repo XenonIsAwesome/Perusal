@@ -1,0 +1,22 @@
+{
+  "schema": 1,
+  "ok": true,
+  "command": "viewed progress",
+  "review": {
+    "id": 1,
+    "target": "<REPO>:feature",
+    "head": "<SHA>"
+  },
+  "data": {
+    "viewed": 4,
+    "total": 6,
+    "percent": 66.7,
+    "excluding_noisy": {
+      "viewed": 4,
+      "total": 6,
+      "percent": 66.7
+    }
+  },
+  "warnings": [],
+  "hints": []
+}

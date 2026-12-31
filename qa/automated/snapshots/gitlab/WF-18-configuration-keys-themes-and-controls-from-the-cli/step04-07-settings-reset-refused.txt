@@ -1,0 +1,4 @@
+$ perusal-cli config reset --yes
+error[invalid_input] $SANDBOX/config/perusal/settings.toml does not load (invalid string
+expected `"`, `'`), so the app is using the defaults and the file was not changed: fix or delete it
+[exit 2]

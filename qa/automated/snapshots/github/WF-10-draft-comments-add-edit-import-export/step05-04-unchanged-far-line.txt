@@ -1,0 +1,5 @@
+$ perusal-cli comment add --path gateway/routes.go --line 1 'Far from any change.'
+✓ draft #11  gateway/routes.go:1 (new side) · not in the diff
+warning[anchor_not_in_diff] gateway/routes.go:1 (new side) is not a row of the diff; the draft is kept and `submit` folds it into the summary
+next: perusal-cli comment list
+[exit 0]

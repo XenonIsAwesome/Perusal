@@ -1,0 +1,4 @@
+$ perusal-cli host add localhost:8929 --kind gitlab
+✓ added localhost:8929 (gitlab)
+next: perusal-cli auth login localhost:8929 --token-stdin
+[exit 0]

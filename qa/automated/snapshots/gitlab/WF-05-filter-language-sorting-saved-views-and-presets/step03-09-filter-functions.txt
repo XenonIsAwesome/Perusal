@@ -1,0 +1,10 @@
+$ perusal-cli filter functions
+FUNCTION  DESCRIPTION
+avg       average over all files
+sum       total over all files
+max       largest value
+min       smallest value
+count     how many files match
+top       top(n, expr): the n largest
+bottom    bottom(n, expr): the n smallest
+[exit 0]

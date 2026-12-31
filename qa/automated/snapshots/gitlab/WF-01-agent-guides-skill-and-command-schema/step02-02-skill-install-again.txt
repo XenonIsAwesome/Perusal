@@ -1,0 +1,3 @@
+$ perusal-cli skill --install --dir ./skills
+./skills/SKILL.md is already up to date
+[exit 0]

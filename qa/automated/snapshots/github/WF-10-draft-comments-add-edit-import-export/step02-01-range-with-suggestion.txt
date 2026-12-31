@@ -1,0 +1,4 @@
+$ perusal-cli comment add --path native/codec.h --lines 9-10 --suggest replacement 'Suggested change.'
+✓ draft #3  native/codec.h:9-10 (new side) · commentable
+next: perusal-cli comment list
+[exit 0]

@@ -1,0 +1,8 @@
+$ perusal-cli theme list
+NAME          SOURCE    CURRENT  VALID
+dark          built-in  yes      yes
+light         built-in  no       yes
+github-dark   built-in  no       yes
+github-light  built-in  no       yes
+next: perusal-cli theme check <FILE>
+[exit 0]

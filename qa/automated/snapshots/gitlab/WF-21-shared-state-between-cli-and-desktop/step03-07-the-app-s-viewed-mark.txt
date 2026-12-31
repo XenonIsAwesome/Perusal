@@ -1,0 +1,4 @@
+$ perusal-cli viewed list -r https://localhost:8929/root/perusal-corpus/-/merge_requests/1
+PATH                        STATUS    +ADD  -DEL  VIEWED
+services/ingest/tracker.py  modified     1     1  yes
+[exit 0]

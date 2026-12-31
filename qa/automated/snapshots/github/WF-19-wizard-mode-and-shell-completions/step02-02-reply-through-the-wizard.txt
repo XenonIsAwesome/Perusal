@@ -1,0 +1,52 @@
+$ perusal-cli thread reply -r https://github.com/XenonIsAwesome/perusal-corpus/pull/1 --wizard
+perusal-cli 0.1.0 · Command wizard
+Build a command interactively. Ctrl+C cancels; nothing runs until the last step.
+
+Current command
+  $ perusal-cli thread reply --review https://github.com/XenonIsAwesome/perusal-corpus/pull/1
+
+THREAD REPLY · REQUIRED
+? ID
+? ID i
+? ID i8
+? ID i80
+? ID i806
+? ID i8064
+? ID i80643
+? ID i806433
+? ID i8064337
+? ID i80643371
+? ID i806433716
+? ID i8064337169
+> ID i8064337169
+
+
+Current command
+  $ perusal-cli thread reply i8064337169 --review https://github.com/XenonIsAwesome/perusal-corpus/pull/1
+
+THREAD REPLY · COMMON OPTIONS
+? BODY
+? BODY Q
+? BODY QA
+? BODY QA
+? BODY QA r
+? BODY QA re
+? BODY QA rep
+? BODY QA repl
+? BODY QA reply
+> BODY QA reply
+
+
+Current command
+  $ perusal-cli thread reply i8064337169 'QA reply' --review https://github.com/XenonIsAwesome/perusal-corpus/pull/1
+? Add --resolve? (y/N)
+? Add --resolve? (y/N) n
+> Add --resolve? No
+
+
+Command ready
+  $ perusal-cli thread reply i8064337169 'QA reply' --review https://github.com/XenonIsAwesome/perusal-corpus/pull/1
+This posts to github.com/XenonIsAwesome/perusal-corpus #1 as XenonIsAwesome.
+> Run this command? Yes
+✓ replied to thread i8064337169
+[exit 0]

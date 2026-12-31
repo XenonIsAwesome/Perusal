@@ -1,0 +1,5 @@
+BATCH  STATUS    PATH             +ADD  -DEL  FLAGS
+    1  modified  src/m0/f0.txt       4     4  
+    2  modified  src/m1/f1.txt       4     4  
+    3  modified  src/m10/f10.txt     4     4  
+3 of 12 shown (--offset 3 for the next page)

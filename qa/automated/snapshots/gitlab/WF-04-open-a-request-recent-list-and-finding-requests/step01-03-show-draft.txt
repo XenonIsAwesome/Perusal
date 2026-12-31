@@ -1,0 +1,8 @@
+$ perusal-cli review show
+✓ review #2  Draft: docs: on-call plan
+  target    https://localhost:8929/root/perusal-corpus/-/merge_requests/20  merge request by root · open · CI passed
+  base      1f42d86 (merge-base with corpus/trunk)   head 57ff9b9
+  files     1   +3 -0    noisy 0 · generated 0 · binary 0
+  progress  0 / 1 viewed · 0 drafts
+  this is the current review
+[exit 0]

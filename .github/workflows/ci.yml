@@ -36,11 +36,11 @@ jobs:
         run: cargo test --workspace
 
       - name: Clippy
-        run: cargo clippy --workspace -- -D warnings
+        run: cargo clippy --workspace --all-targets -- -D warnings
 
       - name: Browser extension tests
         run: |
           if [ -f extension/detect.test.js ]; then node --test extension/detect.test.js; fi
 
       - name: Packaging scripts parse
-        run: for f in packaging/*.sh extension/build.sh; do bash -n "$f"; done
+        run: for f in packaging/*.sh extension/build.sh scripts/*.sh; do bash -n "$f"; done

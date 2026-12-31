@@ -1,0 +1,3 @@
+$ perusal-cli thread unreact 3f4a5205a34ffee393fc57a2256fedb69fac9db5 --emoji rocket --yes
+✓ removed rocket on comment 98
+[exit 0]

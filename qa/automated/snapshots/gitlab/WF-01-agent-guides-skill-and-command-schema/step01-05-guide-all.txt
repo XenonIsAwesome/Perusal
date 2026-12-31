@@ -1,0 +1,161 @@
+$ perusal-cli guide --all
+# guide: basics
+
+Read this first. Every other guide assumes it.
+
+## Targets
+
+A target says which review a command works on. Pass it with -r/--review, or let it be implied.
+
+```text no-parse
+https://github.com/o/r/pull/12                    pull request URL
+https://git.acme.dev/g/p/-/merge_requests/9       merge request URL (self-hosted too)
+github.com/o/r#12      git.acme.dev/g/p!9         short forms
+./repo:feature/login   :feature/login             local branch (path before the colon; default: cwd)
+.                                                 current directory, checked-out branch
+#14     @last                                     a saved review (see `review list`)
+```
+
+Resolution order: --review, PERUSAL_REVIEW, the current review (set by `review open` and
+`review use`), then the repository and branch of the current directory. `-v` prints which one won.
+If nothing resolves the command exits 2 and lists the choices.
+
+## Output
+
+Add --json. You get exactly one document on stdout; progress goes to stderr.
+
+```text no-parse
+{"schema":1,"ok":true,"command":"files","data":[...],"page":{...},"warnings":[],"hints":[...]}
+{"schema":1,"ok":false,"error":{"code":"head_moved","exit":6,"message":"...",
+                                "hint":"perusal-cli review update","retryable":false}}
+```
+
+--jsonl prints one row or event per line (lists, watch, ai --stream).
+--fields a,b,c picks keys. --limit and --offset page a list; page.next_offset says where to continue.
+--count prints only the total. Never rely on the spacing or column order of the human output.
+`hints` are commands worth running next. `warnings` are things to tell the user.
+
+```text
+perusal-cli files --json --fields path,additions --limit 20
+perusal-cli files --json --count
+```
+
+## Exit codes
+
+```text no-parse
+0 ok          1 unexpected      2 bad input (flag, filter, anchor)     3 not found
+4 sign in needed or token too weak     5 network (offline, rate limit, host error)
+6 conflict (head moved, host refused)  7 needs --yes      8 agent problem
+9 empty with --fail-empty              10 CI failed       11 timed out
+```
+
+`perusal-cli commands --json` lists, for every command, the exit codes it can end with.
+
+## What can post to a host
+
+```text no-parse
+local only    review, files, batch, viewed, diff, cat, search, commits, comment (except publish),
+              filter, preset, rules, config, ai (writes drafts only)
+posts         submit, comment publish, thread reply|resolve|unresolve|react|unreact|edit|delete,
+              mr request-review
+```
+
+Posting commands ask for a yes in a terminal and refuse (exit 7) without a terminal unless you pass
+--yes. Pass --yes only when the user asked for that exact action. --dry-run works on every write:
+stop at `submit --dry-run` and show the result to the user.
+
+`perusal-cli commands --json` marks each command with `posts_to_host` and `needs_yes_without_tty`.
+
+## For people only
+
+`--wizard` (on any command) and `walk` ask questions and need a terminal. Without one they exit 2 with
+code needs_terminal. Agents read `commands --json` instead.
+
+## Environment
+
+```text no-parse
+PERUSAL_REVIEW  default target            PERUSAL_FORMAT=json  same as --json
+PERUSAL_YES=1   same as --yes (set only when the user pre-approved posting)
+PERUSAL_DB      database path             PERUSAL_HOME     data folder
+PERUSAL_TOKEN   fallback token            PERUSAL_CA_FILE  extra CA certificate
+PERUSAL_OFFLINE=1  never touch the network (exit 5 when a command needs it)
+```
+
+## Next
+
+reviews (open, list, update)  ·  files (choose what to read)  ·  comments (write findings)
+
+---
+
+# guide: auth
+
+Tokens, device flow, gh/glab import, private CAs, doctor.
+
+A token is the only thing that proves who you are to GitHub or GitLab. It never goes on the command line (it would
+show in `ps`, shell history and logs), in JSON output, or in the database.
+
+## Hosts
+
+`github.com` and `gitlab.com` are always configured. A self-hosted GitHub Enterprise or GitLab host is added once:
+
+```
+perusal-cli host list
+perusal-cli host add git.example.com --kind gitlab
+perusal-cli host add ghe.example.com --kind github
+perusal-cli host remove git.example.com --yes
+```
+
+The list is the desktop app's list (settings.toml). Removing a host keeps its token until `auth logout`.
+
+## Signing in
+
+Pipe the token in. A terminal is refused so a typed token cannot show on screen.
+
+```
+printf %s "$TOKEN" | perusal-cli auth login github.com --token-stdin
+perusal-cli auth token-page github.com
+```
+
+Other ways, each checked with the host before it is saved (`--no-verify` skips the check, for offline use):
+
+... [1447 lines left out of the snapshot] ...
+```
+
+Source the printed script from your shell's startup file, for example
+`echo 'source <(perusal-cli completions bash)' >> ~/.bashrc` (`powershell` and `elvish` work too). Saved reviews are
+offered where a TARGET is expected, and changed files where a PATH is.
+
+## Checking the setup
+
+    perusal-cli doctor
+    perusal-cli doctor --json
+    perusal-cli doctor --fix
+    perusal-cli doctor --strict
+
+`doctor` checks git, the database, folders, tokens, hosts, agent CLIs and the terminal, and says how to fix each problem.
+`--fix` repairs what is safe (creates missing folders, sets token files to mode 0600). `--strict` exits 1 when a check fails,
+for scripts. See `perusal-cli guide auth` for the sign-in checks.
+
+## Version and the command schema
+
+    perusal-cli version
+    perusal-cli commands --json
+
+`version` prints the version, the git commit and the JSON schema number. `commands --json` lists every command with its
+arguments, options and exit codes and marks the ones that post to a host or are for people only; it is generated from the
+binary, so it cannot be out of date.
+
+## Test data and performance
+
+    perusal-cli dev gen /tmp/big-mr --files 200 --lines 2000
+    perusal-cli dev bench --files 10000 --lines 500000
+
+`dev gen` writes a repository with a `main` and a `feature` branch. `dev bench` generates one in the temporary folder and checks
+the budgets, exiting 1 when one is missed: open under 1 s, opening it again (the file index is cached per review and head)
+under 200 ms, filter and sort under 100 ms, memory under 1 GB and a 50,000-line file ready under 1.5 s. Use a release build;
+a debug build misses them.
+
+## Next
+
+files  ·  basics
+[exit 0]

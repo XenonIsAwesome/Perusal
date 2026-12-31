@@ -1,0 +1,3 @@
+$ perusal-cli config set hide_whitespace true
+hide_whitespace = true (was false); the desktop app shows it from its next start
+[exit 0]

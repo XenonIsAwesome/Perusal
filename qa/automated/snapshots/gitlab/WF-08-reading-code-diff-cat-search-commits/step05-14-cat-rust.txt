@@ -1,0 +1,9 @@
+$ perusal-cli cat samples/app.rs --lines 1-20
+/* block
+ comment */
+fn main() {
+    let s = "multi
+line";
+    println!("{s} {}", 42);
+}
+[exit 0]

@@ -1,0 +1,14 @@
+$ perusal-cli thread list --state all
+ID                                        WHERE                                STATE     BY          REPLIES  COMMENT
+3d5834e79bcface25126ff0aafbb4bef119f3bfa  general                              -         root              0  Please look at the surcharge maths in particular.
+33890965f46e6b4c0542cbd7b6d30383be5ef013  general                              -         root              0  Also: does the gateway care about the new depot default? See…
+a85188b5c3f70fd7ff6f3b3d697ca62518ceb8c2  general                              -         corpus-bot        0  Bot review: one change requested before this can merge.
+95ec3274594ed21dddf1b7d5ca42fa16e9e097cb  services/ingest/rates.py:13          open      corpus-bot        1  bot: `surcharge` accepts a negative weight. Please refuse it…
+7ac51c6d34a98fef6607c49cd94716ca6b913dab  services/ingest/rates.py:15          open      root              2  Below 1 kg `extra` is negative. Is `steps` still 0?
+1f40ebbbe9ba9cb0ad0ea24aedca76deb90529e9  services/ingest/rates.py:16          open      root              0  This block could be one expression.
+2abf75430afdb32f7d7747644993ec097cec2b02  services/ingest/tracker.py:28 (old)  open      root              1  Why drop `.strip()`? Carriers pad their columns.
+e0cb926601e77d8ffc459c7917b8e30d6a0d4b5f  services/ingest/tracker.py:13        resolved  root              1  Nit: `unknown` is a magic string now.
+086a9861df691093a35c80e530e8c9df875d0744  services/ingest/tracker.py           open      root              0  File-level note: this module wants type hints on `latest`.
+66c995cdc4bb50d2f8eb6e2396430d6307d994b9  services/ingest/rates.py:13          resolved  root              0  Resolved already: the name `surcharge` is fine.
+next: perusal-cli thread show <ID>
+[exit 0]

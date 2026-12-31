@@ -1,0 +1,7 @@
+$ perusal-cli cat samples/app.go --lines 1-20
+package main
+
+import "fmt"
+
+func main() { fmt.Println("hi") }
+[exit 0]

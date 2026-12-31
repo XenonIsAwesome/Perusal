@@ -1,0 +1,3 @@
+$ bash --norc -c 'source <(perusal-cli completions bash) && complete -p perusal-cli'
+complete -o bashdefault -o nosort -o nospace -F _clap_complete_perusal_cli perusal-cli
+[exit 0]

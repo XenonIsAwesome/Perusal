@@ -1,0 +1,4 @@
+$ perusal-cli comment add --path web/src/debug.js --line 1 'This file should not be here.'
+✓ draft #2  web/src/debug.js:1 (new side) · commentable
+next: perusal-cli comment list
+[exit 0]

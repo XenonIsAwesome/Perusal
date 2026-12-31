@@ -1,0 +1,4298 @@
+{
+  "schema": 1,
+  "ok": true,
+  "command": "commands",
+  "data": {
+    "schema": 1,
+    "name": "perusal-cli",
+    "version": "<version>",
+    "global_options": [
+      {
+        "long": "--review",
+        "short": "-r",
+        "value": "TARGET",
+        "env": "PERUSAL_REVIEW"
+      },
+      {
+        "long": "--repo",
+        "short": "-C",
+        "value": "DIR"
+      },
+      {
+        "long": "--json"
+      },
+      {
+        "long": "--jsonl"
+      },
+      {
+        "long": "--fields",
+        "value": "a,b,c"
+      },
+      {
+        "long": "--limit",
+        "value": "N"
+      },
+      {
+        "long": "--offset",
+        "value": "N"
+      },
+      {
+        "long": "--count"
+      },
+      {
+        "long": "--quiet",
+        "short": "-q"
+      },
+      {
+        "long": "--verbose",
+        "short": "-v"
+      },
+      {
+        "long": "--color",
+        "value": "WHEN"
+      },
+      {
+        "long": "--no-pager"
+      },
+      {
+        "long": "--yes",
+        "env": "PERUSAL_YES"
+      },
+      {
+        "long": "--dry-run"
+      },
+      {
+        "long": "--wizard",
+        "human_only": true
+      },
+      {
+        "long": "--print"
+      },
+      {
+        "long": "--offline",
+        "env": "PERUSAL_OFFLINE"
+      },
+      {
+        "long": "--db",
+        "value": "PATH",
+        "env": "PERUSAL_DB"
+      },
+      {
+        "long": "--home",
+        "value": "DIR",
+        "env": "PERUSAL_HOME"
+      }
+    ],
+    "exit_codes": {
+      "0": "ok",
+      "1": "internal, not_implemented",
+      "2": "invalid_input, needs_terminal",
+      "3": "not_found",
+      "4": "auth_required",
+      "5": "offline, rate_limited",
+      "6": "head_moved, host_refused, approval_refused",
+      "7": "needs_confirmation",
+      "8": "agent_missing, agent_failed",
+      "9": "empty",
+      "10": "ci_failed",
+      "11": "timeout"
+    },
+    "commands": [
+      {
+        "path": [
+          "review",
+          "open"
+        ],
+        "summary": "Open or refresh a review and make it the current one",
+        "args": [
+          {
+            "name": "TARGET",
+            "required": true,
+            "accepts_stdin": false
+          }
+        ],
+        "options": [
+          {
+            "long": "--base",
+            "value": "REF"
+          },
+          {
+            "long": "--head",
+            "value": "SHA"
+          },
+          {
+            "long": "--no-use"
+          },
+          {
+            "long": "--no-fetch"
+          },
+          {
+            "long": "--title",
+            "value": "TEXT"
+          }
+        ],
+        "posts_to_host": false,
+        "needs_yes_without_tty": false,
+        "human_only": false,
+        "guide": "reviews",
+        "exit_codes": [
+          0,
+          1,
+          2
+        ]
+      },
+      {
+        "path": [
+          "review",
+          "list"
+        ],
+        "summary": "List saved reviews, pinned first, then most recently opened",
+        "args": [],
+        "options": [
+          {
+            "long": "--status",
+            "value": "STATE"
+          },
+          {
+            "long": "--mr-state",
+            "value": "STATE"
+          },
+          {
+            "long": "--kind",
+            "value": "KIND"
+          },
+          {
+            "long": "--pinned"
+          },
+          {
+            "long": "--unfinished"
+          },
+          {
+            "long": "--query",
+            "value": "TEXT"
+          }
+        ],
+        "posts_to_host": false,
+        "needs_yes_without_tty": false,
+        "human_only": false,
+        "guide": "reviews",
+        "exit_codes": [
+          0,
+          1,
+          2
+        ]
+      },
+      {
+        "path": [
+          "review",
+          "show"
+        ],
+        "summary": "Everything about one review: pin, base, progress, drafts, saved view, position",
+        "args": [
+          {
+            "name": "TARGET",
+            "required": false,
+            "accepts_stdin": false
+          }
+        ],
+        "options": [
+          {
+            "long": "--refresh"
+          }
+        ],
+        "posts_to_host": false,
+        "needs_yes_without_tty": false,
+        "human_only": false,
+        "guide": "reviews",
+        "exit_codes": [
+          0,
+          1,
+          2
+        ]
+      },
+      {
+        "path": [
+          "review",
+          "check"
+        ],
+        "summary": "Ask the host whether the pinned head is still the request's head (up to date, new commits, force-pushed, merged, closed)",
+        "args": [
+          {
+            "name": "TARGET",
+            "required": false,
+            "accepts_stdin": false
+          }
+        ],
+        "options": [
+          {
+            "long": "--strict"
+          }
+        ],
+        "posts_to_host": false,
+        "needs_yes_without_tty": false,
+        "human_only": false,
+        "guide": "reviews",
+        "exit_codes": [
+          0,
+          1,
+          2
+        ]
+      },
+      {
+        "path": [
+          "review",
+          "update"
+        ],
+        "summary": "Move the pinned head to the host's newest commit; drafts follow their lines, viewed marks stay on unchanged files",
+        "args": [
+          {
+            "name": "TARGET",
+            "required": false,
+            "accepts_stdin": false
+          }
+        ],
+        "options": [
+          {
+            "long": "--to",
+            "value": "SHA"
+          }
+        ],
+        "posts_to_host": false,
+        "needs_yes_without_tty": false,
+        "human_only": false,
+        "guide": "reviews",
+        "exit_codes": [
+          0,
+          1,
+          2
+        ]
+      },
+      {
+        "path": [
+          "review",
+          "refresh"
+        ],
+        "summary": "Ask the host for the current state of the request (state, CI, head) and save it; the pin does not move",
+        "args": [
+          {
+            "name": "TARGET",
+            "required": false,
+            "accepts_stdin": false
+          }
+        ],
+        "options": [
+          {
+            "long": "--all"
+          }
+        ],
+        "posts_to_host": false,
+        "needs_yes_without_tty": false,
+        "human_only": false,
+        "guide": "reviews",
+        "exit_codes": [
+          0,
+          1,
+          2
+        ]
+      },
+      {
+        "path": [
+          "review",
+          "use"
+        ],
+        "summary": "Make a review the current one, so later commands need no --review",
+        "args": [
+          {
+            "name": "TARGET",
+            "required": true,
+            "accepts_stdin": false
+          }
+        ],
+        "options": [],
+        "posts_to_host": false,
+        "needs_yes_without_tty": false,
+        "human_only": false,
+        "guide": "reviews",
+        "exit_codes": [
+          0,
+          1,
+          2
+        ]
+      },
+      {
+        "path": [
+          "review",
+          "current"
+        ],
+        "summary": "Print the current review",
+        "args": [],
+        "options": [
+          {
+            "long": "--short"
+          }
+        ],
+        "posts_to_host": false,
+        "needs_yes_without_tty": false,
+        "human_only": false,
+        "guide": "reviews",
+        "exit_codes": [
+          0,
+          1,
+          2
+        ]
+      },
+      {
+        "path": [
+          "review",
+          "unuse"
+        ],
+        "summary": "Forget the current review (the review itself is kept)",
+        "args": [],
+        "options": [],
+        "posts_to_host": false,
+        "needs_yes_without_tty": false,
+        "human_only": false,
+        "guide": "reviews",
+        "exit_codes": [
+          0,
+          1,
+          2
+        ]
+      },
+      {
+        "path": [
+          "review",
+          "view"
+        ],
+        "summary": "Show or set the saved view: the filter and sort the desktop app restores and `batch next` follows",
+        "args": [],
+        "options": [
+          {
+            "long": "--filter",
+            "value": "EXPR"
+          },
+          {
+            "long": "--sort",
+            "value": "EXPR"
+          },
+          {
+            "long": "--preset",
+            "value": "NAME"
+          },
+          {
+            "long": "--clear"
+          }
+        ],
+        "posts_to_host": false,
+        "needs_yes_without_tty": false,
+        "human_only": false,
+        "guide": "reviews",
+        "exit_codes": [
+          0,
+          1,
+          2
+        ]
+      },
+      {
+        "path": [
+          "review",
+          "rename"
+        ],
+        "summary": "Give the review your own name (it survives reopening)",
+        "args": [
+          {
+            "name": "TITLE",
+            "required": true,
+            "accepts_stdin": false
+          }
+        ],
+        "options": [],
+        "posts_to_host": false,
+        "needs_yes_without_tty": false,
+        "human_only": false,
+        "guide": "reviews",
+        "exit_codes": [
+          0,
+          1,
+          2
+        ]
+      },
+      {
+        "path": [
+          "review",
+          "pin"
+        ],
+        "summary": "Keep the review from expiring",
+        "args": [],
+        "options": [],
+        "posts_to_host": false,
+        "needs_yes_without_tty": false,
+        "human_only": false,
+        "guide": "reviews",
+        "exit_codes": [
+          0,
+          1,
+          2
+        ]
+      },
+      {
+        "path": [
+          "review",
+          "unpin"
+        ],
+        "summary": "Allow the review to expire after it is submitted or merged",
+        "args": [],
+        "options": [],
+        "posts_to_host": false,
+        "needs_yes_without_tty": false,
+        "human_only": false,
+        "guide": "reviews",
+        "exit_codes": [
+          0,
+          1,
+          2
+        ]
+      },
+      {
+        "path": [
+          "review",
+          "discard"
+        ],
+        "summary": "Delete reviews with their drafts, viewed marks, chat and groups",
+        "args": [
+          {
+            "name": "TARGET",
+            "required": false,
+            "accepts_stdin": false
+          }
+        ],
+        "options": [
+          {
+            "long": "--submitted"
+          }
+        ],
+        "posts_to_host": false,
+        "needs_yes_without_tty": true,
+        "human_only": false,
+        "guide": "reviews",
+        "exit_codes": [
+          0,
+          1,
+          2,
+          7
+        ]
+      },
+      {
+        "path": [
+          "review",
+          "expire"
+        ],
+        "summary": "Apply the retention rule now: submitted or merged reviews older than N days go, pinned ones never",
+        "args": [],
+        "options": [
+          {
+            "long": "--days",
+            "value": "N"
+          }
+        ],
+        "posts_to_host": false,
+        "needs_yes_without_tty": true,
+        "human_only": false,
+        "guide": "reviews",
+        "exit_codes": [
+          0,
+          1,
+          2,
+          7
+        ]
+      },
+      {
+        "path": [
+          "mr"
+        ],
+        "summary": "Pull and merge requests on the host: list, show, find, request a review, print or open the address",
+        "args": [],
+        "options": [],
+        "posts_to_host": false,
+        "needs_yes_without_tty": false,
+        "human_only": false,
+        "guide": "reviews",
+        "exit_codes": [
+          0,
+          1,
+          2
+        ]
+      },
+      {
+        "path": [
+          "mr",
+          "list"
+        ],
+        "summary": "List requests on your hosts: waiting for your review, yours, assigned to you, or everything you can review",
+        "args": [
+          {
+            "name": "HOST/PROJECT",
+            "required": false,
+            "accepts_stdin": false
+          }
+        ],
+        "options": [
+          {
+            "long": "--role",
+            "value": "ROLE"
+          },
+          {
+            "long": "--state",
+            "value": "STATE"
+          },
+          {
+            "long": "--host",
+            "value": "HOST"
+          },
+          {
+            "long": "--author",
+            "value": "LOGIN"
+          },
+          {
+            "long": "--assignee",
+            "value": "LOGIN"
+          },
+          {
+            "long": "--label",
+            "value": "LABEL"
+          },
+          {
+            "long": "--query",
+            "value": "TEXT"
+          },
+          {
+            "long": "--draft",
+            "value": "MODE"
+          }
+        ],
+        "posts_to_host": false,
+        "needs_yes_without_tty": false,
+        "human_only": false,
+        "guide": "reviews",
+        "exit_codes": [
+          0,
+          1,
+          2
+        ]
+      },
+      {
+        "path": [
+          "mr",
+          "show"
+        ],
+        "summary": "Title, state, author, CI, reviewers and threads of one request, from the host",
+        "args": [
+          {
+            "name": "TARGET",
+            "required": false,
+            "accepts_stdin": false
+          }
+        ],
+        "options": [
+          {
+            "long": "--description"
+          }
+        ],
+        "posts_to_host": false,
+        "needs_yes_without_tty": false,
+        "human_only": false,
+        "guide": "reviews",
+        "exit_codes": [
+          0,
+          1,
+          2
+        ]
+      },
+      {
+        "path": [
+          "mr",
+          "find"
+        ],
+        "summary": "The open request whose source branch is checked out (looked up through the origin remote)",
+        "args": [],
+        "options": [
+          {
+            "long": "--branch",
+            "value": "BRANCH"
+          }
+        ],
+        "posts_to_host": false,
+        "needs_yes_without_tty": false,
+        "human_only": false,
+        "guide": "reviews",
+        "exit_codes": [
+          0,
+          1,
+          2
+        ]
+      },
+      {
+        "path": [
+          "mr",
+          "request-review"
+        ],
+        "summary": "Ask people to review the request (posts to the host)",
+        "args": [
+          {
+            "name": "USER",
+            "required": true,
+            "accepts_stdin": false
+          }
+        ],
+        "options": [
+          {
+            "long": "--mr",
+            "value": "TARGET"
+          }
+        ],
+        "posts_to_host": true,
+        "needs_yes_without_tty": true,
+        "human_only": false,
+        "guide": "reviews",
+        "exit_codes": [
+          0,
+          1,
+          2,
+          4,
+          5,
+          6,
+          7
+        ]
+      },
+      {
+        "path": [
+          "mr",
+          "url"
+        ],
+        "summary": "Print the address of the request",
+        "args": [
+          {
+            "name": "TARGET",
+            "required": false,
+            "accepts_stdin": false
+          }
+        ],
+        "options": [
+          {
+            "long": "--ci"
+          },
+          {
+            "long": "--deep"
+          }
+        ],
+        "posts_to_host": false,
+        "needs_yes_without_tty": false,
+        "human_only": false,
+        "guide": "reviews",
+        "exit_codes": [
+          0,
+          1,
+          2
+        ]
+      },
+      {
+        "path": [
+          "mr",
+          "open"
+        ],
+        "summary": "Open the request in the web browser",
+        "args": [
+          {
+            "name": "TARGET",
+            "required": false,
+            "accepts_stdin": false
+          }
+        ],
+        "options": [
+          {
+            "long": "--ci"
+          }
+        ],
+        "posts_to_host": false,
+        "needs_yes_without_tty": false,
+        "human_only": false,
+        "guide": "reviews",
+        "exit_codes": [
+          0,
+          1,
+          2
+        ]
+      },
+      {
+        "path": [
+          "files"
+        ],
+        "summary": "List changed files with stats: filter, sort, group, scope to a commit",
+        "args": [
+          {
+            "name": "PATH",
+            "required": false,
+            "accepts_stdin": false
+          }
+        ],
+        "options": [
+          {
+            "long": "--filter",
+            "value": "EXPR"
+          },
+          {
+            "long": "--sort",
+            "value": "EXPR"
+          },
+          {
+            "long": "--preset",
+            "value": "NAME"
+          },
+          {
+            "long": "--saved"
+          },
+          {
+            "long": "--commit",
+            "value": "SHA"
+          },
+          {
+            "long": "--range",
+            "value": "OLD..NEW"
+          },
+          {
+            "long": "--batch"
+          },
+          {
+            "long": "--all"
+          },
+          {
+            "long": "--hide-ws"
+          },
+          {
+            "long": "--unviewed"
+          },
+          {
+            "long": "--exclude-noisy"
+          },
+          {
+            "long": "--group"
+          },
+          {
+            "long": "--tree"
+          },
+          {
+            "long": "--fail-empty"
+          }
+        ],
+        "posts_to_host": false,
+        "needs_yes_without_tty": false,
+        "human_only": false,
+        "guide": "files",
+        "exit_codes": [
+          0,
+          1,
+          2
+        ]
+      },
+      {
+        "path": [
+          "files",
+          "summary"
+        ],
+        "summary": "Aggregate before you read: totals, progress, noisy counts, biggest directories, extensions or languages",
+        "args": [],
+        "options": [
+          {
+            "long": "--by",
+            "value": "KEY"
+          },
+          {
+            "long": "--depth",
+            "value": "N"
+          },
+          {
+            "long": "--top",
+            "value": "N"
+          },
+          {
+            "long": "--filter",
+            "value": "EXPR"
+          }
+        ],
+        "posts_to_host": false,
+        "needs_yes_without_tty": false,
+        "human_only": false,
+        "guide": "files",
+        "exit_codes": [
+          0,
+          1,
+          2
+        ]
+      },
+      {
+        "path": [
+          "batch",
+          "list"
+        ],
+        "summary": "List the batches of the saved view: one file, a manual group, or an automatic group each",
+        "args": [],
+        "options": [
+          {
+            "long": "--group",
+            "value": "on|off"
+          }
+        ],
+        "posts_to_host": false,
+        "needs_yes_without_tty": false,
+        "human_only": false,
+        "guide": "files",
+        "exit_codes": [
+          0,
+          1,
+          2
+        ]
+      },
+      {
+        "path": [
+          "batch",
+          "show"
+        ],
+        "summary": "Show one batch: its files and stats (default: the current batch)",
+        "args": [
+          {
+            "name": "N",
+            "required": false,
+            "accepts_stdin": false
+          }
+        ],
+        "options": [],
+        "posts_to_host": false,
+        "needs_yes_without_tty": false,
+        "human_only": false,
+        "guide": "files",
+        "exit_codes": [
+          0,
+          1,
+          2
+        ]
+      },
+      {
+        "path": [
+          "batch",
+          "next"
+        ],
+        "summary": "Move to the next batch of the saved view, wrapping at the end; the position is saved",
+        "args": [],
+        "options": [
+          {
+            "long": "--mark"
+          },
+          {
+            "long": "--unviewed"
+          }
+        ],
+        "posts_to_host": false,
+        "needs_yes_without_tty": false,
+        "human_only": false,
+        "guide": "files",
+        "exit_codes": [
+          0,
+          1,
+          2
+        ]
+      },
+      {
+        "path": [
+          "batch",
+          "back"
+        ],
+        "summary": "Go back one batch (covers a forgotten comment)",
+        "args": [],
+        "options": [],
+        "posts_to_host": false,
+        "needs_yes_without_tty": false,
+        "human_only": false,
+        "guide": "files",
+        "exit_codes": [
+          0,
+          1,
+          2
+        ]
+      },
+      {
+        "path": [
+          "batch",
+          "group"
+        ],
+        "summary": "Make a manual batch out of two or more files; files already in another manual batch leave it",
+        "args": [
+          {
+            "name": "PATH",
+            "required": true,
+            "accepts_stdin": false
+          }
+        ],
+        "options": [],
+        "posts_to_host": false,
+        "needs_yes_without_tty": false,
+        "human_only": false,
+        "guide": "files",
+        "exit_codes": [
+          0,
+          1,
+          2
+        ]
+      },
+      {
+        "path": [
+          "batch",
+          "ungroup"
+        ],
+        "summary": "Dissolve the manual batch of each path (default: the current batch)",
+        "args": [
+          {
+            "name": "PATH",
+            "required": false,
+            "accepts_stdin": false
+          }
+        ],
+        "options": [
+          {
+            "long": "--all"
+          }
+        ],
+        "posts_to_host": false,
+        "needs_yes_without_tty": false,
+        "human_only": false,
+        "guide": "files",
+        "exit_codes": [
+          0,
+          1,
+          2
+        ]
+      },
+      {
+        "path": [
+          "rules",
+          "list"
+        ],
+        "summary": "List grouping rules: id, label, pattern, enabled",
+        "args": [],
+        "options": [],
+        "posts_to_host": false,
+        "needs_yes_without_tty": false,
+        "human_only": false,
+        "guide": "files",
+        "exit_codes": [
+          0,
+          1,
+          2
+        ]
+      },
+      {
+        "path": [
+          "rules",
+          "add"
+        ],
+        "summary": "Add a custom grouping rule; the pattern needs a (?P<stem>...) group naming the shared part",
+        "args": [
+          {
+            "name": "ID",
+            "required": true,
+            "accepts_stdin": false
+          }
+        ],
+        "options": [
+          {
+            "long": "--label",
+            "value": "TEXT"
+          },
+          {
+            "long": "--pattern",
+            "value": "REGEX"
+          }
+        ],
+        "posts_to_host": false,
+        "needs_yes_without_tty": false,
+        "human_only": false,
+        "guide": "files",
+        "exit_codes": [
+          0,
+          1,
+          2
+        ]
+      },
+      {
+        "path": [
+          "rules",
+          "remove"
+        ],
+        "summary": "Remove a custom rule (built-in rules can only be disabled)",
+        "args": [
+          {
+            "name": "ID",
+            "required": true,
+            "accepts_stdin": false
+          }
+        ],
+        "options": [],
+        "posts_to_host": false,
+        "needs_yes_without_tty": true,
+        "human_only": false,
+        "guide": "files",
+        "exit_codes": [
+          0,
+          1,
+          2,
+          7
+        ]
+      },
+      {
+        "path": [
+          "rules",
+          "enable"
+        ],
+        "summary": "Turn a rule on",
+        "args": [
+          {
+            "name": "ID",
+            "required": true,
+            "accepts_stdin": false
+          }
+        ],
+        "options": [],
+        "posts_to_host": false,
+        "needs_yes_without_tty": false,
+        "human_only": false,
+        "guide": "files",
+        "exit_codes": [
+          0,
+          1,
+          2
+        ]
+      },
+      {
+        "path": [
+          "rules",
+          "disable"
+        ],
+        "summary": "Turn a rule off",
+        "args": [
+          {
+            "name": "ID",
+            "required": true,
+            "accepts_stdin": false
+          }
+        ],
+        "options": [],
+        "posts_to_host": false,
+        "needs_yes_without_tty": false,
+        "human_only": false,
+        "guide": "files",
+        "exit_codes": [
+          0,
+          1,
+          2
+        ]
+      },
+      {
+        "path": [
+          "rules",
+          "test"
+        ],
+        "summary": "Show how a rule would group the files of the current review, before saving it",
+        "args": [
+          {
+            "name": "PATTERN|ID",
+            "required": true,
+            "accepts_stdin": false
+          }
+        ],
+        "options": [],
+        "posts_to_host": false,
+        "needs_yes_without_tty": false,
+        "human_only": false,
+        "guide": "files",
+        "exit_codes": [
+          0,
+          1,
+          2
+        ]
+      },
+      {
+        "path": [
+          "viewed",
+          "mark"
+        ],
+        "summary": "Mark files viewed (with no PATH: the current batch)",
+        "args": [
+          {
+            "name": "PATH",
+            "required": false,
+            "accepts_stdin": false
+          }
+        ],
+        "options": [
+          {
+            "long": "--filter",
+            "value": "EXPR"
+          },
+          {
+            "long": "--sort",
+            "value": "EXPR"
+          },
+          {
+            "long": "--preset",
+            "value": "NAME"
+          },
+          {
+            "long": "--saved"
+          },
+          {
+            "long": "--commit",
+            "value": "SHA"
+          },
+          {
+            "long": "--range",
+            "value": "OLD..NEW"
+          },
+          {
+            "long": "--batch"
+          },
+          {
+            "long": "--all"
+          },
+          {
+            "long": "--hide-ws"
+          },
+          {
+            "long": "--unviewed"
+          },
+          {
+            "long": "--exclude-noisy"
+          },
+          {
+            "long": "--sync"
+          }
+        ],
+        "posts_to_host": false,
+        "needs_yes_without_tty": false,
+        "human_only": false,
+        "guide": "files",
+        "exit_codes": [
+          0,
+          1,
+          2
+        ]
+      },
+      {
+        "path": [
+          "viewed",
+          "unmark"
+        ],
+        "summary": "Clear viewed marks (same selectors as mark)",
+        "args": [
+          {
+            "name": "PATH",
+            "required": false,
+            "accepts_stdin": false
+          }
+        ],
+        "options": [
+          {
+            "long": "--filter",
+            "value": "EXPR"
+          },
+          {
+            "long": "--sort",
+            "value": "EXPR"
+          },
+          {
+            "long": "--preset",
+            "value": "NAME"
+          },
+          {
+            "long": "--saved"
+          },
+          {
+            "long": "--commit",
+            "value": "SHA"
+          },
+          {
+            "long": "--range",
+            "value": "OLD..NEW"
+          },
+          {
+            "long": "--batch"
+          },
+          {
+            "long": "--all"
+          },
+          {
+            "long": "--hide-ws"
+          },
+          {
+            "long": "--unviewed"
+          },
+          {
+            "long": "--exclude-noisy"
+          },
+          {
+            "long": "--sync"
+          }
+        ],
+        "posts_to_host": false,
+        "needs_yes_without_tty": false,
+        "human_only": false,
+        "guide": "files",
+        "exit_codes": [
+          0,
+          1,
+          2
+        ]
+      },
+      {
+        "path": [
+          "viewed",
+          "list"
+        ],
+        "summary": "Print viewed paths, or with --unviewed the remaining ones",
+        "args": [
+          {
+            "name": "PATH",
+            "required": false,
+            "accepts_stdin": false
+          }
+        ],
+        "options": [
+          {
+            "long": "--filter",
+            "value": "EXPR"
+          },
+          {
+            "long": "--sort",
+            "value": "EXPR"
+          },
+          {
+            "long": "--preset",
+            "value": "NAME"
+          },
+          {
+            "long": "--saved"
+          },
+          {
+            "long": "--commit",
+            "value": "SHA"
+          },
+          {
+            "long": "--range",
+            "value": "OLD..NEW"
+          },
+          {
+            "long": "--batch"
+          },
+          {
+            "long": "--all"
+          },
+          {
+            "long": "--hide-ws"
+          },
+          {
+            "long": "--unviewed"
+          },
+          {
+            "long": "--exclude-noisy"
+          }
+        ],
+        "posts_to_host": false,
+        "needs_yes_without_tty": false,
+        "human_only": false,
+        "guide": "files",
+        "exit_codes": [
+          0,
+          1,
+          2
+        ]
+      },
+      {
+        "path": [
+          "viewed",
+          "progress"
+        ],
+        "summary": "Viewed count over total (exit code 0 always)",
+        "args": [],
+        "options": [
+          {
+            "long": "--exclude-noisy"
+          }
+        ],
+        "posts_to_host": false,
+        "needs_yes_without_tty": false,
+        "human_only": false,
+        "guide": "files",
+        "exit_codes": [
+          0,
+          1,
+          2
+        ]
+      },
+      {
+        "path": [
+          "diff"
+        ],
+        "summary": "Show the diff of files: unified or split, with context, word changes, drafts and a commit scope",
+        "args": [
+          {
+            "name": "PATH",
+            "required": false,
+            "accepts_stdin": false
+          }
+        ],
+        "options": [
+          {
+            "long": "--filter",
+            "value": "EXPR"
+          },
+          {
+            "long": "--sort",
+            "value": "EXPR"
+          },
+          {
+            "long": "--preset",
+            "value": "NAME"
+          },
+          {
+            "long": "--saved"
+          },
+          {
+            "long": "--commit",
+            "value": "SHA"
+          },
+          {
+            "long": "--range",
+            "value": "OLD..NEW"
+          },
+          {
+            "long": "--batch"
+          },
+          {
+            "long": "--all"
+          },
+          {
+            "long": "--hide-ws"
+          },
+          {
+            "long": "--unviewed"
+          },
+          {
+            "long": "--exclude-noisy"
+          },
+          {
+            "long": "--format",
+            "value": "FORMAT"
+          },
+          {
+            "long": "--context",
+            "short": "-U",
+            "value": "N"
+          },
+          {
+            "long": "--full"
+          },
+          {
+            "long": "--ignore-ws",
+            "short": "-w"
+          },
+          {
+            "long": "--words"
+          },
+          {
+            "long": "--with-comments"
+          },
+          {
+            "long": "--max-lines",
+            "value": "N"
+          },
+          {
+            "long": "--width",
+            "value": "COLUMNS"
+          }
+        ],
+        "posts_to_host": false,
+        "needs_yes_without_tty": false,
+        "human_only": false,
+        "guide": "diff",
+        "exit_codes": [
+          0,
+          1,
+          2
+        ]
+      },
+      {
+        "path": [
+          "cat"
+        ],
+        "summary": "Print a file at the head, the base or a commit, whole or a range of lines",
+        "args": [
+          {
+            "name": "PATH",
+            "required": true,
+            "accepts_stdin": false
+          }
+        ],
+        "options": [
+          {
+            "long": "--at",
+            "value": "head|base|SHA"
+          },
+          {
+            "long": "--lines",
+            "value": "N|A-B"
+          },
+          {
+            "long": "--numbers",
+            "short": "-n"
+          },
+          {
+            "long": "--max-lines",
+            "value": "N"
+          }
+        ],
+        "posts_to_host": false,
+        "needs_yes_without_tty": false,
+        "human_only": false,
+        "guide": "diff",
+        "exit_codes": [
+          0,
+          1,
+          2
+        ]
+      },
+      {
+        "path": [
+          "search"
+        ],
+        "summary": "Find text in the changed lines of the review: regex or literal, old or new side, with context",
+        "args": [
+          {
+            "name": "QUERY",
+            "required": true,
+            "accepts_stdin": false
+          },
+          {
+            "name": "PATH",
+            "required": false,
+            "accepts_stdin": false
+          }
+        ],
+        "options": [
+          {
+            "long": "--filter",
+            "value": "EXPR"
+          },
+          {
+            "long": "--sort",
+            "value": "EXPR"
+          },
+          {
+            "long": "--preset",
+            "value": "NAME"
+          },
+          {
+            "long": "--saved"
+          },
+          {
+            "long": "--commit",
+            "value": "SHA"
+          },
+          {
+            "long": "--range",
+            "value": "OLD..NEW"
+          },
+          {
+            "long": "--batch"
+          },
+          {
+            "long": "--all"
+          },
+          {
+            "long": "--hide-ws"
+          },
+          {
+            "long": "--unviewed"
+          },
+          {
+            "long": "--exclude-noisy"
+          },
+          {
+            "long": "--fixed",
+            "short": "-F"
+          },
+          {
+            "long": "--ignore-case",
+            "short": "-i"
+          },
+          {
+            "long": "--side",
+            "value": "SIDE"
+          },
+          {
+            "long": "--whole-files"
+          },
+          {
+            "long": "--context",
+            "value": "N"
+          },
+          {
+            "long": "--fail-empty"
+          }
+        ],
+        "posts_to_host": false,
+        "needs_yes_without_tty": false,
+        "human_only": false,
+        "guide": "diff",
+        "exit_codes": [
+          0,
+          1,
+          2
+        ]
+      },
+      {
+        "path": [
+          "commits",
+          "list"
+        ],
+        "summary": "The commits of the review, newest first, with target-branch context below them",
+        "args": [],
+        "options": [
+          {
+            "long": "--context",
+            "value": "N"
+          }
+        ],
+        "posts_to_host": false,
+        "needs_yes_without_tty": false,
+        "human_only": false,
+        "guide": "diff",
+        "exit_codes": [
+          0,
+          1,
+          2
+        ]
+      },
+      {
+        "path": [
+          "commits",
+          "files"
+        ],
+        "summary": "The files one commit, or a range of commits, changes",
+        "args": [
+          {
+            "name": "SHA|OLD..NEW",
+            "required": true,
+            "accepts_stdin": false
+          }
+        ],
+        "options": [],
+        "posts_to_host": false,
+        "needs_yes_without_tty": false,
+        "human_only": false,
+        "guide": "diff",
+        "exit_codes": [
+          0,
+          1,
+          2
+        ]
+      },
+      {
+        "path": [
+          "commits",
+          "scope"
+        ],
+        "summary": "Show, set or clear the saved commit scope (the commit range of the Commits panel)",
+        "args": [
+          {
+            "name": "SHA|OLD..NEW",
+            "required": false,
+            "accepts_stdin": false
+          }
+        ],
+        "options": [
+          {
+            "long": "--clear"
+          }
+        ],
+        "posts_to_host": false,
+        "needs_yes_without_tty": false,
+        "human_only": false,
+        "guide": "diff",
+        "exit_codes": [
+          0,
+          1,
+          2
+        ]
+      },
+      {
+        "path": [
+          "comment",
+          "add"
+        ],
+        "summary": "Save a draft. Drafts are local until `submit`",
+        "args": [
+          {
+            "name": "BODY",
+            "required": false,
+            "accepts_stdin": true
+          }
+        ],
+        "options": [
+          {
+            "long": "--path",
+            "value": "PATH"
+          },
+          {
+            "long": "--line",
+            "value": "N"
+          },
+          {
+            "long": "--lines",
+            "value": "A-B"
+          },
+          {
+            "long": "--old"
+          },
+          {
+            "long": "--suggest",
+            "value": "TEXT"
+          },
+          {
+            "long": "--body-file",
+            "value": "FILE"
+          },
+          {
+            "long": "--ai"
+          },
+          {
+            "long": "--dedupe"
+          }
+        ],
+        "posts_to_host": false,
+        "needs_yes_without_tty": false,
+        "human_only": false,
+        "guide": "comments",
+        "exit_codes": [
+          0,
+          1,
+          2
+        ]
+      },
+      {
+        "path": [
+          "comment",
+          "list"
+        ],
+        "summary": "List drafts with their anchors",
+        "args": [],
+        "options": [
+          {
+            "long": "--path",
+            "value": "GLOB"
+          },
+          {
+            "long": "--ai"
+          },
+          {
+            "long": "--human"
+          },
+          {
+            "long": "--general"
+          },
+          {
+            "long": "--stale"
+          }
+        ],
+        "posts_to_host": false,
+        "needs_yes_without_tty": false,
+        "human_only": false,
+        "guide": "comments",
+        "exit_codes": [
+          0,
+          1,
+          2
+        ]
+      },
+      {
+        "path": [
+          "comment",
+          "show"
+        ],
+        "summary": "Show one draft in full, with the lines it points at",
+        "args": [
+          {
+            "name": "ID",
+            "required": true,
+            "accepts_stdin": false
+          }
+        ],
+        "options": [],
+        "posts_to_host": false,
+        "needs_yes_without_tty": false,
+        "human_only": false,
+        "guide": "comments",
+        "exit_codes": [
+          0,
+          1,
+          2
+        ]
+      },
+      {
+        "path": [
+          "comment",
+          "edit"
+        ],
+        "summary": "Replace a draft's body (AI drafts too)",
+        "args": [
+          {
+            "name": "ID",
+            "required": true,
+            "accepts_stdin": false
+          },
+          {
+            "name": "BODY",
+            "required": false,
+            "accepts_stdin": true
+          }
+        ],
+        "options": [
+          {
+            "long": "--body-file",
+            "value": "FILE"
+          }
+        ],
+        "posts_to_host": false,
+        "needs_yes_without_tty": false,
+        "human_only": false,
+        "guide": "comments",
+        "exit_codes": [
+          0,
+          1,
+          2
+        ]
+      },
+      {
+        "path": [
+          "comment",
+          "delete"
+        ],
+        "summary": "Delete drafts by number, or every AI draft, or every draft",
+        "args": [
+          {
+            "name": "ID",
+            "required": false,
+            "accepts_stdin": false
+          }
+        ],
+        "options": [
+          {
+            "long": "--ai"
+          },
+          {
+            "long": "--all"
+          }
+        ],
+        "posts_to_host": false,
+        "needs_yes_without_tty": true,
+        "human_only": false,
+        "guide": "comments",
+        "exit_codes": [
+          0,
+          1,
+          2,
+          7
+        ]
+      },
+      {
+        "path": [
+          "comment",
+          "publish"
+        ],
+        "summary": "Post drafts now as single comments, outside the review (posts at once)",
+        "args": [
+          {
+            "name": "ID",
+            "required": true,
+            "accepts_stdin": false
+          }
+        ],
+        "options": [],
+        "posts_to_host": true,
+        "needs_yes_without_tty": true,
+        "human_only": false,
+        "guide": "comments",
+        "exit_codes": [
+          0,
+          1,
+          2,
+          4,
+          5,
+          6,
+          7
+        ]
+      },
+      {
+        "path": [
+          "comment",
+          "relocate"
+        ],
+        "summary": "Give a draft a new anchor, e.g. after `review update` left it stale (local)",
+        "args": [
+          {
+            "name": "ID",
+            "required": true,
+            "accepts_stdin": false
+          }
+        ],
+        "options": [
+          {
+            "long": "--path",
+            "value": "PATH"
+          },
+          {
+            "long": "--line",
+            "value": "N"
+          },
+          {
+            "long": "--lines",
+            "value": "A-B"
+          },
+          {
+            "long": "--old"
+          }
+        ],
+        "posts_to_host": false,
+        "needs_yes_without_tty": false,
+        "human_only": false,
+        "guide": "comments",
+        "exit_codes": [
+          0,
+          1,
+          2
+        ]
+      },
+      {
+        "path": [
+          "comment",
+          "import"
+        ],
+        "summary": "Add many drafts at once from a JSON array (all or nothing)",
+        "args": [
+          {
+            "name": "FILE",
+            "required": true,
+            "accepts_stdin": true
+          }
+        ],
+        "options": [
+          {
+            "long": "--ai"
+          },
+          {
+            "long": "--dedupe"
+          }
+        ],
+        "posts_to_host": false,
+        "needs_yes_without_tty": false,
+        "human_only": false,
+        "guide": "comments",
+        "exit_codes": [
+          0,
+          1,
+          2
+        ]
+      },
+      {
+        "path": [
+          "comment",
+          "export"
+        ],
+        "summary": "Write the drafts as Markdown (grouped by file) or JSON",
+        "args": [],
+        "options": [
+          {
+            "long": "--format",
+            "value": "FORMAT"
+          },
+          {
+            "long": "--out",
+            "value": "FILE"
+          }
+        ],
+        "posts_to_host": false,
+        "needs_yes_without_tty": false,
+        "human_only": false,
+        "guide": "comments",
+        "exit_codes": [
+          0,
+          1,
+          2
+        ]
+      },
+      {
+        "path": [
+          "thread",
+          "list"
+        ],
+        "summary": "List the host's discussion threads",
+        "args": [],
+        "options": [
+          {
+            "long": "--state",
+            "value": "STATE"
+          },
+          {
+            "long": "--unresolved"
+          },
+          {
+            "long": "--path",
+            "value": "GLOB"
+          },
+          {
+            "long": "--author",
+            "value": "USER"
+          },
+          {
+            "long": "--mine"
+          },
+          {
+            "long": "--general"
+          }
+        ],
+        "posts_to_host": false,
+        "needs_yes_without_tty": false,
+        "human_only": false,
+        "guide": "threads",
+        "exit_codes": [
+          0,
+          1,
+          2
+        ]
+      },
+      {
+        "path": [
+          "thread",
+          "show"
+        ],
+        "summary": "One thread with every comment and the code it points at",
+        "args": [
+          {
+            "name": "ID",
+            "required": true,
+            "accepts_stdin": false
+          }
+        ],
+        "options": [],
+        "posts_to_host": false,
+        "needs_yes_without_tty": false,
+        "human_only": false,
+        "guide": "threads",
+        "exit_codes": [
+          0,
+          1,
+          2
+        ]
+      },
+      {
+        "path": [
+          "thread",
+          "reply"
+        ],
+        "summary": "Reply to a thread (posts at once)",
+        "args": [
+          {
+            "name": "ID",
+            "required": true,
+            "accepts_stdin": false
+          },
+          {
+            "name": "BODY",
+            "required": false,
+            "accepts_stdin": true
+          }
+        ],
+        "options": [
+          {
+            "long": "--body-file",
+            "value": "FILE"
+          },
+          {
+            "long": "--resolve"
+          }
+        ],
+        "posts_to_host": true,
+        "needs_yes_without_tty": true,
+        "human_only": false,
+        "guide": "threads",
+        "exit_codes": [
+          0,
+          1,
+          2,
+          4,
+          5,
+          6,
+          7
+        ]
+      },
+      {
+        "path": [
+          "thread",
+          "resolve"
+        ],
+        "summary": "Mark threads resolved (posts at once)",
+        "args": [
+          {
+            "name": "ID",
+            "required": true,
+            "accepts_stdin": false
+          }
+        ],
+        "options": [],
+        "posts_to_host": true,
+        "needs_yes_without_tty": true,
+        "human_only": false,
+        "guide": "threads",
+        "exit_codes": [
+          0,
+          1,
+          2,
+          4,
+          5,
+          6,
+          7
+        ]
+      },
+      {
+        "path": [
+          "thread",
+          "unresolve"
+        ],
+        "summary": "Reopen resolved threads (posts at once)",
+        "args": [
+          {
+            "name": "ID",
+            "required": true,
+            "accepts_stdin": false
+          }
+        ],
+        "options": [],
+        "posts_to_host": true,
+        "needs_yes_without_tty": true,
+        "human_only": false,
+        "guide": "threads",
+        "exit_codes": [
+          0,
+          1,
+          2,
+          4,
+          5,
+          6,
+          7
+        ]
+      },
+      {
+        "path": [
+          "thread",
+          "react"
+        ],
+        "summary": "React to a comment (posts at once)",
+        "args": [
+          {
+            "name": "ID",
+            "required": true,
+            "accepts_stdin": false
+          }
+        ],
+        "options": [
+          {
+            "long": "--comment",
+            "value": "CID"
+          },
+          {
+            "long": "--emoji",
+            "value": "NAME"
+          }
+        ],
+        "posts_to_host": true,
+        "needs_yes_without_tty": true,
+        "human_only": false,
+        "guide": "threads",
+        "exit_codes": [
+          0,
+          1,
+          2,
+          4,
+          5,
+          6,
+          7
+        ]
+      },
+      {
+        "path": [
+          "thread",
+          "unreact"
+        ],
+        "summary": "Remove your reaction (posts at once)",
+        "args": [
+          {
+            "name": "ID",
+            "required": true,
+            "accepts_stdin": false
+          }
+        ],
+        "options": [
+          {
+            "long": "--comment",
+            "value": "CID"
+          },
+          {
+            "long": "--emoji",
+            "value": "NAME"
+          }
+        ],
+        "posts_to_host": true,
+        "needs_yes_without_tty": true,
+        "human_only": false,
+        "guide": "threads",
+        "exit_codes": [
+          0,
+          1,
+          2,
+          4,
+          5,
+          6,
+          7
+        ]
+      },
+      {
+        "path": [
+          "thread",
+          "edit"
+        ],
+        "summary": "Edit one of your own comments (posts at once)",
+        "args": [
+          {
+            "name": "ID",
+            "required": true,
+            "accepts_stdin": false
+          },
+          {
+            "name": "BODY",
+            "required": false,
+            "accepts_stdin": true
+          }
+        ],
+        "options": [
+          {
+            "long": "--body-file",
+            "value": "FILE"
+          },
+          {
+            "long": "--comment",
+            "value": "CID"
+          }
+        ],
+        "posts_to_host": true,
+        "needs_yes_without_tty": true,
+        "human_only": false,
+        "guide": "threads",
+        "exit_codes": [
+          0,
+          1,
+          2,
+          4,
+          5,
+          6,
+          7
+        ]
+      },
+      {
+        "path": [
+          "thread",
+          "delete"
+        ],
+        "summary": "Delete one of your own comments (posts at once)",
+        "args": [
+          {
+            "name": "ID",
+            "required": true,
+            "accepts_stdin": false
+          }
+        ],
+        "options": [
+          {
+            "long": "--comment",
+            "value": "CID"
+          }
+        ],
+        "posts_to_host": true,
+        "needs_yes_without_tty": true,
+        "human_only": false,
+        "guide": "threads",
+        "exit_codes": [
+          0,
+          1,
+          2,
+          4,
+          5,
+          6,
+          7
+        ]
+      },
+      {
+        "path": [
+          "submit"
+        ],
+        "summary": "Send the review: a local branch writes the Markdown export; a pull or merge request is posted to its host (asks first)",
+        "args": [],
+        "options": [
+          {
+            "long": "--verdict",
+            "value": "VERDICT"
+          },
+          {
+            "long": "--summary",
+            "value": "TEXT"
+          },
+          {
+            "long": "--summary-file",
+            "value": "FILE"
+          },
+          {
+            "long": "--keep-drafts"
+          },
+          {
+            "long": "--out",
+            "value": "FILE"
+          }
+        ],
+        "posts_to_host": true,
+        "needs_yes_without_tty": true,
+        "human_only": false,
+        "guide": "submit",
+        "exit_codes": [
+          0,
+          1,
+          2,
+          4,
+          5,
+          6,
+          7
+        ]
+      },
+      {
+        "path": [
+          "ci",
+          "status"
+        ],
+        "summary": "The state of the pipeline or checks of the request's head, its jobs and the page address",
+        "args": [
+          {
+            "name": "TARGET",
+            "required": false,
+            "accepts_stdin": false
+          }
+        ],
+        "options": [],
+        "posts_to_host": false,
+        "needs_yes_without_tty": false,
+        "human_only": false,
+        "guide": "ci",
+        "exit_codes": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5
+        ]
+      },
+      {
+        "path": [
+          "ci",
+          "wait"
+        ],
+        "summary": "Block until CI finishes: exit 0 success, 10 failed or canceled, 11 timed out",
+        "args": [
+          {
+            "name": "TARGET",
+            "required": false,
+            "accepts_stdin": false
+          }
+        ],
+        "options": [
+          {
+            "long": "--interval",
+            "value": "S"
+          },
+          {
+            "long": "--timeout",
+            "value": "S"
+          }
+        ],
+        "posts_to_host": false,
+        "needs_yes_without_tty": false,
+        "human_only": false,
+        "guide": "ci",
+        "exit_codes": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5,
+          10,
+          11
+        ]
+      },
+      {
+        "path": [
+          "watch"
+        ],
+        "summary": "Poll a request and print one event per change",
+        "args": [
+          {
+            "name": "TARGET",
+            "required": false,
+            "accepts_stdin": false
+          }
+        ],
+        "options": [
+          {
+            "long": "--interval",
+            "value": "S"
+          },
+          {
+            "long": "--until",
+            "value": "EVENT"
+          },
+          {
+            "long": "--once"
+          }
+        ],
+        "posts_to_host": false,
+        "needs_yes_without_tty": false,
+        "human_only": false,
+        "guide": "ci",
+        "exit_codes": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5,
+          10
+        ]
+      },
+      {
+        "path": [
+          "ai",
+          "agents"
+        ],
+        "summary": "Which agent CLIs are installed, their versions, and the model and effort a run would use",
+        "args": [],
+        "options": [],
+        "posts_to_host": false,
+        "needs_yes_without_tty": false,
+        "human_only": false,
+        "guide": "ai",
+        "exit_codes": [
+          0,
+          1,
+          2
+        ]
+      },
+      {
+        "path": [
+          "ai",
+          "models"
+        ],
+        "summary": "Models and effort levels of an agent",
+        "args": [
+          {
+            "name": "AGENT",
+            "required": false,
+            "accepts_stdin": false
+          }
+        ],
+        "options": [],
+        "posts_to_host": false,
+        "needs_yes_without_tty": false,
+        "human_only": false,
+        "guide": "ai",
+        "exit_codes": [
+          0,
+          1,
+          2
+        ]
+      },
+      {
+        "path": [
+          "ai",
+          "ask"
+        ],
+        "summary": "Ask the agent about the code, in a read-only copy of the reviewed head; the exchange is saved with the review",
+        "args": [
+          {
+            "name": "QUESTION",
+            "required": true,
+            "accepts_stdin": true
+          }
+        ],
+        "options": [
+          {
+            "long": "--path",
+            "value": "PATH"
+          },
+          {
+            "long": "--lines",
+            "value": "A-B"
+          },
+          {
+            "long": "--old"
+          },
+          {
+            "long": "--commit",
+            "value": "SHA"
+          },
+          {
+            "long": "--as-draft"
+          },
+          {
+            "long": "--stream"
+          },
+          {
+            "long": "--prompt-only"
+          },
+          {
+            "long": "--agent",
+            "value": "NAME"
+          },
+          {
+            "long": "--model",
+            "value": "NAME"
+          },
+          {
+            "long": "--effort",
+            "value": "LEVEL"
+          },
+          {
+            "long": "--timeout",
+            "value": "TIME"
+          }
+        ],
+        "posts_to_host": false,
+        "needs_yes_without_tty": false,
+        "human_only": false,
+        "guide": "ai",
+        "exit_codes": [
+          0,
+          1,
+          2
+        ]
+      },
+      {
+        "path": [
+          "ai",
+          "review"
+        ],
+        "summary": "Full AI review: findings become drafts tagged AI; nothing is posted",
+        "args": [],
+        "options": [
+          {
+            "long": "--path",
+            "value": "PATH"
+          },
+          {
+            "long": "--filter",
+            "value": "EXPR"
+          },
+          {
+            "long": "--replace"
+          },
+          {
+            "long": "--min-severity",
+            "value": "LEVEL"
+          },
+          {
+            "long": "--dedupe"
+          },
+          {
+            "long": "--stream"
+          },
+          {
+            "long": "--prompt-only"
+          },
+          {
+            "long": "--agent",
+            "value": "NAME"
+          },
+          {
+            "long": "--model",
+            "value": "NAME"
+          },
+          {
+            "long": "--effort",
+            "value": "LEVEL"
+          },
+          {
+            "long": "--timeout",
+            "value": "TIME"
+          }
+        ],
+        "posts_to_host": false,
+        "needs_yes_without_tty": false,
+        "human_only": false,
+        "guide": "ai",
+        "exit_codes": [
+          0,
+          1,
+          2
+        ]
+      },
+      {
+        "path": [
+          "ai",
+          "generate"
+        ],
+        "summary": "Have the agent write a filter, sort or grouping rule; it is checked before it is shown",
+        "args": [
+          {
+            "name": "KIND",
+            "required": true,
+            "accepts_stdin": false
+          },
+          {
+            "name": "REQUEST",
+            "required": true,
+            "accepts_stdin": true
+          }
+        ],
+        "options": [
+          {
+            "long": "--apply"
+          },
+          {
+            "long": "--stream"
+          },
+          {
+            "long": "--agent",
+            "value": "NAME"
+          },
+          {
+            "long": "--model",
+            "value": "NAME"
+          },
+          {
+            "long": "--effort",
+            "value": "LEVEL"
+          },
+          {
+            "long": "--timeout",
+            "value": "TIME"
+          }
+        ],
+        "posts_to_host": false,
+        "needs_yes_without_tty": false,
+        "human_only": false,
+        "guide": "ai",
+        "exit_codes": [
+          0,
+          1,
+          2
+        ]
+      },
+      {
+        "path": [
+          "ai",
+          "chat",
+          "show"
+        ],
+        "summary": "Print the conversation",
+        "args": [],
+        "options": [],
+        "posts_to_host": false,
+        "needs_yes_without_tty": false,
+        "human_only": false,
+        "guide": "ai",
+        "exit_codes": [
+          0,
+          1,
+          2
+        ]
+      },
+      {
+        "path": [
+          "ai",
+          "chat",
+          "new"
+        ],
+        "summary": "Start a fresh conversation (earlier ones stay in the database)",
+        "args": [],
+        "options": [],
+        "posts_to_host": false,
+        "needs_yes_without_tty": false,
+        "human_only": false,
+        "guide": "ai",
+        "exit_codes": [
+          0,
+          1,
+          2
+        ]
+      },
+      {
+        "path": [
+          "ai",
+          "prompts",
+          "list"
+        ],
+        "summary": "Templates, their placeholders and whether you changed them",
+        "args": [],
+        "options": [
+          {
+            "long": "--path"
+          }
+        ],
+        "posts_to_host": false,
+        "needs_yes_without_tty": false,
+        "human_only": false,
+        "guide": "ai",
+        "exit_codes": [
+          0,
+          1,
+          2
+        ]
+      },
+      {
+        "path": [
+          "ai",
+          "prompts",
+          "show"
+        ],
+        "summary": "Print the template in effect",
+        "args": [
+          {
+            "name": "KIND",
+            "required": true,
+            "accepts_stdin": false
+          }
+        ],
+        "options": [],
+        "posts_to_host": false,
+        "needs_yes_without_tty": false,
+        "human_only": false,
+        "guide": "ai",
+        "exit_codes": [
+          0,
+          1,
+          2
+        ]
+      },
+      {
+        "path": [
+          "ai",
+          "prompts",
+          "set"
+        ],
+        "summary": "Replace a template with your own",
+        "args": [
+          {
+            "name": "KIND",
+            "required": true,
+            "accepts_stdin": false
+          },
+          {
+            "name": "TEXT",
+            "required": false,
+            "accepts_stdin": true
+          }
+        ],
+        "options": [
+          {
+            "long": "--file",
+            "value": "FILE"
+          }
+        ],
+        "posts_to_host": false,
+        "needs_yes_without_tty": false,
+        "human_only": false,
+        "guide": "ai",
+        "exit_codes": [
+          0,
+          1,
+          2
+        ]
+      },
+      {
+        "path": [
+          "ai",
+          "prompts",
+          "reset"
+        ],
+        "summary": "Go back to the built-in template",
+        "args": [
+          {
+            "name": "KIND",
+            "required": true,
+            "accepts_stdin": false
+          }
+        ],
+        "options": [],
+        "posts_to_host": false,
+        "needs_yes_without_tty": false,
+        "human_only": false,
+        "guide": "ai",
+        "exit_codes": [
+          0,
+          1,
+          2
+        ]
+      },
+      {
+        "path": [
+          "auth",
+          "status"
+        ],
+        "summary": "Hosts, who you are on each, where the token lives and what it can do (with HOST: exit 4 unless the token works)",
+        "args": [
+          {
+            "name": "HOST",
+            "required": false,
+            "accepts_stdin": false
+          }
+        ],
+        "options": [],
+        "posts_to_host": false,
+        "needs_yes_without_tty": false,
+        "human_only": false,
+        "guide": "auth",
+        "exit_codes": [
+          0,
+          1,
+          2
+        ]
+      },
+      {
+        "path": [
+          "auth",
+          "login"
+        ],
+        "summary": "Save a token for a host (stdin, PERUSAL_TOKEN, --device or --from-cli); the app is signed in too",
+        "args": [
+          {
+            "name": "HOST",
+            "required": true,
+            "accepts_stdin": false
+          }
+        ],
+        "options": [
+          {
+            "long": "--kind",
+            "value": "KIND"
+          },
+          {
+            "long": "--token-stdin"
+          },
+          {
+            "long": "--device"
+          },
+          {
+            "long": "--client-id",
+            "value": "ID"
+          },
+          {
+            "long": "--from-cli"
+          },
+          {
+            "long": "--no-verify"
+          }
+        ],
+        "posts_to_host": false,
+        "needs_yes_without_tty": false,
+        "human_only": false,
+        "guide": "auth",
+        "exit_codes": [
+          0,
+          1,
+          2
+        ]
+      },
+      {
+        "path": [
+          "auth",
+          "import"
+        ],
+        "summary": "Import every login of the gh and glab CLIs (GitHub Enterprise and self-hosted GitLab included)",
+        "args": [],
+        "options": [
+          {
+            "long": "--host",
+            "value": "HOST"
+          },
+          {
+            "long": "--no-verify"
+          }
+        ],
+        "posts_to_host": false,
+        "needs_yes_without_tty": false,
+        "human_only": false,
+        "guide": "auth",
+        "exit_codes": [
+          0,
+          1,
+          2
+        ]
+      },
+      {
+        "path": [
+          "auth",
+          "logout"
+        ],
+        "summary": "Delete the saved token of a host (the desktop app is signed out of it too)",
+        "args": [
+          {
+            "name": "HOST",
+            "required": true,
+            "accepts_stdin": false
+          }
+        ],
+        "options": [],
+        "posts_to_host": false,
+        "needs_yes_without_tty": true,
+        "human_only": false,
+        "guide": "auth",
+        "exit_codes": [
+          0,
+          1,
+          2,
+          7
+        ]
+      },
+      {
+        "path": [
+          "auth",
+          "token-page"
+        ],
+        "summary": "Print the address of the page that creates a token with the right scopes (GitHub repo, GitLab api)",
+        "args": [
+          {
+            "name": "HOST",
+            "required": true,
+            "accepts_stdin": false
+          }
+        ],
+        "options": [
+          {
+            "long": "--kind",
+            "value": "KIND"
+          },
+          {
+            "long": "--open"
+          }
+        ],
+        "posts_to_host": false,
+        "needs_yes_without_tty": false,
+        "human_only": false,
+        "guide": "auth",
+        "exit_codes": [
+          0,
+          1,
+          2
+        ]
+      },
+      {
+        "path": [
+          "host",
+          "list"
+        ],
+        "summary": "Configured hosts with their kind and whether a token is saved",
+        "args": [],
+        "options": [],
+        "posts_to_host": false,
+        "needs_yes_without_tty": false,
+        "human_only": false,
+        "guide": "auth",
+        "exit_codes": [
+          0,
+          1,
+          2
+        ]
+      },
+      {
+        "path": [
+          "host",
+          "add"
+        ],
+        "summary": "Add a self-hosted GitHub Enterprise or GitLab host (or change its kind)",
+        "args": [
+          {
+            "name": "HOST",
+            "required": true,
+            "accepts_stdin": false
+          }
+        ],
+        "options": [
+          {
+            "long": "--kind",
+            "value": "KIND"
+          }
+        ],
+        "posts_to_host": false,
+        "needs_yes_without_tty": false,
+        "human_only": false,
+        "guide": "auth",
+        "exit_codes": [
+          0,
+          1,
+          2
+        ]
+      },
+      {
+        "path": [
+          "host",
+          "remove"
+        ],
+        "summary": "Remove a self-hosted host (its token stays until `auth logout`)",
+        "args": [
+          {
+            "name": "HOST",
+            "required": true,
+            "accepts_stdin": false
+          }
+        ],
+        "options": [],
+        "posts_to_host": false,
+        "needs_yes_without_tty": true,
+        "human_only": false,
+        "guide": "auth",
+        "exit_codes": [
+          0,
+          1,
+          2,
+          7
+        ]
+      },
+      {
+        "path": [
+          "filter",
+          "check"
+        ],
+        "summary": "Parse a filter and say what is wrong and where (exit 2 when invalid)",
+        "args": [
+          {
+            "name": "EXPR",
+            "required": true,
+            "accepts_stdin": false
+          }
+        ],
+        "options": [
+          {
+            "long": "--sort"
+          }
+        ],
+        "posts_to_host": false,
+        "needs_yes_without_tty": false,
+        "human_only": false,
+        "guide": "filter",
+        "exit_codes": [
+          0,
+          1,
+          2
+        ]
+      },
+      {
+        "path": [
+          "filter",
+          "test"
+        ],
+        "summary": "Run a filter against the current review: match count and a sample (--limit, default 5)",
+        "args": [
+          {
+            "name": "EXPR",
+            "required": true,
+            "accepts_stdin": false
+          }
+        ],
+        "options": [
+          {
+            "long": "--sort",
+            "value": "EXPR"
+          }
+        ],
+        "posts_to_host": false,
+        "needs_yes_without_tty": false,
+        "human_only": false,
+        "guide": "filter",
+        "exit_codes": [
+          0,
+          1,
+          2
+        ]
+      },
+      {
+        "path": [
+          "filter",
+          "fields"
+        ],
+        "summary": "List the fields with their type and a one-line description",
+        "args": [],
+        "options": [],
+        "posts_to_host": false,
+        "needs_yes_without_tty": false,
+        "human_only": false,
+        "guide": "filter",
+        "exit_codes": [
+          0,
+          1,
+          2
+        ]
+      },
+      {
+        "path": [
+          "filter",
+          "functions"
+        ],
+        "summary": "List the aggregate functions",
+        "args": [],
+        "options": [],
+        "posts_to_host": false,
+        "needs_yes_without_tty": false,
+        "human_only": false,
+        "guide": "filter",
+        "exit_codes": [
+          0,
+          1,
+          2
+        ]
+      },
+      {
+        "path": [
+          "filter",
+          "reference"
+        ],
+        "summary": "Print the full language reference (the text the AI prompts use)",
+        "args": [],
+        "options": [],
+        "posts_to_host": false,
+        "needs_yes_without_tty": false,
+        "human_only": false,
+        "guide": "filter",
+        "exit_codes": [
+          0,
+          1,
+          2
+        ]
+      },
+      {
+        "path": [
+          "filter",
+          "suggest"
+        ],
+        "summary": "What would complete the end of PARTIAL: fields, functions, values and operators",
+        "args": [
+          {
+            "name": "PARTIAL",
+            "required": true,
+            "accepts_stdin": false
+          }
+        ],
+        "options": [
+          {
+            "long": "--sort"
+          }
+        ],
+        "posts_to_host": false,
+        "needs_yes_without_tty": false,
+        "human_only": false,
+        "guide": "filter",
+        "exit_codes": [
+          0,
+          1,
+          2
+        ]
+      },
+      {
+        "path": [
+          "preset",
+          "list"
+        ],
+        "summary": "List the presets of both scopes with the defaults marked",
+        "args": [],
+        "options": [
+          {
+            "long": "--project"
+          },
+          {
+            "long": "--global"
+          }
+        ],
+        "posts_to_host": false,
+        "needs_yes_without_tty": false,
+        "human_only": false,
+        "guide": "filter",
+        "exit_codes": [
+          0,
+          1,
+          2
+        ]
+      },
+      {
+        "path": [
+          "preset",
+          "show"
+        ],
+        "summary": "Print one preset's filter and sort",
+        "args": [
+          {
+            "name": "NAME",
+            "required": true,
+            "accepts_stdin": false
+          }
+        ],
+        "options": [
+          {
+            "long": "--project"
+          },
+          {
+            "long": "--global"
+          }
+        ],
+        "posts_to_host": false,
+        "needs_yes_without_tty": false,
+        "human_only": false,
+        "guide": "filter",
+        "exit_codes": [
+          0,
+          1,
+          2
+        ]
+      },
+      {
+        "path": [
+          "preset",
+          "save"
+        ],
+        "summary": "Save a filter and sort under a name (replaces a preset of that name)",
+        "args": [
+          {
+            "name": "NAME",
+            "required": true,
+            "accepts_stdin": false
+          }
+        ],
+        "options": [
+          {
+            "long": "--filter",
+            "value": "EXPR"
+          },
+          {
+            "long": "--sort",
+            "value": "EXPR"
+          },
+          {
+            "long": "--project"
+          },
+          {
+            "long": "--global"
+          }
+        ],
+        "posts_to_host": false,
+        "needs_yes_without_tty": false,
+        "human_only": false,
+        "guide": "filter",
+        "exit_codes": [
+          0,
+          1,
+          2
+        ]
+      },
+      {
+        "path": [
+          "preset",
+          "delete"
+        ],
+        "summary": "Remove a preset",
+        "args": [
+          {
+            "name": "NAME",
+            "required": true,
+            "accepts_stdin": false
+          }
+        ],
+        "options": [
+          {
+            "long": "--project"
+          },
+          {
+            "long": "--global"
+          }
+        ],
+        "posts_to_host": false,
+        "needs_yes_without_tty": true,
+        "human_only": false,
+        "guide": "filter",
+        "exit_codes": [
+          0,
+          1,
+          2,
+          7
+        ]
+      },
+      {
+        "path": [
+          "preset",
+          "default"
+        ],
+        "summary": "Show or set the preset that applies by itself; a project default wins over the global one",
+        "args": [
+          {
+            "name": "NAME",
+            "required": false,
+            "accepts_stdin": false
+          }
+        ],
+        "options": [
+          {
+            "long": "--clear"
+          },
+          {
+            "long": "--project"
+          },
+          {
+            "long": "--global"
+          }
+        ],
+        "posts_to_host": false,
+        "needs_yes_without_tty": false,
+        "human_only": false,
+        "guide": "filter",
+        "exit_codes": [
+          0,
+          1,
+          2
+        ]
+      },
+      {
+        "path": [
+          "preset",
+          "apply"
+        ],
+        "summary": "Make a preset the saved view of the current review",
+        "args": [
+          {
+            "name": "NAME",
+            "required": true,
+            "accepts_stdin": false
+          }
+        ],
+        "options": [
+          {
+            "long": "--project"
+          },
+          {
+            "long": "--global"
+          }
+        ],
+        "posts_to_host": false,
+        "needs_yes_without_tty": false,
+        "human_only": false,
+        "guide": "filter",
+        "exit_codes": [
+          0,
+          1,
+          2
+        ]
+      },
+      {
+        "path": [
+          "preset",
+          "resolve"
+        ],
+        "summary": "Print the preset `default` means here: the project's default, else the global one",
+        "args": [],
+        "options": [],
+        "posts_to_host": false,
+        "needs_yes_without_tty": false,
+        "human_only": false,
+        "guide": "filter",
+        "exit_codes": [
+          0,
+          1,
+          2
+        ]
+      },
+      {
+        "path": [
+          "config",
+          "list"
+        ],
+        "summary": "Every setting with its value, default, type and whether only the window uses it",
+        "args": [],
+        "options": [
+          {
+            "long": "--section",
+            "value": "NAME"
+          },
+          {
+            "long": "--changed"
+          }
+        ],
+        "posts_to_host": false,
+        "needs_yes_without_tty": false,
+        "human_only": false,
+        "guide": "config",
+        "exit_codes": [
+          0,
+          1,
+          2
+        ]
+      },
+      {
+        "path": [
+          "config",
+          "get"
+        ],
+        "summary": "Print one value",
+        "args": [
+          {
+            "name": "KEY",
+            "required": true,
+            "accepts_stdin": false
+          }
+        ],
+        "options": [],
+        "posts_to_host": false,
+        "needs_yes_without_tty": false,
+        "human_only": false,
+        "guide": "config",
+        "exit_codes": [
+          0,
+          1,
+          2
+        ]
+      },
+      {
+        "path": [
+          "config",
+          "set"
+        ],
+        "summary": "Set a value (validated by type before saving)",
+        "args": [
+          {
+            "name": "KEY",
+            "required": true,
+            "accepts_stdin": false
+          },
+          {
+            "name": "VALUE",
+            "required": true,
+            "accepts_stdin": false
+          }
+        ],
+        "options": [],
+        "posts_to_host": false,
+        "needs_yes_without_tty": false,
+        "human_only": false,
+        "guide": "config",
+        "exit_codes": [
+          0,
+          1,
+          2
+        ]
+      },
+      {
+        "path": [
+          "config",
+          "unset"
+        ],
+        "summary": "Put one setting back to its default",
+        "args": [
+          {
+            "name": "KEY",
+            "required": true,
+            "accepts_stdin": false
+          }
+        ],
+        "options": [],
+        "posts_to_host": false,
+        "needs_yes_without_tty": false,
+        "human_only": false,
+        "guide": "config",
+        "exit_codes": [
+          0,
+          1,
+          2
+        ]
+      },
+      {
+        "path": [
+          "config",
+          "path"
+        ],
+        "summary": "Print the settings file, keymap, themes, prompts, data folder and database",
+        "args": [],
+        "options": [],
+        "posts_to_host": false,
+        "needs_yes_without_tty": false,
+        "human_only": false,
+        "guide": "config",
+        "exit_codes": [
+          0,
+          1,
+          2
+        ]
+      },
+      {
+        "path": [
+          "config",
+          "reset"
+        ],
+        "summary": "Reset every setting; hosts, tokens and reviews are kept",
+        "args": [],
+        "options": [],
+        "posts_to_host": false,
+        "needs_yes_without_tty": true,
+        "human_only": false,
+        "guide": "config",
+        "exit_codes": [
+          0,
+          1,
+          2,
+          7
+        ]
+      },
+      {
+        "path": [
+          "keys",
+          "list"
+        ],
+        "summary": "Actions with their key, default and whether you changed it",
+        "args": [],
+        "options": [],
+        "posts_to_host": false,
+        "needs_yes_without_tty": false,
+        "human_only": false,
+        "guide": "config",
+        "exit_codes": [
+          0,
+          1,
+          2
+        ]
+      },
+      {
+        "path": [
+          "keys",
+          "set"
+        ],
+        "summary": "Bind a key to an action; reserved and taken keys are refused",
+        "args": [
+          {
+            "name": "ACTION",
+            "required": true,
+            "accepts_stdin": false
+          },
+          {
+            "name": "KEY",
+            "required": true,
+            "accepts_stdin": false
+          }
+        ],
+        "options": [],
+        "posts_to_host": false,
+        "needs_yes_without_tty": false,
+        "human_only": false,
+        "guide": "config",
+        "exit_codes": [
+          0,
+          1,
+          2
+        ]
+      },
+      {
+        "path": [
+          "keys",
+          "reset"
+        ],
+        "summary": "Put one action, or all of them, back on the default key",
+        "args": [
+          {
+            "name": "ACTION",
+            "required": false,
+            "accepts_stdin": false
+          }
+        ],
+        "options": [],
+        "posts_to_host": false,
+        "needs_yes_without_tty": false,
+        "human_only": false,
+        "guide": "config",
+        "exit_codes": [
+          0,
+          1,
+          2
+        ]
+      },
+      {
+        "path": [
+          "theme",
+          "list"
+        ],
+        "summary": "Built-in and custom themes, and whether each file is valid",
+        "args": [],
+        "options": [],
+        "posts_to_host": false,
+        "needs_yes_without_tty": false,
+        "human_only": false,
+        "guide": "config",
+        "exit_codes": [
+          0,
+          1,
+          2
+        ]
+      },
+      {
+        "path": [
+          "theme",
+          "check"
+        ],
+        "summary": "Validate a theme file; every message says what to change (exit 2 when invalid)",
+        "args": [
+          {
+            "name": "FILE",
+            "required": true,
+            "accepts_stdin": false
+          }
+        ],
+        "options": [],
+        "posts_to_host": false,
+        "needs_yes_without_tty": false,
+        "human_only": false,
+        "guide": "config",
+        "exit_codes": [
+          0,
+          1,
+          2
+        ]
+      },
+      {
+        "path": [
+          "theme",
+          "path"
+        ],
+        "summary": "Print the themes folder",
+        "args": [],
+        "options": [],
+        "posts_to_host": false,
+        "needs_yes_without_tty": false,
+        "human_only": false,
+        "guide": "config",
+        "exit_codes": [
+          0,
+          1,
+          2
+        ]
+      },
+      {
+        "path": [
+          "theme",
+          "docs"
+        ],
+        "summary": "Write (if missing) and print the AGENTS.md that explains how to make a theme",
+        "args": [],
+        "options": [],
+        "posts_to_host": false,
+        "needs_yes_without_tty": false,
+        "human_only": false,
+        "guide": "config",
+        "exit_codes": [
+          0,
+          1,
+          2
+        ]
+      },
+      {
+        "path": [
+          "theme",
+          "use"
+        ],
+        "summary": "Choose the theme",
+        "args": [
+          {
+            "name": "NAME",
+            "required": true,
+            "accepts_stdin": false
+          }
+        ],
+        "options": [],
+        "posts_to_host": false,
+        "needs_yes_without_tty": false,
+        "human_only": false,
+        "guide": "config",
+        "exit_codes": [
+          0,
+          1,
+          2
+        ]
+      },
+      {
+        "path": [
+          "controls",
+          "list"
+        ],
+        "summary": "Buttons that can be hidden, with their zone and whether they are hidden",
+        "args": [],
+        "options": [
+          {
+            "long": "--ai"
+          }
+        ],
+        "posts_to_host": false,
+        "needs_yes_without_tty": false,
+        "human_only": false,
+        "guide": "config",
+        "exit_codes": [
+          0,
+          1,
+          2
+        ]
+      },
+      {
+        "path": [
+          "controls",
+          "hide"
+        ],
+        "summary": "Hide buttons (Settings and Home cannot be hidden)",
+        "args": [
+          {
+            "name": "ID",
+            "required": true,
+            "accepts_stdin": false
+          }
+        ],
+        "options": [],
+        "posts_to_host": false,
+        "needs_yes_without_tty": false,
+        "human_only": false,
+        "guide": "config",
+        "exit_codes": [
+          0,
+          1,
+          2
+        ]
+      },
+      {
+        "path": [
+          "controls",
+          "show"
+        ],
+        "summary": "Show buttons again",
+        "args": [
+          {
+            "name": "ID",
+            "required": true,
+            "accepts_stdin": false
+          }
+        ],
+        "options": [],
+        "posts_to_host": false,
+        "needs_yes_without_tty": false,
+        "human_only": false,
+        "guide": "config",
+        "exit_codes": [
+          0,
+          1,
+          2
+        ]
+      },
+      {
+        "path": [
+          "controls",
+          "reset"
+        ],
+        "summary": "Show every button",
+        "args": [],
+        "options": [],
+        "posts_to_host": false,
+        "needs_yes_without_tty": false,
+        "human_only": false,
+        "guide": "config",
+        "exit_codes": [
+          0,
+          1,
+          2
+        ]
+      },
+      {
+        "path": [
+          "notify",
+          "list"
+        ],
+        "summary": "Events and whether each one notifies",
+        "args": [],
+        "options": [],
+        "posts_to_host": false,
+        "needs_yes_without_tty": false,
+        "human_only": false,
+        "guide": "config",
+        "exit_codes": [
+          0,
+          1,
+          2
+        ]
+      },
+      {
+        "path": [
+          "notify",
+          "set"
+        ],
+        "summary": "Turn one event on or off; the event `all` is the master switch",
+        "args": [
+          {
+            "name": "EVENT",
+            "required": true,
+            "accepts_stdin": false
+          },
+          {
+            "name": "on|off",
+            "required": true,
+            "accepts_stdin": false
+          }
+        ],
+        "options": [],
+        "posts_to_host": false,
+        "needs_yes_without_tty": false,
+        "human_only": false,
+        "guide": "config",
+        "exit_codes": [
+          0,
+          1,
+          2
+        ]
+      },
+      {
+        "path": [
+          "notify",
+          "test"
+        ],
+        "summary": "Send a test notification",
+        "args": [],
+        "options": [],
+        "posts_to_host": false,
+        "needs_yes_without_tty": false,
+        "human_only": false,
+        "guide": "config",
+        "exit_codes": [
+          0,
+          1,
+          2
+        ]
+      },
+      {
+        "path": [
+          "gui",
+          "open"
+        ],
+        "summary": "Open a review in the desktop app: a running window gets it, otherwise the app starts",
+        "args": [
+          {
+            "name": "TARGET",
+            "required": false,
+            "accepts_stdin": false
+          }
+        ],
+        "options": [],
+        "posts_to_host": false,
+        "needs_yes_without_tty": false,
+        "human_only": false,
+        "guide": "admin",
+        "exit_codes": [
+          0,
+          1,
+          2
+        ]
+      },
+      {
+        "path": [
+          "gui",
+          "refresh"
+        ],
+        "summary": "Tell a running app to re-read the database, so CLI changes show without reopening",
+        "args": [],
+        "options": [],
+        "posts_to_host": false,
+        "needs_yes_without_tty": false,
+        "human_only": false,
+        "guide": "admin",
+        "exit_codes": [
+          0,
+          1,
+          2
+        ]
+      },
+      {
+        "path": [
+          "gui",
+          "register"
+        ],
+        "summary": "Register the desktop app as the perusal:// link handler (Linux)",
+        "args": [],
+        "options": [],
+        "posts_to_host": false,
+        "needs_yes_without_tty": false,
+        "human_only": false,
+        "guide": "admin",
+        "exit_codes": [
+          0,
+          1,
+          2
+        ]
+      },
+      {
+        "path": [
+          "doctor"
+        ],
+        "summary": "Check git, database, folders, hosts, tokens, agent CLIs and the terminal, and say how to fix each problem",
+        "args": [],
+        "options": [
+          {
+            "long": "--fix"
+          },
+          {
+            "long": "--strict"
+          }
+        ],
+        "posts_to_host": false,
+        "needs_yes_without_tty": false,
+        "human_only": false,
+        "guide": "auth",
+        "exit_codes": [
+          0,
+          1,
+          2
+        ]
+      },
+      {
+        "path": [
+          "cache",
+          "list"
+        ],
+        "summary": "Clone caches and AI snapshots with their sizes and the reviews that use them",
+        "args": [],
+        "options": [],
+        "posts_to_host": false,
+        "needs_yes_without_tty": false,
+        "human_only": false,
+        "guide": "admin",
+        "exit_codes": [
+          0,
+          1,
+          2
+        ]
+      },
+      {
+        "path": [
+          "cache",
+          "prune"
+        ],
+        "summary": "Remove the caches and snapshots no saved review uses",
+        "args": [],
+        "options": [
+          {
+            "long": "--older-than",
+            "value": "DUR"
+          }
+        ],
+        "posts_to_host": false,
+        "needs_yes_without_tty": true,
+        "human_only": false,
+        "guide": "admin",
+        "exit_codes": [
+          0,
+          1,
+          2,
+          7
+        ]
+      },
+      {
+        "path": [
+          "cache",
+          "path"
+        ],
+        "summary": "Print the cache and snapshot folders",
+        "args": [],
+        "options": [],
+        "posts_to_host": false,
+        "needs_yes_without_tty": false,
+        "human_only": false,
+        "guide": "admin",
+        "exit_codes": [
+          0,
+          1,
+          2
+        ]
+      },
+      {
+        "path": [
+          "db",
+          "path"
+        ],
+        "summary": "Print the database in use",
+        "args": [],
+        "options": [],
+        "posts_to_host": false,
+        "needs_yes_without_tty": false,
+        "human_only": false,
+        "guide": "admin",
+        "exit_codes": [
+          0,
+          1,
+          2
+        ]
+      },
+      {
+        "path": [
+          "db",
+          "stats"
+        ],
+        "summary": "Row counts and size of the database",
+        "args": [],
+        "options": [],
+        "posts_to_host": false,
+        "needs_yes_without_tty": false,
+        "human_only": false,
+        "guide": "admin",
+        "exit_codes": [
+          0,
+          1,
+          2
+        ]
+      },
+      {
+        "path": [
+          "db",
+          "vacuum"
+        ],
+        "summary": "Compact the database (close the desktop app first)",
+        "args": [],
+        "options": [],
+        "posts_to_host": false,
+        "needs_yes_without_tty": true,
+        "human_only": false,
+        "guide": "admin",
+        "exit_codes": [
+          0,
+          1,
+          2,
+          7
+        ]
+      },
+      {
+        "path": [
+          "dev",
+          "gen"
+        ],
+        "summary": "Generate a synthetic request: main plus a feature branch",
+        "args": [
+          {
+            "name": "DIR",
+            "required": true,
+            "accepts_stdin": false
+          }
+        ],
+        "options": [
+          {
+            "long": "--files",
+            "value": "N"
+          },
+          {
+            "long": "--lines",
+            "value": "N"
+          }
+        ],
+        "posts_to_host": false,
+        "needs_yes_without_tty": false,
+        "human_only": false,
+        "guide": null,
+        "exit_codes": [
+          0,
+          1,
+          2
+        ]
+      },
+      {
+        "path": [
+          "dev",
+          "bench"
+        ],
+        "summary": "Benchmark open, filter and sort and check the budgets (open under 1 s, a second open under 200 ms, filter and sort under 100 ms; use a release build)",
+        "args": [],
+        "options": [
+          {
+            "long": "--files",
+            "value": "N"
+          },
+          {
+            "long": "--lines",
+            "value": "N"
+          }
+        ],
+        "posts_to_host": false,
+        "needs_yes_without_tty": false,
+        "human_only": false,
+        "guide": null,
+        "exit_codes": [
+          0,
+          1,
+          2
+        ]
+      },
+      {
+        "path": [
+          "mcp"
+        ],
+        "summary": "Run Perusal as an MCP server on stdio; `mcp tools` lists its tools, `mcp install` prints how an agent adds it",
+        "args": [],
+        "options": [
+          {
+            "long": "--allow-post"
+          },
+          {
+            "long": "--allow-ai"
+          }
+        ],
+        "posts_to_host": false,
+        "needs_yes_without_tty": false,
+        "human_only": false,
+        "guide": "mcp",
+        "exit_codes": [
+          0,
+          1,
+          2
+        ]
+      },
+      {
+        "path": [
+          "mcp",
+          "tools"
+        ],
+        "summary": "List the tools the server offers: name, group and description",
+        "args": [],
+        "options": [
+          {
+            "long": "--allow-post"
+          },
+          {
+            "long": "--allow-ai"
+          }
+        ],
+        "posts_to_host": false,
+        "needs_yes_without_tty": false,
+        "human_only": false,
+        "guide": "mcp",
+        "exit_codes": [
+          0,
+          1,
+          2
+        ]
+      },
+      {
+        "path": [
+          "mcp",
+          "install"
+        ],
+        "summary": "Print a prompt that tells an agent how to add the Perusal MCP server to its own configuration (edits nothing)",
+        "args": [],
+        "options": [
+          {
+            "long": "--client",
+            "value": "NAME"
+          },
+          {
+            "long": "--allow-post"
+          },
+          {
+            "long": "--allow-ai"
+          }
+        ],
+        "posts_to_host": false,
+        "needs_yes_without_tty": false,
+        "human_only": false,
+        "guide": "mcp",
+        "exit_codes": [
+          0,
+          1,
+          2
+        ]
+      },
+      {
+        "path": [
+          "skill"
+        ],
+        "summary": "Print the skill for agents: ground rules, quick start and the guide subjects (--install writes it to an agent's skills folder)",
+        "args": [],
+        "options": [
+          {
+            "long": "--install"
+          },
+          {
+            "long": "--dir",
+            "value": "DIR"
+          }
+        ],
+        "posts_to_host": false,
+        "needs_yes_without_tty": false,
+        "human_only": false,
+        "guide": "basics",
+        "exit_codes": [
+          0,
+          1,
+          2
+        ]
+      },
+      {
+        "path": [
+          "guide"
+        ],
+        "summary": "Short guides for agents and people: without a subject lists them, with one prints it",
+        "args": [
+          {
+            "name": "SUBJECT",
+            "required": false,
+            "accepts_stdin": false
+          }
+        ],
+        "options": [
+          {
+            "long": "--all"
+          }
+        ],
+        "posts_to_host": false,
+        "needs_yes_without_tty": false,
+        "human_only": false,
+        "guide": "basics",
+        "exit_codes": [
+          0,
+          1,
+          2
+        ]
+      },
+      {
+        "path": [
+          "guide",
+          "search"
+        ],
+        "summary": "Search every guide for a word and print the subject and line",
+        "args": [
+          {
+            "name": "TEXT",
+            "required": true,
+            "accepts_stdin": true
+          }
+        ],
+        "options": [],
+        "posts_to_host": false,
+        "needs_yes_without_tty": false,
+        "human_only": false,
+        "guide": "basics",
+        "exit_codes": [
+          0,
+          1,
+          2
+        ]
+      },
+      {
+        "path": [
+          "commands"
+        ],
+        "summary": "Machine-readable command tree: names, arguments, options, exit codes and which commands post to a host",
+        "args": [],
+        "options": [],
+        "posts_to_host": false,
+        "needs_yes_without_tty": false,
+        "human_only": false,
+        "guide": "basics",
+        "exit_codes": [
+          0,
+          1,
+          2
+        ]
+      },
+      {
+        "path": [
+          "completions"
+        ],
+        "summary": "Print the shell completion script (source it, or save it where the shell looks)",
+        "args": [
+          {
+            "name": "SHELL",
+            "required": true,
+            "accepts_stdin": false
+          }
+        ],
+        "options": [],
+        "posts_to_host": false,
+        "needs_yes_without_tty": false,
+        "human_only": false,
+        "guide": "admin",
+        "exit_codes": [
+          0,
+          1,
+          2
+        ]
+      },
+      {
+        "path": [
+          "version"
+        ],
+        "summary": "Version, git commit and JSON schema number of this build",
+        "args": [],
+        "options": [],
+        "posts_to_host": false,
+        "needs_yes_without_tty": false,
+        "human_only": false,
+        "guide": "admin",
+        "exit_codes": [
+          0,
+          1,
+          2
+        ]
+      },
+      {
+        "path": [
+          "walk"
+        ],
+        "summary": "Review batch by batch in the terminal: diff, next, back, viewed, comment (people only)",
+        "args": [],
+        "options": [
+          {
+            "long": "--unviewed"
+          },
+          {
+            "long": "--pager",
+            "value": "CMD"
+          }
+        ],
+        "posts_to_host": false,
+        "needs_yes_without_tty": false,
+        "human_only": true,
+        "guide": "files",
+        "exit_codes": [
+          0,
+          1,
+          2,
+          3
+        ]
+      }
+    ]
+  },
+  "warnings": [],
+  "hints": []
+}

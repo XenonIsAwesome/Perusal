@@ -1,0 +1,4 @@
+$ perusal-cli commits scope --clear
+no commit scope: files and diffs cover the whole review
+next: perusal-cli diff --saved
+[exit 0]

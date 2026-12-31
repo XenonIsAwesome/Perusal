@@ -1,0 +1,8 @@
+$ perusal-cli ai agents
+AGENT     INSTALLED  VERSION                CONFIGURED  MODEL  EFFORT  PATH
+claude    yes        2.1.358 (Claude Code)  yes                        /opt/node22/bin/claude
+gemini    no                                no
+codex     no                                no
+opencode  no                                no
+next: perusal-cli ai models <AGENT>
+[exit 0]

@@ -1,0 +1,8 @@
+$ perusal-cli ai review --replace
+preparing a read-only copy of the code
+reviewing 1 files with codex (Ctrl+C stops it)
+✓ AI review finished: 1 draft tagged AI
+  #4  blocker  services/ingest/search.py:12  off by one (qa)
+  2 earlier AI drafts replaced
+next: perusal-cli comment list --ai
+[exit 0]

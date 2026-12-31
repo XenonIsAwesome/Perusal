@@ -1,0 +1,1 @@
+NOT RUN: the desktop app's browser sign-in against the private CA is the GUI tests' part

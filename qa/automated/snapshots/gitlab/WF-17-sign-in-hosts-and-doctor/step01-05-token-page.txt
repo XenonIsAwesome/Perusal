@@ -1,0 +1,4 @@
+$ perusal-cli auth token-page localhost:8929
+https://localhost:8929/-/user_settings/personal_access_tokens?name=Perusal&scopes=api,read_repository
+create a token with scope api (and read_repository), then: printf %s "$TOKEN" | perusal-cli auth login localhost:8929 --token-stdin
+[exit 0]

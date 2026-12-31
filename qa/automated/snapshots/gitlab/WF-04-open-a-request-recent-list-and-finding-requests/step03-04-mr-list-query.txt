@@ -1,0 +1,5 @@
+$ perusal-cli mr list localhost:8929/root/perusal-corpus --role any --query kingfisher
+PROJECT               #  TITLE                      AUTHOR  STATE  DRAFT  UPDATED                   URL
+root/perusal-corpus  20  Draft: docs: on-call plan  root    open   yes    2026-12-25T16:07:42.630Z  https://localhost:8929/root/perusal-corpus/-/merge_requests/20
+next: perusal-cli review open <URL>
+[exit 0]

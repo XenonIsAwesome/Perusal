@@ -1,0 +1,10 @@
+$ perusal-cli review open https://github.com/XenonIsAwesome/perusal-corpus/pull/3
+opening https://github.com/XenonIsAwesome/perusal-corpus/pull/3
+✓ reopened review #1  Remove the spreadsheet importer and unused helpers
+  target    https://github.com/XenonIsAwesome/perusal-corpus/pull/3  pull request by XenonIsAwesome · open · CI none
+  base      1f42d86 (merge-base with corpus/trunk)   head a0150b1
+  files     5   +3 -24    noisy 0 · generated 0 · binary 0
+  progress  0 / 5 viewed · 3 drafts
+  this is now the current review, so the next commands need no --review
+next: perusal-cli files summary
+[exit 0]

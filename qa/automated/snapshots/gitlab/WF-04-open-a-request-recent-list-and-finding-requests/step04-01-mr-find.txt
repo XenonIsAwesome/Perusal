@@ -1,0 +1,4 @@
+$ perusal-cli mr find
+https://localhost:8929/root/perusal-corpus/-/merge_requests/20
+next: perusal-cli review open https://localhost:8929/root/perusal-corpus/-/merge_requests/20
+[exit 0]

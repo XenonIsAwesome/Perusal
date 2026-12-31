@@ -1,0 +1,3 @@
+$ perusal-cli thread delete 5054942773 --comment 5054942773 --dry-run
+error[invalid_input] comment 5054942773 was written by github-actions[bot], not by you (XenonIsAwesome); you can only edit or delete your own comments
+[exit 2]

@@ -1,0 +1,5 @@
+$ perusal-cli cat samples/App.java --lines 1-20
+public class App {
+    public static void main(String[] args) { }
+}
+[exit 0]

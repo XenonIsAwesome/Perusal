@@ -1,0 +1,34 @@
+$ perusal-cli files --filter '!noisy && !generated' --sort 'changed desc' --fields path,additions,deletions,batch --json
+{
+  "schema": 1,
+  "ok": true,
+  "command": "files",
+  "review": {
+    "id": 1,
+    "target": "https://github.com/XenonIsAwesome/perusal-corpus/pull/1",
+    "head": "d99a6aa"
+  },
+  "data": [
+    {
+      "path": "services/ingest/test_tracker.py",
+      "additions": 3,
+      "deletions": 0,
+      "batch": 1
+    },
+    {
+      "path": "services/ingest/tracker.py",
+      "additions": 1,
+      "deletions": 1,
+      "batch": 2
+    }
+  ],
+  "page": {
+    "total": 2,
+    "offset": 0,
+    "limit": null,
+    "next_offset": null
+  },
+  "warnings": [],
+  "hints": []
+}
+[exit 0]

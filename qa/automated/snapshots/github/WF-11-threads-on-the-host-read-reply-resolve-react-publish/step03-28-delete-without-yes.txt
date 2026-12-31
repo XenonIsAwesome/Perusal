@@ -1,0 +1,4 @@
+$ perusal-cli thread delete 5056353489
+Delete your comment 5056354399 on https://github.com/XenonIsAwesome/perusal-corpus/pull/31 as XenonIsAwesome? [y/N] n
+error[needs_confirmation] not confirmed, nothing was changed
+[exit 7]

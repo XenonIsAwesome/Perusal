@@ -1,0 +1,3 @@
+$ perusal-cli mr open https://github.com/XenonIsAwesome/perusal-corpus/pull/20 --dry-run
+dry run: would open https://github.com/XenonIsAwesome/perusal-corpus/pull/20
+[exit 0]

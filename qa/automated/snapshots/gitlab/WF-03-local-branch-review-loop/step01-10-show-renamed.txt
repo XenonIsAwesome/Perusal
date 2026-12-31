@@ -1,0 +1,9 @@
+$ perusal-cli review show
+✓ review #2  my local review
+  target    $SANDBOX/corpus:corpus/pr/multi-commit  local branch
+  base      1f42d86 (merge-base with corpus/trunk)   head 920abc6
+  files     2   +19 -0    noisy 0 · generated 0 · binary 0
+  progress  1 / 2 viewed · 0 drafts
+  this is the current review
+  position  services/ingest/test_notify.py
+[exit 0]

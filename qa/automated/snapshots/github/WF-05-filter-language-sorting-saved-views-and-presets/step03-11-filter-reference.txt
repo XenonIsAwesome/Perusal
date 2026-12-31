@@ -1,0 +1,38 @@
+$ perusal-cli filter reference
+Fields:
+- name: file name
+- path: full path
+- extension: extension without the dot
+- ext: extension without the dot
+- language: detected language
+- status: added, modified, deleted, renamed
+- binary: binary file
+- generated: generated or vendored file
+- additions: lines added
+- deletions: lines removed
+- net: additions minus deletions
+- ratio: balance of adds and removes, 0 to 0.5
+- hunks: number of hunks
+- size: file size in bytes
+- viewed: marked as viewed
+- comments: number of comments
+- unresolved: unresolved threads
+- ai: flagged by AI
+- noisy: collapsed by default (lockfiles, generated, huge)
+- added: lines added
+- removed: lines removed
+- changed: additions plus deletions
+- whitespace: only whitespace changed
+- meaningful: lines changed ignoring whitespace
+- content: text of the added and removed lines: content ~ "todo" or content ~ /(?i)unwrap\(/
+Functions (aggregates over all files):
+- avg: average over all files
+- sum: total over all files
+- max: largest value
+- min: smallest value
+- count: how many files match
+- top: top(n, expr): the n largest
+- bottom: bottom(n, expr): the n smallest
+Operators: && || ! == != < > <= >= + - * / % and `x ~ /regex/` (or `x ~ "substring"`). Booleans such as viewed or noisy can be used directly. `content` holds the text of the added and removed lines, so `content ~ "TODO"` or `content ~ /(?i)unwrap\(/` finds files by what changed inside them. Examples: `additions > 50 && !viewed`, `name ~ /test/`, `changed > avg(changed)`, `top(5, changed)`.
+Sorting: comma separated tiers, each an expression followed by asc or desc (default asc), e.g. `changed desc, path asc`.
+[exit 0]

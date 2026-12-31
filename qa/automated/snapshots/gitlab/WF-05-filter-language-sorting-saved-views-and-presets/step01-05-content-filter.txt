@@ -1,0 +1,4 @@
+$ perusal-cli files --filter 'content ~ "TODO"'
+STATUS    PATH            +ADD  -DEL  FLAGS
+modified  web/src/api.ts     1     0
+[exit 0]

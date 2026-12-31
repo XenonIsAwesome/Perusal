@@ -1,0 +1,5 @@
+PATH           STATUS    +ADD  -DEL  VIEWED
+src/m0/f0.txt  modified     4     4  yes
+src/m1/f1.txt  modified     4     4  yes
+src/m2/f2.txt  modified     4     4  yes
+src/m3/f3.txt  modified     4     4  yes

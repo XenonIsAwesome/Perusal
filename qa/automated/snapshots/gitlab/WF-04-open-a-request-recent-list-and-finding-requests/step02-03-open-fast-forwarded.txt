@@ -1,0 +1,10 @@
+$ perusal-cli review open https://localhost:8929/root/perusal-corpus/-/merge_requests/18
+opening https://localhost:8929/root/perusal-corpus/-/merge_requests/18
+✓ opened review #4  gateway: clearer startup log
+  target    https://localhost:8929/root/perusal-corpus/-/merge_requests/18  merge request by root · merged · CI passed
+  base      1f42d86 (merge-base with corpus/base/merged-ff)   head dd8cbe4
+  files     1   +1 -1    noisy 0 · generated 0 · binary 0
+  progress  0 / 1 viewed · 0 drafts
+  this is now the current review, so the next commands need no --review
+next: perusal-cli files summary
+[exit 0]

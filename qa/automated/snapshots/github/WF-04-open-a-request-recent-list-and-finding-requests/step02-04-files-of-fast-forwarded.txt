@@ -1,0 +1,4 @@
+$ perusal-cli files
+STATUS    PATH             +ADD  -DEL  FLAGS
+modified  gateway/main.go     1     1
+[exit 0]

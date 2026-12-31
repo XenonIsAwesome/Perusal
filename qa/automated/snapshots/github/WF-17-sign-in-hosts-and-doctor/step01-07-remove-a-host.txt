@@ -1,0 +1,3 @@
+$ perusal-cli host remove git.example.com --yes
+✓ removed git.example.com
+[exit 0]

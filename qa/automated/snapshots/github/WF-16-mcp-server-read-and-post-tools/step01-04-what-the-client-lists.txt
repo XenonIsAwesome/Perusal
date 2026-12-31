@@ -1,0 +1,10 @@
+$ mcp-client <<< (perusal-cli mcp --allow-post --allow-ai)
+perusal mcp: posting tools are on; each call needs confirm: true, and clients with elicitation ask you
+perusal mcp 0.1.0: 46 tools on stdio
+> tools/list
+< 46 tools: guide review_open review_list review_show review_current files_list files_summary batch_list batch_next batch_back viewed_mark viewed_unmark viewed_progress diff cat search commits_list filter_check preset_list comment_add comment_list comment_edit comment_delete comment_import comment_export submit_dry_run submit comment_publish thread_reply thread_resolve thread_unresolve thread_react thread_edit thread_delete mr_request_review mr_list mr_show ci_status review_check review_update review_refresh auth_status thread_list thread_show ai_ask ai_review
+> resources/list
+< 17 resources: perusal://skill perusal://review/current perusal://guide/basics perusal://guide/auth perusal://guide/reviews perusal://guide/files perusal://guide/filter perusal://guide/diff perusal://guide/comments perusal://guide/threads perusal://guide/submit perusal://guide/ci perusal://guide/ai perusal://guide/config perusal://guide/mcp perusal://guide/recipes perusal://guide/admin
+> prompts/list
+< 2 prompts: review_branch review_pull_request
+[exit 0]

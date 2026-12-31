@@ -1,0 +1,21 @@
+{
+  "schema": 1,
+  "ok": true,
+  "command": "comment add",
+  "hints": [
+    "perusal-cli comment list"
+  ],
+  "data": {
+    "path": "a.txt",
+    "start_line": 9,
+    "end_line": 11,
+    "side": "new",
+    "ai": false,
+    "commentable": true,
+    "body": "Simplify.\n\n```suggestion\nlet x = y;\n```",
+    "id": 1,
+    "created": true,
+    "duplicate": false
+  },
+  "warnings": []
+}

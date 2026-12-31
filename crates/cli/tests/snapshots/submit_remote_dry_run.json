@@ -1,0 +1,48 @@
+{
+  "kind": "remote",
+  "verdict": "comment",
+  "would": {
+    "post": "one_review",
+    "delete_drafts": 3,
+    "mark_review": "submitted"
+  },
+  "to": "https://github.com/o/r/pull/5",
+  "target": "github.com/o/r #5",
+  "as": "me",
+  "preflight": {
+    "head_current": {
+      "status": "ok",
+      "detail": "the pinned head is the host's head"
+    },
+    "drafts": {
+      "total": 3,
+      "inline": 1,
+      "general": 1,
+      "folded": 1,
+      "ai": 0
+    },
+    "progress": {
+      "status": "warn",
+      "viewed": 0,
+      "files": 1
+    },
+    "token": {
+      "status": "ok",
+      "detail": "the host does not report its scopes"
+    },
+    "own_pr": {
+      "status": "ok",
+      "detail": "not your own request"
+    }
+  },
+  "payload": {
+    "verdict": "comment",
+    "has_summary": true,
+    "comments": 3,
+    "inline": 1,
+    "general": 1,
+    "folded": 1
+  },
+  "dry_run": true,
+  "submitted": false
+}

@@ -1,0 +1,4 @@
+$ perusal-cli files --filter 'bogus >'
+error[invalid_input] filter: unknown field 'bogus'
+  next: perusal-cli filter fields
+[exit 2]

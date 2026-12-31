@@ -1,0 +1,161 @@
+$ perusal-cli commands --json
+{
+  "schema": 1,
+  "ok": true,
+  "command": "commands",
+  "data": {
+    "schema": 1,
+    "name": "perusal-cli",
+    "version": "0.1.0",
+    "global_options": [
+      {
+        "long": "--review",
+        "short": "-r",
+        "value": "TARGET",
+        "env": "PERUSAL_REVIEW"
+      },
+      {
+        "long": "--repo",
+        "short": "-C",
+        "value": "DIR"
+      },
+      {
+        "long": "--json"
+      },
+      {
+        "long": "--jsonl"
+      },
+      {
+        "long": "--fields",
+        "value": "a,b,c"
+      },
+      {
+        "long": "--limit",
+        "value": "N"
+      },
+      {
+        "long": "--offset",
+        "value": "N"
+      },
+      {
+        "long": "--count"
+      },
+      {
+        "long": "--quiet",
+        "short": "-q"
+      },
+      {
+        "long": "--verbose",
+        "short": "-v"
+      },
+      {
+        "long": "--color",
+        "value": "WHEN"
+      },
+      {
+        "long": "--no-pager"
+      },
+      {
+        "long": "--yes",
+        "env": "PERUSAL_YES"
+      },
+      {
+        "long": "--dry-run"
+      },
+      {
+        "long": "--wizard",
+        "human_only": true
+      },
+      {
+        "long": "--print"
+      },
+      {
+        "long": "--offline",
+        "env": "PERUSAL_OFFLINE"
+      },
+      {
+        "long": "--db",
+        "value": "PATH",
+        "env": "PERUSAL_DB"
+      },
+      {
+        "long": "--home",
+        "value": "DIR",
+        "env": "PERUSAL_HOME"
+      }
+    ],
+    "exit_codes": {
+      "0": "ok",
+      "1": "internal, not_implemented",
+      "2": "invalid_input, needs_terminal",
+      "3": "not_found",
+      "4": "auth_required",
+      "5": "offline, rate_limited",
+      "6": "head_moved, host_refused, approval_refused",
+      "7": "needs_confirmation",
+      "8": "agent_missing, agent_failed",
+      "9": "empty",
+      "10": "ci_failed",
+      "11": "timeout"
+    },
+    "commands": [
+      {
+        "path": [
+          "review",
+          "open"
+        ],
+        "summary": "Open or refresh a review and make it the current one",
+        "args": [
+          {
+            "name": "TARGET",
+            "required": true,
+            "accepts_stdin": false
+          }
+        ],
+        "options": [
+          {
+            "long": "--base",
+            "value": "REF"
+          },
+          {
+... [4140 lines left out of the snapshot] ...
+        "human_only": false,
+        "guide": "admin",
+        "exit_codes": [
+          0,
+          1,
+          2
+        ]
+      },
+      {
+        "path": [
+          "walk"
+        ],
+        "summary": "Review batch by batch in the terminal: diff, next, back, viewed, comment (people only)",
+        "args": [],
+        "options": [
+          {
+            "long": "--unviewed"
+          },
+          {
+            "long": "--pager",
+            "value": "CMD"
+          }
+        ],
+        "posts_to_host": false,
+        "needs_yes_without_tty": false,
+        "human_only": true,
+        "guide": "files",
+        "exit_codes": [
+          0,
+          1,
+          2,
+          3
+        ]
+      }
+    ]
+  },
+  "warnings": [],
+  "hints": []
+}
+[exit 0]

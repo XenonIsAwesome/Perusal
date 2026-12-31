@@ -1,0 +1,3 @@
+$ perusal-cli comment publish --review https://localhost:8929/root/perusal-corpus/-/merge_requests/2 1 --dry-run
+error[invalid_input] draft #1 is on services/ingest/rates.py:1-1, which is not part of the diff; move it with `comment relocate 1` or let `submit` fold it into the summary
+[exit 2]

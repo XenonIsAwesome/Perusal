@@ -1,0 +1,5 @@
+$ perusal-cli review view -r https://localhost:8929/root/perusal-corpus/-/merge_requests/1
+saved view: filter `additions > 0`  sort `path desc`
+2 of 2 files · grouping off → 2 batches
+next: perusal-cli files --saved
+[exit 0]

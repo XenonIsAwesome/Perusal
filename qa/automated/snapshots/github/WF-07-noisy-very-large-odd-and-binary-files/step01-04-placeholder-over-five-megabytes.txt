@@ -1,0 +1,4 @@
+$ perusal-cli diff data/events.csv
+== data/events.csv  modified  +500 -500
+  file too large to show as lines: 4980.5 KB -> 4981.4 KB
+[exit 0]

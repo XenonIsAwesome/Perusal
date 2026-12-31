@@ -1,0 +1,9 @@
+$ perusal-cli files --limit 5 --offset 5
+STATUS   PATH                                        +ADD  -DEL  FLAGS
+renamed  archive/records/go/shard01/record_08696.go     0     0
+renamed  archive/records/go/shard01/record_08918.go     0     0
+renamed  archive/records/go/shard02/record_08438.go     0     0
+renamed  archive/records/go/shard02/record_08660.go     0     0
+renamed  archive/records/go/shard02/record_08882.go     0     0
+5 of 10000 shown (--offset 10 for the next page)
+[exit 0]

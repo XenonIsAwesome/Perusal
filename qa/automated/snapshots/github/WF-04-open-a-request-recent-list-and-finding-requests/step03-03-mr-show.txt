@@ -1,0 +1,10 @@
+$ perusal-cli mr show https://github.com/XenonIsAwesome/perusal-corpus/pull/20
+docs: on-call plan  [open, draft]  https://github.com/XenonIsAwesome/perusal-corpus/pull/20
+  author     XenonIsAwesome
+  branches   corpus/pr/draft-overview → corpus/trunk
+  head       57ff9b9   CI none
+  assignees  XenonIsAwesome
+  labels     documentation, needs-review
+  threads    2 (2 unresolved)
+next: perusal-cli review open https://github.com/XenonIsAwesome/perusal-corpus/pull/20
+[exit 0]

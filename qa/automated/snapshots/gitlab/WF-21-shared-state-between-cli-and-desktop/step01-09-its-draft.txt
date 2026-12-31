@@ -1,0 +1,4 @@
+$ perusal-cli comment add --path engine/filter/src/depot.rs --line 2 'Draft on the local branch.'
+✓ draft #2  engine/filter/src/depot.rs:2 (new side) · commentable
+next: perusal-cli comment list
+[exit 0]

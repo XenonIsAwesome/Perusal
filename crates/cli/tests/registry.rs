@@ -1,0 +1,105 @@
+//! The command registry: one module per group, registered once, every group reachable, stubs fail the same way.
+use perusal_cli::app::{root, run, Io};
+use perusal_cli::cmds::GROUPS;
+use perusal_cli::ctx::Tty;
+use perusal_cli::output::SharedBuf;
+use std::collections::HashSet;
+
+fn invoke(args: &[&str]) -> (i32, String, String) {
+    let (out, err) = (SharedBuf::default(), SharedBuf::default());
+    let io = Io {
+        out: Box::new(out.clone()),
+        err: Box::new(err.clone()),
+        tty: Tty::default(),
+    };
+    let code = run(
+        std::iter::once("perusal-cli")
+            .chain(args.iter().copied())
+            .map(Into::into)
+            .collect(),
+        io,
+    );
+    (code, out.text(), err.text())
+}
+
+#[test]
+fn the_command_tree_is_valid_clap() {
+    root().debug_assert();
+}
+
+#[test]
+fn every_group_registers_the_name_of_its_command_once() {
+    let mut seen = HashSet::new();
+    for g in GROUPS {
+        assert_eq!(
+            (g.command)().get_name(),
+            g.name,
+            "group {} registers a command with another name",
+            g.name
+        );
+        assert!(seen.insert(g.name), "{} is registered twice", g.name);
+    }
+    for want in [
+        "review", "files", "batch", "rules", "viewed", "diff", "comment", "thread", "mr", "ci",
+        "ai", "auth", "config",
+    ] {
+        assert!(seen.contains(want), "group {want} is missing");
+    }
+}
+
+#[test]
+fn every_global_option_is_accepted_on_any_command() {
+    let cmd = root();
+    for long in [
+        "review", "repo", "json", "jsonl", "fields", "limit", "offset", "count", "quiet",
+        "verbose", "color", "no-pager", "yes", "dry-run", "wizard", "print", "offline", "db",
+        "home",
+    ] {
+        assert!(
+            cmd.get_arguments()
+                .any(|a| a.get_long() == Some(long) && a.is_global_set()),
+            "--{long} is not a global option"
+        );
+    }
+    let (code, out, err) = invoke(&[
+        "-r",
+        "#1",
+        "-C",
+        ".",
+        "--json",
+        "--fields",
+        "a,b",
+        "--limit",
+        "2",
+        "--offset",
+        "1",
+        "--count",
+        "-q",
+        "-v",
+        "--color",
+        "never",
+        "--no-pager",
+        "--yes",
+        "--dry-run",
+        "--offline",
+        "--db",
+        "/x/y",
+        "--home",
+        "/x",
+        "walk",
+    ]);
+    assert_eq!(code, 2, "{err}"); // parsed fine, then `walk` asks for a terminal
+    assert!(out.contains("needs_terminal"), "{out}{err}");
+}
+
+#[test]
+fn the_wizard_refuses_without_a_terminal() {
+    let (code, out, _) = invoke(&["files", "--wizard", "--json"]);
+    assert_eq!(code, 2);
+    assert!(out.contains("needs_terminal"));
+}
+
+#[test]
+fn dev_needs_a_subcommand() {
+    assert_eq!(invoke(&["dev"]).0, 2);
+}

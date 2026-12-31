@@ -1,0 +1,3 @@
+$ perusal-cli auth logout github.com --yes
+✓ signed out of github.com
+[exit 0]

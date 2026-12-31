@@ -1,0 +1,3 @@
+$ perusal-cli comment publish 1 --yes
+✓ posted 1 comment to https://github.com/XenonIsAwesome/perusal-corpus/pull/31 as XenonIsAwesome
+[exit 0]

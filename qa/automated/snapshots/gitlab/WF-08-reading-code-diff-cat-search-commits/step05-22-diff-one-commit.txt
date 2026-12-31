@@ -1,0 +1,12 @@
+$ perusal-cli diff --commit 45d7ecb2 --max-lines 40
+commit 45d7ecb2
+== services/ingest/notify.py  modified  +5 -1
+@@ -1,2 +1,6 @@
+  1 + def message(parcel, state):
+  2 +     return f"{parcel} is {state}"
+  3 +
+  4 +
+1 5   def notify(parcel, state):
+2   -     print(parcel, state)
+  6 +     print(message(parcel, state))
+[exit 0]

@@ -1,0 +1,3 @@
+$ perusal-cli search unwrap --whole-files --context 2
+
+[exit 0]

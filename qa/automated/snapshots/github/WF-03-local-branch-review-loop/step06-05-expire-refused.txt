@@ -1,0 +1,4 @@
+$ sleep 2; perusal-cli review expire --days 0 < /dev/null
+error[needs_confirmation] this would remove review #2 "my local review" (0 drafts, 1 viewed) (submitted or merged, older than 0 days) and stdin is not a terminal
+  next: add --yes if the user asked for exactly this action, or --dry-run to preview it
+[exit 7]

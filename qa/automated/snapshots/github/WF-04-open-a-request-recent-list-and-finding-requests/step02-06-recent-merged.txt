@@ -1,0 +1,6 @@
+$ perusal-cli review list --mr-state merged
+ID  CUR  KIND    TITLE                         VIEWED  TOTAL  DRAFTS  PIN  STATE  REQUEST  TARGET
+ 4  no   remote  gateway: clearer startup log       0      1       0  no   open   merged   https://github.com/XenonIsAwesome/perusal-corpus/pull/18
+ 3  no   remote  web: add a footer                  0      2       0  no   open   merged   https://github.com/XenonIsAwesome/perusal-corpus/pull/17
+next: perusal-cli review use <ID>
+[exit 0]

@@ -1,0 +1,10 @@
+$ perusal-cli review open https://github.com/XenonIsAwesome/perusal-corpus/pull/4
+opening https://github.com/XenonIsAwesome/perusal-corpus/pull/4
+✓ opened review #2  Reorganise: routes, pricing and brand folders
+  target    https://github.com/XenonIsAwesome/perusal-corpus/pull/4  pull request by XenonIsAwesome · open · CI none
+  base      1f42d86 (merge-base with corpus/trunk)   head abaef7d
+  files     10   +4 -4    noisy 2 · generated 0 · binary 2
+  progress  0 / 10 viewed · 0 drafts
+  this is now the current review, so the next commands need no --review
+next: perusal-cli files summary
+[exit 0]

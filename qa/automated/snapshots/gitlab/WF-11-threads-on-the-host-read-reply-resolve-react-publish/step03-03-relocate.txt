@@ -1,0 +1,3 @@
+$ perusal-cli comment relocate --review https://localhost:8929/root/perusal-corpus/-/merge_requests/2 1 --line 13
+✓ draft #1 is now on services/ingest/rates.py:13 (new side)
+[exit 0]

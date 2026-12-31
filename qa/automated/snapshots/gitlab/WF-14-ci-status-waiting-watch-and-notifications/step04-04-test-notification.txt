@@ -1,0 +1,3 @@
+$ perusal-cli notify test
+sent a test notification
+[exit 0]

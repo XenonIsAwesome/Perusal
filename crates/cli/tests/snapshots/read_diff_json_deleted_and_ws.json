@@ -1,0 +1,78 @@
+{
+  "scope": {
+    "kind": "review",
+    "base": "<SHA>",
+    "head": "<SHA>",
+    "newest": null,
+    "oldest": null
+  },
+  "context": 3,
+  "ignore_whitespace": true,
+  "files": [
+    {
+      "path": "gone.txt",
+      "old_path": null,
+      "status": "deleted",
+      "additions": 0,
+      "deletions": 2,
+      "hunks": 1,
+      "binary": false,
+      "image": null,
+      "viewed": false,
+      "truncated": false,
+      "rows": [
+        {
+          "kind": "hunk",
+          "old_no": null,
+          "new_no": null,
+          "text": "@@ -1,2 +0,0 @@",
+          "commentable": null,
+          "hunk": {
+            "old_start": 1,
+            "old_len": 2,
+            "new_start": 0,
+            "new_len": 0
+          }
+        },
+        {
+          "kind": "removed",
+          "old_no": 1,
+          "new_no": null,
+          "text": "bye",
+          "commentable": true
+        },
+        {
+          "kind": "removed",
+          "old_no": 2,
+          "new_no": null,
+          "text": "bye",
+          "commentable": true
+        }
+      ]
+    },
+    {
+      "path": "indent.py",
+      "old_path": null,
+      "status": "modified",
+      "additions": 2,
+      "deletions": 2,
+      "hunks": 0,
+      "binary": false,
+      "image": null,
+      "viewed": false,
+      "truncated": false,
+      "rows": [
+        {
+          "kind": "note",
+          "old_no": null,
+          "new_no": null,
+          "text": "only whitespace changes (hidden by --ignore-ws)",
+          "commentable": null
+        }
+      ]
+    }
+  ],
+  "files_total": 2,
+  "truncated": false,
+  "omitted_rows": 0
+}

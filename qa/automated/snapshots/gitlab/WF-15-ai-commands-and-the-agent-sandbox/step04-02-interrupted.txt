@@ -1,0 +1,5 @@
+$ timeout --preserve-status -s INT 3 perusal-cli ai review
+preparing a read-only copy of the code
+reviewing 1 files with codex (Ctrl+C stops it)
+error[agent_failed] stopped: the agent was ended and nothing was saved
+[exit 8]

@@ -1,0 +1,3 @@
+$ perusal-cli comment delete --review https://github.com/XenonIsAwesome/perusal-corpus/pull/2 1 --yes
+✓ deleted 1 draft
+[exit 0]

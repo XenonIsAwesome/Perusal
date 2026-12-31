@@ -1,0 +1,3 @@
+$ perusal-cli review unpin
+review #1 is unpinned and can expire once submitted or merged
+[exit 0]

@@ -1,0 +1,76 @@
+$ perusal-cli ci status 'github.com/XenonIsAwesome/perusal-corpus#1' --json
+{
+  "schema": 1,
+  "ok": true,
+  "command": "ci status",
+  "data": {
+    "url": "https://github.com/XenonIsAwesome/perusal-corpus/pull/1",
+    "ci_url": "https://github.com/XenonIsAwesome/perusal-corpus/pull/1/checks",
+    "head": "d99a6aa98a2a0b4b856aed92b2228f5bba897b01",
+    "request_state": "open",
+    "state": "success",
+    "finished": true,
+    "jobs": [
+      {
+        "name": "review",
+        "state": "none",
+        "detail": "skipped",
+        "group": "check",
+        "url": "https://github.com/XenonIsAwesome/perusal-corpus/actions/runs/51784485447/job/160091334862"
+      },
+      {
+        "name": "pending-status",
+        "state": "none",
+        "detail": "skipped",
+        "group": "check",
+        "url": "https://github.com/XenonIsAwesome/perusal-corpus/actions/runs/51784485447/job/160091334482"
+      },
+      {
+        "name": "cancels-itself",
+        "state": "none",
+        "detail": "skipped",
+        "group": "check",
+        "url": "https://github.com/XenonIsAwesome/perusal-corpus/actions/runs/51784485462/job/160091334265"
+      },
+      {
+        "name": "slow-integration",
+        "state": "none",
+        "detail": "skipped",
+        "group": "check",
+        "url": "https://github.com/XenonIsAwesome/perusal-corpus/actions/runs/51784485462/job/160091333935"
+      },
+      {
+        "name": "docs-preview",
+        "state": "none",
+        "detail": "skipped",
+        "group": "check",
+        "url": "https://github.com/XenonIsAwesome/perusal-corpus/actions/runs/51784485462/job/160091333730"
+      },
+      {
+        "name": "external-status",
+        "state": "success",
+        "detail": "success",
+        "group": "check",
+        "url": "https://github.com/XenonIsAwesome/perusal-corpus/actions/runs/51784485447/job/160091332312"
+      },
+      {
+        "name": "unit-tests",
+        "state": "success",
+        "detail": "success",
+        "group": "check",
+        "url": "https://github.com/XenonIsAwesome/perusal-corpus/actions/runs/51784485462/job/160091332041"
+      },
+      {
+        "name": "corpus/license-check",
+        "state": "success",
+        "detail": "success",
+        "group": "status",
+        "url": ""
+      }
+    ],
+    "unreadable": []
+  },
+  "warnings": [],
+  "hints": []
+}
+[exit 0]

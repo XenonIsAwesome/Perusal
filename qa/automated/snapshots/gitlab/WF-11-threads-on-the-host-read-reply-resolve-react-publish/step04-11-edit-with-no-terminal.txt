@@ -1,0 +1,4 @@
+$ perusal-cli thread edit 3f4a5205a34ffee393fc57a2256fedb69fac9db5 x < /dev/null
+error[needs_confirmation] this would replace your comment 102 on https://localhost:8929/root/perusal-corpus/-/merge_requests/39 as root and stdin is not a terminal
+  next: add --yes if the user asked for exactly this action, or --dry-run to preview it
+[exit 7]

@@ -1,0 +1,4 @@
+$ perusal-cli guide nope
+error[invalid_input] no guide named 'nope'
+  next: the subjects are: basics, auth, reviews, files, filter, diff, comments, threads, submit, ci, ai, config, mcp, recipes, admin (perusal-cli guide lists them)
+[exit 2]

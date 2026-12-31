@@ -1,0 +1,10 @@
+$ perusal-cli review open https://localhost:8929/root/perusal-corpus/-/merge_requests/5
+opening https://localhost:8929/root/perusal-corpus/-/merge_requests/5
+✓ opened review #4  assets: new logo, photos and fixtures
+  target    https://localhost:8929/root/perusal-corpus/-/merge_requests/5  merge request by root · open · CI passed
+  base      596f119 (merge-base with corpus/base/binary-images)   head d74cceb
+  files     14   +5 -1    noisy 12 · generated 0 · binary 12
+  progress  0 / 14 viewed · 0 drafts
+  this is now the current review, so the next commands need no --review
+next: perusal-cli files summary
+[exit 0]

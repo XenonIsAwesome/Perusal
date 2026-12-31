@@ -1,0 +1,4 @@
+$ perusal-cli thread unresolve 3f4a5205a34ffee393fc57a2256fedb69fac9db5
+Reopen thread 3f4a5205a34ffee393fc57a2256fedb69fac9db5 on https://localhost:8929/root/perusal-corpus/-/merge_requests/39 as root? [y/N] n
+error[needs_confirmation] not confirmed, nothing was changed
+[exit 7]

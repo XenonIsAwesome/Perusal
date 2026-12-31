@@ -1,0 +1,68 @@
+$ perusal-cli diff --all --full
+== services/ingest/test_tracker.py  modified  +3 -0
+@@ -1,20 +1,23 @@
+ 1  1   import unittest
+ 2  2
+ 3  3   from tracker import Scan, is_stuck, latest, normalise
+ 4  4
+ 5  5
+ 6  6   class TrackerTest(unittest.TestCase):
+ 7  7       def test_latest_wins_by_time(self):
+ 8  8           scans = [Scan("A1", "created", 1), Scan("A1", "in_transit", 5)]
+ 9  9           self.assertEqual(latest(scans)["A1"].state, "in_transit")
+10 10
+11 11       def test_normalise_upper_cases_parcel(self):
+12 12           scan = normalise({"parcel": "a1", "state": "In Transit", "at": "7"})
+13 13           self.assertEqual((scan.parcel, scan.state, scan.at), ("A1", "in_transit", 7))
+14 14
+15 15       def test_delivered_is_never_stuck(self):
+16 16           self.assertFalse(is_stuck(Scan("A1", "delivered", 0), now=10**9))
+17 17
+   18 +     def test_stuck_at_the_limit(self):
+   19 +         self.assertTrue(is_stuck(Scan("A1", "in_transit", 0), now=72 * 3600))
+   20 +
+18 21
+19 22   if __name__ == "__main__":
+20 23       unittest.main()
+
+== services/ingest/tracker.py  modified  +1 -1
+@@ -1,37 +1,37 @@
+ 1  1   """Turns raw carrier events into parcel states."""
+ 2  2
+ 3  3   from dataclasses import dataclass
+ 4  4
+ 5  5   STATES = ("created", "in_transit", "out_for_delivery", "delivered", "lost")
+ 6  6
+ 7  7
+ 8  8   @dataclass(frozen=True)
+ 9  9   class Scan:
+10 10       parcel: str
+11 11       state: str
+12 12       at: int
+13 13       depot: str = ""
+14 14
+15 15
+16 16   def latest(scans):
+17 17       """The newest scan of each parcel."""
+18 18       newest = {}
+19 19       for scan in scans:
+20 20           current = newest.get(scan.parcel)
+21 21           if current is None or scan.at > current.at:
+22 22               newest[scan.parcel] = scan
+23 23       return newest
+24 24
+25 25
+26 26   def normalise(raw):
+27 27       """A carrier's row (a dict) as a Scan. Unknown states are refused."""
+28 28       state = raw["state"].strip().lower().replace(" ", "_")
+29 29       if state not in STATES:
+30 30           raise ValueError(f"unknown state: {raw['state']!r}")
+31 31       return Scan(raw["parcel"].upper(), state, int(raw["at"]), raw.get("depot", ""))
+32 32
+33 33
+34 34   def is_stuck(scan, now, limit=72 * 3600):
+35 35       if scan.state == "delivered":
+36 36           return False
+37    -     return now - scan.at > limit
+   37 +     return now - scan.at >= limit
+[exit 0]

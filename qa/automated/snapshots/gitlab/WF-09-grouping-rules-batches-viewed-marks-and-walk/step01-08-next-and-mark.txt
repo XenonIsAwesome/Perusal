@@ -1,0 +1,6 @@
+$ perusal-cli batch next --mark
+marked 1 file viewed
+batch 3 / 5    1 file    +4 -0   single
+STATUS  PATH                   +ADD  -DEL  FLAGS
+added   native/codec_test.cpp     4     0
+[exit 0]

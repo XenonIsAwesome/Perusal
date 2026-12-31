@@ -1,0 +1,5 @@
+$ perusal-cli files --jsonl --limit 3
+{"path":"Cargo.lock","status":"added","additions":2400,"deletions":0,"flags":["noisy","generated"],"viewed":false,"noisy":true,"generated":true,"binary":false,"whitespace_only":false,"comments":0,"unresolved":0,"ai":false,"hunks":1,"size":40580,"ext":"lock","language":"","old_path":null,"batch":1}
+{"path":"archive/records/go/shard00/record_08510.go","status":"renamed","additions":0,"deletions":0,"flags":[],"viewed":false,"noisy":false,"generated":false,"binary":false,"whitespace_only":false,"comments":0,"unresolved":0,"ai":false,"hunks":1,"size":330,"ext":"go","language":"go","old_path":"records/go/shard00/record_08510.go","batch":2}
+{"path":"archive/records/go/shard00/record_08732.go","status":"renamed","additions":0,"deletions":0,"flags":[],"viewed":false,"noisy":false,"generated":false,"binary":false,"whitespace_only":false,"comments":0,"unresolved":0,"ai":false,"hunks":1,"size":238,"ext":"go","language":"go","old_path":"records/go/shard00/record_08732.go","batch":3}
+[exit 0]

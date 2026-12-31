@@ -1,0 +1,4 @@
+$ perusal-cli --offline review open https://github.com/XenonIsAwesome/perusal-corpus/pull/2
+opening https://github.com/XenonIsAwesome/perusal-corpus/pull/2
+error[offline] https://github.com/XenonIsAwesome/perusal-corpus/pull/2 has not been opened on this machine yet, so opening it needs the network
+[exit 5]

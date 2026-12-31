@@ -1,0 +1,13 @@
+$ perusal-cli thread list --state all
+ID           WHERE                                STATE  BY                   REPLIES  COMMENT
+5054575312   services/ingest/rates.py:15          open   XenonIsAwesome             2  Below 1 kg `extra` is negative. Is `steps` still 0?
+5054575838   services/ingest/rates.py:16          open   XenonIsAwesome             0  This block could be one expression.
+5054575973   services/ingest/tracker.py:28 (old)  open   XenonIsAwesome             1  Why drop `.strip()`? Carriers pad their columns.
+5054576270   services/ingest/tracker.py:13        open   XenonIsAwesome             1  Nit: `unknown` is a magic string now.
+5054576557   services/ingest/tracker.py:1         open   XenonIsAwesome             0  File-level note: this module wants type hints on `latest`.
+5054576669   services/ingest/rates.py:13          open   XenonIsAwesome             0  Resolved already: the name `surcharge` is fine.
+5054942773   services/ingest/rates.py:13          open   github-actions[bot]        1  bot: `surcharge` accepts a negative weight. Please refuse it…
+i8064337869  general                              -      XenonIsAwesome             0  Please look at the surcharge maths in particular.
+i8064338453  general                              -      XenonIsAwesome             0  Also: does the gateway care about the new depot default? See…
+next: perusal-cli thread show <ID>
+[exit 0]

@@ -1,0 +1,87 @@
+{
+  "schema": 1,
+  "ok": true,
+  "command": "batch list",
+  "review": {
+    "id": 1,
+    "target": "<REPO>:feature",
+    "head": "<SHA>"
+  },
+  "data": [
+    {
+      "batch": 1,
+      "of": 5,
+      "current": true,
+      "kind": "single",
+      "files": 1,
+      "additions": 4,
+      "deletions": 4,
+      "viewed": 0,
+      "paths": [
+        "src/m0/f0.txt"
+      ]
+    },
+    {
+      "batch": 2,
+      "of": 5,
+      "current": false,
+      "kind": "single",
+      "files": 1,
+      "additions": 4,
+      "deletions": 4,
+      "viewed": 0,
+      "paths": [
+        "src/m1/f1.txt"
+      ]
+    },
+    {
+      "batch": 3,
+      "of": 5,
+      "current": false,
+      "kind": "single",
+      "files": 1,
+      "additions": 4,
+      "deletions": 4,
+      "viewed": 0,
+      "paths": [
+        "src/m2/f2.txt"
+      ]
+    },
+    {
+      "batch": 4,
+      "of": 5,
+      "current": false,
+      "kind": "single",
+      "files": 1,
+      "additions": 4,
+      "deletions": 4,
+      "viewed": 0,
+      "paths": [
+        "src/m3/f3.txt"
+      ]
+    },
+    {
+      "batch": 5,
+      "of": 5,
+      "current": false,
+      "kind": "single",
+      "files": 1,
+      "additions": 4,
+      "deletions": 4,
+      "viewed": 0,
+      "paths": [
+        "src/m4/f4.txt"
+      ]
+    }
+  ],
+  "page": {
+    "total": 5,
+    "offset": 0,
+    "limit": null,
+    "next_offset": null
+  },
+  "warnings": [],
+  "hints": [
+    "perusal-cli batch show"
+  ]
+}

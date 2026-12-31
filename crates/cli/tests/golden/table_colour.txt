@@ -1,0 +1,4 @@
+<ESC>[2mSTATUS<ESC>[0m    <ESC>[2mPATH<ESC>[0m                        <ESC>[2m+ADD<ESC>[0m  <ESC>[2m-DEL<ESC>[0m  <ESC>[2mVIEWED<ESC>[0m
+modified  services/invoice/engine.rs   312   188  yes
+<ESC>[32madded<ESC>[0m     services/invoice/queue.rs    204     0  no
+<ESC>[31mdeleted<ESC>[0m   old.rs                         0     9  no

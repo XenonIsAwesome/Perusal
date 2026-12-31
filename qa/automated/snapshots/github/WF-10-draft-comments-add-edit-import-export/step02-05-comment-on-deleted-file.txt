@@ -1,0 +1,4 @@
+$ perusal-cli comment add --path services/ingest/legacy_import.py --line 1 --old 'On a deleted file.'
+✓ draft #5  services/ingest/legacy_import.py:1 (old side) · commentable
+next: perusal-cli comment list
+[exit 0]

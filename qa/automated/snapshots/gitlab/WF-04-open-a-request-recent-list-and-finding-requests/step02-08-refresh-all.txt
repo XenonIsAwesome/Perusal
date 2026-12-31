@@ -1,0 +1,5 @@
+$ perusal-cli review refresh --all
+ID  TARGET                                                          STATUS      REQUEST  CI      NEW  PINNED   HOST     ERROR
+ 2  https://localhost:8929/root/perusal-corpus/-/merge_requests/20  up_to_date  open     passed    0  57ff9b9  57ff9b9
+ 1  https://localhost:8929/root/perusal-corpus/-/merge_requests/1   up_to_date  open     passed    0  d99a6aa  d99a6aa
+[exit 0]

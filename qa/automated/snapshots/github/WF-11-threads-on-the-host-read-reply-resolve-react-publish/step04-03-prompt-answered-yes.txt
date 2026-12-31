@@ -1,0 +1,4 @@
+$ perusal-cli thread reply 5056353489 'Answered at the prompt (qa 1798220613).'
+Post this reply to thread 5056353489 on https://github.com/XenonIsAwesome/perusal-corpus/pull/31 as XenonIsAwesome? [y/N] y
+✓ replied to thread 5056353489
+[exit 0]

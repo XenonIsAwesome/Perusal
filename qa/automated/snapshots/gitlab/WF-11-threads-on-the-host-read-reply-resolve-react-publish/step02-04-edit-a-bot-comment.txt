@@ -1,0 +1,3 @@
+$ perusal-cli thread edit 95ec3274594ed21dddf1b7d5ca42fa16e9e097cb Edited. --comment 6 --dry-run
+error[invalid_input] comment 6 was written by corpus-bot, not by you (root); you can only edit or delete your own comments
+[exit 2]

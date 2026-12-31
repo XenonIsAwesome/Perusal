@@ -1,0 +1,5 @@
+$ cat $SANDBOX/cwd/review.md
+# Review: corpus/pr/grouping (local)
+
+- **General** A general note.
+[exit 0]

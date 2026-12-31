@@ -1,0 +1,28 @@
+$ perusal-cli comment import findings.json --ai --dedupe --json
+{
+  "schema": 1,
+  "ok": true,
+  "command": "comment import",
+  "review": {
+    "id": 1,
+    "target": "remote:https://localhost:8929/root/perusal-corpus/-/merge_requests/1",
+    "head": "d99a6aa98a2a0b4b856aed92b2228f5bba897b01"
+  },
+  "data": {
+    "added": 1,
+    "skipped": 0,
+    "ids": [
+      1
+    ]
+  },
+  "warnings": [
+    {
+      "code": "anchor_not_in_diff",
+      "message": "items[0] services/ingest/test_tracker.py:1 (new side) is not a row of the diff; kept, `submit` folds it into the summary"
+    }
+  ],
+  "hints": [
+    "perusal-cli comment list"
+  ]
+}
+[exit 0]

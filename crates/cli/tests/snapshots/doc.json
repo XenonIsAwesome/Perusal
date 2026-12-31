@@ -1,0 +1,17 @@
+{
+  "schema": 1,
+  "ok": true,
+  "command": "review show",
+  "review": {
+    "id": 14,
+    "target": "git.acme.dev/platform/billing!482",
+    "head": "9f3c2a1"
+  },
+  "data": {
+    "title": "Migrate invoice engine",
+    "files": 3412,
+    "viewed": 0
+  },
+  "warnings": [],
+  "hints": []
+}

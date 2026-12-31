@@ -1,0 +1,1 @@
+(pattern) matches 6 of 6 files and puts 0 of them in 0 batches

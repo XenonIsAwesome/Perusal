@@ -1,0 +1,3 @@
+$ perusal-cli ai prompts reset review
+reset the review template to the built-in one
+[exit 0]

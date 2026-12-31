@@ -1,0 +1,24 @@
+$ perusal-cli files --limit 20
+STATUS   PATH                                        +ADD  -DEL  FLAGS
+added    Cargo.lock                                  2400     0  noisy,generated
+renamed  archive/records/go/shard00/record_08510.go     0     0
+renamed  archive/records/go/shard00/record_08732.go     0     0
+renamed  archive/records/go/shard00/record_08954.go     0     0
+renamed  archive/records/go/shard01/record_08474.go     0     0
+renamed  archive/records/go/shard01/record_08696.go     0     0
+renamed  archive/records/go/shard01/record_08918.go     0     0
+renamed  archive/records/go/shard02/record_08438.go     0     0
+renamed  archive/records/go/shard02/record_08660.go     0     0
+renamed  archive/records/go/shard02/record_08882.go     0     0
+renamed  archive/records/go/shard03/record_08402.go     0     0
+renamed  archive/records/go/shard03/record_08624.go     0     0
+renamed  archive/records/go/shard03/record_08846.go     0     0
+renamed  archive/records/go/shard04/record_08588.go     0     0
+renamed  archive/records/go/shard04/record_08810.go     0     0
+renamed  archive/records/go/shard05/record_08552.go     0     0
+renamed  archive/records/go/shard05/record_08774.go     0     0
+renamed  archive/records/go/shard05/record_08996.go     0     0
+renamed  archive/records/go/shard06/record_08516.go     0     0
+renamed  archive/records/go/shard06/record_08738.go     0     0
+20 of 10000 shown (--offset 20 for the next page)
+[exit 0]

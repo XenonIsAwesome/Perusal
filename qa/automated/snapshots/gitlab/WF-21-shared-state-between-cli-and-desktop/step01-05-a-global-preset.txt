@@ -1,0 +1,5 @@
+$ perusal-cli preset save cli-global --filter 'additions > 0' --global
+saved cli-global (global)
+  filter  additions > 0
+  sort    (none)
+[exit 0]

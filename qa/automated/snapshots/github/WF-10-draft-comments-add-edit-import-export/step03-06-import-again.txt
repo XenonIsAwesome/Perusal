@@ -1,0 +1,4 @@
+$ perusal-cli comment import drafts.json --dedupe --ai
+✓ added 0 drafts (4 skipped as duplicates)
+next: perusal-cli comment list
+[exit 0]

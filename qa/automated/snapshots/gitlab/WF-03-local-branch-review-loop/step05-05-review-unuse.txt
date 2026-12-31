@@ -1,0 +1,3 @@
+$ perusal-cli review unuse
+no current review any more (#1 is kept)
+[exit 0]

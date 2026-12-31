@@ -1,0 +1,5 @@
+$ perusal-cli batch next
+batch 2 / 2    1 file    +8 -0   single
+STATUS  PATH                            +ADD  -DEL  FLAGS
+added   services/ingest/test_notify.py     8     0
+[exit 0]

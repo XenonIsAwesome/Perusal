@@ -1,0 +1,1 @@
+NOT RUN: appimagetool is not installed: only the AppDir was made

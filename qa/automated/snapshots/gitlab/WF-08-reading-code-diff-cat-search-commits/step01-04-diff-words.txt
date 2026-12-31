@@ -1,0 +1,12 @@
+$ perusal-cli diff --all --words -U 0
+== services/ingest/test_tracker.py  modified  +3 -0
+@@ -17,0 +18,3 @@
+   18 +     def test_stuck_at_the_limit(self):
+   19 +         self.assertTrue(is_stuck(Scan("A1", "in_transit", 0), now=72 * 3600))
+   20 +
+
+== services/ingest/tracker.py  modified  +1 -1
+@@ -37 +37 @@
+37    -     return now - scan.at [->-] limit
+   37 +     return now - scan.at {+>=+} limit
+[exit 0]

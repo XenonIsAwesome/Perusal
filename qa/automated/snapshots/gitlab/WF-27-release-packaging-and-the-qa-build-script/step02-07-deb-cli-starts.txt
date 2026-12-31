@@ -1,0 +1,3 @@
+$ $SANDBOX/unpacked-deb/usr/bin/perusal-cli --version
+perusal-cli 0.1.0
+[exit 0]

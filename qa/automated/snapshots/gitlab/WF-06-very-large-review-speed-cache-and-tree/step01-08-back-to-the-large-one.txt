@@ -1,0 +1,10 @@
+$ perusal-cli review open https://localhost:8929/root/perusal-corpus/-/merge_requests/7
+opening https://localhost:8929/root/perusal-corpus/-/merge_requests/7
+✓ reopened review #1  records: re-check and archive the old entries (10,000 files)
+  target    https://localhost:8929/root/perusal-corpus/-/merge_requests/7  merge request by root · open · CI passed
+  base      38e04d1 (merge-base with corpus/base/huge)   head f9cd01d
+  files     10,000   +33,720 -15,303    noisy 190 · generated 190 · binary 0
+  progress  0 / 10,000 viewed · 0 drafts
+  this is now the current review, so the next commands need no --review
+next: perusal-cli files summary
+[exit 0]

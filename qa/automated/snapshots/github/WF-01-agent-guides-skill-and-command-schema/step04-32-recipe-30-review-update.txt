@@ -1,0 +1,3 @@
+$ perusal-cli review update --dry-run
+✓ review #1 is already on d99a6aa: nothing to move
+[exit 0]

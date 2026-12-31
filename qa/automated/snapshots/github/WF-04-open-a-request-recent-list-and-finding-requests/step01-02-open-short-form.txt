@@ -1,0 +1,10 @@
+$ perusal-cli review open 'github.com/XenonIsAwesome/perusal-corpus#20'
+opening https://github.com/XenonIsAwesome/perusal-corpus/pull/20
+✓ opened review #2  docs: on-call plan
+  target    https://github.com/XenonIsAwesome/perusal-corpus/pull/20  pull request by XenonIsAwesome · open · CI none
+  base      1f42d86 (merge-base with corpus/trunk)   head 57ff9b9
+  files     1   +3 -0    noisy 0 · generated 0 · binary 0
+  progress  0 / 1 viewed · 0 drafts
+  this is now the current review, so the next commands need no --review
+next: perusal-cli files summary
+[exit 0]

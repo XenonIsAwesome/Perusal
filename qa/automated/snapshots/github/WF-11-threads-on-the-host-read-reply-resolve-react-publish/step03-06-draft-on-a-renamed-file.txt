@@ -1,0 +1,4 @@
+$ perusal-cli comment add --path gateway/routes.go --line 25 'In a renamed file.'
+✓ draft #1  gateway/routes.go:25 (new side) · commentable
+next: perusal-cli comment list
+[exit 0]

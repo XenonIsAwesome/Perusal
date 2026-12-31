@@ -1,0 +1,5 @@
+$ perusal-cli ci wait 'github.com/XenonIsAwesome/perusal-corpus#1' --timeout 30m && echo deployed
+checks success: 8 of 8 done
+✓ checks passed after 11s  https://github.com/XenonIsAwesome/perusal-corpus/pull/1/checks
+deployed
+[exit 0]

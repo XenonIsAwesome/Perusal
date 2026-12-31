@@ -1,0 +1,4 @@
+$ perusal-cli host add git.example.com --kind gitlab
+✓ added git.example.com (gitlab)
+next: perusal-cli auth login git.example.com --token-stdin
+[exit 0]

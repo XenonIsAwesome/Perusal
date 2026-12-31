@@ -1,0 +1,92 @@
+$ perusal-cli files --wizard
+perusal-cli 0.1.0 · Command wizard
+Build a command interactively. Ctrl+C cancels; nothing runs until the last step.
+
+Current command
+  $ perusal-cli files
+
+FILES · COMMON OPTIONS
+? PATH
+> [ ] src/m0/f0.txt   +10 -10
+  [ ] src/m1/f1.txt   +10 -10
+  [ ] src/m2/f2.txt   +10 -10
+  [ ] type a value…
+> PATH
+
+
+
+
+
+? --filter <EXPR>
+? --filter <EXPR> a
+  ✗ unknown field 'a'
+? --filter <EXPR> ad
+  ✗ unknown field 'ad'
+? --filter <EXPR> add
+  ✗ unknown field 'add'
+? --filter <EXPR> addi
+  ✗ unknown field 'addi'
+? --filter <EXPR> addit
+  ✗ unknown field 'addit'
+? --filter <EXPR> additi
+  ✗ unknown field 'additi'
+? --filter <EXPR> additio
+  ✗ unknown field 'additio'
+? --filter <EXPR> addition
+  ✗ unknown field 'addition'
+? --filter <EXPR> additions
+[Filter expression, e.g. '!viewed && additions > 50' (see `guide filter`)]
+? --filter <EXPR> additions
+? --filter <EXPR> additions >
+  ✗ unexpected end of expression
+? --filter <EXPR> additions >
+
+? --filter <EXPR> additions > 1
+[Filter expression, e.g. '!viewed && additions > 50' (see `guide filter`)]
+> --filter <EXPR> additions > 1
+
+
+Current command
+  $ perusal-cli files --filter 'additions > 1'
+? --sort <EXPR>
+> --sort <EXPR>
+
+? --preset <NAME>
+> --preset <NAME>
+
+? Add --saved? (y/N)
+? Add --saved? (y/N) n
+> Add --saved? No
+
+? Add more options?
+> [ ] --commit <SHA>  Only files touched by this commit
+  [ ] --range <OLD..NEW>  Only files touched by this commit range, both ends included; both must be commits of the revie
+w
+  [ ] --batch  The current batch of the saved view
+  [ ] --hide-ws  Leave out files whose changes are whitespace only
+  [ ] --unviewed  Only files not marked viewed
+  [ ] --exclude-noisy  Leave out lockfiles, generated, minified, huge and binary files
+  [ ] --group  Show each file's batch number using the grouping rules
+  [ ] --tree  Directory tree instead of a flat list
+  [ ] --fail-empty  Exit 9 when nothing matches
+> Add more options?
+
+
+
+
+
+
+
+
+
+
+
+
+Command ready
+  $ perusal-cli files --filter 'additions > 1'
+> Run this command? Yes
+STATUS    PATH           +ADD  -DEL  FLAGS
+modified  src/m0/f0.txt    10    10
+modified  src/m1/f1.txt    10    10
+modified  src/m2/f2.txt    10    10
+[exit 0]

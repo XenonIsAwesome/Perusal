@@ -1,0 +1,34 @@
+$ perusal-cli files --json --fields path,additions --limit 3
+{
+  "schema": 1,
+  "ok": true,
+  "command": "files",
+  "review": {
+    "id": 1,
+    "target": "https://localhost:8929/root/perusal-corpus/-/merge_requests/7",
+    "head": "f9cd01d"
+  },
+  "data": [
+    {
+      "path": "Cargo.lock",
+      "additions": 2400
+    },
+    {
+      "path": "archive/records/go/shard00/record_08510.go",
+      "additions": 0
+    },
+    {
+      "path": "archive/records/go/shard00/record_08732.go",
+      "additions": 0
+    }
+  ],
+  "page": {
+    "total": 10000,
+    "offset": 0,
+    "limit": 3,
+    "next_offset": 3
+  },
+  "warnings": [],
+  "hints": []
+}
+[exit 0]

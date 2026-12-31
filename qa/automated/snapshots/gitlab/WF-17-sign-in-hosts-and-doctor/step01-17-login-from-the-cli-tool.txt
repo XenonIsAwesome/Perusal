@@ -1,0 +1,3 @@
+$ perusal-cli auth login localhost:8929 --from-cli
+✓ signed in to localhost:8929 as root (token in a 0600 file in ~/.config/perusal/tokens)
+[exit 0]

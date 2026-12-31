@@ -1,0 +1,5 @@
+$ perusal-cli review view --filter '!noisy && !generated' --sort 'changed desc'
+saved view: filter `!noisy && !generated`  sort `changed desc`
+2 of 2 files · grouping off → 2 batches
+next: perusal-cli files --saved
+[exit 0]

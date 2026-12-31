@@ -1,0 +1,3 @@
+$ perusal-cli review rename 'my local review'
+review #2 is now called my local review
+[exit 0]

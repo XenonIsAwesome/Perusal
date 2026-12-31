@@ -1,0 +1,37 @@
+$ perusal-cli thread list --state all
+ID           WHERE                                        STATE  BY              REPLIES  COMMENT
+5056039977   docs/qa-activity/20261225T162115.md:1        open   XenonIsAwesome        0  Published by itself (qa 1798215996).
+5056045784   docs/qa-activity/20261225T162115.md:1        open   XenonIsAwesome        0  Published by itself (qa 1798216084).
+5056061182   docs/qa-activity/20261225T162115.md:1        open   XenonIsAwesome        0  Published by itself (qa 1798216323).
+5056068374   docs/qa-activity/20261225T162115.md:1        open   XenonIsAwesome        0  Submitted (qa 1798216417).
+5056187533   docs/qa-activity/20261225T162115.md:1        open   XenonIsAwesome        0  Published by itself (qa 1798218149).
+5056190492   docs/qa-activity/20261225T162115.md:1        open   XenonIsAwesome        0  Submitted (qa 1798218184).
+5056239323   services/ingest/tracker_moved.py:34 (old)    open   XenonIsAwesome        0  Inline, old side (qa 1798218914).
+5056241321   services/ingest/tracker_moved.py (outdated)  open   XenonIsAwesome        0  Published by itself (qa 1798218945).
+5056241445   services/ingest/tracker_moved.py:32          open   XenonIsAwesome        0  On an unchanged line (qa 1798218945).
+5056243235   services/ingest/tracker_moved.py:1           open   XenonIsAwesome        0  About the whole file (qa 1798218945).
+5056245024   docs/qa-activity/20261225T162115.md:1        open   XenonIsAwesome        0  Submitted (qa 1798218991).
+5056249511   services/ingest/tracker_moved.py:34 (old)    open   XenonIsAwesome        0  Inline, old side (qa 1798219057).
+5056288096   services/ingest/tracker_moved.py:34 (old)    open   XenonIsAwesome        0  Inline, old side (qa 1798219636).
+5056290127   services/ingest/tracker_moved.py (outdated)  open   XenonIsAwesome        0  Published by itself (qa 1798219668).
+5056290275   services/ingest/tracker_moved.py:32          open   XenonIsAwesome        0  On an unchanged line (qa 1798219668).
+5056291936   services/ingest/tracker_moved.py:1           open   XenonIsAwesome        0  About the whole file (qa 1798219668).
+5056293674   docs/qa-activity/20261225T162115.md:1        open   XenonIsAwesome        0  Submitted (qa 1798219715).
+5056319091   services/ingest/tracker_moved.py (outdated)  open   XenonIsAwesome        0  Published by itself (qa 1798220108).
+5056319228   services/ingest/tracker_moved.py:32          open   XenonIsAwesome        0  On an unchanged line (qa 1798220108).
+5056322083   services/ingest/tracker_moved.py:1           open   XenonIsAwesome        0  About the whole file (qa 1798220108).
+5056351259   services/ingest/tracker_moved.py:34 (old)    open   XenonIsAwesome        0  Inline, old side (qa 1798220580).
+5056353489   services/ingest/tracker_moved.py (outdated)  open   XenonIsAwesome        0  Published by itself (qa 1798220613).
+5056353603   services/ingest/tracker_moved.py:32          open   XenonIsAwesome        0  On an unchanged line (qa 1798220613).
+5056356522   services/ingest/tracker_moved.py:1           open   XenonIsAwesome        0  About the whole file (qa 1798220613).
+5056358109   docs/qa-activity/20261225T162115.md:1        open   XenonIsAwesome        0  Submitted (qa 1798220676).
+i8071307455  general                                      -      XenonIsAwesome        0  Sent over MCP (qa 1798216687).
+i8071307619  general                                      -      XenonIsAwesome        0  Added while you decide (qa 1798216687).
+i8071805771  general                                      -      XenonIsAwesome        0  Sent over MCP (qa 1798218214).
+i8071805951  general                                      -      XenonIsAwesome        0  Added while you decide (qa 1798218214).
+i8072093954  general                                      -      XenonIsAwesome        0  Sent over MCP (qa 1798219088).
+i8072094148  general                                      -      XenonIsAwesome        0  Added while you decide (qa 1798219088).
+i8072305575  general                                      -      XenonIsAwesome        0  Sent over MCP (qa 1798219744).
+i8072305732  general                                      -      XenonIsAwesome        0  Added while you decide (qa 1798219744).
+next: perusal-cli thread show <ID>
+[exit 0]

@@ -1,0 +1,5 @@
+== data.bin  modified
+  binary file: 5 bytes -> 6 bytes (not shown as lines)
+
+== logo.png  modified
+  image: png 1x1 -> 2x3 (not shown as lines)

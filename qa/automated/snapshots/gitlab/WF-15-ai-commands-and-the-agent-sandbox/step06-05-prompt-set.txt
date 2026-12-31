@@ -1,0 +1,3 @@
+$ perusal-cli ai prompts set review 'Be brief.'
+replaced the review template
+[exit 0]

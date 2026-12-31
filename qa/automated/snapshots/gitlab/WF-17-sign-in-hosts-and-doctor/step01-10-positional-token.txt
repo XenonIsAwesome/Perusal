@@ -1,0 +1,4 @@
+$ perusal-cli auth login localhost:8929 not-a-real-token-123456
+error[invalid_input] a token is never given as an argument (it would show in ps, shell history and logs)
+  next: printf %s "$TOKEN" | perusal-cli auth login <host> --token-stdin
+[exit 2]

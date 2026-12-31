@@ -1,0 +1,5 @@
+error[invalid_input] unknown field 'additons'
+  viewed && additons >
+            ^^^^^^^^ column 11
+  did you mean: additions
+  next: perusal-cli filter fields

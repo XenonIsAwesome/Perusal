@@ -1,0 +1,4 @@
+$ perusal-cli auth status localhost:8929
+error[auth_required] not signed in to localhost:8929
+  next: perusal-cli auth login localhost:8929 --token-stdin
+[exit 4]

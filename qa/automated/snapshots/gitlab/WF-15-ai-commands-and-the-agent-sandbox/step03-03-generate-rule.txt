@@ -1,0 +1,7 @@
+$ perusal-cli ai generate rule 'group Go files with their tests' --apply
+asking codex (Ctrl+C stops it)
+Go with tests (qa)
+^(?P<stem>.+?)(_test)?\.go$
+added grouping rule go-with-tests-qa
+next: perusal-cli rules test go-with-tests-qa
+[exit 0]

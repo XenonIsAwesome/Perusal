@@ -1,0 +1,1 @@
+NOT RUN: loading the zips into a browser is not automated here

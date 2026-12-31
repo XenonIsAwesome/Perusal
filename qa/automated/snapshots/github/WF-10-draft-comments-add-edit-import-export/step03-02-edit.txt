@@ -1,0 +1,3 @@
+$ perusal-cli comment edit 2 'General note, edited.'
+✓ draft #2 updated
+[exit 0]

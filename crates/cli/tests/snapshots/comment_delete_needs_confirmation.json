@@ -1,0 +1,14 @@
+{
+  "schema": 1,
+  "ok": false,
+  "command": "comment delete",
+  "error": {
+    "code": "needs_confirmation",
+    "exit": 7,
+    "message": "this would delete 4 drafts of this review and stdin is not a terminal",
+    "hint": "add --yes if the user asked for exactly this action, or --dry-run to preview it",
+    "retryable": false
+  },
+  "warnings": [],
+  "hints": []
+}

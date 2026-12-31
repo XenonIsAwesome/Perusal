@@ -1,0 +1,4 @@
+$ perusal-cli thread list --state all
+no results
+next: perusal-cli thread show <ID>
+[exit 0]

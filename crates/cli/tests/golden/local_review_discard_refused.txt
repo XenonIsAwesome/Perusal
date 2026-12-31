@@ -1,0 +1,2 @@
+error[needs_confirmation] this would discard review #1 "feature (local)" (0 drafts, 0 viewed) and stdin is not a terminal
+  next: add --yes if the user asked for exactly this action, or --dry-run to preview it

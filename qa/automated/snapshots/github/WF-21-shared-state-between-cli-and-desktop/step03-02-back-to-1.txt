@@ -1,0 +1,3 @@
+$ perusal-cli gui open https://github.com/XenonIsAwesome/perusal-corpus/pull/1
+the running app is opening https://github.com/XenonIsAwesome/perusal-corpus/pull/1
+[exit 0]

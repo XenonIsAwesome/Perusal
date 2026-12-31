@@ -1,0 +1,6 @@
+$ perusal-cli rules test go
+go matches 3 of 16 files and puts 2 of them in 1 batch
+  gateway/router
+    gateway/router.go
+    gateway/router_test.go
+[exit 0]

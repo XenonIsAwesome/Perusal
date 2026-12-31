@@ -1,0 +1,7 @@
+$ perusal-cli files --limit 3 --color never
+STATUS   PATH                                        +ADD  -DEL  FLAGS
+added    Cargo.lock                                  2400     0  noisy,generated
+renamed  archive/records/go/shard00/record_08510.go     0     0
+renamed  archive/records/go/shard00/record_08732.go     0     0
+3 of 10000 shown (--offset 3 for the next page)
+[exit 0]

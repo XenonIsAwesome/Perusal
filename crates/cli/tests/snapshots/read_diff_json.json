@@ -1,0 +1,245 @@
+{
+  "scope": {
+    "kind": "review",
+    "base": "<SHA>",
+    "head": "<SHA>",
+    "newest": null,
+    "oldest": null
+  },
+  "context": 3,
+  "ignore_whitespace": false,
+  "files": [
+    {
+      "path": "src/lib.rs",
+      "old_path": null,
+      "status": "modified",
+      "additions": 2,
+      "deletions": 2,
+      "hunks": 2,
+      "binary": false,
+      "image": null,
+      "viewed": false,
+      "truncated": false,
+      "rows": [
+        {
+          "kind": "hunk",
+          "old_no": null,
+          "new_no": null,
+          "text": "@@ -1,6 +1,6 @@",
+          "commentable": null,
+          "hunk": {
+            "old_start": 1,
+            "old_len": 6,
+            "new_start": 1,
+            "new_len": 6
+          }
+        },
+        {
+          "kind": "context",
+          "old_no": 1,
+          "new_no": 1,
+          "text": "fn f1() { println!(\"f1\"); }",
+          "commentable": true
+        },
+        {
+          "kind": "context",
+          "old_no": 2,
+          "new_no": 2,
+          "text": "fn f2() { println!(\"f2\"); }",
+          "commentable": true
+        },
+        {
+          "kind": "removed",
+          "old_no": 3,
+          "new_no": null,
+          "text": "fn f3() { println!(\"f3\"); }",
+          "commentable": true,
+          "words": [
+            [
+              3,
+              7
+            ]
+          ]
+        },
+        {
+          "kind": "added",
+          "old_no": null,
+          "new_no": 3,
+          "text": "fn f3_renamed() { println!(\"f3\"); }",
+          "commentable": true,
+          "words": [
+            [
+              3,
+              15
+            ]
+          ]
+        },
+        {
+          "kind": "context",
+          "old_no": 4,
+          "new_no": 4,
+          "text": "fn f4() { println!(\"f4\"); }",
+          "commentable": true
+        },
+        {
+          "kind": "context",
+          "old_no": 5,
+          "new_no": 5,
+          "text": "fn f5() { println!(\"f5\"); }",
+          "commentable": true
+        },
+        {
+          "kind": "context",
+          "old_no": 6,
+          "new_no": 6,
+          "text": "fn f6() { println!(\"f6\"); }",
+          "commentable": true
+        },
+        {
+          "kind": "hunk",
+          "old_no": null,
+          "new_no": null,
+          "text": "@@ -25,6 +25,6 @@",
+          "commentable": null,
+          "hunk": {
+            "old_start": 25,
+            "old_len": 6,
+            "new_start": 25,
+            "new_len": 6
+          }
+        },
+        {
+          "kind": "context",
+          "old_no": 25,
+          "new_no": 25,
+          "text": "fn f25() { println!(\"f25\"); }",
+          "commentable": true
+        },
+        {
+          "kind": "context",
+          "old_no": 26,
+          "new_no": 26,
+          "text": "fn f26() { println!(\"f26\"); }",
+          "commentable": true
+        },
+        {
+          "kind": "context",
+          "old_no": 27,
+          "new_no": 27,
+          "text": "fn f27() { println!(\"f27\"); }",
+          "commentable": true
+        },
+        {
+          "kind": "removed",
+          "old_no": 28,
+          "new_no": null,
+          "text": "fn f28() { println!(\"f28\"); }",
+          "commentable": true,
+          "words": [
+            [
+              3,
+              8
+            ]
+          ]
+        },
+        {
+          "kind": "added",
+          "old_no": null,
+          "new_no": 28,
+          "text": "fn f28_changed() { println!(\"f28\"); }",
+          "commentable": true,
+          "words": [
+            [
+              3,
+              16
+            ]
+          ]
+        },
+        {
+          "kind": "context",
+          "old_no": 29,
+          "new_no": 29,
+          "text": "fn f29() { println!(\"f29\"); }",
+          "commentable": true
+        },
+        {
+          "kind": "context",
+          "old_no": 30,
+          "new_no": 30,
+          "text": "fn f30() { println!(\"f30\"); }",
+          "commentable": true
+        }
+      ]
+    },
+    {
+      "path": "src/new_name.rs",
+      "old_path": "src/old_name.rs",
+      "status": "renamed",
+      "additions": 1,
+      "deletions": 1,
+      "hunks": 1,
+      "binary": false,
+      "image": null,
+      "viewed": false,
+      "truncated": false,
+      "rows": [
+        {
+          "kind": "hunk",
+          "old_no": null,
+          "new_no": null,
+          "text": "@@ -1,3 +1,3 @@",
+          "commentable": null,
+          "hunk": {
+            "old_start": 1,
+            "old_len": 3,
+            "new_start": 1,
+            "new_len": 3
+          }
+        },
+        {
+          "kind": "context",
+          "old_no": 1,
+          "new_no": 1,
+          "text": "pub fn helper() -> u32 {",
+          "commentable": true
+        },
+        {
+          "kind": "removed",
+          "old_no": 2,
+          "new_no": null,
+          "text": "    1",
+          "commentable": true,
+          "words": [
+            [
+              4,
+              5
+            ]
+          ]
+        },
+        {
+          "kind": "added",
+          "old_no": null,
+          "new_no": 2,
+          "text": "    2",
+          "commentable": true,
+          "words": [
+            [
+              4,
+              5
+            ]
+          ]
+        },
+        {
+          "kind": "context",
+          "old_no": 3,
+          "new_no": 3,
+          "text": "}",
+          "commentable": true
+        }
+      ]
+    }
+  ],
+  "files_total": 2,
+  "truncated": false,
+  "omitted_rows": 0
+}

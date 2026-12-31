@@ -1,0 +1,5 @@
+$ perusal-cli comment list --ai
+ID  WHERE                        BY  COMMENT
+ 1  services/ingest/search.py:3  ai  [major] SQL injection (qa)
+next: perusal-cli comment show <ID>
+[exit 0]

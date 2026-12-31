@@ -1,0 +1,5 @@
+$ perusal-cli review refresh --all
+ID  TARGET                                                    STATUS      REQUEST  CI      NEW  PINNED   HOST     ERROR
+ 2  https://github.com/XenonIsAwesome/perusal-corpus/pull/20  up_to_date  open     none      0  57ff9b9  57ff9b9
+ 1  https://github.com/XenonIsAwesome/perusal-corpus/pull/1   up_to_date  open     passed    0  d99a6aa  d99a6aa
+[exit 0]

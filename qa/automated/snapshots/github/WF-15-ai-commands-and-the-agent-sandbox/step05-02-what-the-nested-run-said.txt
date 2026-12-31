@@ -1,0 +1,4 @@
+$ cat $SANDBOX/fake/nested.out
+error[agent_failed] `ai` commands do not run inside an AI snapshot ($SANDBOX/perusal/snapshots/1-764622cf79eb-v2): this process was started by an agent run
+  next: answer from the files you have; only the user's own shell runs `perusal-cli ai`
+[exit 0]

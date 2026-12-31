@@ -1,0 +1,14 @@
+{
+  "schema": 1,
+  "ok": false,
+  "command": "submit",
+  "warnings": [],
+  "hints": [],
+  "error": {
+    "code": "head_moved",
+    "exit": 6,
+    "message": "The request has new commits since this review was pinned (9f3c2a1 -> c71d0be). Nothing was posted.",
+    "hint": "perusal-cli review update",
+    "retryable": false
+  }
+}

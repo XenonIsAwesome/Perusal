@@ -1,0 +1,43 @@
+$ perusal-cli files --unviewed --json
+{
+  "schema": 1,
+  "ok": true,
+  "command": "files",
+  "review": {
+    "id": 1,
+    "target": "https://localhost:8929/root/perusal-corpus/-/merge_requests/1",
+    "head": "d99a6aa"
+  },
+  "data": [
+    {
+      "path": "services/ingest/tracker.py",
+      "status": "modified",
+      "additions": 1,
+      "deletions": 1,
+      "flags": [],
+      "viewed": false,
+      "noisy": false,
+      "generated": false,
+      "binary": false,
+      "whitespace_only": false,
+      "comments": 0,
+      "unresolved": 0,
+      "ai": false,
+      "hunks": 1,
+      "size": 978,
+      "ext": "py",
+      "language": "python",
+      "old_path": null,
+      "batch": 1
+    }
+  ],
+  "page": {
+    "total": 1,
+    "offset": 0,
+    "limit": null,
+    "next_offset": null
+  },
+  "warnings": [],
+  "hints": []
+}
+[exit 0]

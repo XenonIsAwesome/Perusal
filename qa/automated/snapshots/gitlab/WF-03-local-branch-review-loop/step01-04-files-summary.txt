@@ -1,0 +1,8 @@
+$ perusal-cli files summary
+files     2   +19 -0    noisy 0 · generated 0 · binary 0 · whitespace-only 0
+progress  0 / 2 viewed (0.0%)
+
+DIR               FILES  ADDED  DELETED  VIEWED
+services/ingest/      2     19        0   0 / 2
+next: perusal-cli files --filter '<expr>' --sort 'changed desc'
+[exit 0]

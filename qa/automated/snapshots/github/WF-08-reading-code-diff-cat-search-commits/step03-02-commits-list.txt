@@ -1,0 +1,14 @@
+$ perusal-cli commits list
+   COMMIT    SUBJECT                                            AUTHOR
+*  920abc6f  notify: test the message and log instead of print  Tomas Lindqvist
+*  abd7cc27  Drop the scratch notes                             Tomas Lindqvist
+*  69b22410  rates: undo the north price experiment             Priya Venkataraman
+*  cdf359ac  Merge corpus/trunk into multi-commit               Priya Venkataraman
+*  678e6123  rates: try a cheaper north price                   Devon Okafor-Reyes
+*  45d7ecb2  notify: format messages                            Devon Okafor-Reyes
+*  b730a4a2  notify: scratch notes (removed later)              Priya Venkataraman
+*  1cf522b2  notify: add a notifier skeleton                    Priya Venkataraman
+o  1f42d867  assets and carrier configuration                   Mira Castellan
+o  8f1fae35  tools: pretend deploy script                       Devon Okafor-Reyes
+o  02e0c3f3  proto: the parcel message                          Tomas Lindqvist
+[exit 0]

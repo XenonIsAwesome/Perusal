@@ -1,0 +1,5 @@
+$ perusal-cli review view --filter '!viewed' --sort 'path asc'
+saved view: filter `!viewed`  sort `path asc`
+13 of 13 files · grouping off → 13 batches
+next: perusal-cli files --saved
+[exit 0]

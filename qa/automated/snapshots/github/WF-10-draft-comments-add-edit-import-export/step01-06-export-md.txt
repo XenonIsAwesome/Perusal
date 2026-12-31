@@ -1,0 +1,3 @@
+$ perusal-cli comment export --out drafts.md
+✓ wrote 2 drafts to drafts.md
+[exit 0]

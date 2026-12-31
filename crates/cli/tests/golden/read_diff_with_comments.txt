@@ -1,0 +1,30 @@
+== src/lib.rs  modified  +2 -2
+@@ -1,6 +1,6 @@
+ 1  1   fn f1() { println!("f1"); }
+ 2  2   fn f2() { println!("f2"); }
+ 3    - fn f3() { println!("f3"); }
+    3 + fn f3_renamed() { println!("f3"); }
+      >> draft #1 (line 3)
+      >> Why rename this?
+ 4  4   fn f4() { println!("f4"); }
+ 5  5   fn f5() { println!("f5"); }
+ 6  6   fn f6() { println!("f6"); }
+@@ -25,6 +25,6 @@
+25 25   fn f25() { println!("f25"); }
+26 26   fn f26() { println!("f26"); }
+27 27   fn f27() { println!("f27"); }
+28    - fn f28() { println!("f28"); }
+   28 + fn f28_changed() { println!("f28"); }
+29 29   fn f29() { println!("f29"); }
+30 30   fn f30() { println!("f30"); }
+      >> draft #3 (not on a row of this diff, line 15)
+      >> far away
+
+== src/new_name.rs  renamed from src/old_name.rs  +1 -1
+@@ -1,3 +1,3 @@
+1 1   pub fn helper() -> u32 {
+2   -     1
+    >> draft #2 (line 2 old side)
+    >> Old code was fine
+  2 +     2
+3 3   }

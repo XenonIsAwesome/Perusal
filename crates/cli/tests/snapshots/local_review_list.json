@@ -1,0 +1,30 @@
+{
+  "schema": 1,
+  "ok": true,
+  "command": "review list",
+  "data": [
+    {
+      "id": 1,
+      "current": true,
+      "kind": "local",
+      "title": "feature (local)",
+      "viewed": 0,
+      "total": 6,
+      "drafts": 0,
+      "pinned": false,
+      "state": "open",
+      "mr_state": "",
+      "target": "<REPO>:feature"
+    }
+  ],
+  "page": {
+    "total": 1,
+    "offset": 0,
+    "limit": null,
+    "next_offset": null
+  },
+  "warnings": [],
+  "hints": [
+    "perusal-cli review use <ID>"
+  ]
+}

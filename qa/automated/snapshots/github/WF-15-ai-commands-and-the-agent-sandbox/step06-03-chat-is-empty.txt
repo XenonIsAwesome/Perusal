@@ -1,0 +1,4 @@
+$ perusal-cli ai chat show
+no messages yet
+next: perusal-cli ai ask <QUESTION>
+[exit 0]

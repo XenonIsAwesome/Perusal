@@ -1,0 +1,4 @@
+$ perusal-cli viewed mark native/ring.hpp --sync
+✓ marked 1 file viewed (paths native/ring.hpp)    progress 3 / 16 viewed (18.8%)
+warning[sync_failed] the marks are saved here but github.com did not take them: http 403: {"message":"GitHub GraphQL is not available from Claude Code sessions; use the REST API (gh api repos/{owner}/{repo}/...). To open a pull request, where this session may: push the branch, then gh api repos/\u003cowner\u003e/\u003crepo\u003e/pulls -f title='\u003ctitle\u003e' -f head='\u003cbranch\u0
+[exit 0]

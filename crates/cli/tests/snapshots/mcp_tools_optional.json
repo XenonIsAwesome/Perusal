@@ -1,0 +1,878 @@
+[
+  {
+    "name": "submit",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "verdict": {
+          "type": "string",
+          "enum": [
+            "comment",
+            "approve",
+            "request-changes"
+          ],
+          "default": "comment",
+          "description": "comment (needs a summary or a draft), approve, or request-changes (needs a summary)"
+        },
+        "summary": {
+          "type": "string",
+          "description": "The review summary"
+        },
+        "keep_drafts": {
+          "type": "boolean",
+          "description": "Do not delete the drafts after submitting"
+        },
+        "review": {
+          "type": "string",
+          "description": "Review to work on: URL, owner/repo#N, path:branch, :branch, '.', #ID or @last"
+        },
+        "repo": {
+          "type": "string",
+          "description": "Git repository for local targets (default: where the server runs)"
+        },
+        "confirm": {
+          "type": "boolean",
+          "description": "Must be true. Set it only when the user asked for exactly this action; without it the call returns what would be posted and posts nothing"
+        }
+      },
+      "required": [
+        "confirm"
+      ],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": true,
+      "openWorldHint": true
+    }
+  },
+  {
+    "name": "comment_publish",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "array",
+          "items": {
+            "type": "integer"
+          },
+          "description": "Draft number (see `comment list`)"
+        },
+        "review": {
+          "type": "string",
+          "description": "Review to work on: URL, owner/repo#N, path:branch, :branch, '.', #ID or @last"
+        },
+        "repo": {
+          "type": "string",
+          "description": "Git repository for local targets (default: where the server runs)"
+        },
+        "confirm": {
+          "type": "boolean",
+          "description": "Must be true. Set it only when the user asked for exactly this action; without it the call returns what would be posted and posts nothing"
+        }
+      },
+      "required": [
+        "confirm",
+        "id"
+      ],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": true,
+      "openWorldHint": true
+    }
+  },
+  {
+    "name": "thread_reply",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Thread id (see `thread list`)"
+        },
+        "body": {
+          "type": "string",
+          "description": "The text (Markdown)"
+        },
+        "resolve": {
+          "type": "boolean",
+          "description": "Resolve the thread after replying"
+        },
+        "review": {
+          "type": "string",
+          "description": "Review to work on: URL, owner/repo#N, path:branch, :branch, '.', #ID or @last"
+        },
+        "repo": {
+          "type": "string",
+          "description": "Git repository for local targets (default: where the server runs)"
+        },
+        "confirm": {
+          "type": "boolean",
+          "description": "Must be true. Set it only when the user asked for exactly this action; without it the call returns what would be posted and posts nothing"
+        }
+      },
+      "required": [
+        "body",
+        "confirm",
+        "id"
+      ],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": true,
+      "openWorldHint": true
+    }
+  },
+  {
+    "name": "thread_resolve",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "Thread id (see `thread list`)"
+        },
+        "review": {
+          "type": "string",
+          "description": "Review to work on: URL, owner/repo#N, path:branch, :branch, '.', #ID or @last"
+        },
+        "repo": {
+          "type": "string",
+          "description": "Git repository for local targets (default: where the server runs)"
+        },
+        "confirm": {
+          "type": "boolean",
+          "description": "Must be true. Set it only when the user asked for exactly this action; without it the call returns what would be posted and posts nothing"
+        }
+      },
+      "required": [
+        "confirm",
+        "id"
+      ],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": true,
+      "openWorldHint": true
+    }
+  },
+  {
+    "name": "thread_unresolve",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "Thread id (see `thread list`)"
+        },
+        "review": {
+          "type": "string",
+          "description": "Review to work on: URL, owner/repo#N, path:branch, :branch, '.', #ID or @last"
+        },
+        "repo": {
+          "type": "string",
+          "description": "Git repository for local targets (default: where the server runs)"
+        },
+        "confirm": {
+          "type": "boolean",
+          "description": "Must be true. Set it only when the user asked for exactly this action; without it the call returns what would be posted and posts nothing"
+        }
+      },
+      "required": [
+        "confirm",
+        "id"
+      ],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": true,
+      "openWorldHint": true
+    }
+  },
+  {
+    "name": "thread_react",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Thread id (see `thread list`)"
+        },
+        "comment": {
+          "type": "string",
+          "description": "Comment id inside the thread (default: its first comment)"
+        },
+        "emoji": {
+          "type": "string",
+          "description": "Reaction (default: thumbs up; +1 on GitHub, thumbsup on GitLab)"
+        },
+        "review": {
+          "type": "string",
+          "description": "Review to work on: URL, owner/repo#N, path:branch, :branch, '.', #ID or @last"
+        },
+        "repo": {
+          "type": "string",
+          "description": "Git repository for local targets (default: where the server runs)"
+        },
+        "confirm": {
+          "type": "boolean",
+          "description": "Must be true. Set it only when the user asked for exactly this action; without it the call returns what would be posted and posts nothing"
+        }
+      },
+      "required": [
+        "confirm",
+        "id"
+      ],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": true,
+      "openWorldHint": true
+    }
+  },
+  {
+    "name": "thread_edit",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Thread id (see `thread list`)"
+        },
+        "body": {
+          "type": "string",
+          "description": "The text (Markdown)"
+        },
+        "comment": {
+          "type": "string",
+          "description": "Comment id (default: your last comment in the thread)"
+        },
+        "review": {
+          "type": "string",
+          "description": "Review to work on: URL, owner/repo#N, path:branch, :branch, '.', #ID or @last"
+        },
+        "repo": {
+          "type": "string",
+          "description": "Git repository for local targets (default: where the server runs)"
+        },
+        "confirm": {
+          "type": "boolean",
+          "description": "Must be true. Set it only when the user asked for exactly this action; without it the call returns what would be posted and posts nothing"
+        }
+      },
+      "required": [
+        "body",
+        "confirm",
+        "id"
+      ],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": true,
+      "openWorldHint": true
+    }
+  },
+  {
+    "name": "thread_delete",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Thread id (see `thread list`)"
+        },
+        "comment": {
+          "type": "string",
+          "description": "Comment id (default: your last comment in the thread)"
+        },
+        "review": {
+          "type": "string",
+          "description": "Review to work on: URL, owner/repo#N, path:branch, :branch, '.', #ID or @last"
+        },
+        "repo": {
+          "type": "string",
+          "description": "Git repository for local targets (default: where the server runs)"
+        },
+        "confirm": {
+          "type": "boolean",
+          "description": "Must be true. Set it only when the user asked for exactly this action; without it the call returns what would be posted and posts nothing"
+        }
+      },
+      "required": [
+        "confirm",
+        "id"
+      ],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": true,
+      "openWorldHint": true
+    }
+  },
+  {
+    "name": "mr_request_review",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "users": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "Logins to ask"
+        },
+        "target": {
+          "type": "string",
+          "description": "The request (default: the current review)"
+        },
+        "review": {
+          "type": "string",
+          "description": "Review to work on: URL, owner/repo#N, path:branch, :branch, '.', #ID or @last"
+        },
+        "repo": {
+          "type": "string",
+          "description": "Git repository for local targets (default: where the server runs)"
+        },
+        "confirm": {
+          "type": "boolean",
+          "description": "Must be true. Set it only when the user asked for exactly this action; without it the call returns what would be posted and posts nothing"
+        }
+      },
+      "required": [
+        "confirm",
+        "users"
+      ],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": true,
+      "openWorldHint": true
+    }
+  },
+  {
+    "name": "mr_list",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "scope": {
+          "type": "string",
+          "description": "Only this project, e.g. github.com/rust-lang/rust"
+        },
+        "role": {
+          "type": "string",
+          "enum": [
+            "reviewer",
+            "author",
+            "assignee",
+            "any"
+          ],
+          "default": "reviewer",
+          "description": "reviewer: waiting for you; author: yours; assignee: assigned to you; any: every request in repositories you can review in. GitHub cannot list reviewer reliably, so it answers with any (a warning says so)"
+        },
+        "state": {
+          "type": "string",
+          "enum": [
+            "open",
+            "merged",
+            "closed",
+            "all"
+          ],
+          "default": "open",
+          "description": "State of the request"
+        },
+        "host": {
+          "type": "string",
+          "description": "Only this host (see `host list`)"
+        },
+        "author": {
+          "type": "string",
+          "description": "Only requests by this login (@me is you)"
+        },
+        "assignee": {
+          "type": "string",
+          "description": "Only requests assigned to this login (@me is you)"
+        },
+        "label": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "Only requests with this label (repeat: all of them)"
+        },
+        "query": {
+          "type": "string",
+          "description": "Match title, description, project, author or #number"
+        },
+        "draft": {
+          "type": "string",
+          "enum": [
+            "include",
+            "exclude",
+            "only"
+          ],
+          "default": "include",
+          "description": "Draft requests"
+        },
+        "limit": {
+          "type": "integer",
+          "description": "Show at most N rows",
+          "default": 100
+        },
+        "offset": {
+          "type": "integer",
+          "default": 0,
+          "description": "Skip the first N rows"
+        },
+        "fields": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "Keep only these keys (JSON) or columns (tables)"
+        },
+        "count": {
+          "type": "boolean",
+          "description": "Print only how many rows match"
+        }
+      },
+      "required": [],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "openWorldHint": true
+    }
+  },
+  {
+    "name": "mr_show",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "target": {
+          "type": "string",
+          "description": "A request: URL, github.com/o/r#12, git.acme.dev/g/p!9, or a saved review (#14). Default: the current review"
+        },
+        "description": {
+          "type": "boolean",
+          "description": "Also print the description"
+        },
+        "review": {
+          "type": "string",
+          "description": "Review to work on: URL, owner/repo#N, path:branch, :branch, '.', #ID or @last"
+        },
+        "repo": {
+          "type": "string",
+          "description": "Git repository for local targets (default: where the server runs)"
+        }
+      },
+      "required": [],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "openWorldHint": true
+    }
+  },
+  {
+    "name": "ci_status",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "target": {
+          "type": "string",
+          "description": "A request: URL, github.com/o/r#12, git.acme.dev/g/p!9, or a saved review (#14). Default: the current review"
+        },
+        "review": {
+          "type": "string",
+          "description": "Review to work on: URL, owner/repo#N, path:branch, :branch, '.', #ID or @last"
+        },
+        "repo": {
+          "type": "string",
+          "description": "Git repository for local targets (default: where the server runs)"
+        }
+      },
+      "required": [],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "openWorldHint": true
+    }
+  },
+  {
+    "name": "review_check",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "target": {
+          "type": "string",
+          "description": "The review (default: the current one)"
+        },
+        "strict": {
+          "type": "boolean",
+          "description": "Exit 6 unless the review is up to date (for scripts and agents)"
+        },
+        "review": {
+          "type": "string",
+          "description": "Review to work on: URL, owner/repo#N, path:branch, :branch, '.', #ID or @last"
+        },
+        "repo": {
+          "type": "string",
+          "description": "Git repository for local targets (default: where the server runs)"
+        }
+      },
+      "required": [],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "openWorldHint": true
+    }
+  },
+  {
+    "name": "review_update",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "target": {
+          "type": "string",
+          "description": "The review (default: the current one)"
+        },
+        "to": {
+          "type": "string",
+          "description": "Move to this commit of the request instead of the host's newest"
+        },
+        "review": {
+          "type": "string",
+          "description": "Review to work on: URL, owner/repo#N, path:branch, :branch, '.', #ID or @last"
+        },
+        "repo": {
+          "type": "string",
+          "description": "Git repository for local targets (default: where the server runs)"
+        },
+        "dry_run": {
+          "type": "boolean",
+          "description": "On any write: print what would change and change nothing"
+        }
+      },
+      "required": [],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "openWorldHint": true
+    }
+  },
+  {
+    "name": "review_refresh",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "target": {
+          "type": "string",
+          "description": "The review (default: the current one)"
+        },
+        "all": {
+          "type": "boolean",
+          "description": "Every saved remote review that is not submitted, merged or closed"
+        },
+        "review": {
+          "type": "string",
+          "description": "Review to work on: URL, owner/repo#N, path:branch, :branch, '.', #ID or @last"
+        },
+        "repo": {
+          "type": "string",
+          "description": "Git repository for local targets (default: where the server runs)"
+        },
+        "dry_run": {
+          "type": "boolean",
+          "description": "On any write: print what would change and change nothing"
+        }
+      },
+      "required": [],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "openWorldHint": true
+    }
+  },
+  {
+    "name": "auth_status",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "host": {
+          "type": "string",
+          "description": "Only this host"
+        }
+      },
+      "required": [],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "openWorldHint": true
+    }
+  },
+  {
+    "name": "thread_list",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "state": {
+          "type": "string",
+          "enum": [
+            "open",
+            "resolved",
+            "all"
+          ],
+          "default": "all",
+          "description": "Which threads"
+        },
+        "unresolved": {
+          "type": "boolean",
+          "description": "Same as --state open"
+        },
+        "path": {
+          "type": "string",
+          "description": "Only threads on matching files"
+        },
+        "author": {
+          "type": "string",
+          "description": "Threads started by this user"
+        },
+        "mine": {
+          "type": "boolean",
+          "description": "Threads where you wrote a comment"
+        },
+        "general": {
+          "type": "boolean",
+          "description": "Only the general conversation"
+        },
+        "review": {
+          "type": "string",
+          "description": "Review to work on: URL, owner/repo#N, path:branch, :branch, '.', #ID or @last"
+        },
+        "repo": {
+          "type": "string",
+          "description": "Git repository for local targets (default: where the server runs)"
+        },
+        "limit": {
+          "type": "integer",
+          "description": "Show at most N rows",
+          "default": 100
+        },
+        "offset": {
+          "type": "integer",
+          "default": 0,
+          "description": "Skip the first N rows"
+        },
+        "fields": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "Keep only these keys (JSON) or columns (tables)"
+        },
+        "count": {
+          "type": "boolean",
+          "description": "Print only how many rows match"
+        }
+      },
+      "required": [],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "openWorldHint": true
+    }
+  },
+  {
+    "name": "thread_show",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Thread id (see `thread list`)"
+        },
+        "review": {
+          "type": "string",
+          "description": "Review to work on: URL, owner/repo#N, path:branch, :branch, '.', #ID or @last"
+        },
+        "repo": {
+          "type": "string",
+          "description": "Git repository for local targets (default: where the server runs)"
+        }
+      },
+      "required": [
+        "id"
+      ],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "openWorldHint": true
+    }
+  },
+  {
+    "name": "ai_ask",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "question": {
+          "type": "string",
+          "description": "The question, or - to read it from stdin"
+        },
+        "path": {
+          "type": "string",
+          "description": "The file the question is about"
+        },
+        "lines": {
+          "type": "string",
+          "description": "Selected lines (needs --path)"
+        },
+        "old": {
+          "type": "boolean",
+          "description": "The line numbers are old-side (removed code)"
+        },
+        "commit": {
+          "type": "string",
+          "description": "Ask about one commit of the review"
+        },
+        "as_draft": {
+          "type": "boolean",
+          "description": "Save the answer as an AI draft on the selection"
+        },
+        "agent": {
+          "type": "string",
+          "description": "claude, gemini, codex or opencode (default: the setting)"
+        },
+        "model": {
+          "type": "string",
+          "description": "Model for this call (default: the setting)"
+        },
+        "effort": {
+          "type": "string",
+          "description": "low, medium, high, a thinking budget, or the agent's variant"
+        },
+        "timeout": {
+          "type": "string",
+          "description": "Stop the agent after this long: minutes, or with a suffix like 90s; 0 is no limit (default: the setting)"
+        },
+        "review": {
+          "type": "string",
+          "description": "Review to work on: URL, owner/repo#N, path:branch, :branch, '.', #ID or @last"
+        },
+        "repo": {
+          "type": "string",
+          "description": "Git repository for local targets (default: where the server runs)"
+        },
+        "dry_run": {
+          "type": "boolean",
+          "description": "On any write: print what would change and change nothing"
+        }
+      },
+      "required": [
+        "question"
+      ],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "openWorldHint": true
+    }
+  },
+  {
+    "name": "ai_review",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "path": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "Only these files: a path, folder or quoted glob (repeatable)"
+        },
+        "filter": {
+          "type": "string",
+          "description": "Only files matching this filter"
+        },
+        "replace": {
+          "type": "boolean",
+          "description": "Replace earlier AI drafts (with --path or --filter: those on the reviewed files)"
+        },
+        "min_severity": {
+          "type": "string",
+          "description": "Keep findings at or above blocker, major, minor or nit"
+        },
+        "dedupe": {
+          "type": "boolean",
+          "description": "Skip findings that are already drafts"
+        },
+        "agent": {
+          "type": "string",
+          "description": "claude, gemini, codex or opencode (default: the setting)"
+        },
+        "model": {
+          "type": "string",
+          "description": "Model for this call (default: the setting)"
+        },
+        "effort": {
+          "type": "string",
+          "description": "low, medium, high, a thinking budget, or the agent's variant"
+        },
+        "timeout": {
+          "type": "string",
+          "description": "Stop the agent after this long: minutes, or with a suffix like 90s; 0 is no limit (default: the setting)"
+        },
+        "review": {
+          "type": "string",
+          "description": "Review to work on: URL, owner/repo#N, path:branch, :branch, '.', #ID or @last"
+        },
+        "repo": {
+          "type": "string",
+          "description": "Git repository for local targets (default: where the server runs)"
+        },
+        "dry_run": {
+          "type": "boolean",
+          "description": "On any write: print what would change and change nothing"
+        }
+      },
+      "required": [],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": true,
+      "openWorldHint": true
+    }
+  }
+]

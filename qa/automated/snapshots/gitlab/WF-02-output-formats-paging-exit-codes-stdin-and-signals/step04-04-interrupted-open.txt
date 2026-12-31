@@ -1,0 +1,3 @@
+$ rm -rf other && mkdir other && PERUSAL_HOME=$PWD/other timeout --preserve-status -s INT 1 perusal-cli review open https://localhost:8929/root/perusal-corpus/-/merge_requests/7
+opening https://localhost:8929/root/perusal-corpus/-/merge_requests/7
+[exit 130]

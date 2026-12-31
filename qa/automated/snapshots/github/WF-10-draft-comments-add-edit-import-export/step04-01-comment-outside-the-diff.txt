@@ -1,0 +1,5 @@
+$ perusal-cli comment add --path native/codec.h --line 1 'Far from any hunk.'
+✓ draft #8  native/codec.h:1 (new side) · not in the diff
+warning[anchor_not_in_diff] native/codec.h:1 (new side) is not a row of the diff; the draft is kept and `submit` folds it into the summary
+next: perusal-cli comment list
+[exit 0]

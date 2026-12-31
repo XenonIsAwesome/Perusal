@@ -1,0 +1,3 @@
+2  fn f2() { println!("f2"); }
+3  fn f3_renamed() { println!("f3"); }
+4  fn f4() { println!("f4"); }

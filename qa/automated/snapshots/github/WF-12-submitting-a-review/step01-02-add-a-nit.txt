@@ -1,0 +1,5 @@
+$ perusal-cli comment add --path services/ingest/tracker.py --line 1 Nit.
+✓ draft #1  services/ingest/tracker.py:1 (new side) · not in the diff
+warning[anchor_not_in_diff] services/ingest/tracker.py:1 (new side) is not a row of the diff; the draft is kept and `submit` folds it into the summary
+next: perusal-cli comment list
+[exit 0]

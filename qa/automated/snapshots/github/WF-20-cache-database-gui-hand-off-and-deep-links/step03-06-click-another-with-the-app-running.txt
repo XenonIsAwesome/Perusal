@@ -1,0 +1,3 @@
+$ $SANDBOX/fakes/perusal-gui 'perusal://open?url=https%3A%2F%2Fgithub.com%2FXenonIsAwesome%2Fperusal-corpus%2Fpull%2F7'
+
+[exit 0]

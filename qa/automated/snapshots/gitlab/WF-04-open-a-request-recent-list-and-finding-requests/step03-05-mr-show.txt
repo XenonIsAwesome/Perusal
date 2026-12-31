@@ -1,0 +1,10 @@
+$ perusal-cli mr show https://localhost:8929/root/perusal-corpus/-/merge_requests/20
+Draft: docs: on-call plan  [open, draft]  https://localhost:8929/root/perusal-corpus/-/merge_requests/20
+  author     root
+  branches   corpus/pr/draft-overview → corpus/trunk
+  head       57ff9b9   CI passed
+  assignees  root
+  labels     documentation, needs-review
+  threads    2 (2 unresolved)
+next: perusal-cli review open https://localhost:8929/root/perusal-corpus/-/merge_requests/20
+[exit 0]

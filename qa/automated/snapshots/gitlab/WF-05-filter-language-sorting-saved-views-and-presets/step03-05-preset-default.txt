@@ -1,0 +1,4 @@
+$ perusal-cli preset default
+project  mine
+global   big
+[exit 0]

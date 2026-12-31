@@ -1,0 +1,16 @@
+$ perusal-cli files --filter 'top(10, changed)' --sort 'changed desc, path asc'
+STATUS    PATH                          +ADD  -DEL  FLAGS
+added     Cargo.lock                     360     0  noisy,generated
+added     web/package-lock.json          304     0  noisy,generated
+added     vendor/geo/geo.py              120     0  noisy,generated
+added     web/dist/bundle.js              40     0  noisy,generated
+modified  services/ingest/tracker.py      19    19  whitespace
+modified  services/ingest/rates.py         6     6  whitespace
+added     engine/filter/src/unwraps.rs     3     0
+modified  gateway/router.go                1     0
+modified  proto/parcel.pb.go               1     0
+modified  proto/parcel.proto               1     0
+added     web/public/app.js.map            1     0  noisy,generated
+added     web/public/app.min.js            1     0  noisy,generated
+modified  web/src/api.ts                   1     0
+[exit 0]

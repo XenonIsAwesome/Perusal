@@ -1,0 +1,50 @@
+$ perusal-cli mcp tools --allow-post --allow-ai
+TOOL               GROUP  DESCRIPTION
+guide              read   Short guides for agents and people: without a subject lists them, with one prints it
+review_open        read   Open or refresh a review and make it the current one. A review opened here is the default for later tool calls of this session.
+review_list        read   List saved reviews, pinned first, then most recently opened
+review_show        read   Everything about one review: pin, base, progress, drafts, saved view, position
+review_current     read   Print the current review
+files_list         read   List changed files with stats: filter, sort, group, scope to a commit
+files_summary      read   Aggregate before you read: totals, progress, noisy counts, biggest directories, extensions or languages. Start here on a large review.
+batch_list         read   List the batches of the saved view: one file, a manual group, or an automatic group each
+batch_next         read   Move to the next batch of the saved view, wrapping at the end; the position is saved
+batch_back         read   Go back one batch (covers a forgotten comment)
+viewed_mark        read   Mark files viewed (with no PATH: the current batch)
+viewed_unmark      read   Clear viewed marks (same selectors as mark)
+viewed_progress    read   Viewed count over total (exit code 0 always)
+diff               read   Show the diff of files: unified or split, with context, word changes, drafts and a commit scope. Rows carry old_no, new_no and `commentable`. Without paths or a selection: the current batch.
+cat                read   Print a file at the head, the base or a commit, whole or a range of lines
+search             read   Find text in the changed lines of the review: regex or literal, old or new side, with context
+commits_list       read   The commits of the review, newest first, with target-branch context below them
+filter_check       read   Parse a filter and say what is wrong and where (exit 2 when invalid)
+preset_list        read   List the presets of both scopes with the defaults marked
+comment_add        draft  Save a draft. Drafts are local until `submit`. `ai` defaults to true, so the user sees which drafts are yours. Nothing is posted.
+comment_list       draft  List drafts with their anchors
+comment_edit       draft  Replace a draft's body (AI drafts too)
+comment_delete     draft  Delete local drafts by number
+comment_import     draft  Add many drafts at once from a JSON array (all or nothing). `ai` and `dedupe` default to true.
+comment_export     draft  Write the drafts as Markdown (grouped by file) or JSON
+submit_dry_run     draft  Preflight of sending the review: counts and warnings. Always a dry run, nothing is posted or changed; the user submits
+submit             post   Send the whole review to its host (a local branch: write the Markdown export), then delete the drafts
+comment_publish    post   Post drafts now as single comments, outside the review (posts at once)
+thread_reply       post   Reply to a thread (posts at once)
+thread_resolve     post   Mark threads resolved (posts at once)
+thread_unresolve   post   Reopen resolved threads (posts at once)
+thread_react       post   React to a comment (posts at once)
+thread_edit        post   Edit one of your own comments (posts at once)
+thread_delete      post   Delete one of your own comments (posts at once)
+mr_request_review  post   Ask people to review the request (posts to the host)
+mr_list            post   List requests on your hosts: waiting for your review, yours, assigned to you, or everything you can review
+mr_show            post   Title, state, author, CI, reviewers and threads of one request, from the host
+ci_status          post   CI state of the pull or merge request (the head it ran on and the request's address)
+review_check       post   Ask the host whether the pinned head is still the request's head (up to date, new commits, force-pushed, merged, closed)
+review_update      post   Move the pinned head to the host's newest commit; drafts follow their lines, viewed marks stay on unchanged files
+review_refresh     post   Ask the host for the current state of the request (state, CI, head) and save it; the pin does not move
+auth_status        post   Hosts, who you are on each, where the token lives and what it can do (with HOST: exit 4 unless the token works). Never returns a token.
+thread_list        post   List the host's discussion threads
+thread_show        post   One thread with every comment and the code it points at
+ai_ask             ai     Ask the agent about the code, in a read-only copy of the reviewed head; the exchange is saved with the review. Runs the user's own agent CLI read-only and can take minutes; the answer comes back at once when it is done (streaming is CLI-only). Nothing is posted.
+ai_review          ai     Full AI review: findings become drafts tagged AI; nothing is posted. Runs the user's own agent CLI read-only and can take many minutes (streaming is CLI-only). Findings become local drafts; nothing is posted.
+next: perusal-cli mcp tools --json
+[exit 0]

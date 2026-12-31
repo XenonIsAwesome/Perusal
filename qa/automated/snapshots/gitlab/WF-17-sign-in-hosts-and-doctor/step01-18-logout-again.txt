@@ -1,0 +1,3 @@
+$ perusal-cli auth logout localhost:8929 --yes
+✓ signed out of localhost:8929
+[exit 0]

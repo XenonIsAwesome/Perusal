@@ -1,0 +1,5 @@
+$ perusal-cli preset show big
+big (global)
+  filter  changed > 100
+  sort    changed desc
+[exit 0]

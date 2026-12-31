@@ -1,0 +1,4 @@
+$ perusal-cli comment add --path gateway/routes.go --line 28 --old 'A removed line.'
+✓ draft #10  gateway/routes.go:28 (old side) · commentable
+next: perusal-cli comment list
+[exit 0]

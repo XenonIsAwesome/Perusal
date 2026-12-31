@@ -1,0 +1,5 @@
+$ perusal-cli comment publish 1 --dry-run
+dry run: would post 1 comment to https://github.com/XenonIsAwesome/perusal-corpus/pull/4 as XenonIsAwesome
+  #1  gateway/routes.go:25 (new side)
+      In a renamed file.
+[exit 0]

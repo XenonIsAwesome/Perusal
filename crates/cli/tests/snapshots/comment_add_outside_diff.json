@@ -1,0 +1,26 @@
+{
+  "schema": 1,
+  "ok": true,
+  "command": "comment add",
+  "hints": [
+    "perusal-cli comment list"
+  ],
+  "data": {
+    "path": "a.txt",
+    "start_line": 25,
+    "end_line": 25,
+    "side": "new",
+    "ai": true,
+    "commentable": false,
+    "body": "far away",
+    "id": 2,
+    "created": true,
+    "duplicate": false
+  },
+  "warnings": [
+    {
+      "code": "anchor_not_in_diff",
+      "message": "a.txt:25 (new side) is not a row of the diff; the draft is kept and `submit` folds it into the summary"
+    }
+  ]
+}

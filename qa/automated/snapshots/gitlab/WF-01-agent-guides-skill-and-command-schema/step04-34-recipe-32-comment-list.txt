@@ -1,0 +1,4 @@
+$ perusal-cli comment list --stale
+no results
+next: perusal-cli comment show <ID>
+[exit 0]

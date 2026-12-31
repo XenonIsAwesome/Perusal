@@ -1,0 +1,4 @@
+$ perusal-cli comment add 'Then refused (qa 1798220305).'
+✓ draft #2  general
+next: perusal-cli comment list
+[exit 0]

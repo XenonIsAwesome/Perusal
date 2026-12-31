@@ -1,0 +1,10 @@
+$ perusal-cli review open https://localhost:8929/root/perusal-corpus/-/merge_requests/25
+opening https://localhost:8929/root/perusal-corpus/-/merge_requests/25
+✓ opened review #4  samples: fill in one file per language
+  target    https://localhost:8929/root/perusal-corpus/-/merge_requests/25  merge request by root · open · CI passed
+  base      6925a96 (merge-base with corpus/base/languages)   head fa53986
+  files     20   +42 -0    noisy 0 · generated 0 · binary 0
+  progress  0 / 20 viewed · 0 drafts
+  this is now the current review, so the next commands need no --review
+next: perusal-cli files summary
+[exit 0]

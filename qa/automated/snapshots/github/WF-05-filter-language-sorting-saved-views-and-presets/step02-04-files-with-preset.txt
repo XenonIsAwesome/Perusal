@@ -1,0 +1,6 @@
+$ perusal-cli files --preset big
+STATUS  PATH                   +ADD  -DEL  FLAGS
+added   Cargo.lock              360     0  noisy,generated
+added   web/package-lock.json   304     0  noisy,generated
+added   vendor/geo/geo.py       120     0  noisy,generated
+[exit 0]

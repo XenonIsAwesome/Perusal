@@ -1,0 +1,56 @@
+$ perusal-cli batch next --mark --json
+{
+  "schema": 1,
+  "ok": true,
+  "command": "batch next",
+  "review": {
+    "id": 1,
+    "target": "https://localhost:8929/root/perusal-corpus/-/merge_requests/1",
+    "head": "d99a6aa"
+  },
+  "data": {
+    "batch": 2,
+    "of": 2,
+    "current": true,
+    "kind": "single",
+    "files": 1,
+    "additions": 1,
+    "deletions": 1,
+    "viewed": 0,
+    "paths": [
+      "services/ingest/tracker.py"
+    ],
+    "rows": [
+      {
+        "path": "services/ingest/tracker.py",
+        "status": "modified",
+        "additions": 1,
+        "deletions": 1,
+        "flags": [],
+        "viewed": false,
+        "noisy": false,
+        "generated": false,
+        "binary": false,
+        "whitespace_only": false,
+        "comments": 0,
+        "unresolved": 0,
+        "ai": false,
+        "hunks": 1,
+        "size": 978,
+        "ext": "py",
+        "language": "python",
+        "old_path": null
+      }
+    ],
+    "from": 1,
+    "moved": true,
+    "wrapped": false,
+    "marked": [
+      "services/ingest/test_tracker.py"
+    ],
+    "dry_run": false
+  },
+  "warnings": [],
+  "hints": []
+}
+[exit 0]

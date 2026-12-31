@@ -1,2 +1,7 @@
 target/
 extension/dist/
+
+# The automated QA harness: run outputs and the built corpus fixture
+qa/automated/results/
+qa/automated/.cache/
+__pycache__/

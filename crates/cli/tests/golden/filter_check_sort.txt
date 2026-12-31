@@ -1,0 +1,5 @@
+error[invalid_input] unexpected end of expression
+  name, additions >
+                   ^ column 18
+  could follow: name  path  extension  ext  language  status  binary  generated
+  next: perusal-cli filter fields

@@ -1,0 +1,23 @@
+{
+  "schema": 1,
+  "ok": false,
+  "command": "filter check",
+  "warnings": [],
+  "hints": [],
+  "error": {
+    "code": "invalid_input",
+    "exit": 2,
+    "message": "unknown field 'additons'",
+    "hint": "perusal-cli filter fields",
+    "retryable": false,
+    "item": {
+      "code": "unknown_field",
+      "column": 11,
+      "length": 8,
+      "message": "unknown field 'additons'",
+      "suggestions": [
+        "additions"
+      ]
+    }
+  }
+}

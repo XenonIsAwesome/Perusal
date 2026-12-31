@@ -1,0 +1,4 @@
+$ perusal-cli filter suggest cha
+INSERT   KIND   DESCRIPTION
+changed  field  additions plus deletions
+[exit 0]

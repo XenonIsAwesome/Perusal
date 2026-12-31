@@ -1,0 +1,50 @@
+$ perusal-cli batch list --limit 20 --json
+{
+  "schema": 1,
+  "ok": true,
+  "command": "batch list",
+  "review": {
+    "id": 1,
+    "target": "https://localhost:8929/root/perusal-corpus/-/merge_requests/1",
+    "head": "d99a6aa"
+  },
+  "data": [
+    {
+      "batch": 1,
+      "of": 2,
+      "current": true,
+      "kind": "single",
+      "files": 1,
+      "additions": 3,
+      "deletions": 0,
+      "viewed": 0,
+      "paths": [
+        "services/ingest/test_tracker.py"
+      ]
+    },
+    {
+      "batch": 2,
+      "of": 2,
+      "current": false,
+      "kind": "single",
+      "files": 1,
+      "additions": 1,
+      "deletions": 1,
+      "viewed": 0,
+      "paths": [
+        "services/ingest/tracker.py"
+      ]
+    }
+  ],
+  "page": {
+    "total": 2,
+    "offset": 0,
+    "limit": 20,
+    "next_offset": null
+  },
+  "warnings": [],
+  "hints": [
+    "perusal-cli batch show"
+  ]
+}
+[exit 0]

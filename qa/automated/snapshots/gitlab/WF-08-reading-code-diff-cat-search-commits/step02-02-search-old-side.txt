@@ -1,0 +1,4 @@
+$ perusal-cli search formatWeight --side old
+LOCATION             SIDE  TEXT
+web/src/format.js:5  old   export function formatWeight(grams) {
+[exit 0]

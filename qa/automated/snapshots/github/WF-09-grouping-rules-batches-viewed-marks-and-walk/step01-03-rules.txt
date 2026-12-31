@@ -1,0 +1,9 @@
+$ perusal-cli rules list
+ID          ON   BUILT-IN  LABEL                                                                    PATTERN
+c-cpp       yes  yes       C and C++ headers with sources (foo.h, foo.cpp)                          (?i)^(?:.*/)?(?P<stem>[^/]+)\.(?:h|hh|hpp|hxx|h\+\+|inl|ipp|tpp|txx|c|cc|cpp|cxx|c\+\+|cu|cuh|m|mm)$
+ts-tests    yes  yes       TypeScript and JavaScript with tests (foo.ts, foo.test.ts, foo.spec.ts)  ^(?:.*/)?(?P<stem>[^/]+?)(?:\.test|\.spec)?\.(?:ts|tsx|js|jsx)$
+proto       yes  yes       Protobuf with generated files (foo.proto, foo.pb.go, foo_pb2.py)         ^(?:.*/)?(?P<stem>[^/]+?)(?:\.proto|\.pb\.(?:go|h|cc)|_pb2(?:_grpc)?\.pyi?|_pb\.js)$
+py-tests    yes  yes       Python modules with tests (foo.py, test_foo.py)                          ^(?:.*/)?(?:test_)?(?P<stem>[^/]+?)\.py$
+rust-tests  yes  yes       Rust modules with tests (foo.rs, foo_test.rs)                            ^(?:.*/)?(?P<stem>[^/]+?)(?:_test)?\.rs$
+next: perusal-cli rules test <ID>
+[exit 0]

@@ -1,0 +1,3 @@
+$ perusal-cli files --count
+10000
+[exit 0]

@@ -1,0 +1,4 @@
+$ printf '' | perusal-cli comment add --body-file -
+error[invalid_input] a comment needs text
+  next: perusal-cli comment add --path src/a.rs --line 44 'text'  (or `-` to read stdin, or --body-file FILE)
+[exit 2]

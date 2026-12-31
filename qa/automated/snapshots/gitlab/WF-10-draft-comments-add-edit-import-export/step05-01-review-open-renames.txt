@@ -1,0 +1,10 @@
+$ perusal-cli review open https://localhost:8929/root/perusal-corpus/-/merge_requests/4
+opening https://localhost:8929/root/perusal-corpus/-/merge_requests/4
+✓ reopened review #2  Reorganise: routes, pricing and brand folders
+  target    https://localhost:8929/root/perusal-corpus/-/merge_requests/4  merge request by root · open · CI passed
+  base      1f42d86 (merge-base with corpus/trunk)   head abaef7d
+  files     10   +4 -4    noisy 2 · generated 0 · binary 2
+  progress  0 / 10 viewed · 1 draft
+  this is now the current review, so the next commands need no --review
+next: perusal-cli files summary
+[exit 0]

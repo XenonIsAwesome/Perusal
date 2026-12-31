@@ -1,0 +1,1 @@
+NOT RUN: there is no GNOME Keyring or KWallet in this environment (PERUSAL_NO_KEYRING=1)

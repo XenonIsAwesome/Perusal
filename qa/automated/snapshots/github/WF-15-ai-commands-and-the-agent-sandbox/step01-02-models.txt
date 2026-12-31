@@ -1,0 +1,7 @@
+$ perusal-cli ai models claude
+claude
+  model    (the agent's default)
+  effort   (the agent's default)
+  models   opus  sonnet  haiku
+  efforts  low  medium  high
+[exit 0]

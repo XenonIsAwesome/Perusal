@@ -15,13 +15,30 @@ path = "src/lib.rs"
 
 [dependencies]
 perusal-core.workspace = true
-clap.workspace = true
+# unstable-ext: typed metadata on commands and arguments (posts_to_host, guide, accepts_stdin); Cargo.lock pins the exact clap
+clap = { workspace = true, features = ["unstable-ext"] }
 perusal-diff.workspace = true
+perusal-gitops.workspace = true
+perusal-agents.workspace = true
+serde = { version = "1", features = ["derive"] }
+serde_json = { version = "1", features = ["preserve_order"] }
+toml = "0.8"
 perusal-filter.workspace = true
+perusal-app = { path = "../app" }
+perusal-session = { path = "../session" }
 perusal-providers = { path = "../providers" }
-tokio = { version = "1", features = ["rt-multi-thread", "macros"] }
+tokio = { version = "1", features = ["rt-multi-thread", "macros", "signal", "fs"] }
+# The official Model Context Protocol SDK (perusal-cli mcp); only the server side and the stdio transport
+rmcp = { version = "3.17", default-features = false, features = ["server", "transport-io", "elicitation"] }
+# sigaction: an AI run takes the signals and gives them back, which tokio's listeners cannot
+libc = "0.2"
 reqwest = { version = "0.12", default-features = false, features = ["rustls-tls-native-roots"] }
+inquire = "0.9"
+clap_complete = { version = "4.6.12", features = ["unstable-dynamic"] }
 
 [dev-dependencies]
 wiremock = "0.6"
-serde_json = "1"
+assert_cmd = "2"
+tempfile = "3"
+regex = "1"
+sha1_smol = "1"

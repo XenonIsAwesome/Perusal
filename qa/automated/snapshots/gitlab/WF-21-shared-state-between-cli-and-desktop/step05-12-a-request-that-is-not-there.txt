@@ -1,0 +1,5 @@
+$ perusal-cli review open https://localhost:8929/root/perusal-corpus/-/merge_requests/999999
+opening https://localhost:8929/root/perusal-corpus/-/merge_requests/999999
+error[not_found] http 404: {"message":"404 Not found"}
+  next: perusal-cli review open <URL> (needs the network once)
+[exit 3]

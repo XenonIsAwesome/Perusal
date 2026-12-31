@@ -1,0 +1,4 @@
+$ perusal-cli submit --summary ok --out $SANDBOX/cwd/review.md
+✓ wrote the export of 1 draft to $SANDBOX/cwd/review.md; review marked submitted (1 draft deleted)
+warning[progress] 0 of 16 files viewed (allowed)
+[exit 0]

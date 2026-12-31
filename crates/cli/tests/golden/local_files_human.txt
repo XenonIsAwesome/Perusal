@@ -1,0 +1,6 @@
+STATUS    PATH             +ADD  -DEL  FLAGS
+modified  src/m0/f0.txt       4     4  
+modified  src/m1/f1.txt       4     4  
+modified  src/m10/f10.txt     4     4  
+modified  src/m11/f11.txt     4     4  
+4 of 12 shown (--offset 4 for the next page)

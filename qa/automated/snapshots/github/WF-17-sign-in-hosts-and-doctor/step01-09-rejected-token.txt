@@ -1,0 +1,4 @@
+$ echo not-a-real-token-123456 | perusal-cli auth login github.com --token-stdin
+error[auth_required] github.com rejected the token
+  next: perusal-cli auth login github.com --token-stdin
+[exit 4]

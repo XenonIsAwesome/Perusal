@@ -1,0 +1,62 @@
+[
+  {
+    "where": "src/lib.rs:3",
+    "path": "src/lib.rs",
+    "line": 3,
+    "side": "new",
+    "changed": true,
+    "text": "fn f3_renamed() { println!(\"f3\"); }",
+    "matches": [
+      [
+        3,
+        5
+      ],
+      [
+        28,
+        30
+      ]
+    ],
+    "before": [
+      {
+        "line": 2,
+        "text": "fn f2() { println!(\"f2\"); }"
+      }
+    ],
+    "after": [
+      {
+        "line": 4,
+        "text": "fn f4() { println!(\"f4\"); }"
+      }
+    ]
+  },
+  {
+    "where": "src/lib.rs:3",
+    "path": "src/lib.rs",
+    "line": 3,
+    "side": "old",
+    "changed": true,
+    "text": "fn f3() { println!(\"f3\"); }",
+    "matches": [
+      [
+        3,
+        5
+      ],
+      [
+        20,
+        22
+      ]
+    ],
+    "before": [
+      {
+        "line": 2,
+        "text": "fn f2() { println!(\"f2\"); }"
+      }
+    ],
+    "after": [
+      {
+        "line": 4,
+        "text": "fn f4() { println!(\"f4\"); }"
+      }
+    ]
+  }
+]

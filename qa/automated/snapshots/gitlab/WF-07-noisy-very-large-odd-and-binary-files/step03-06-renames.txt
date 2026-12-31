@@ -1,0 +1,56 @@
+$ perusal-cli diff --all --max-lines 0
+== assets/brand/icon.svg  renamed from assets/icon.svg  +0 -0
+  renamed from assets/icon.svg, content unchanged
+
+== assets/brand/logo.png  renamed from assets/logo.png
+  image: png 96x96 -> 96x96 (not shown as lines)
+
+== assets/fixtures/sample.bin  renamed from assets/sample.bin
+  binary file: 4.0 KB -> 4.0 KB (not shown as lines)
+
+== docs/Guide.md  renamed from docs/guide.md  +0 -0
+  renamed from docs/guide.md, content unchanged
+
+== docs/design/architecture.md  renamed from docs/architecture.md  +0 -0
+  renamed from docs/architecture.md, content unchanged
+
+== gateway/routes.go  renamed from gateway/router.go  +2 -2
+@@ -25,8 +25,8 @@
+25 25
+26 26   func routes(s *store) *http.ServeMux {
+27 27   	mux := http.NewServeMux()
+28    - 	mux.HandleFunc("/parcels/", func(w http.ResponseWriter, r *http.Request) {
+29    - 		id := strings.TrimPrefix(r.URL.Path, "/parcels/")
+   28 + 	mux.HandleFunc("/v2/parcels/", func(w http.ResponseWriter, r *http.Request) {
+   29 + 		id := strings.TrimPrefix(r.URL.Path, "/v2/parcels/")
+30 30   		state, ok := s.get(id)
+31 31   		if !ok {
+32 32   			http.NotFound(w, r)
+
+== gateway/routes_test.go  renamed from gateway/router_test.go  +1 -1
+@@ -8,7 +8,7 @@
+ 8  8
+ 9  9   func TestUnknownParcelIs404(t *testing.T) {
+10 10   	rec := httptest.NewRecorder()
+11    - 	routes(newStore()).ServeHTTP(rec, httptest.NewRequest("GET", "/parcels/nope", nil))
+   11 + 	routes(newStore()).ServeHTTP(rec, httptest.NewRequest("GET", "/v2/parcels/nope", nil))
+12 12   	if rec.Code != http.StatusNotFound {
+13 13   		t.Fatalf("got %d", rec.Code)
+14 14   	}
+
+== native/label/codec.cpp  renamed from native/codec.cpp  +0 -0
+  renamed from native/codec.cpp, content unchanged
+
+== native/label/codec.h  renamed from native/codec.h  +0 -0
+  renamed from native/codec.h, content unchanged
+
+== services/pricing/rates.py  renamed from services/ingest/rates.py  +1 -1
+@@ -1,6 +1,6 @@
+1 1   """Delivery price estimates, in cents."""
+2 2
+3   - BASE = {"north": 450, "south": 520, "islands": 900}
+  3 + BASE = {"north": 450, "south": 520, "islands": 950}
+4 4
+5 5
+6 6   def quote(region, grams):
+[exit 0]
