@@ -172,6 +172,7 @@ PER-33, PER-40, PER-45, PER-46 and PER-73 are lint, format and test-code tickets
 3. List and search:
    ```sh
    perusal-cli mr list github.com/XenonIsAwesome/perusal-corpus --role any --state all
+   perusal-cli mr list github.com/XenonIsAwesome/perusal-corpus --role any
    perusal-cli mr list github.com/XenonIsAwesome/perusal-corpus --role any --label needs-review --draft only
    perusal-cli mr list github.com/XenonIsAwesome/perusal-corpus --role any --query kingfisher
    perusal-cli mr show $C/pull/20
@@ -185,6 +186,8 @@ PER-33, PER-40, PER-45, PER-46 and PER-73 are lint, format and test-code tickets
 - Title, author, state, base and head are right; #20 shows its draft state, labels and description.
 - #17 shows 2 files and #18 shows 1 file: a merged request shows the changes it merged, never an empty review.
 - Recent shows Open, Merged and Closed; merged ones are skipped by later `refresh --all`.
+- A list holds the 100 newest requests of the project: with `--state all` it includes merged or closed ones, and without
+  `--state` the open ones, #20 among them.
 - Filters narrow the list as named; `mr find` picks the request of the branch.
 - A seen review opens from the cache; an unseen one fails with exit 5 (offline).
 
