@@ -401,7 +401,7 @@
 - The login shell that supplies the PATH for agent programs gets its own session (`setsid`): in the background it stopped itself on the controlling terminal and the lookup timed out.
 
 ## QA in CI (PER-86)
-- `.github/workflows/qa.yml` is separate from `ci.yml`, runs on pull requests only, and has one job per forge (`run.py run --all`), so gui and hybrid tests are included as they land.
+- `.github/workflows/qa.yml` is separate from `ci.yml`, runs on pull requests only (manually, see "CI triggers"), and has one job per forge (`run.py run --all`), so gui and hybrid tests are included as they land.
 - GitHub is read only in CI (`PERUSAL_QA_GITHUB_READONLY=1`): a workflow passes what it ran and stops at its first disposable request; posting is covered by the GitLab run. The token needs no write permission either.
 - One exception (PER-85): GitHub's "Viewed" box has no GitLab counterpart, so WF-09 sets, reads and clears it with a second token, `PERUSAL_QA_GITHUB_VIEWED_TOKEN`, used for that alone; the box is private to the token's owner.
 - PER-85, on the owner's say: CI now posts on GitHub (throwaway requests of the corpus only, with `PERUSAL_QA_GITHUB_WRITE_TOKEN`), which replaces the read-only rule above, and gitlab.com submit previews use a second `api` token that is used for nothing else.
@@ -421,3 +421,8 @@
 - AI review starts a new chat conversation, in the app when it starts and in `perusal-cli ai review` when it records its result (issue #91). Reason: the review is a separate task, and both share one database. The earlier chat stays in the database; there is no UI to return to it, as with the + button.
 - The selection toolbar is drawn in its own layer above the sidebars (`deferred(anchored())`, kept inside the window) and hidden while a dialog or Settings is open (issue #84, the owner's suggestion). Reason: anything inside the diff column is painted over by the panels around it.
 - Self-hosted GitLab pictures (issue #85): relative, `http://` and wrong-host `/uploads/` avatar URLs are fetched over https from the host the user connects to, with `PERUSAL_CA_FILE` trusted as for API calls. Reason: these depend on the instance's `external_url`. Known gap, confirmed on GitLab CE 19.7: with public visibility restricted, uploaded avatars answer 401 to any access token (the upload routes accept a browser session only, and the API has no user avatar download), so those users keep the placeholder.
+
+## CI triggers
+
+- Release: a Mozilla approval timeout while signing the Firefox `.xpi` is a warning, not a failure; every other signing error still fails. Reason: approval can take longer than the wait and is not something the release can fix.
+- Automated QA is manual: adding the `run-qa` label to a pull request starts it. Reason: GitHub has no manual job for pull requests; `workflow_dispatch` is not tied to one, and environment approval needs repository settings.

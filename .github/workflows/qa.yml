@@ -5,11 +5,14 @@ name: QA
 # nothing). On GitHub the run posts, on throwaway requests of perusal-corpus that it closes again, and on the local GitLab
 # everything does.
 
+# Manual: it runs only when someone adds the `run-qa` label to a pull request. To run it again on newer commits, remove
+# the label and add it again.
 on:
   pull_request:
+    types: [labeled]
 
 concurrency:
-  group: qa-${{ github.ref }}
+  group: qa-${{ github.ref }}-${{ github.event.label.name }} # another label must not cancel a run
   cancel-in-progress: true
 
 permissions:
@@ -22,6 +25,7 @@ env:
 jobs:
   automated:
     name: Automated QA (${{ matrix.forge }})
+    if: github.event.label.name == 'run-qa'
     runs-on: ubuntu-24.04 # 22.04 has an asciinema too old for the harness (no --cols)
     timeout-minutes: 150
     strategy:
