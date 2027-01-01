@@ -127,7 +127,7 @@ Exit: 0 all that ran passed, 1 a test failed, 2 wrong usage, 3 a workflow named 
 
 ## In CI
 
-`.github/workflows/qa.yml` runs every automated workflow on each pull request: against GitHub and gitlab.com (both read
+`.github/workflows/qa.yml` runs every automated workflow when the `run-qa` label is added to a pull request: against GitHub and gitlab.com (both read
 only) and against the local GitLab stack, so a new file in `workflows/` is picked up by itself. Each run uploads
 `results/` (screenshots, recordings, and each command's text output) as `qa-results-<forge>`, and
 the screenshots alone as `qa-screenshots-<forge>`.
