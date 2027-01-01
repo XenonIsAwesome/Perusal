@@ -484,24 +484,6 @@ impl SettingsView {
                 cx,
             ))
             .child(locked(ibtn(ic::CLOSE, Btn::Ghost)));
-        let file_header = div()
-            .flex()
-            .items_center()
-            .gap_2()
-            .px_3()
-            .h(px(30.0))
-            .bg(p.surface)
-            .border_b_1()
-            .border_color(p.border)
-            .child(icon(ic::EXPAND_MORE, 15.0, p.muted))
-            .child(bone(130.0))
-            .child(slot(
-                "file_comment",
-                ibtn(ic::ADD_COMMENT, Btn::Ghost).into_any_element(),
-                cx,
-            ))
-            .child(div().flex_1())
-            .child(bone(30.0));
         let sep = move || div().w(px(1.0)).h(px(20.0)).bg(p.border).flex_none();
         let bar = div()
             .absolute()
@@ -589,11 +571,15 @@ impl SettingsView {
                     .border_color(p.border)
                     .child(icon(ic::EXPAND_MORE, 14.0, p.muted))
                     .child(bone(130.0))
+                    .child(slot(
+                        "file_comment",
+                        ibtn(ic::ADD_COMMENT, Btn::Ghost).into_any_element(),
+                        cx,
+                    ))
                     .child(div().flex_1())
                     .child(bone(36.0)),
             )
-            .child(file_header)
-            .children((0..13).map(diff_row))
+            .children((0..14).map(diff_row))
             .child(sel_bar)
             .child(bar);
         // ---- right panel
