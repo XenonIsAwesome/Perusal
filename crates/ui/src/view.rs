@@ -5585,21 +5585,6 @@ impl View {
                         ))
                     })
                     .child(div().min_w_0().truncate().child(f.path.clone()))
-                    .child({
-                        let path = f.path.clone();
-                        icon_btn(
-                            ("copy-path", ix),
-                            ic::CONTENT_COPY,
-                            "Copy the file path",
-                            Btn::Ghost,
-                            &p,
-                        )
-                        .on_click(cx.listener(move |this, _, _, cx| {
-                            this.copy_path(&path, cx);
-                            cx.stop_propagation();
-                            cx.notify();
-                        }))
-                    })
                     .when(!self.settings.hidden("file_comment"), |d| {
                         d.child(
                             icon_btn(
@@ -5617,6 +5602,21 @@ impl View {
                                 },
                             )),
                         )
+                    })
+                    .child({
+                        let path = f.path.clone();
+                        icon_btn(
+                            ("copy-path", ix),
+                            ic::CONTENT_COPY,
+                            "Copy the file path",
+                            Btn::Ghost,
+                            &p,
+                        )
+                        .on_click(cx.listener(move |this, _, _, cx| {
+                            this.copy_path(&path, cx);
+                            cx.stop_propagation();
+                            cx.notify();
+                        }))
                     })
                     .child(div().flex_1())
                     .children(marks)
@@ -7404,8 +7404,9 @@ impl View {
                         .items_center()
                         .gap_1()
                         .child(title)
-                        .children(copy)
-                        .children(file_comment),
+                        .children(file_comment)
+                        // last, next to nothing: the QA harness takes the path with the last button of this row
+                        .children(copy),
                 )
                 .child(
                     div()
