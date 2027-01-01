@@ -401,7 +401,7 @@
 - The login shell that supplies the PATH for agent programs gets its own session (`setsid`): in the background it stopped itself on the controlling terminal and the lookup timed out.
 
 ## QA in CI (PER-86)
-- `.github/workflows/qa.yml` is separate from `ci.yml`, runs on pull requests only, and has one job per forge (`run.py run --all`), so gui and hybrid tests are included as they land.
+- `.github/workflows/qa.yml` is separate from `ci.yml`, runs on pull requests only (manually, see "CI triggers"), and has one job per forge (`run.py run --all`), so gui and hybrid tests are included as they land.
 - GitHub is read only in CI (`PERUSAL_QA_GITHUB_READONLY=1`): a workflow passes what it ran and stops at its first disposable request; posting is covered by the GitLab run. The token needs no write permission either.
 - One exception (PER-85): GitHub's "Viewed" box has no GitLab counterpart, so WF-09 sets, reads and clears it with a second token, `PERUSAL_QA_GITHUB_VIEWED_TOKEN`, used for that alone; the box is private to the token's owner.
 - PER-85, on the owner's say: CI now posts on GitHub (throwaway requests of the corpus only, with `PERUSAL_QA_GITHUB_WRITE_TOKEN`), which replaces the read-only rule above, and gitlab.com submit previews use a second `api` token that is used for nothing else.
@@ -425,3 +425,8 @@
 - Issue 83: GitHub's one review call takes no file comments, so only a review that has them goes through a pending review (GraphQL `addPullRequestReviewThread`, `subjectType: FILE`), keeping submit all or nothing.
 - Issue 83: a GitLab that refuses a file position (older than 16.4) gets a positionless thread that starts with the path, so the submit does not fail.
 - Issue 83: AI review findings may leave out the lines (whole file) or the file too (global). A customised `review.md` in the prompts folder is not overwritten, so it needs the new text by hand.
+
+## CI triggers
+
+- Release: a Mozilla approval timeout while signing the Firefox `.xpi` is a warning, not a failure; every other signing error still fails. Reason: approval can take longer than the wait and is not something the release can fix.
+- Automated QA is manual: adding the `run-qa` label to a pull request starts it. Reason: GitHub has no manual job for pull requests; `workflow_dispatch` is not tied to one, and environment approval needs repository settings.

@@ -244,6 +244,7 @@ jobs:
       - uses: actions/checkout@v5
       - run: packaging/set-version.sh '${{ needs.version.outputs.version }}'
       - name: Build and sign
+        id: sign
         env:
           # Mozilla (unlisted) signing keys, needed for the extension to install in release Firefox.
           WEB_EXT_API_KEY: ${{ secrets.AMO_JWT_ISSUER }}
@@ -251,9 +252,19 @@ jobs:
         run: |
           if [ -z "$WEB_EXT_API_KEY" ]; then echo "::error::AMO_JWT_ISSUER/AMO_JWT_SECRET are not set, cannot sign"; exit 1; fi
           bash extension/build.sh
-          npx --yes web-ext@8.3.0 sign --source-dir extension/dist/firefox --artifacts-dir extension/dist/signed --channel unlisted
+          # Mozilla can hold a version for review longer than web-ext waits. Only that timeout passes the job.
+          set -o pipefail
+          if ! npx --yes web-ext@8.3.0 sign --source-dir extension/dist/firefox --artifacts-dir extension/dist/signed --channel unlisted 2>&1 | tee sign.log; then
+            if ! grep -q 'Approval: timeout exceeded' sign.log; then exit 1; fi
+            MSG="Mozilla had not approved the extension in time: this release has no signed .xpi. Download it from the Add-on Developer Hub once approved."
+            echo "::warning::$MSG"
+            echo "### $MSG" >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          echo "signed=true" >> "$GITHUB_OUTPUT"
           mkdir dist && cp extension/dist/signed/*.xpi 'dist/perusal-extension-firefox-${{ needs.version.outputs.version }}.xpi'
       - uses: actions/upload-artifact@v7
+        if: steps.sign.outputs.signed == 'true'
         with:
           name: pkg-extension-firefox-xpi
           path: dist/*
