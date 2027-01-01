@@ -613,3 +613,17 @@ fn a_tracked_file_named_like_the_marker_does_not_stop_ai_runs() {
         .unwrap();
     assert_eq!(o.status.code(), Some(8));
 }
+
+#[test]
+fn a_review_starts_its_own_chat() {
+    let e = env();
+    e.ok(&["ai", "ask", "first question"]);
+    e.say("answer", "[]");
+    e.ok(&["ai", "review"]);
+    let messages = e.ok(&["ai", "chat", "show"])["messages"].clone();
+    assert_eq!(messages.as_array().unwrap().len(), 1, "{messages}");
+    assert_eq!(
+        messages[0]["text"],
+        "AI review finished with nothing to flag."
+    );
+}
