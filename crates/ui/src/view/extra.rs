@@ -26,6 +26,7 @@ impl View {
         self.composer = Some(Comp {
             editing: None,
             global: true,
+            file: None,
             preview: false,
             host: Some(t),
         });

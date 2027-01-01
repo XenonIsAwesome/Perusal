@@ -298,7 +298,7 @@ pub const TOOLS: &[Spec] = &[
         name: "comment_list",
         group: Group::Draft,
         path: &["comment", "list"],
-        args: &["path", "ai", "human", "general", "stale"],
+        args: &["path", "ai", "human", "general", "whole_file", "stale"],
         globals: PAGE,
         defaults: PAGED,
         ..BASE
@@ -645,7 +645,7 @@ fn findings_schema() -> Value {
         "items": {
             "type": "object",
             "properties": {
-                "path": {"type": "string", "description": "File the finding is about; leave out for a general comment"},
+                "path": {"type": "string", "description": "File the finding is about. With start_line: an inline comment; without: a comment on the whole file; leave out for a global comment"},
                 "start_line": {"type": "integer"},
                 "end_line": {"type": "integer"},
                 "body": {"type": "string", "description": "The comment (Markdown)"},

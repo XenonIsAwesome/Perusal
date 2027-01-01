@@ -418,3 +418,7 @@
 - PER-85: a Settings tab starts at its top; the dialog kept one scroll position for all tabs.
 - PER-85: hybrid workflows write on the public GitHub only with `PERUSAL_QA_GITHUB_WRITES=1`, like the GUI ones; numbered requests get new commits only on the local GitLab, which is reset afterwards.
 - WF-04 does not expect a particular request in `mr list --state all`: a project lists its 100 newest, and the throwaway requests of earlier GitHub runs push the numbered ones out. Fixtures are looked for among the open ones.
+- Issue 83: a draft with a path and no lines is a file comment and is now posted on the file, not folded into the summary; a file the request does not change still folds.
+- Issue 83: GitHub's one review call takes no file comments, so only a review that has them goes through a pending review (GraphQL `addPullRequestReviewThread`, `subjectType: FILE`), keeping submit all or nothing.
+- Issue 83: a GitLab that refuses a file position (older than 16.4) gets a positionless thread that starts with the path, so the submit does not fail.
+- Issue 83: AI review findings may leave out the lines (whole file) or the file too (global). A customised `review.md` in the prompts folder is not overwritten, so it needs the new text by hand.

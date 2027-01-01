@@ -1708,6 +1708,9 @@
             "long": "--general"
           },
           {
+            "long": "--whole-file"
+          },
+          {
             "long": "--stale"
           }
         ],
@@ -1864,6 +1867,9 @@
           {
             "long": "--lines",
             "value": "A-B"
+          },
+          {
+            "long": "--whole-file"
           },
           {
             "long": "--old"

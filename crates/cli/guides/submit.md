@@ -26,15 +26,17 @@ on your own pull request (exit 6, `host_refused`): use comment. A local review a
 The pull or merge request must have been opened first (`review open <URL>`).
 
 ```text no-parse
-    GitHub   one review call with the summary, the verdict and every inline comment. A comment without a
-             file is its own conversation comment, posted right after the review.
-    GitLab   draft notes (inline, summary, general), then one bulk publish. If a note cannot be
+    GitHub   one review call with the summary, the verdict and every inline comment. With comments on whole
+             files the review is built as a pending one (that call takes none) and then submitted; nothing shows
+             until then, and a failure deletes it. A comment without a file is its own conversation comment,
+             posted right after the review.
+    GitLab   draft notes (inline, on files, summary, general), then one bulk publish. If a note cannot be
              created, the others are removed again, so nothing is posted. Publishing can take only
              part (see "When only part was posted").
 ```
 
-A comment on a line outside the diff, on a whole file, or whose lines changed since you wrote it (stale)
-cannot go inline: it is added to the summary as `**file:line**: text`.
+A comment on a line or file outside the diff, or whose lines changed since you wrote it (stale), cannot go
+on the code: it is added to the summary as `**file:line**: text`.
 
 ## Preflight (always runs; --dry-run stops after it)
 
@@ -43,7 +45,7 @@ cannot go inline: it is added to the summary as `**file:line**: text`.
                    `review update`. A local branch review has no host: n/a.
     token          a token for the host with write access, else exit 4 (`auth login HOST --token-stdin`). Remote only.
     own_pr         whether the request is yours (see the GitHub rule above). Remote only.
-    drafts         how many go inline, how many are general, how many are folded into the summary.
+    drafts         how many go inline, on files, general or folded into the summary.
     progress       warns "N of M files viewed" when files are not viewed. Never blocks.
 ```
 
@@ -52,7 +54,7 @@ cannot go inline: it is added to the summary as `**file:line**: text`.
 
     perusal-cli submit --verdict request-changes --summary 'Please fix the deadlock.' --dry-run --json
 
-`data.preflight.drafts` has `total`, `inline`, `general`, `folded` and `ai`; `data.payload` repeats the counts
+`data.preflight.drafts` has `total`, `inline`, `file`, `general`, `folded` and `ai`; `data.payload` repeats the counts
 that would be sent; `data.preflight.progress` has `viewed` and `files`. `warnings` lists `outside_diff` when
 some comments are folded and `progress` when files are unviewed.
 

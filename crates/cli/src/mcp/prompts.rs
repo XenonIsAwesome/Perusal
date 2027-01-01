@@ -73,7 +73,7 @@ fn recipe(target: &str, focus: &str) -> String {
 1. review_open with target `{target}`.\n\
 2. files_summary, then files_list with filter `!noisy && !generated` and sort `changed desc`.\n\
 3. Read what matters with diff (paths: [...]), and cat or search for surrounding code. Lines a comment can go on are the rows with `commentable: true`.\n\
-4. Save the findings with comment_import (path, start_line, end_line, body, severity). Check them with comment_list. Mark what you have read with viewed_mark.\n\
+4. Save the findings with comment_import (path, start_line, end_line, body, severity): inline with path and lines, on the whole file with path alone, global with neither. Check them with comment_list. Mark what you have read with viewed_mark.\n\
 5. Run submit_dry_run with verdict `comment` and a short summary.\n\
 6. Stop there. Tell the user what you found and that nothing was posted: they submit from Perusal or the CLI."
     )

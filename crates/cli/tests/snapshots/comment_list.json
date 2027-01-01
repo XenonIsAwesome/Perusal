@@ -9,6 +9,7 @@
     {
       "id": 1,
       "path": "a.txt",
+      "scope": "line",
       "start_line": 9,
       "end_line": 11,
       "lines": "9-11",
@@ -24,6 +25,7 @@
     {
       "id": 2,
       "path": "a.txt",
+      "scope": "line",
       "start_line": 25,
       "end_line": 25,
       "lines": "25",
@@ -39,6 +41,7 @@
     {
       "id": 3,
       "path": "a.txt",
+      "scope": "line",
       "start_line": 10,
       "end_line": 10,
       "lines": "10",
@@ -54,6 +57,7 @@
     {
       "id": 4,
       "path": null,
+      "scope": "general",
       "start_line": null,
       "end_line": null,
       "lines": null,

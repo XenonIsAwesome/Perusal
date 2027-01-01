@@ -40,8 +40,8 @@ fn full_review_lands_as_ai_drafts() {
     for c in &v {
         st.add_draft(
             r,
-            Some(&c.file),
-            Some((c.start_line, c.end_line)),
+            c.file.as_deref(),
+            c.lines(),
             &perusal_agents::draft_body(c),
             true,
         )

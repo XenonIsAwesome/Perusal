@@ -376,6 +376,11 @@ impl DiffIndex {
         }
     }
 
+    /// The comment a host takes for `path` as a whole.
+    pub fn file_comment(&self, path: &str, body: String) -> InlineComment {
+        InlineComment::on_file(path, self.renamed_from(path).map(String::from), body)
+    }
+
     /// The text of `path` on both sides, as a side-by-side view shows it (empty where the file does not exist).
     pub fn sides(&self, path: &str) -> (String, String) {
         let new = perusal_gitops::show(&self.repo, &self.head, path);

@@ -416,6 +416,9 @@ PER-33, PER-40, PER-45, PER-46 and PER-73 are lint, format and test-code tickets
    (`--path gateway/routes.go --lines 28-29 --old`), then on an unchanged line far from any change; compare
    `submit --dry-run`. On the local GitLab (see Setup), submit and look at the comments on the web page.
 6. Repeat `comment add` on a remote review with `--home` pointing elsewhere than `PERUSAL_HOME`.
+7. Comment on a whole file (`comment add --path FILE 'text'`, on a renamed file too), `comment list --whole-file`,
+   `comment relocate ID --whole-file` on an inline draft, then `submit --dry-run`. On the local GitLab, submit and
+   look at the files on the web page.
 
 ### Expected
 
@@ -423,6 +426,7 @@ PER-33, PER-40, PER-45, PER-46 and PER-73 are lint, format and test-code tickets
 - Import is idempotent with `--dedupe`; old-database drafts still load.
 - A line outside the diff is reported as folded into the summary.
 - What `comment add` says about a line (commentable or not) is what `submit` does with it, renamed files too.
+- Whole-file drafts are counted as `file`, and after submit they sit on their file, not in the summary.
 - `--home` and `PERUSAL_HOME` behave the same.
 
 ## WF-11: Threads on the host: read, reply, resolve, react, publish
@@ -814,7 +818,8 @@ PER-33, PER-40, PER-45, PER-46 and PER-73 are lint, format and test-code tickets
 
 ### Steps
 1. Select lines and comment; edit and delete the draft; Write/Preview and a suggestion block.
-2. Add a global comment from the Overview and the bottom bar.
+2. Add a global comment from the Overview and the bottom bar, and a comment on a whole file from the button on
+   its header (also on a folded file, and with lines selected). Hide that button in Settings > Interface.
 3. Reply, resolve and react on an existing thread of #2.
 4. Ask AI on a selection; run a full AI review on #26, then Stop one.
 5. Close and reopen; quit with drafts (Submit, Keep for later, Discard); Finish review and Publish.
@@ -822,6 +827,7 @@ PER-33, PER-40, PER-45, PER-46 and PER-73 are lint, format and test-code tickets
 ### Expected
 
 - Cards render, collapse and toggle raw; other people's threads show replies and resolved state.
+- The file comment's card sits under the file header and names no line.
 - Host actions take effect at once; drafts stay local until Finish review.
 - AI activity streams with a Stop button; findings are AI drafts to accept, edit or discard.
 - Nothing is lost on reopen or quit; submit posts once.

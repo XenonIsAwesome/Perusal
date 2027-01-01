@@ -18,6 +18,7 @@
       "total": 3,
       "inline": 1,
       "general": 1,
+      "file": 0,
       "folded": 1,
       "ai": 0
     },
@@ -41,6 +42,7 @@
     "comments": 3,
     "inline": 1,
     "general": 1,
+    "file": 0,
     "folded": 1
   },
   "dry_run": true,

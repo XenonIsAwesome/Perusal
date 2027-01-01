@@ -448,7 +448,7 @@ async fn publish_preview_shows_the_side_each_comment_is_posted_on() {
         "#1  a.txt:10 (new side)\n",
         "#2  a.txt:9-10 (old side)\n",
         "#3  general\n",
-        "#4  a.txt (posted as a general comment)\n",
+        "#4  a.txt (whole file)\n",
     ] {
         assert!(text.contains(line), "{line:?} not in {text}");
     }
@@ -466,7 +466,10 @@ async fn publish_preview_shows_the_side_each_comment_is_posted_on() {
         (json!("LEFT"), json!("LEFT"))
     );
     assert_eq!(got[2].2, json!({"body": "general one"}));
-    assert_eq!(got[3].2, json!({"body": "**a.txt**: whole file"}));
+    assert_eq!(
+        got[3].2,
+        json!({"commit_id": w.head, "path": "a.txt", "subject_type": "file", "body": "whole file"})
+    );
 }
 
 #[tokio::test(flavor = "multi_thread")]

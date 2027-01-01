@@ -15,6 +15,7 @@
       "total": 4,
       "inline": 2,
       "general": 1,
+      "file": 0,
       "folded": 1,
       "ai": 0
     },
@@ -30,6 +31,7 @@
     "comments": 4,
     "inline": 2,
     "general": 1,
+    "file": 0,
     "folded": 1
   },
   "dry_run": true,

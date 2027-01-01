@@ -50,8 +50,15 @@ pub(super) fn relocate_command() -> Command {
             Arg::new("lines")
                 .long("lines")
                 .value_name("A-B")
-                .required_unless_present("line")
+                .required_unless_present_any(["line", "whole_file"])
                 .help("New range, e.g. 15-17"),
+        )
+        .arg(
+            Arg::new("whole_file")
+                .long("whole-file")
+                .action(ArgAction::SetTrue)
+                .conflicts_with_all(["line", "lines", "old"])
+                .help("No lines: make it a comment on the whole file"),
         )
         .arg(
             Arg::new("old")
@@ -92,8 +99,8 @@ pub(super) fn publish(ctx: &mut Ctx, m: &ArgMatches) -> CliResult {
     let url = perusal_session::canonical(&mr);
     // the side comes from the comment that will be sent, so the preview cannot disagree with the post
     let side = |c: &NewComment| match c {
-        NewComment::Inline(c) => Some(side_name(c.old_side)),
-        NewComment::General(_) => None,
+        NewComment::Inline(c) if !c.is_file() => Some(side_name(c.old_side)),
+        _ => None,
     };
     let preview: Vec<Value> = drafts
         .iter()
@@ -107,7 +114,7 @@ pub(super) fn publish(ctx: &mut Ctx, m: &ArgMatches) -> CliResult {
         .zip(&comments)
         .map(|(d, c)| {
             let mut place = place_text(d.file.as_deref(), lines_of(d), d.old_side);
-            if d.file.is_some() && side(c).is_none() {
+            if d.file.is_some() && matches!(c, NewComment::General(_)) {
                 place += " (posted as a general comment)";
             }
             format!("  #{}  {place}\n{}\n", d.id, indent(&d.body))
@@ -183,10 +190,13 @@ fn diff_of(ctx: &mut Ctx, o: &mut Opened) -> CliResult<DiffIndex> {
 pub(super) fn relocate(ctx: &mut Ctx, m: &ArgMatches) -> CliResult {
     let id = *m.get_one::<i64>("id").expect("required");
     let lines = match (m.get_one::<u32>("line"), m.get_one::<String>("lines")) {
-        (Some(n), _) => (*n, *n),
-        (None, Some(r)) => perusal_session::parse_lines(r)
-            .map_err(|e| CliError::invalid_input(format!("--lines: {e}")))?,
-        (None, None) => unreachable!("clap requires one"),
+        (Some(n), _) => Some((*n, *n)),
+        (None, Some(r)) => Some(
+            perusal_session::parse_lines(r)
+                .map_err(|e| CliError::invalid_input(format!("--lines: {e}")))?,
+        ),
+        // clap requires one of the three
+        (None, None) => None,
     };
     let old = m.get_flag("old");
     let path = m
@@ -205,8 +215,13 @@ pub(super) fn relocate(ctx: &mut Ctx, m: &ArgMatches) -> CliResult {
             "this draft has a suggestion, which replaces lines of the new code; it cannot go on the old side",
         ));
     }
-    let what = place_text(Some(&path), Some(lines), old);
-    match diff_of(ctx, &mut o)?.place(&path, Some(lines), old) {
+    if lines.is_none() && d.body.contains("```suggestion") {
+        return Err(CliError::invalid_input(
+            "this draft has a suggestion, which replaces lines; it cannot go on a whole file",
+        ));
+    }
+    let what = place_text(Some(&path), lines, old);
+    match diff_of(ctx, &mut o)?.place(&path, lines, old) {
         Placement::Commentable => {}
         _ => {
             return Err(CliError::invalid_input(format!(
@@ -215,7 +230,7 @@ pub(super) fn relocate(ctx: &mut Ctx, m: &ArgMatches) -> CliResult {
             .hint(format!("perusal-cli diff '{path}'")))
         }
     }
-    let data = json!({"id": id, "path": path, "start_line": lines.0, "end_line": lines.1, "side": side_name(old), "relocated": !ctx.g.dry_run});
+    let data = json!({"id": id, "path": path, "start_line": lines.map(|l| l.0), "end_line": lines.map(|l| l.1), "side": lines.map(|_| side_name(old)), "relocated": !ctx.g.dry_run});
     if ctx.g.dry_run {
         ctx.out
             .doc(data, format!("dry run: would move draft #{id} to {what}\n"));

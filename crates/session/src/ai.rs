@@ -575,12 +575,12 @@ pub fn import_review(
             out.below_severity += 1;
             continue;
         }
-        if let Some(p) = c.file.strip_prefix("./") {
-            c.file = p.to_string();
+        if let Some(p) = c.file.as_deref().and_then(|f| f.strip_prefix("./")) {
+            c.file = Some(p.to_string());
         }
         let d = NewDraft {
-            file: Some(c.file.clone()),
-            lines: Some((c.start_line, c.end_line)),
+            file: c.file.clone(),
+            lines: c.lines(),
             body: draft_body(&c),
             ai: true,
             old_side: false,

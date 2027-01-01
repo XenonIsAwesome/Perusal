@@ -890,3 +890,30 @@ fn a_json_export_imports_back_on_the_same_side() {
     assert_eq!(list.as_array().unwrap().len(), 1, "{again} {list}");
     assert_eq!(list[0]["side"], "old");
 }
+
+#[test]
+fn whole_file_comments() {
+    let e = env();
+    let a = e.ok(&["comment", "add", "--path", "a.txt", "Split this file."]);
+    assert_eq!(
+        (
+            data(&a)["scope"].as_str(),
+            data(&a)["commentable"].as_bool()
+        ),
+        (Some("file"), Some(true))
+    );
+    e.ok(&[
+        "comment", "add", "--path", "a.txt", "--line", "10", "inline",
+    ]);
+    e.ok(&["comment", "add", "global"]);
+    let l = e.ok(&["comment", "list", "--whole-file"]);
+    let rows = data(&l).as_array().unwrap();
+    assert_eq!(rows.len(), 1, "{l}");
+    assert_eq!(rows[0]["where"], "a.txt (whole file)");
+
+    // an inline draft becomes a file comment
+    e.ok(&["comment", "relocate", "2", "--whole-file"]);
+    let (s, r) = e.store();
+    let d = &s.drafts(r).unwrap()[1];
+    assert_eq!((d.file.as_deref(), d.start_line), (Some("a.txt"), None));
+}

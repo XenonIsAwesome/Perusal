@@ -10,6 +10,7 @@
     "start_line": 9,
     "end_line": 11,
     "side": "new",
+    "scope": "line",
     "ai": false,
     "commentable": true,
     "body": "Simplify.\n\n```suggestion\nlet x = y;\n```",

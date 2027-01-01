@@ -60,6 +60,8 @@ pub struct DraftCounts {
     pub inline: usize,
     /// Comments without a file.
     pub general: usize,
+    /// Comments on a file of the diff as a whole: the host shows them on the file.
+    pub on_file: usize,
     /// Comments whose file or lines are not part of the diff: a host refuses them inline, so they join the summary.
     pub folded: usize,
     /// How many of `total` were written by an AI agent.
@@ -70,16 +72,20 @@ pub struct DraftCounts {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum Slot {
     Inline,
+    File,
     General,
     Folded,
 }
 
-/// A host refuses inline comments on lines outside the diff, so those join the summary; so do comments on a whole file and
+/// A host refuses comments on lines or files outside the diff, so those join the summary; so do
 /// stale ones (their lines are gone, and posting them inline could point at unrelated code).
 fn slot(d: &Draft, diff: Option<&DiffIndex>) -> Slot {
     match (&d.file, d.start_line) {
         (None, _) => Slot::General,
-        (Some(_), None) => Slot::Folded,
+        (Some(f), None) => match diff.map(|ix| ix.place(f, None, false)) {
+            Some(Placement::FileNotInDiff) => Slot::Folded,
+            _ => Slot::File,
+        },
         (Some(_), Some(_)) if d.stale => Slot::Folded,
         (Some(f), Some(a)) => {
             let lines = Some((a, d.end_line.unwrap_or(a)));
@@ -103,6 +109,7 @@ pub fn count_drafts(drafts: &[Draft], diff: Option<&DiffIndex>) -> DraftCounts {
         }
         match slot(d, diff) {
             Slot::Inline => c.inline += 1,
+            Slot::File => c.on_file += 1,
             Slot::General => c.general += 1,
             Slot::Folded => c.folded += 1,
         }
@@ -321,6 +328,12 @@ pub fn build_submission(
                 let file = d.file.as_deref().unwrap_or_default();
                 body.push_str(&format!("\n\n**{}**: {}", place(file, d), d.body));
                 folded_ids.push(d.id);
+            }
+            // file comments travel with the inline ones, so what the host took is counted the same way
+            Slot::File => {
+                let file = d.file.as_deref().unwrap_or_default();
+                comments.push(ix.file_comment(file, d.body.clone()));
+                inline_ids.push(d.id);
             }
             Slot::Inline => {
                 let file = d.file.as_deref().unwrap_or_default();
@@ -630,10 +643,29 @@ mod tests {
                 total: 4,
                 inline: 2,
                 general: 1,
-                folded: 1, // the whole-file comment has no line to anchor
+                on_file: 1,
+                folded: 0,
                 ai: 1
             }
         );
+    }
+
+    #[test]
+    fn a_file_draft_is_posted_on_the_file_when_the_diff_has_it() {
+        let (d, ix) = repo();
+        let ds = [
+            draft(Some("a.txt"), None, false, false),
+            draft(Some("absent.txt"), None, false, false),
+        ];
+        let c = count_drafts(&ds, Some(&ix));
+        assert_eq!((c.on_file, c.folded), (1, 1));
+
+        let b = build_submission(&ds, (d.path(), "main", "feature"), Verdict::Comment, "");
+        let [one] = &b.submission.comments[..] else {
+            panic!("{:?}", b.submission.comments)
+        };
+        assert!(one.is_file() && one.path == "a.txt");
+        assert_eq!(b.submission.summary, "**absent.txt**: b");
     }
 
     fn git(dir: &std::path::Path, args: &[&str]) {
@@ -704,18 +736,16 @@ mod tests {
             " Top. ",
         );
         let s = &b.submission;
-        assert_eq!(s.comments.len(), 1);
+        assert_eq!(s.comments.len(), 2);
+        assert!(s.comments[1].is_file());
         assert_eq!(
             (s.comments[0].start_line, s.comments[0].start_other),
             (10, 11)
         );
-        assert_eq!(
-            s.summary,
-            "Top.\n\n**a.txt:20-22**: b\n\n**a.txt**: b\n\n**a.txt:10**: b"
-        );
+        assert_eq!(s.summary, "Top.\n\n**a.txt:20-22**: b\n\n**a.txt:10**: b");
         assert_eq!(
             (s.general.len(), b.general_ids, b.inline_ids, b.folded_ids),
-            (1, vec![4], vec![1], vec![2, 3, 5])
+            (1, vec![4], vec![1, 3], vec![2, 5])
         );
     }
 
