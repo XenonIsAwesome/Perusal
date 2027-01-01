@@ -85,6 +85,33 @@ pub fn guess_avatar(kind: &Kind, host: &str, login: &str) -> Option<String> {
     }
 }
 
+/// The URL to download a picture from, given what the host reported. Self-managed instances report relative paths, or (with a wrong
+/// `external_url`) `http://` or an internal host name, none of which can be fetched as they are. GitLab's own uploads are therefore
+/// always asked of the host the user connects to; pictures elsewhere (Gravatar, a CDN) keep their host. Empty stays empty.
+pub fn avatar_url(kind: &Kind, host: &str, url: &str) -> String {
+    if url.is_empty() {
+        return String::new();
+    }
+    let full = if let Some(rest) = url.strip_prefix("//") {
+        format!("https://{rest}")
+    } else if url.starts_with('/') {
+        format!("https://{host}{url}")
+    } else if let Some(rest) = url.strip_prefix("http://") {
+        format!("https://{rest}")
+    } else {
+        url.to_string()
+    };
+    if *kind == Kind::GitLab {
+        if let Ok(u) = reqwest::Url::parse(&full) {
+            if u.path().starts_with("/uploads/") {
+                let query = u.query().map(|q| format!("?{q}")).unwrap_or_default();
+                return format!("https://{host}{}{query}", u.path());
+            }
+        }
+    }
+    full
+}
+
 /// Largest avatar we accept.
 const AVATAR_MAX: usize = 2_000_000;
 
@@ -109,7 +136,8 @@ pub(crate) async fn fetch_avatar_from(
         parsed.host_str().unwrap_or("").to_ascii_lowercase(),
         parsed.port_or_known_default(),
     );
-    let mut builder = reqwest::Client::builder();
+    let mut builder =
+        auth::client_builder(auth::ca_file().as_deref()).map_err(Error::Offline)?;
     if token.is_some() {
         builder = builder.redirect(reqwest::redirect::Policy::custom(move |a| {
             let same = a.url().host_str().map(|h| h.to_ascii_lowercase()) == Some(origin.0.clone())
@@ -816,6 +844,30 @@ mod tests {
             vec![9u8]
         );
     }
+    #[test]
+    fn avatar_urls_from_a_self_hosted_gitlab_can_be_fetched() {
+        let gl = |u| avatar_url(&Kind::GitLab, "git.corp:8443", u);
+        let want = "https://git.corp:8443/uploads/-/system/user/avatar/1/a.png?width=80";
+        for reported in [
+            "/uploads/-/system/user/avatar/1/a.png?width=80",
+            "http://git.corp:8443/uploads/-/system/user/avatar/1/a.png?width=80",
+            "https://gitlab.internal/uploads/-/system/user/avatar/1/a.png?width=80",
+            want,
+        ] {
+            assert_eq!(gl(reported), want, "{reported}");
+        }
+        assert_eq!(
+            gl("http://www.gravatar.com/avatar/x?s=80"),
+            "https://www.gravatar.com/avatar/x?s=80"
+        );
+        assert_eq!(gl("//cdn.example/x.png"), "https://cdn.example/x.png");
+        assert_eq!(gl(""), "");
+        assert_eq!(
+            avatar_url(&Kind::GitHub, "ghe.corp", "https://cdn.example/uploads/x"),
+            "https://cdn.example/uploads/x"
+        );
+    }
+
     #[tokio::test]
     async fn avatar_download_is_capped_even_without_content_length() {
         let s = MockServer::start().await;

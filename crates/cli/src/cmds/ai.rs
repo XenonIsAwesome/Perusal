@@ -557,6 +557,8 @@ fn review(ctx: &mut Ctx, m: &ArgMatches) -> CliResult {
         } else {
             format!("AI review added {n} draft comment{plural}, tagged AI. Review, edit or remove them in Drafts.")
         };
+        // as in the app, a review is its own conversation
+        o.store.new_chat(l.id).map_err(db)?;
         o.store.add_message(l.id, "agent", &msg).map_err(db)?;
     }
     let st = ctx.out.style();

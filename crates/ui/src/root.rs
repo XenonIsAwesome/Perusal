@@ -2796,6 +2796,15 @@ impl Render for Root {
         };
         let toasts = self.toast_stack(cx);
         let settings = self.settings_view.clone();
+        let covered = settings.is_some() || self.close_req.is_some();
+        if let Some(t) = self.active.and_then(|i| self.tabs.get(i)) {
+            t.view.update(cx, |v, cx| {
+                if v.covered != covered {
+                    v.covered = covered;
+                    cx.notify();
+                }
+            });
+        }
         let close_modal = self.close_modal(cx);
         div()
             .relative()

@@ -816,13 +816,14 @@ PER-33, PER-40, PER-45, PER-46 and PER-73 are lint, format and test-code tickets
 1. Select lines and comment; edit and delete the draft; Write/Preview and a suggestion block.
 2. Add a global comment from the Overview and the bottom bar.
 3. Reply, resolve and react on an existing thread of #2.
-4. Ask AI on a selection; run a full AI review on #26, then Stop one.
+4. Ask AI on a selection, including lines near the right, top and bottom edges of a narrow diff and after scrolling them away; run a full AI review on #26 while that chat is open, then Stop one.
 5. Close and reopen; quit with drafts (Submit, Keep for later, Discard); Finish review and Publish.
 
 ### Expected
 
 - Cards render, collapse and toggle raw; other people's threads show replies and resolved state.
 - Host actions take effect at once; drafts stay local until Finish review.
+- The toolbar over the selection is always wholly visible, over the sidebars if need be, and never over Settings or a dialog; an AI review opens a new chat.
 - AI activity streams with a Stop button; findings are AI drafts to accept, edit or discard.
 - Nothing is lost on reopen or quit; submit posts once.
 
@@ -844,6 +845,7 @@ PER-33, PER-40, PER-45, PER-46 and PER-73 are lint, format and test-code tickets
 - The icon shows the state and opens the pipeline; the link opens the request.
 - Drafts stay where lines survive.
 - Every author has an avatar; none is blank or wrong.
+- On a self-hosted GitLab (private CA, uploaded pictures) the real pictures appear; any that does not is named on stderr.
 
 ## WF-26: Desktop: settings, appearance, window and keyboard
 
