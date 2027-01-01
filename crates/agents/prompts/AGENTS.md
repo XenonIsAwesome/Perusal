@@ -28,7 +28,7 @@ anything else. Keep the sentences that tell the agent to treat repository and qu
 - `{{changed_files}}` one changed path per line
 - `{{patch}}` the unified diff, truncated to 60000 characters
 
-The reply must stay a JSON array of `{"file", "start_line", "end_line", "severity", "body"}` with severity one of blocker, major, minor, nit. An item with no line fields is a comment on the whole file; one with no `file` either is a global comment on the merge request.
+The reply must stay a JSON array of `{"file", "start_line", "end_line", "severity", "body"}` with severity one of blocker, major, minor, nit. An item with no line fields is a comment on the whole file; one with no `file` either is a global comment on the merge request. `file` is always one file, never a directory: a remark about a folder is a global comment that names it.
 
 ### generate-filter.md, generate-sort.md ("Generate with AI" for filters and sorts)
 - `{{request}}` what the user typed (untrusted text)

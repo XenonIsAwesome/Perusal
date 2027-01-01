@@ -645,7 +645,7 @@ fn findings_schema() -> Value {
         "items": {
             "type": "object",
             "properties": {
-                "path": {"type": "string", "description": "File the finding is about. With start_line: an inline comment; without: a comment on the whole file; leave out for a global comment"},
+                "path": {"type": "string", "description": "File the finding is about, never a directory. With start_line: an inline comment; without: a comment on the whole file; leave out for a global comment"},
                 "start_line": {"type": "integer"},
                 "end_line": {"type": "integer"},
                 "body": {"type": "string", "description": "The comment (Markdown)"},

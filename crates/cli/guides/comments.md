@@ -13,6 +13,8 @@ Put each comment at the level it is about. Don't pin a file-wide or global remar
 The host shows a whole-file comment on the file itself (GitHub file comment; GitLab 16.4 or newer, an older one
 gets a thread that names the file). If the request does not change that file, `submit` folds it into the summary.
 
+`--path` is always one file, never a directory: put a remark about a folder in a global comment that names it.
+
 ## Add one
 
     perusal-cli comment add --path src/a.rs 'This module does two things; split it.'   # whole file

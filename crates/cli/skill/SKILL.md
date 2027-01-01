@@ -24,6 +24,7 @@ so the user sees your work there.
    edits or deletes.
    Put each finding at the level it is about: inline (`path` and lines) for specific code, on the whole file
    (`path` alone) for the file's design, name, place or missing test, global (neither) for the change as a whole.
+   Never comment on a directory: `path` is one file. A remark about a folder is a global comment that names it.
 6. Tokens never go on the command line. On exit 4, tell the user to run `perusal-cli auth login <host> --token-stdin`.
 7. Exit codes: 0 ok, 2 bad input, 3 not found, 4 sign in needed, 5 network (wait `error.retry_after`),
    6 conflict (the head moved: `review update`), 7 needs `--yes`, 8 agent problem.
