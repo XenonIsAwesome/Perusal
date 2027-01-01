@@ -101,16 +101,25 @@ pub fn request(url: &str) {
                 ))
                 .map_err(|e| e.to_string())
             });
-        let ok = res
-            .map(|bytes| looks_like_image(&bytes).then_some(bytes).ok_or(()))
-            .ok()
-            .and_then(Result::ok)
-            .map(|bytes| {
-                let p = path_of(&url);
-                let _ = std::fs::create_dir_all(p.parent().unwrap());
-                std::fs::write(&p, bytes).is_ok()
-            })
-            .unwrap_or(false);
+        let saved = res.and_then(|bytes| {
+            if !looks_like_image(&bytes) {
+                return Err("the reply is not a picture (a sign-in page?)".into());
+            }
+            let p = path_of(&url);
+            let _ = std::fs::create_dir_all(p.parent().unwrap());
+            std::fs::write(&p, bytes).map_err(|e| e.to_string())
+        });
+        // once per URL per run (see `failed`), so a person can find out why a picture is missing
+        if let Err(e) = &saved {
+            // GitLab's upload routes know browser sessions only: with public visibility restricted no access token opens them
+            let why = if url.contains("/uploads/") && e.starts_with("unauthorized") {
+                "this GitLab shows uploaded avatars to signed-in browsers only (public visibility is restricted)"
+            } else {
+                e
+            };
+            eprintln!("perusal: avatar {url} not loaded: {why}");
+        }
+        let ok = saved.is_ok();
         let mut s = state().lock().unwrap();
         s.inflight.remove(&url);
         if !ok {
@@ -121,9 +130,9 @@ pub fn request(url: &str) {
 }
 
 // ---- learning people from host responses
-use perusal_providers::{guess_avatar, Kind, MrInfo, Person, RemoteMr, Thread};
+use perusal_providers::{avatar_url, guess_avatar, Kind, MrInfo, Person, RemoteMr, Thread};
 fn learn(kind: &Kind, host: &str, login: &str, avatar: &str) {
-    register(login, avatar);
+    register(login, &avatar_url(kind, host, avatar));
     register_guess(login, guess_avatar(kind, host, login));
 }
 fn learn_all(kind: &Kind, host: &str, ps: &[Person]) {

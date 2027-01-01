@@ -86,6 +86,8 @@ def ai_commands(ctx):
     bodies = [d["body"] for d in ctx.cli_json("comment", "list")]
     ctx.check(len(bodies) == 2 and "Mine (qa)." in bodies and any("off by one" in b for b in bodies),
               f"--replace left {bodies}")
+    ctx.record(2, "the review has its own chat", "ai", "chat", "show", expect=[r"AI review added"],
+               absent=[r"Is this safe"])
     ctx.record(2, "prompt only", "ai", "review", "--prompt-only", expect=[r"search\.py"])
 
     # step 3
@@ -153,9 +155,9 @@ def ai_commands(ctx):
 
     # step 6
     ctx.cli("review", "use", ctx.url(26))
-    ctx.record(6, "chat show", "ai", "chat", "show", expect=[r"Is this safe"])
+    ctx.record(6, "chat show", "ai", "chat", "show", expect=[r"Anything"])
     ctx.record(6, "chat new", "ai", "chat", "new")
-    ctx.record(6, "chat is empty", "ai", "chat", "show", absent=[r"Is this safe"])
+    ctx.record(6, "chat is empty", "ai", "chat", "show", absent=[r"Anything"])
     ctx.record(6, "prompt show", "ai", "prompts", "show", "review")
     ctx.record(6, "prompt set", "ai", "prompts", "set", "review", "Be brief.")
     ctx.record(6, "prompt changed", "ai", "prompts", "show", "review", expect=[r"Be brief\."])

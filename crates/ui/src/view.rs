@@ -10,9 +10,9 @@ use crate::kit::{
 };
 use crate::model::{self, Model};
 use gpui::{
-    deferred, div, list, point, prelude::*, px, relative, uniform_list, AnyElement, ClickEvent,
-    Context, FontWeight, HighlightStyle, KeyDownEvent, ListAlignment, ListState, MouseButton,
-    MouseDownEvent, MouseMoveEvent, SharedString, StyledText,
+    anchored, deferred, div, list, point, prelude::*, px, relative, uniform_list, AnyElement,
+    ClickEvent, Context, FontWeight, HighlightStyle, KeyDownEvent, ListAlignment, ListState,
+    MouseButton, MouseDownEvent, MouseMoveEvent, SharedString, StyledText,
 };
 use perusal_agents::run::{agent_env, run_streaming, AgentEvent, RunError};
 use perusal_agents::{
@@ -302,6 +302,8 @@ pub struct View {
     dragging: bool,
     row_y: HashMap<usize, f32>,
     sel_x: f32,
+    /// Set by `Root` while it draws something of its own over this review (settings, the quit prompt).
+    pub covered: bool,
     sb_drag: Option<(usize, f32)>,
     hxs: Vec<f32>,
     hb_drag: Option<(usize, f32)>,
@@ -579,6 +581,7 @@ impl View {
             dragging: false,
             row_y: HashMap::new(),
             sel_x: 0.0,
+            covered: false,
             sb_drag: None,
             hxs: vec![],
             hb_drag: None,
@@ -2520,6 +2523,12 @@ impl View {
         self.ai_notice = None;
         self.ai_partial.clear();
         self.ai_activity.clear();
+        // a review is its own conversation, not a turn in whatever was being asked
+        if let Job::Review = job {
+            let _ = self.m.store.new_chat(self.m.vm.review);
+            self.chat.clear();
+            self.ai_ctx = None;
+        }
         let sel = self.ai_ctx.clone();
         let (repo, rev, base, review) = (
             self.m.repo.clone(),
@@ -7464,9 +7473,15 @@ impl View {
 
         // toolbar that floats above the selected lines
         let sel = self.selection();
+        // Being a layer of its own, it would also paint over dialogs, so it goes while one is open.
+        let dialog_open = self.covered
+            || self.rev_open
+            || self.help_open
+            || self.palette_open
+            || self.finish_open;
         let toolbar = sel
             .clone()
-            .filter(|_| self.composer.is_none())
+            .filter(|_| self.composer.is_none() && !dialog_open)
             .and_then(|s| {
                 let range = self.sel;
                 let (lo, hi) = range?;
@@ -7480,15 +7495,16 @@ impl View {
                     return None;
                 }
                 let b = self.b_body.get();
-                let (ox, oy): (f32, f32) = (b.origin.x.into(), b.origin.y.into());
-                let w: f32 = b.size.width.into();
-                let top = (miny - oy - 50.0).max(4.0);
-                let left = (self.sel_x - ox - 30.0).clamp(8.0, (w - 330.0).max(8.0));
+                let oy: f32 = b.origin.y.into();
+                // by the selection, and no higher or lower than the diff when the selected lines are scrolled away
+                let (lowest, highest): (f32, f32) =
+                    (oy + 4.0, oy + f32::from(b.size.height) - 44.0);
+                let at = point(
+                    px(self.sel_x - 30.0),
+                    px((miny - 50.0).min(highest).max(lowest)),
+                );
                 Some(
                     div()
-                        .absolute()
-                        .top(px(top))
-                        .left(px(left))
                         .flex()
                         .items_center()
                         .gap_1()
@@ -7500,12 +7516,20 @@ impl View {
                         .border_color(p.accent)
                         .shadow_lg()
                         .occlude()
-                        .child(div().text_xs().text_color(p.muted).px_1().child(format!(
-                            "{}:{}–{}",
-                            s.file.rsplit('/').next().unwrap_or(&s.file),
-                            s.start,
-                            s.end
-                        )))
+                        .child(
+                            div()
+                                .text_xs()
+                                .text_color(p.muted)
+                                .px_1()
+                                .max_w(px(220.0))
+                                .truncate()
+                                .child(format!(
+                                    "{}:{}–{}",
+                                    s.file.rsplit('/').next().unwrap_or(&s.file),
+                                    s.start,
+                                    s.end
+                                )),
+                        )
                         .when(!self.settings.hidden("sel_comment"), |d| {
                             d.child(
                                 icon_text_btn(
@@ -7560,6 +7584,15 @@ impl View {
                             })),
                         ),
                 )
+                // in a layer above the sidebars, and moved inside the window when it would stick out of it
+                .map(|bar| {
+                    deferred(
+                        anchored()
+                            .position(at)
+                            .snap_to_window_with_margin(px(8.0))
+                            .child(bar),
+                    )
+                })
             });
 
         // floating action bar

@@ -9,6 +9,11 @@ pub fn ca_file() -> Option<PathBuf> {
 }
 
 pub fn client(ca_file: Option<&Path>) -> Result<reqwest::Client, String> {
+    client_builder(ca_file)?.build().map_err(|e| e.to_string())
+}
+
+/// What every client of ours starts from: the user agent and the private CA.
+pub(crate) fn client_builder(ca_file: Option<&Path>) -> Result<reqwest::ClientBuilder, String> {
     let mut b = reqwest::Client::builder().user_agent("perusal");
     if let Some(p) = ca_file {
         let pem = std::fs::read(p).map_err(|e| format!("CA file: {e}"))?;
@@ -16,7 +21,7 @@ pub fn client(ca_file: Option<&Path>) -> Result<reqwest::Client, String> {
             reqwest::Certificate::from_pem(&pem).map_err(|e| format!("CA file: {e}"))?,
         );
     }
-    b.build().map_err(|e| e.to_string())
+    Ok(b)
 }
 
 /// Token store. The OS keychain backend is behind a future `keychain` feature; the file store (mode 0600,

@@ -1,0 +1,4 @@
+$ perusal-cli ai chat show
+Agent
+AI review added 1 draft comment, tagged AI. Review, edit or remove them in Drafts.
+[exit 0]

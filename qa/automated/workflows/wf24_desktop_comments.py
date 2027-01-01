@@ -20,6 +20,11 @@ DRAFT_MARK = (398, 380)  # beside the line, once the card is folded
 PANEL_DISCARD_FIRST, PANEL_EDIT_SECOND = (1454, 594), (1422, 666)
 # The first thread card under line 13 of #2, once it is the bot's: its header is at y 495.
 CARD_Y = 495
+# The selection toolbar: the part of the right panel it must reach over for a selection at the diff's right edge, and the
+# Ask AI tab of that panel.
+OVER_PANEL = (1150, 315, 310, 65)
+ASK_AI_TAB = (1277, 221)
+CHAT = (1145, 290, 330, 400)
 # The raw-source button of the bot's thread, with and without a resolve button beside it.
 RAW_X = {True: 993, False: 1027}
 # The card of a thread of one's own under line 1: its edit and delete buttons put these at the same place on each host.
@@ -75,6 +80,7 @@ OVERVIEW_COMMENT = {"github": (957, 560), "gitlab": (957, 491)}  # under the des
 @workflow("WF-24", forge=True)
 def comments_threads_submit_and_ai(ctx):
     """Steps 1-5 on #1, #2 and #26; what is posted goes to throwaway requests."""
+    toolbar_stays_in_view(ctx)
     drafts(ctx)
     thread(ctx)
     ai(ctx)
@@ -99,6 +105,7 @@ def drafts(ctx):
     """Steps 1 and 2 on #1: nothing here reaches the host."""
     url = ctx.url(1)
     with opened(ctx, url) as app:
+        toolbar_stays_visible(ctx, app)
         app.click(560, 380)  # line 19
         ctx.screenshot(app, 1, "a line is selected",
                        SELECTION)
@@ -172,6 +179,40 @@ def drafts(ctx):
                         has((1400, 650, 70, 30), "#8d96a0", "the second draft in the panel", least=30, tolerance=10)])
         bodies = sorted(draft_bodies(ctx, url))
         ctx.check(bodies == ["From the bar below the diff.", "From the overview."], f"saved: {bodies}")
+
+
+def toolbar_stays_visible(ctx, app):
+    """The toolbar over a selection is wholly in the window and never under a panel or over Settings."""
+    over = has(OVER_PANEL, ACCENT, "the toolbar reaches over the right panel", least=150)
+    gone = lacks(OVER_PANEL, ACCENT, "no toolbar over Settings", most=60)
+    app.click(1110, 380)  # the right end of line 19
+    ctx.screenshot(app, 1, "the toolbar at the right edge", [over, CODE_TAB])
+    app.key("s")
+    ctx.screenshot(app, 1, "settings cover the toolbar", [gone])
+    app.key("Escape")
+    ctx.screenshot(app, 1, "the toolbar is back after settings", [over])
+    app.key("Escape")  # the selection
+
+
+def toolbar_stays_in_view(ctx):
+    """On #26, whose one file is longer than the diff: selections at the top and bottom, and one scrolled away."""
+    with opened(ctx, ctx.url(26)) as app:
+        app.click(560, 282)  # the first line: no room above it
+        ctx.screenshot(app, 1, "the toolbar at the top edge",
+                       [has((530, 232, 460, 60), ACCENT, "the toolbar is below the header", least=200), CODE_TAB])
+        app.key("Escape")
+        app.click(560, 780)  # the last line above the floating bar
+        ctx.screenshot(app, 1, "the toolbar at the bottom edge",
+                       [has((530, 710, 460, 50), ACCENT, "the toolbar above the last line", least=200), BAR_READY])
+        app.move(760, 500)
+        app.xdotool("click", "--repeat", "12", "5")  # the selected line leaves the view
+        app.wait_stable()
+        ctx.screenshot(app, 1, "the toolbar of a line scrolled away",
+                       [has((530, 232, 460, 560), ACCENT, "the toolbar is still in the diff", least=200), BAR_READY])
+
+
+def chat_of(ctx, url):
+    return [(m["role"], m["text"]) for m in ctx.cli_json("ai", "chat", "show", "-r", url)["messages"]]
 
 
 def cli_threads(ctx, url):
@@ -287,11 +328,20 @@ def ai(ctx):
         app.click(1201, 405)  # turn the answer into a draft
         ctx.screenshot(app, 4, "the answer as a draft",
                        [has((390, 350, 740, 100), AMBER, "the draft's card", least=300, tolerance=20), ONE_DRAFT])
+        question = has(CHAT, ACCENT, "the question's bubble", least=1500)
+        app.wait_for([question])
+        ctx.check(len(chat_of(ctx, url)) == 2, f"expected the question and its answer: {chat_of(ctx, url)}")
         app.click(*AI_REVIEW)
         app.wait_stable(quiet=4, timeout=60)
         ctx.screenshot(app, 4, "findings are AI drafts",
                        TWO_AI_DRAFTS)
         ctx.check(len(draft_bodies(ctx, url)) == 2, f"expected the answer and one finding: {draft_bodies(ctx, url)}")
+        app.click(*ASK_AI_TAB)
+        ctx.screenshot(app, 4, "the review opened a new chat",
+                       [lacks(CHAT, ACCENT, "the earlier question is not in this chat", most=100),
+                        has(CHAT, CHIP, "the review's own message", least=2000, tolerance=2)])
+        chat = chat_of(ctx, url)
+        ctx.check(len(chat) == 1 and "AI review added" in chat[0][1], f"the review did not start its own chat: {chat}")
         ctx.set_agent(f'echo $$ > "{pid}"\nexec sleep 120\n')
         app.click(*AI_REVIEW, settle=False)
         deadline = time.monotonic() + 60
