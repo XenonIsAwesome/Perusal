@@ -154,7 +154,7 @@ pub fn follow_base(
             match (to, &d.file) {
                 (Some(lines), Some(file)) => {
                     store
-                        .relocate_draft(review, d.id, file, lines, true)
+                        .relocate_draft(review, d.id, file, Some(lines), true)
                         .map_err(|e| db(&e))?;
                 }
                 _ => {

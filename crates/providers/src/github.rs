@@ -312,6 +312,77 @@ impl GitHub {
         }
     }
     /// Review threads by the database id of their first comment: (GraphQL node id, resolved). Paged (capped at 50 pages); empty on any failure.
+    /// A review that has comments on whole files: a pending review with the line comments, each file comment added to it
+    /// (only GraphQL can), then submitted. Nothing is visible before the last step, and a failure deletes the pending review.
+    async fn submit_pending(
+        &self,
+        r: &MrRef,
+        s: &Submission,
+        event: &str,
+        lines: &[Value],
+        files: &[&InlineComment],
+    ) -> Result<()> {
+        let reviews = format!("/repos/{}/pulls/{}/reviews", r.project, r.number);
+        let pending: Value = check(
+            self.req(reqwest::Method::POST, &reviews)
+                .json(&json!({"commit_id": s.head_sha, "comments": lines}))
+                .send()
+                .await,
+        )
+        .await?
+        .json()
+        .await
+        .map_err(|e| Error::Offline(e.to_string()))?;
+        let (Some(id), Some(node)) = (pending["id"].as_u64(), pending["node_id"].as_str()) else {
+            return Err(Error::Http(
+                0,
+                "GitHub did not name the review it created".into(),
+            ));
+        };
+        let sent: Result<()> = async {
+            let query = "mutation($r:ID!,$p:String!,$b:String!){addPullRequestReviewThread(input:{pullRequestReviewId:$r,path:$p,body:$b,subjectType:FILE}){thread{id}}}";
+            for c in files {
+                let v: Value = check(
+                    self.http
+                        .post(self.graphql_url())
+                        .bearer_auth(&self.token)
+                        .json(&json!({"query": query, "variables": {"r": node, "p": c.path, "b": c.body}}))
+                        .send()
+                        .await,
+                )
+                .await?
+                .json()
+                .await
+                .map_err(|e| Error::Offline(e.to_string()))?;
+                // GraphQL reports failures inside a 200 answer
+                let added = v.pointer("/data/addPullRequestReviewThread/thread/id");
+                if added.and_then(Value::as_str).is_none() {
+                    let why = v.pointer("/errors/0/message").and_then(Value::as_str);
+                    return Err(Error::Http(
+                        422,
+                        json!({"message": format!("the comment on {} was refused: {}", c.path, why.unwrap_or("no reason given"))}).to_string(),
+                    ));
+                }
+            }
+            check(
+                self.req(reqwest::Method::POST, &format!("{reviews}/{id}/events"))
+                    .json(&json!({"event": event, "body": s.summary}))
+                    .send()
+                    .await,
+            )
+            .await
+            .map(|_| ())
+        }
+        .await;
+        if sent.is_err() {
+            let _ = self
+                .req(reqwest::Method::DELETE, &format!("{reviews}/{id}"))
+                .send()
+                .await;
+        }
+        sent
+    }
+
     async fn graphql_threads(
         &self,
         r: &MrRef,
@@ -495,19 +566,25 @@ impl Provider for GitHub {
         }
         Ok(out)
     }
-    /// One review call carrying all comments, so a failure leaves nothing posted.
+    /// One review call carrying all comments, so a failure leaves nothing posted. With comments on whole files, which that
+    /// call does not take, the review is built as a pending one and submitted at the end (see `submit_pending`).
     async fn submit(&self, r: &MrRef, s: &Submission) -> Result<()> {
         let event = match s.verdict {
             Verdict::Approve => "APPROVE",
             Verdict::RequestChanges => "REQUEST_CHANGES",
             Verdict::Comment => "COMMENT",
         };
-        let comments: Vec<Value> = s.comments.iter().map(|c| if c.start_line != c.end_line {
+        let (files, lines): (Vec<&InlineComment>, Vec<&InlineComment>) =
+            s.comments.iter().partition(|c| c.is_file());
+        let comments: Vec<Value> = lines.iter().map(|c| if c.start_line != c.end_line {
             json!({"path": c.path, "start_line": c.start_line, "line": c.end_line, "side": if c.old_side { "LEFT" } else { "RIGHT" }, "start_side": if c.old_side { "LEFT" } else { "RIGHT" }, "body": c.body})
         } else { json!({"path": c.path, "line": c.end_line, "side": if c.old_side { "LEFT" } else { "RIGHT" }, "body": c.body}) }).collect();
         let body = json!({"commit_id": s.head_sha, "body": s.summary, "event": event, "comments": comments});
+        if !files.is_empty() {
+            self.submit_pending(r, s, event, &comments, &files).await?;
+        }
         // A review with nothing to say (no summary, no inline comments, a plain Comment verdict) is rejected by GitHub; skip it when only general comments remain.
-        if !(s.verdict == Verdict::Comment
+        else if !(s.verdict == Verdict::Comment
             && s.summary.is_empty()
             && s.comments.is_empty()
             && !s.general.is_empty())
@@ -680,6 +757,10 @@ impl Provider for GitHub {
             NewComment::General(b) => (
                 format!("/repos/{}/issues/{}/comments", r.project, r.number),
                 json!({"body": b}),
+            ),
+            NewComment::Inline(c) if c.is_file() => (
+                format!("/repos/{}/pulls/{}/comments", r.project, r.number),
+                json!({"commit_id": head_sha, "path": c.path, "subject_type": "file", "body": c.body}),
             ),
             NewComment::Inline(c) => {
                 let side = if c.old_side { "LEFT" } else { "RIGHT" };

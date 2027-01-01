@@ -44,8 +44,8 @@ pub fn command() -> Command {
         .subcommand(
             Command::new("add")
                 .about("Save a draft. Drafts are local until `submit`")
-                .arg(Arg::new("body").value_name("BODY").accepts_stdin().help("The comment (Markdown); `-` reads stdin. Without --path it is a general comment"))
-                .arg(Arg::new("path").long("path").value_name("PATH").help("File the comment is about"))
+                .arg(Arg::new("body").value_name("BODY").accepts_stdin().help("The comment (Markdown); `-` reads stdin. With --path and --line/--lines it is an inline comment, with --path alone a comment on the whole file, without --path a general comment"))
+                .arg(Arg::new("path").long("path").value_name("PATH").help("File the comment is about; without --line or --lines the comment is on the whole file"))
                 .arg(Arg::new("line").long("line").value_name("N").value_parser(clap::value_parser!(u32).range(1..)).conflicts_with("lines").requires("path").help("One line (new side unless --old)"))
                 .arg(Arg::new("lines").long("lines").value_name("A-B").requires("path").help("A range of lines, e.g. 88-92"))
                 .arg(Arg::new("old").long("old").action(ArgAction::SetTrue).help("The line numbers are old-side (a comment on a removed line)"))
@@ -61,6 +61,7 @@ pub fn command() -> Command {
                 .arg(Arg::new("ai").long("ai").action(ArgAction::SetTrue).conflicts_with("human").help("Only AI drafts"))
                 .arg(Arg::new("human").long("human").action(ArgAction::SetTrue).help("Only drafts you wrote"))
                 .arg(Arg::new("general").long("general").action(ArgAction::SetTrue).conflicts_with("path").help("Only comments without a file"))
+                .arg(Arg::new("whole_file").long("whole-file").action(ArgAction::SetTrue).conflicts_with("general").help("Only comments on a whole file"))
                 .arg(Arg::new("stale").long("stale").action(ArgAction::SetTrue).help("Only drafts whose lines are no longer in the diff")),
         )
         .subcommand(Command::new("show").about("Show one draft in full, with the lines it points at").arg(id()))
@@ -233,11 +234,20 @@ fn side_name(old: bool) -> &'static str {
     }
 }
 
-/// `src/a.rs:88-92 (old side)`, `src/a.rs`, or `general`.
+/// What a draft is attached to: `line`, `file` or `general`.
+fn scope_name(file: bool, lines: bool) -> &'static str {
+    match (file, lines) {
+        (false, _) => "general",
+        (true, false) => "file",
+        (true, true) => "line",
+    }
+}
+
+/// `src/a.rs:88-92 (new side)`, `src/a.rs (whole file)`, or `general`.
 fn place_text(file: Option<&str>, lines: Option<(u32, u32)>, old: bool) -> String {
     match (file, lines) {
         (Some(f), Some((a, b))) => format!("{f}:{} ({} side)", lines_text(a, b), side_name(old)),
-        (Some(f), None) => f.to_string(),
+        (Some(f), None) => format!("{f} (whole file)"),
         _ => "general".into(),
     }
 }
@@ -266,6 +276,10 @@ fn draft_row(d: &Draft, diff: Option<&DiffIndex>) -> Map<String, Value> {
     let mut r = Map::new();
     r.insert("id".into(), json!(d.id));
     r.insert("path".into(), json!(d.file));
+    r.insert(
+        "scope".into(),
+        json!(scope_name(d.file.is_some(), lines.is_some())),
+    );
     r.insert("start_line".into(), json!(lines.map(|l| l.0)));
     r.insert("end_line".into(), json!(lines.map(|l| l.1)));
     r.insert("lines".into(), json!(lines.map(|l| lines_text(l.0, l.1))));
@@ -367,7 +381,7 @@ pub(crate) fn add_draft(ctx: &mut Ctx, o: &Opened, spec: AddSpec) -> CliResult {
     }
     let commentable = place.commentable();
     let mut v = json!({"path": spec.path, "start_line": spec.lines.map(|l| l.0), "end_line": spec.lines.map(|l| l.1),
-        "side": spec.lines.map(|_| side_name(side)), "ai": spec.ai, "commentable": commentable, "body": body});
+        "side": spec.lines.map(|_| side_name(side)), "scope": scope_name(spec.path.is_some(), spec.lines.is_some()), "ai": spec.ai, "commentable": commentable, "body": body});
     let tail = match commentable {
         Some(true) if spec.path.is_some() => " · commentable",
         Some(false) => " · not in the diff",
@@ -482,6 +496,7 @@ fn add(ctx: &mut Ctx, m: &ArgMatches) -> CliResult {
 fn list(ctx: &mut Ctx, m: &ArgMatches) -> CliResult {
     let o = open(ctx)?;
     let glob = m.get_one::<String>("path");
+    let whole_file = m.get_flag("whole_file");
     let (ai, human, general, stale) = (
         m.get_flag("ai"),
         m.get_flag("human"),
@@ -497,6 +512,7 @@ fn list(ctx: &mut Ctx, m: &ArgMatches) -> CliResult {
         }) || (ai && !d.ai)
             || (human && d.ai)
             || (general && d.file.is_some())
+            || (whole_file && (d.file.is_none() || d.start_line.is_some()))
             || (stale && !is_stale(&d, o.diff.as_ref()))
         {
             continue;
@@ -508,7 +524,7 @@ fn list(ctx: &mut Ctx, m: &ArgMatches) -> CliResult {
             (Some(p), Some(l)) => {
                 format!("{p}:{l}{}", if r["side"] == "old" { " (old)" } else { "" })
             }
-            (Some(p), None) => p.to_string(),
+            (Some(p), None) => format!("{p} (whole file)"),
             _ => "general".into(),
         };
         r.insert("where".into(), json!(place));

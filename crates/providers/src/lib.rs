@@ -315,6 +315,27 @@ pub struct InlineComment {
     pub end_pair: Option<(u32, u32)>,
 }
 
+impl InlineComment {
+    /// A comment on a file as a whole: no lines (both are 0, which no real line is).
+    pub fn on_file(path: impl Into<String>, old_path: Option<String>, body: String) -> Self {
+        InlineComment {
+            path: path.into(),
+            start_line: 0,
+            end_line: 0,
+            body,
+            start_other: 0,
+            end_other: 0,
+            old_side: false,
+            old_path,
+            end_pair: None,
+        }
+    }
+
+    pub fn is_file(&self) -> bool {
+        self.end_line == 0
+    }
+}
+
 #[derive(Debug, Clone, PartialEq)]
 pub struct Submission {
     pub head_sha: String,

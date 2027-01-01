@@ -539,12 +539,14 @@ fn review(ctx: &mut Ctx, m: &ArgMatches) -> CliResult {
     )
     .map_err(ai_err)?;
     for f in &got.added {
-        if !o.local.vm.files.iter().any(|x| x.path == f.comment.file) {
+        let Some(file) = &f.comment.file else {
+            continue;
+        };
+        if !o.local.vm.files.iter().any(|x| &x.path == file) {
             ctx.out.warn(
                 "anchor_not_in_diff",
                 &format!(
-                    "{} is not changed by this review; `submit` folds that draft into the summary",
-                    f.comment.file
+                    "{file} is not changed by this review; `submit` folds that draft into the summary"
                 ),
             );
         }
@@ -574,10 +576,12 @@ fn review(ctx: &mut Ctx, m: &ArgMatches) -> CliResult {
         let c = &f.comment;
         let id = f.id.map_or_else(|| "  ".to_string(), |i| format!("#{i}"));
         let first = c.body.lines().next().unwrap_or("");
-        human.push_str(&format!(
-            "  {id}  {:<7}  {}:{}  {first}\n",
-            c.severity, c.file, c.start_line
-        ));
+        let at = match (&c.file, c.start_line) {
+            (Some(f), Some(l)) => format!("{f}:{l}"),
+            (Some(f), None) => format!("{f} (whole file)"),
+            _ => "general".into(),
+        };
+        human.push_str(&format!("  {id}  {:<7}  {at}  {first}\n", c.severity));
     }
     for (count, what) in [
         (got.replaced, "earlier AI drafts replaced"),

@@ -1230,6 +1230,146 @@ async fn gitlab_single_comment_is_a_discussion_not_a_draft_note() {
         .unwrap();
 }
 
+// ---- comments on a whole file
+
+fn with_file_comment(v: Verdict) -> Submission {
+    let mut s = sub(v);
+    s.comments
+        .push(InlineComment::on_file("b.rs", None, "whole".into()));
+    s
+}
+
+/// GitHub's one review call takes no file comment: a pending review gets it over GraphQL, then is submitted.
+#[tokio::test]
+async fn github_file_comments_go_through_a_pending_review() {
+    let s = MockServer::start().await;
+    Mock::given(method("POST"))
+        .and(path("/repos/o/r/pulls/3/reviews"))
+        .respond_with(
+            ResponseTemplate::new(200).set_body_json(json!({"id": 7, "node_id": "PRR_7"})),
+        )
+        .expect(1)
+        .mount(&s)
+        .await;
+    Mock::given(method("POST"))
+        .and(path("/graphql"))
+        .and(body_partial_json(
+            json!({"variables": {"r": "PRR_7", "p": "b.rs", "b": "whole"}}),
+        ))
+        .respond_with(ResponseTemplate::new(200).set_body_json(
+            json!({"data": {"addPullRequestReviewThread": {"thread": {"id": "T"}}}}),
+        ))
+        .expect(1)
+        .mount(&s)
+        .await;
+    Mock::given(method("POST"))
+        .and(path("/repos/o/r/pulls/3/reviews/7/events"))
+        .and(body_partial_json(
+            json!({"event": "APPROVE", "body": "sum"}),
+        ))
+        .respond_with(ResponseTemplate::new(200).set_body_json(json!({})))
+        .expect(1)
+        .mount(&s)
+        .await;
+    gh(&s)
+        .submit(&ghref(), &with_file_comment(Verdict::Approve))
+        .await
+        .unwrap();
+    // the pending review was created without an event, and with the line comment only
+    let first = &s.received_requests().await.unwrap()[0];
+    let body: serde_json::Value = serde_json::from_slice(&first.body).unwrap();
+    assert!(body.get("event").is_none(), "{body}");
+    assert_eq!(body["comments"].as_array().unwrap().len(), 1);
+}
+
+#[tokio::test]
+async fn github_refused_file_comment_deletes_the_pending_review() {
+    let s = MockServer::start().await;
+    Mock::given(method("POST"))
+        .and(path("/repos/o/r/pulls/3/reviews"))
+        .respond_with(
+            ResponseTemplate::new(200).set_body_json(json!({"id": 7, "node_id": "PRR_7"})),
+        )
+        .mount(&s)
+        .await;
+    Mock::given(method("POST"))
+        .and(path("/graphql"))
+        .respond_with(
+            ResponseTemplate::new(200).set_body_json(json!({"errors": [{"message": "nope"}]})),
+        )
+        .mount(&s)
+        .await;
+    Mock::given(method("DELETE"))
+        .and(path("/repos/o/r/pulls/3/reviews/7"))
+        .respond_with(ResponseTemplate::new(200).set_body_json(json!({})))
+        .expect(1)
+        .mount(&s)
+        .await;
+    let e = gh(&s)
+        .submit(&ghref(), &with_file_comment(Verdict::Comment))
+        .await
+        .unwrap_err();
+    assert!(e.to_string().contains("nope"), "{e}");
+}
+
+#[tokio::test]
+async fn single_file_comments_name_no_line() {
+    let s = MockServer::start().await;
+    Mock::given(method("POST"))
+        .and(path("/repos/o/r/pulls/3/comments"))
+        .and(body_partial_json(
+            json!({"path": "b.rs", "subject_type": "file", "body": "whole", "commit_id": "abc"}),
+        ))
+        .respond_with(ResponseTemplate::new(201).set_body_json(json!({"id": 1})))
+        .expect(1)
+        .mount(&s)
+        .await;
+    let c = NewComment::Inline(InlineComment::on_file("b.rs", None, "whole".into()));
+    gh(&s).post_comment(&ghref(), "abc", &c).await.unwrap();
+
+    let pos = perusal_providers::gitlab::gitlab_position(
+        &InlineComment::on_file("b.rs", Some("a.rs".into()), "whole".into()),
+        &Some("B".into()),
+        "H",
+        &Some("S".into()),
+    );
+    assert_eq!(pos["position"]["position_type"], "file");
+    assert_eq!(pos["position"]["old_path"], "a.rs");
+    assert_eq!(pos["position"]["new_path"], "b.rs");
+    assert!(pos["position"].get("new_line").is_none());
+}
+
+/// A GitLab older than file comments refuses the position: the comment goes as a thread that names the file.
+#[tokio::test]
+async fn gitlab_without_file_positions_names_the_file_instead() {
+    let s = MockServer::start().await;
+    Mock::given(method("GET"))
+        .and(path(MRP))
+        .respond_with(ResponseTemplate::new(200).set_body_json(
+            json!({"diff_refs":{"base_sha":"BASE","start_sha":"START","head_sha":"HEAD"}}),
+        ))
+        .mount(&s)
+        .await;
+    Mock::given(method("POST"))
+        .and(path(format!("{MRP}/discussions")))
+        .and(body_partial_json(
+            json!({"position":{"position_type":"file"}}),
+        ))
+        .respond_with(ResponseTemplate::new(400).set_body_json(json!({"error":"position_type"})))
+        .expect(1)
+        .mount(&s)
+        .await;
+    Mock::given(method("POST"))
+        .and(path(format!("{MRP}/discussions")))
+        .and(body_partial_json(json!({"body":"**b.rs**: whole"})))
+        .respond_with(ResponseTemplate::new(201).set_body_json(json!({"id":"d"})))
+        .expect(1)
+        .mount(&s)
+        .await;
+    let c = NewComment::Inline(InlineComment::on_file("b.rs", None, "whole".into()));
+    gl(&s).post_comment(&glref(), "abc", &c).await.unwrap();
+}
+
 // ---- publishing only part of a review, file-level threads, old-side ranges
 
 const MRP: &str = "/projects/g%2Fp/merge_requests/4";

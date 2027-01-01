@@ -97,7 +97,8 @@ async fn nothing_posts_without_yes_and_dry_run_counts_the_drafts() {
     assert_eq!(codes, ["outside_diff", "progress"]);
     let human = w.run(&["submit", "--dry-run"]).await.ok().out;
     assert!(
-        human.contains("1 inline · 1 general · 1 folded") && human.contains("Nothing was posted"),
+        human.contains("1 inline · 0 on files · 1 general · 1 folded")
+            && human.contains("Nothing was posted"),
         "{human}"
     );
     assert!(w.writes().await.is_empty(), "{:?}", w.writes().await);

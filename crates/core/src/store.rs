@@ -449,10 +449,10 @@ impl Store {
         review: i64,
         id: i64,
         file: &str,
-        lines: (u32, u32),
+        lines: Option<(u32, u32)>,
         old_side: bool,
     ) -> Result<bool> {
-        let n = self.conn.execute("UPDATE drafts SET file=?3,start_line=?4,end_line=?5,old_side=?6,stale=0 WHERE id=?1 AND review=?2", params![id, review, file, lines.0, lines.1, old_side])?;
+        let n = self.conn.execute("UPDATE drafts SET file=?3,start_line=?4,end_line=?5,old_side=?6,stale=0 WHERE id=?1 AND review=?2", params![id, review, file, lines.map(|l| l.0), lines.map(|l| l.1), old_side])?;
         if n > 0 {
             self.log(review, &format!("draft~ {id}"))?;
         }
@@ -746,7 +746,7 @@ mod tests {
         let s = Store::memory().unwrap();
         let r = s.open_review("k", "T", "h", 3).unwrap();
         let d = s.add_draft(r, Some("a"), Some((2, 2)), "x", false).unwrap();
-        assert!(s.relocate_draft(r, d, "b", (5, 7), true).unwrap());
+        assert!(s.relocate_draft(r, d, "b", Some((5, 7)), true).unwrap());
         let got = &s.drafts(r).unwrap()[0];
         assert_eq!(
             (
@@ -758,7 +758,9 @@ mod tests {
             ),
             (Some("b"), Some(5), Some(7), true, false)
         );
-        assert!(!s.relocate_draft(r + 1, d, "b", (5, 7), false).unwrap()); // another review's draft
+        assert!(!s
+            .relocate_draft(r + 1, d, "b", Some((5, 7)), false)
+            .unwrap()); // another review's draft
     }
     #[test]
     fn remembers_position() {

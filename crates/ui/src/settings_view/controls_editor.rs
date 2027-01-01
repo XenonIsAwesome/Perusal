@@ -571,6 +571,11 @@ impl SettingsView {
                     .border_color(p.border)
                     .child(icon(ic::EXPAND_MORE, 14.0, p.muted))
                     .child(bone(130.0))
+                    .child(slot(
+                        "file_comment",
+                        ibtn(ic::ADD_COMMENT, Btn::Ghost).into_any_element(),
+                        cx,
+                    ))
                     .child(div().flex_1())
                     .child(bone(36.0)),
             )

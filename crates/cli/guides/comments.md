@@ -2,12 +2,26 @@
 
 Drafts are comments kept on this machine until `submit`. The desktop app shows the same drafts.
 
+## Three levels
+
+Put each comment at the level it is about. Don't pin a file-wide or global remark to an arbitrary line.
+
+    inline       --path and --line or --lines   about specific code
+    whole file   --path alone                   the file's design, name or place, a test it lacks
+    global       neither                        the change as a whole
+
+The host shows a whole-file comment on the file itself (GitHub file comment; GitLab 16.4 or newer, an older one
+gets a thread that names the file). If the request does not change that file, `submit` folds it into the summary.
+
+`--path` is always one file, never a directory: put a remark about a folder in a global comment that names it.
+
 ## Add one
 
+    perusal-cli comment add --path src/a.rs 'This module does two things; split it.'   # whole file
     perusal-cli comment add --path src/a.rs --line 44 'block_on can deadlock here.'
     perusal-cli comment add --path src/a.rs --lines 88-92 'Extract this into a helper.'
     perusal-cli comment add --path src/a.rs --line 12 --old 'This removed check mattered.'
-    perusal-cli comment add 'Overall: good, two fixes needed.'          # general comment, no file
+    perusal-cli comment add 'Overall: good, two fixes needed.'          # global comment, no file
 
 BODY can be `-` (stdin) or come from --body-file. Bodies are Markdown.
 Line numbers are the ones the diff shows. `diff --format json` rows carry old_no and new_no, and
@@ -33,20 +47,21 @@ It needs --line or --lines, and it cannot be combined with --old.
     [{"path":"src/a.rs","start_line":44,"end_line":44,"body":"…","severity":"major"}, …]
 
 severity (blocker, major, minor, nit) becomes a "[major]" prefix. "old_side": true anchors to the old side.
-end_line defaults to start_line; an item with no path is a general comment.
+end_line defaults to start_line. An item with a path and no lines is a comment on the whole file; an item with
+no path is a global comment.
 The import is all or nothing: one bad item rejects the batch with exit 2 and error.item names it.
 --dedupe makes a retry safe. --ai tags the drafts so the user sees which ones are yours.
 Use --dry-run to validate a file and see how many drafts it would add.
 
 ## Review, change, remove
 
-    comment list [--path GLOB] [--ai|--human|--general] [--stale]
+    comment list [--path GLOB] [--ai|--human|--general|--whole-file] [--stale]
     comment show 7        comment edit 7 'new text'        comment delete 7 8 9
     comment delete --ai --yes                              # remove every AI draft
 
 --stale lists drafts whose lines no longer exist (after `review update`).
 Give one a new place with `comment relocate 7 --lines 15-17` (--path for another file, --old for base-side lines).
-The new lines must be part of the diff.
+The new lines must be part of the diff. `comment relocate 7 --whole-file` drops the lines and makes it a comment on the file.
 Deleting by number never asks. `--ai` and `--all` ask first: without a terminal they exit 7 unless you add --yes.
 
 ## Hand over
@@ -63,7 +78,7 @@ It refuses stale drafts, lines outside the diff, and a request whose head has mo
 
 ## Do and don't
 
-Do give one finding per draft, with file and line, and quote the code you mean in backticks.
+Do give one finding per draft, at its level (see above), and quote the code you mean in backticks.
 Do import findings with --ai --dedupe. Don't post for the user: stop at `submit --dry-run`.
 
 ## Next

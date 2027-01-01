@@ -116,6 +116,7 @@ pub fn run(ctx: &mut Ctx, m: &ArgMatches) -> CliResult {
             "comments": pre.drafts.total,
             "inline": pre.drafts.inline,
             "general": pre.drafts.general,
+            "file": pre.drafts.on_file,
             "folded": pre.drafts.folded,
         },
     });
@@ -268,14 +269,15 @@ fn run_remote(
             "comments": d.total,
             "inline": d.inline,
             "general": d.general,
+            "file": d.on_file,
             "folded": d.folded,
         },
         "dry_run": dry,
         "submitted": false,
     });
     let what = format!(
-        "--verdict {vname}: {} inline · {} general · {} folded into the summary",
-        d.inline, d.general, d.folded
+        "--verdict {vname}: {} inline · {} on files · {} general · {} folded into the summary",
+        d.inline, d.on_file, d.general, d.folded
     );
     if dry {
         data["would"] = json!({
@@ -346,8 +348,8 @@ fn progress_line(ctx: &Ctx, p: &Preflight) -> String {
     let ok = s.green("✓");
     let d = &p.drafts;
     let mut t = format!(
-        "  {ok} drafts        {} → {} inline · {} general · {} folded into the summary\n",
-        d.total, d.inline, d.general, d.folded
+        "  {ok} drafts        {} → {} inline · {} on files · {} general · {} folded into the summary\n",
+        d.total, d.inline, d.on_file, d.general, d.folded
     );
     match p.progress_warning() {
         Some(w) => t += &format!("  {} progress      {w} (allowed)\n", s.yellow("!")),
@@ -377,7 +379,7 @@ fn preflight_json(p: &Preflight) -> Value {
         "head_current": {"status": p.head_current.status, "detail": p.head_current.detail},
         "drafts": {
             "total": p.drafts.total, "inline": p.drafts.inline, "general": p.drafts.general,
-            "folded": p.drafts.folded, "ai": p.drafts.ai,
+            "file": p.drafts.on_file, "folded": p.drafts.folded, "ai": p.drafts.ai,
         },
         "progress": {
             "status": if p.progress_warning().is_some() { "warn" } else { "ok" },

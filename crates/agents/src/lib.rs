@@ -569,13 +569,25 @@ fn drafts_section(c: &ReviewContext) -> String {
     p + "\n"
 }
 
+/// One finding. With a file and lines it is an inline comment, with a file alone a comment on the whole file, and with
+/// neither a global comment on the merge request.
 #[derive(Debug, Clone, PartialEq, Deserialize)]
 pub struct AiComment {
-    pub file: String,
-    pub start_line: u32,
-    pub end_line: u32,
+    #[serde(default)]
+    pub file: Option<String>,
+    #[serde(default)]
+    pub start_line: Option<u32>,
+    #[serde(default)]
+    pub end_line: Option<u32>,
     pub severity: String,
     pub body: String,
+}
+
+impl AiComment {
+    /// The anchored lines of an inline comment.
+    pub fn lines(&self) -> Option<(u32, u32)> {
+        self.start_line.zip(self.end_line)
+    }
 }
 
 /// Extracts the JSON array from agent output (possibly fenced or surrounded by prose). Output is untrusted:
@@ -592,8 +604,20 @@ pub fn parse_review(output: &str) -> Result<Vec<AiComment>, String> {
         if !["blocker", "major", "minor", "nit"].contains(&c.severity.as_str()) {
             return Err(format!("unknown severity '{}'", c.severity));
         }
-        if c.start_line == 0 || c.end_line < c.start_line {
-            return Err(format!("bad line range in {}", c.file));
+        if c.file.as_deref().is_some_and(|f| f.trim().is_empty()) {
+            c.file = None;
+        }
+        c.end_line = c.end_line.or(c.start_line);
+        let bad = match (c.start_line, c.end_line) {
+            (None, None) => false,
+            (Some(a), Some(b)) => a == 0 || b < a || c.file.is_none(),
+            _ => true,
+        };
+        if bad {
+            return Err(format!(
+                "bad line range in {}",
+                c.file.as_deref().unwrap_or("a comment without a file")
+            ));
         }
         if c.body.len() > 4000 {
             let mut n = 4000;
@@ -718,6 +742,14 @@ mod tests {
         assert_eq!(v.len(), 1);
         assert_eq!(draft_body(&v[0]), "[major] bug");
         assert_eq!(parse_review("[]").unwrap().len(), 0);
+        let v = parse_review(
+            r#"[{"file":"a","severity":"nit","body":"x"},{"severity":"major","body":"y"}]"#,
+        )
+        .unwrap();
+        assert_eq!((v[0].file.as_deref(), v[0].lines()), (Some("a"), None));
+        assert_eq!((v[1].file.as_deref(), v[1].lines()), (None, None));
+        // lines need a file
+        assert!(parse_review(r#"[{"start_line":1,"severity":"nit","body":"x"}]"#).is_err());
         assert!(parse_review("nothing").is_err());
         assert!(parse_review("[{\"file\":\"a\",\"start_line\":1,\"end_line\":1,\"severity\":\"huge\",\"body\":\"x\"}]").is_err());
         assert!(parse_review("[{\"file\":\"a\",\"start_line\":5,\"end_line\":1,\"severity\":\"nit\",\"body\":\"x\"}]").is_err());

@@ -78,7 +78,12 @@ impl GitLab {
     }
 }
 
-/// Draft-note body for one inline comment. A multi-line selection needs `line_range` (start and end line codes);
+/// The text of a file comment sent without a position, for a GitLab older than file comments (16.4).
+fn unpositioned(c: &InlineComment) -> String {
+    format!("**{}**: {}", c.path, c.body)
+}
+
+/// Draft-note body for one inline or file comment. A multi-line selection needs `line_range` (start and end line codes);
 /// `new_line` alone anchors the note to its last line only.
 pub fn gitlab_position(
     c: &InlineComment,
@@ -87,6 +92,10 @@ pub fn gitlab_position(
     start_sha: &Option<String>,
 ) -> Value {
     let mut pos = json!({"position_type": "text", "old_path": c.old_path.as_ref().unwrap_or(&c.path), "new_path": c.path, "base_sha": base_sha, "head_sha": head, "start_sha": start_sha});
+    if c.is_file() {
+        pos["position_type"] = json!("file");
+        return json!({"note": c.body, "position": pos});
+    }
     // an added or removed line is named by its own side only, an unchanged one by both
     match c.end_pair {
         Some((old, new)) => {
@@ -488,17 +497,20 @@ impl Provider for GitLab {
             bodies.push(json!({"note": g}));
         }
         let res: Result<()> = async {
-            for (i, b) in bodies.iter().enumerate() {
-                let v: Value = check(
-                    self.req(reqwest::Method::POST, &format!("{base}/draft_notes"))
-                        .json(b)
-                        .send()
-                        .await,
-                )
-                .await?
-                .json()
-                .await
-                .map_err(|e| Error::Offline(e.to_string()))?;
+            let url = format!("{base}/draft_notes");
+            for (i, b) in bodies.iter_mut().enumerate() {
+                let mut sent =
+                    check(self.req(reqwest::Method::POST, &url).json(b).send().await).await;
+                // a GitLab that does not know file positions: the comment still goes, as a thread that names the file
+                let file = s.comments.get(i).filter(|c| c.is_file());
+                if let (Err(Error::Http(400, _)), Some(c)) = (&sent, file) {
+                    *b = json!({"note": unpositioned(c)});
+                    sent = check(self.req(reqwest::Method::POST, &url).json(b).send().await).await;
+                }
+                let v: Value = sent?
+                    .json()
+                    .await
+                    .map_err(|e| Error::Offline(e.to_string()))?;
                 if let Some(id) = v["id"].as_u64() {
                     created.push((i, id));
                 }
@@ -717,17 +729,25 @@ impl Provider for GitLab {
                 json!({"body": note["note"], "position": note["position"]})
             }
         };
-        check(
-            self.req(
-                reqwest::Method::POST,
-                &format!("{}/discussions", Self::mr(r)),
-            )
-            .json(&body)
-            .send()
-            .await,
+        let url = format!("{}/discussions", Self::mr(r));
+        let sent = check(
+            self.req(reqwest::Method::POST, &url)
+                .json(&body)
+                .send()
+                .await,
         )
-        .await
-        .map(|_| ())
+        .await;
+        match (sent, c) {
+            (Err(Error::Http(400, _)), NewComment::Inline(c)) if c.is_file() => check(
+                self.req(reqwest::Method::POST, &url)
+                    .json(&json!({"body": unpositioned(c)}))
+                    .send()
+                    .await,
+            )
+            .await
+            .map(|_| ()),
+            (sent, _) => sent.map(|_| ()),
+        }
     }
     async fn reply(&self, r: &MrRef, thread: &str, body: &str) -> Result<()> {
         check(

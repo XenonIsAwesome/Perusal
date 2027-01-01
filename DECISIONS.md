@@ -421,6 +421,10 @@
 - AI review starts a new chat conversation, in the app when it starts and in `perusal-cli ai review` when it records its result (issue #91). Reason: the review is a separate task, and both share one database. The earlier chat stays in the database; there is no UI to return to it, as with the + button.
 - The selection toolbar is drawn in its own layer above the sidebars (`deferred(anchored())`, kept inside the window) and hidden while a dialog or Settings is open (issue #84, the owner's suggestion). Reason: anything inside the diff column is painted over by the panels around it.
 - Self-hosted GitLab pictures (issue #85): relative, `http://` and wrong-host `/uploads/` avatar URLs are fetched over https from the host the user connects to, with `PERUSAL_CA_FILE` trusted as for API calls. Reason: these depend on the instance's `external_url`. Known gap, confirmed on GitLab CE 19.7: with public visibility restricted, uploaded avatars answer 401 to any access token (the upload routes accept a browser session only, and the API has no user avatar download), so those users keep the placeholder.
+- Issue 83: a draft with a path and no lines is a file comment and is now posted on the file, not folded into the summary; a file the request does not change still folds.
+- Issue 83: GitHub's one review call takes no file comments, so only a review that has them goes through a pending review (GraphQL `addPullRequestReviewThread`, `subjectType: FILE`), keeping submit all or nothing.
+- Issue 83: a GitLab that refuses a file position (older than 16.4) gets a positionless thread that starts with the path, so the submit does not fail.
+- Issue 83: AI review findings may leave out the lines (whole file) or the file too (global). A customised `review.md` in the prompts folder is not overwritten, so it needs the new text by hand.
 
 ## CI triggers
 

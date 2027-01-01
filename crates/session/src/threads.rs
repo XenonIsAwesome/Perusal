@@ -226,14 +226,20 @@ pub fn comment_of(d: &Draft, repo: &Path, base: &str, head: &str) -> Result<NewC
     if d.stale {
         return Err(stale());
     }
-    let (Some(file), Some(a), Some(b)) = (&d.file, d.start_line, d.end_line.or(d.start_line))
-    else {
-        return Ok(NewComment::General(match &d.file {
-            Some(f) => format!("**{f}**: {}", d.body),
-            None => d.body.clone(),
-        }));
+    let Some(file) = &d.file else {
+        return Ok(NewComment::General(d.body.clone()));
     };
     let ix = crate::DiffIndex::new(repo, base, head);
+    let (Some(a), Some(b)) = (d.start_line, d.end_line.or(d.start_line)) else {
+        // a host takes no comment on a file the request does not change: it names the file instead
+        return Ok(
+            if ix.place(file, None, false) == crate::Placement::FileNotInDiff {
+                NewComment::General(format!("**{file}**: {}", d.body))
+            } else {
+                NewComment::Inline(ix.file_comment(file, d.body.clone()))
+            },
+        );
+    };
     if ix.place(file, Some((a, b)), d.old_side) != crate::Placement::Commentable {
         return Err(Error::InvalidInput(format!(
             "draft #{} is on {file}:{a}-{b}, which is not part of the diff; move it with `comment relocate {}` or let `submit` fold it into the summary",

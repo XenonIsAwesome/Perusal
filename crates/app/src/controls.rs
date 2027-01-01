@@ -7,6 +7,7 @@ pub enum Zone {
     TopBar,
     FilterRow,
     FilesPanel,
+    FileHeader,
     RightTabs,
     FloatingBar,
     SelectionBar,
@@ -96,6 +97,11 @@ pub const CONTROLS: &[Control] = &[
         id: "global_comment",
         label: "Comment on the whole review",
         zone: Zone::FloatingBar,
+    },
+    Control {
+        id: "file_comment",
+        label: "Comment on a file",
+        zone: Zone::FileHeader,
     },
     Control {
         id: "diff_mode",

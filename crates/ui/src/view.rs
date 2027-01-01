@@ -85,6 +85,8 @@ struct Hit {
 struct Comp {
     editing: Option<i64>,
     global: bool,
+    /// A comment on this file as a whole, whatever is selected.
+    file: Option<String>,
     preview: bool,
     host: Option<HostTarget>,
 }
@@ -1275,7 +1277,6 @@ impl View {
                 out.extend(group.into_iter().cloned());
                 continue;
             }
-            let mut placed_top = false;
             let mut anchor = out.len();
             let card = |c: CItem| Row {
                 fi,
@@ -1284,8 +1285,32 @@ impl View {
                 new_line: None,
                 marks: vec![],
             };
-            for r in group {
-                out.push(r.clone());
+            // comments on the whole file (no line) sit under its header rows, above the code; a single file has no header row
+            let (mut file_level, rest): (Vec<_>, Vec<_>) =
+                pending.into_iter().partition(|(l, _)| l.is_none());
+            pending = rest;
+            let top = group
+                .iter()
+                .position(|r| {
+                    !matches!(
+                        r.kind,
+                        RowKind::FileHeader | RowKind::Note(_) | RowKind::Collapsed(..)
+                    )
+                })
+                .unwrap_or(group.len());
+            let mut place_file_level = |out: &mut Vec<Row>, anchor: usize| {
+                for (_, c) in file_level.drain(..) {
+                    if self.collapsed_c.contains(&c.key) && add_mark(out, anchor, &c) {
+                        continue;
+                    }
+                    out.push(card(c));
+                }
+            };
+            for (at, r) in group.iter().enumerate() {
+                if at == top {
+                    place_file_level(&mut out, anchor);
+                }
+                out.push((*r).clone());
                 if matches!(
                     r.kind,
                     RowKind::Uni(_)
@@ -1294,25 +1319,6 @@ impl View {
                         | RowKind::FileHeader
                 ) {
                     anchor = out.len() - 1;
-                }
-                let header_like = matches!(
-                    r.kind,
-                    RowKind::FileHeader | RowKind::Note(_) | RowKind::Collapsed(..)
-                );
-                if !placed_top && !header_like {
-                    placed_top = true;
-                }
-                if header_like && !placed_top {
-                    // file-level comments (no line) sit right under the file header
-                    let (file_level, rest): (Vec<_>, Vec<_>) =
-                        pending.into_iter().partition(|(l, _)| l.is_none());
-                    pending = rest;
-                    for (_, c) in file_level {
-                        if self.collapsed_c.contains(&c.key) && add_mark(&mut out, anchor, &c) {
-                            continue;
-                        }
-                        out.push(card(c));
-                    }
                 }
                 if let (Some(n), true) = (
                     r.new_line,
@@ -1338,6 +1344,9 @@ impl View {
                         out.push(card(c));
                     }
                 }
+            }
+            if top == group.len() {
+                place_file_level(&mut out, anchor);
             }
             for (l, mut c) in pending {
                 c.outdated = l.is_some();
@@ -1901,10 +1910,24 @@ impl View {
         self.composer = Some(Comp {
             editing,
             global,
+            file: None,
             preview: false,
             host: None,
         });
         self.focus = Some(Fid::Comment);
+    }
+    /// The composer for a comment on the whole of file `fi`, opened by the button on its header.
+    fn open_file_composer(&mut self, fi: usize) {
+        let path = self.m.vm.files[fi].path.clone();
+        self.open_composer(false, None);
+        if let Some(c) = self.composer.as_mut() {
+            c.file = Some(path);
+        }
+        // the card appears under the header, so a folded file is opened
+        if !self.paned() && self.collapsed_files.remove(&fi) {
+            self.shown = None;
+            self.load_diff();
+        }
     }
     fn save_composer(&mut self, cx: &mut Context<Self>) {
         self.save_composer_with(false, cx);
@@ -1940,7 +1963,11 @@ impl View {
                 added = Some(id);
             }
         } else {
-            let mut sel = if c.global { None } else { self.selection() };
+            let mut sel = if c.global || c.file.is_some() {
+                None
+            } else {
+                self.selection()
+            };
             // while scoped to commits, line numbers belong to that commit's version: map them onto the review head or refuse
             if let Some(s) = sel.as_mut() {
                 if self.m.vm.commit_scope.is_some() {
@@ -1971,7 +1998,11 @@ impl View {
                     }
                 }
             }
-            match (sel, self.current_file(), c.global) {
+            let whole_file = c.file.clone().or_else(|| {
+                self.current_file()
+                    .map(|fi| self.m.vm.files[fi].path.clone())
+            });
+            match (sel, whole_file, c.global) {
                 (Some(s), _, _) => {
                     added = self
                         .m
@@ -1997,14 +2028,17 @@ impl View {
                         None,
                     );
                 }
-                (None, Some(fi), false) => {
-                    let path = self.m.vm.files[fi].path.clone();
+                (None, Some(path), false) => {
                     added = self
                         .m
                         .store
                         .add_draft(self.m.vm.review, Some(&path), None, &text, false)
                         .ok();
-                    self.note(NKind::Success, format!("Draft added on {path}"), None);
+                    self.note(
+                        NKind::Success,
+                        format!("Draft added on the file {path}"),
+                        None,
+                    );
                 }
                 _ => {
                     added = self
@@ -2644,8 +2678,8 @@ impl View {
                     for c in &cs {
                         let _ = self.m.store.add_draft(
                             review,
-                            Some(&c.file),
-                            Some((c.start_line, c.end_line)),
+                            c.file.as_deref(),
+                            c.lines(),
                             &perusal_agents::draft_body(c),
                             true,
                         );
@@ -5551,6 +5585,24 @@ impl View {
                         ))
                     })
                     .child(div().min_w_0().truncate().child(f.path.clone()))
+                    .when(!self.settings.hidden("file_comment"), |d| {
+                        d.child(
+                            icon_btn(
+                                ("file-comment", ix),
+                                ic::ADD_COMMENT,
+                                "Comment on this file",
+                                Btn::Ghost,
+                                &p,
+                            )
+                            .on_click(cx.listener(
+                                move |this, _, _, cx| {
+                                    this.open_file_composer(fi);
+                                    cx.stop_propagation();
+                                    cx.notify();
+                                },
+                            )),
+                        )
+                    })
                     .child({
                         let path = f.path.clone();
                         icon_btn(
@@ -7316,6 +7368,24 @@ impl View {
             }
             _ => None,
         };
+        // a single file has no header row in the list, so its button is here
+        let file_comment = match batch[..] {
+            [fi] if !self.settings.hidden("file_comment") => Some(
+                icon_btn(
+                    "file-comment",
+                    ic::ADD_COMMENT,
+                    "Comment on this file",
+                    Btn::Ghost,
+                    &p,
+                )
+                .on_click(cx.listener(move |this, _, _, cx| {
+                    this.open_file_composer(fi);
+                    cx.stop_propagation();
+                    cx.notify();
+                })),
+            ),
+            _ => None,
+        };
         let header = (!batch.is_empty()).then(|| {
             let mut h = div()
                 .flex()
@@ -7334,6 +7404,8 @@ impl View {
                         .items_center()
                         .gap_1()
                         .child(title)
+                        .children(file_comment)
+                        // last, next to nothing: the QA harness takes the path with the last button of this row
                         .children(copy),
                 )
                 .child(
@@ -7907,7 +7979,8 @@ impl View {
             .map(|c| (c.editing, c.global, c.preview))
             .unwrap_or((None, false, false));
         let (editing, global, preview) = c;
-        let sel = if global || editing.is_some() {
+        let file = self.composer.as_ref().and_then(|c| c.file.clone());
+        let sel = if global || editing.is_some() || file.is_some() {
             None
         } else {
             self.selection()
@@ -7929,11 +8002,13 @@ impl View {
             "Edit comment".into()
         } else if global {
             "Comment on the whole merge request".into()
+        } else if let Some(f) = &file {
+            format!("Comment on the whole file {f}").into()
         } else {
             match (&sel, self.current_file()) {
                 (Some(s), _) => format!("Comment on {}:{}–{}", s.file, s.start, s.end),
                 (None, Some(fi)) => format!(
-                    "Comment on {} (select lines first to anchor it)",
+                    "Comment on the whole file {} (select lines first to comment inline)",
                     self.m.vm.files[fi].path
                 ),
                 _ => "General comment".into(),

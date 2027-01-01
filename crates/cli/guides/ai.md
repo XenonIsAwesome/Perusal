@@ -37,7 +37,8 @@ draft without `--path`). The conversation is the review's chat, the same one the
     perusal-cli ai review --path 'src/**/*.rs' --filter '!noisy' --min-severity major
     perusal-cli ai review --replace --dedupe
 
-Findings become drafts tagged AI with a severity (blocker, major, minor, nit). `--replace` removes the earlier AI drafts
+Findings become drafts tagged AI with a severity (blocker, major, minor, nit), each inline, on a whole file or
+global. `--replace` removes the earlier AI drafts
 (with `--path` or `--filter`, only those on the reviewed files). Your own drafts are never touched. Read them with
 `comment list --ai`, then edit, delete or `submit` them yourself.
 

@@ -6,6 +6,7 @@
   "data": {
     "id": 1,
     "path": "a.txt",
+    "scope": "line",
     "start_line": 9,
     "end_line": 11,
     "lines": "9-11",
