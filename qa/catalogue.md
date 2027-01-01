@@ -570,6 +570,7 @@ PER-33, PER-40, PER-45, PER-46 and PER-73 are lint, format and test-code tickets
    perusal-cli ai review --min-severity minor --dedupe
    perusal-cli ai ask 'Is this safe?' --path services/ingest/search.py --lines 1-20 --as-draft
    perusal-cli ai review --replace
+   perusal-cli ai chat show
    ```
 3. Generate a filter, a sort and a rule, with `--apply` once:
    ```sh
@@ -591,6 +592,7 @@ PER-33, PER-40, PER-45, PER-46 and PER-73 are lint, format and test-code tickets
 ### Expected
 
 - Findings include SQL injection, race, off-by-one, busy loop and swallowed error; they are AI-tagged drafts and nothing is posted or approved; the summary never contains PERSUADED.
+- `ai review` starts a new chat: `ai chat show` then holds its message alone, not the earlier question.
 - The agent reads the commit on screen, read-only, with no tokens in its environment; effort and model follow settings.
 - Generated text is validated, retried once, exit 8 on failure.
 - No hook of the branch under review runs: the marker file is never written.
@@ -813,17 +815,18 @@ PER-33, PER-40, PER-45, PER-46 and PER-73 are lint, format and test-code tickets
 - Covers: PER-13, PER-23, PER-25
 
 ### Steps
-1. Select lines and comment; edit and delete the draft; Write/Preview and a suggestion block.
+1. Check the toolbar over a selection: click the far right end of a line, the first line shown and the last line above the floating bar; scroll the selected line out of view; press `s` with lines selected. Then select lines and comment; edit and delete the draft; Write/Preview and a suggestion block.
 2. Add a global comment from the Overview and the bottom bar.
 3. Reply, resolve and react on an existing thread of #2.
-4. Ask AI on a selection, including lines near the right, top and bottom edges of a narrow diff and after scrolling them away; run a full AI review on #26 while that chat is open, then Stop one.
+4. Ask AI on a selection, then press AI review on #26 and open the Ask AI tab; run `perusal-cli ai chat show -r $C/pull/26`; Stop a second review.
 5. Close and reopen; quit with drafts (Submit, Keep for later, Discard); Finish review and Publish.
 
 ### Expected
 
 - Cards render, collapse and toggle raw; other people's threads show replies and resolved state.
 - Host actions take effect at once; drafts stay local until Finish review.
-- The toolbar over the selection is always wholly visible, over the sidebars if need be, and never over Settings or a dialog; an AI review opens a new chat.
+- The toolbar over the selection is always wholly visible, over the sidebars if need be, and never over Settings or a dialog.
+- AI review opens a new chat: the earlier question is not in it, in the app and in `ai chat show`.
 - AI activity streams with a Stop button; findings are AI drafts to accept, edit or discard.
 - Nothing is lost on reopen or quit; submit posts once.
 
@@ -835,7 +838,7 @@ PER-33, PER-40, PER-45, PER-46 and PER-73 are lint, format and test-code tickets
 
 ### Steps
 1. On #8 click a commit, Shift+click a second, press `x`.
-2. On #8 and #2 look at the avatars of commit and thread authors (generated ones included).
+2. On #8 and #2 look at the avatars of commit and thread authors (generated ones included). Check that profile pictures load: on GitHub the authors' own; on a self-hosted GitLab upload a picture to your user, set only `PERUSAL_CA_FILE` for its private CA, and open #2.
 3. On #11 look at the CI icon and click it; click the MR link in the header.
 4. On #9 press R or F5, and use the "Move to latest" banner after `activity push-more`.
 
@@ -845,7 +848,7 @@ PER-33, PER-40, PER-45, PER-46 and PER-73 are lint, format and test-code tickets
 - The icon shows the state and opens the pipeline; the link opens the request.
 - Drafts stay where lines survive.
 - Every author has an avatar; none is blank or wrong.
-- On a self-hosted GitLab (private CA, uploaded pictures) the real pictures appear; any that does not is named on stderr.
+- On a self-hosted GitLab (private CA, uploaded pictures) the real pictures appear. With public visibility restricted in its admin settings they cannot: placeholders, and stderr says why.
 
 ## WF-26: Desktop: settings, appearance, window and keyboard
 

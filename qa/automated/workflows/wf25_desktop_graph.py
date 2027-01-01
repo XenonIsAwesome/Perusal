@@ -1,5 +1,13 @@
 """WF-25: the commit graph, the CI icon and the banner that offers the latest commits."""
 
+import json
+import os
+import secrets
+import ssl
+import subprocess
+import urllib.parse
+import urllib.request
+
 from harness.context import workflow
 from harness.corpus import git
 from harness.layout import *  # noqa: F403
@@ -36,6 +44,7 @@ def commit_graph_ci_and_refresh(ctx):
     """Steps 1-4 on #8, #2, #11 and #9."""
     graph(ctx)
     avatars(ctx)
+    uploaded_picture(ctx)
     ci_and_link(ctx)
     refresh(ctx)
 
@@ -84,6 +93,69 @@ def avatars(ctx):
         app.wait_for([card], timeout=90)  # the threads arrive after the diff
         ctx.screenshot(app, 2, "thread authors in the diff",
                        [card, avatar(463, 494, SURFACE, "the author of a thread on a line"), CODE_TAB])
+
+
+PICTURE = "#ff00ff"  # a colour no theme and no generated avatar has
+SIGNATURES = (b"\x89PNG", b"\xff\xd8\xff", b"GIF8", b"RIFF")
+
+
+def uploaded_picture(ctx):
+    """Step 2: real pictures load. On GitHub the authors' own are downloaded. On the local GitLab a throwaway user with
+    an uploaded picture reviews a throwaway request, and only `PERUSAL_CA_FILE` trusts the host's private CA, as on a
+    person's machine."""
+    if ctx.forge.name == "github":
+        folder = os.path.join(ctx.env["PERUSAL_HOME"], "avatars")
+        files = os.listdir(folder) if os.path.isdir(folder) else []
+        ctx.check(files, "no profile picture was downloaded")
+        for name in files:
+            with open(os.path.join(folder, name), "rb") as handle:
+                ctx.check(handle.read(4).startswith(SIGNATURES), f"{name} is not a picture")
+        return
+    if not ctx.may_write() or not gitlab(ctx, "GET", "/user").get("is_admin"):
+        ctx.unchecked("WF-25 step 2 (uploaded picture): making a user with one needs an administrator of the GitLab")
+        return
+    made = ctx.disposable(fresh=True)
+    user = picture_user(ctx)
+    system_trust = ctx.env.pop("SSL_CERT_FILE", None)
+    try:
+        project = urllib.parse.quote(ctx.forge.project, safe="")
+        gitlab(ctx, "POST", f"/projects/{project}/members", {"user_id": user, "access_level": 30})
+        gitlab(ctx, "PUT", f"/projects/{project}/merge_requests/{made.number}", {"reviewer_ids": [user]})
+        with ctx.app(made.url) as app:
+            app.wait_for([OVERVIEW_TAB, BAR_READY], timeout=180)
+            ctx.screenshot(app, 2, "an uploaded picture on the overview",
+                           [has((386, 280, 744, 90), PICTURE, "the reviewer's own picture", least=150), OVERVIEW_TAB])
+    finally:
+        if system_trust:
+            ctx.env["SSL_CERT_FILE"] = system_trust
+        gitlab(ctx, "DELETE", f"/users/{user}?hard_delete=true")
+
+
+def picture_user(ctx):
+    """A new user whose uploaded picture is one flat colour. Returns its id."""
+    name = f"qa-picture-{secrets.token_hex(4)}"
+    user = gitlab(ctx, "POST", "/users", {"username": name, "name": name, "email": f"{name}@qa.invalid",
+                                          "password": secrets.token_urlsafe(24), "skip_confirmation": True})["id"]
+    picture = os.path.join(ctx.sandbox, "avatar.png")
+    subprocess.run(["convert", "-size", "80x80", f"xc:{PICTURE}", picture], check=True)
+    with open(picture, "rb") as handle:
+        body = (b'--qa\r\nContent-Disposition: form-data; name="avatar"; filename="qa.png"\r\n'
+                b"Content-Type: image/png\r\n\r\n" + handle.read() + b"\r\n--qa--\r\n")
+    gitlab(ctx, "PUT", f"/users/{user}", body, "multipart/form-data; boundary=qa")
+    return user
+
+
+def gitlab(ctx, method, path, data=None, content_type="application/json"):
+    """One call of the GitLab API. `data` is sent as JSON unless it is already bytes."""
+    base = "/".join(ctx.forge.repo_url.split("/")[:3])
+    if data is not None and not isinstance(data, bytes):
+        data = json.dumps(data).encode()
+    request = urllib.request.Request(f"{base}/api/v4{path}", method=method, data=data,
+                                     headers={"PRIVATE-TOKEN": ctx.forge.token, "Content-Type": content_type})
+    context = ssl.create_default_context(cafile=os.environ.get("PERUSAL_CA_FILE"))
+    with urllib.request.urlopen(request, timeout=60, context=context) as got:
+        body = got.read()
+    return json.loads(body) if body else None
 
 
 def ci_and_link(ctx):

@@ -111,7 +111,13 @@ pub fn request(url: &str) {
         });
         // once per URL per run (see `failed`), so a person can find out why a picture is missing
         if let Err(e) = &saved {
-            eprintln!("perusal: avatar {url} not loaded: {e}");
+            // GitLab's upload routes know browser sessions only: with public visibility restricted no access token opens them
+            let why = if url.contains("/uploads/") && e.starts_with("unauthorized") {
+                "this GitLab shows uploaded avatars to signed-in browsers only (public visibility is restricted)"
+            } else {
+                e
+            };
+            eprintln!("perusal: avatar {url} not loaded: {why}");
         }
         let ok = saved.is_ok();
         let mut s = state().lock().unwrap();
