@@ -1,8 +1,8 @@
 //! The Settings panel (and the first-run setup), shared by the Home screen and every review.
 use crate::icons as ic;
 use crate::kit::{
-    self, badge, dd_button, icon, icon_btn, icon_text_btn, input_text, seg_box, seg_cell, seg_icon,
-    switch, wire_input, Btn, Fonts, Input, Pal,
+    self, badge, dd_button, icon, icon_text_btn, input_text, lbtn, lseg, seg_box, seg_cell, switch,
+    wire_input, Btn, Fonts, Input, Pal,
 };
 use crate::model;
 use gpui::{
@@ -1520,6 +1520,54 @@ fn agent_program(k: &str) -> &'static str {
     }
 }
 
+/// What the "Button labels" switch does, on four buttons of a review. Not clickable.
+fn label_preview(p: &Pal) -> gpui::Div {
+    let lv = kit::Lv::full();
+    let button = |i: ic::Icon, label: &'static str, primary: bool| {
+        let (fg, bg, border) = if primary {
+            let mut g = p.success;
+            if g.l > 0.4 {
+                g.l *= 0.62;
+            }
+            (gpui::white(), g, gpui::transparent_black())
+        } else {
+            (p.fg, p.surface, p.border)
+        };
+        let b = div()
+            .h(px(30.0))
+            .flex()
+            .items_center()
+            .justify_center()
+            .flex_none()
+            .rounded_md()
+            .border_1()
+            .border_color(border)
+            .bg(bg)
+            .text_color(fg)
+            .child(icon(i, 18.0, fg));
+        if lv.shows(1) {
+            b.px(px(7.0))
+                .gap(px(5.0))
+                .child(div().text_xs().font_weight(FontWeight::MEDIUM).child(label))
+        } else {
+            b.w(px(30.0))
+        }
+    };
+    div()
+        .flex()
+        .gap_2()
+        .p_3()
+        .mt_1()
+        .rounded_md()
+        .border_1()
+        .border_color(p.border)
+        .bg(p.bg)
+        .child(button(ic::REFRESH, "Refresh", false))
+        .child(button(ic::VISIBILITY_OFF, "Viewed", false))
+        .child(button(ic::ADD_COMMENT, "Comment", false))
+        .child(button(ic::CHEVRON_RIGHT, "Next", true))
+}
+
 impl gpui::Render for SettingsView {
     fn render(&mut self, _w: &mut gpui::Window, cx: &mut Context<Self>) -> impl IntoElement {
         let p = self.pal;
@@ -1922,11 +1970,14 @@ impl gpui::Render for SettingsView {
                                 ),
                         )
                         .child(
-                            icon_btn(
+                            lbtn(
                                 ("rule-dup", i),
                                 ic::CONTENT_COPY,
                                 "Duplicate this rule",
+                                "Duplicate",
+                                1,
                                 Btn::Ghost,
+                                kit::Lv::full(),
                                 &p,
                             )
                             .on_click(cx.listener(
@@ -1937,11 +1988,14 @@ impl gpui::Render for SettingsView {
                         )
                         .when(!r.builtin, |d| {
                             d.child(
-                                icon_btn(
+                                lbtn(
                                     ("rule-edit", i),
                                     ic::EDIT,
                                     "Edit this rule",
+                                    "Edit",
+                                    1,
                                     Btn::Ghost,
+                                    kit::Lv::full(),
                                     &p,
                                 )
                                 .on_click(cx.listener(
@@ -1952,11 +2006,14 @@ impl gpui::Render for SettingsView {
                                 )),
                             )
                             .child(
-                                icon_btn(
+                                lbtn(
                                     ("rule-del", i),
                                     ic::DELETE,
                                     "Delete this rule",
+                                    "Delete",
+                                    1,
                                     Btn::Ghost,
+                                    kit::Lv::full(),
                                     &p,
                                 )
                                 .on_click(cx.listener(
@@ -2224,11 +2281,14 @@ impl gpui::Render for SettingsView {
                                         ),
                                 )
                                 .child(
-                                    icon_btn(
+                                    lbtn(
                                         ("pe-edit", si * 1000 + pi),
                                         ic::EDIT,
                                         "Edit this preset",
+                                        "Edit",
+                                        1,
                                         Btn::Ghost,
+                                        kit::Lv::full(),
                                         &p,
                                     )
                                     .on_click(cx.listener(
@@ -2243,7 +2303,7 @@ impl gpui::Render for SettingsView {
                                     )),
                                 )
                                 .child(
-                                    icon_btn(
+                                    lbtn(
                                         ("pe-def", si * 1000 + pi),
                                         if is_def { ic::STAR } else { ic::STAR_BORDER },
                                         if is_def {
@@ -2251,7 +2311,10 @@ impl gpui::Render for SettingsView {
                                         } else {
                                             "Make this the default"
                                         },
+                                        "Default",
+                                        1,
                                         Btn::Ghost,
+                                        kit::Lv::full(),
                                         &p,
                                     )
                                     .on_click(cx.listener(
@@ -2267,11 +2330,14 @@ impl gpui::Render for SettingsView {
                                     )),
                                 )
                                 .child(
-                                    icon_btn(
+                                    lbtn(
                                         ("pe-del", si * 1000 + pi),
                                         ic::DELETE,
                                         "Delete this preset",
+                                        "Delete",
+                                        1,
                                         Btn::Ghost,
+                                        kit::Lv::full(),
                                         &p,
                                     )
                                     .on_click(cx.listener(
@@ -2460,6 +2526,9 @@ impl gpui::Render for SettingsView {
                 );
             let content: gpui::Div = match self.stab {
                 0 => div().flex().flex_col()
+                    .child(section("Buttons"))
+                    .child(row("Button labels", "Show a name next to each icon. When a toolbar is too narrow, some go back to icons.", sw("sw-labels", s.button_labels, cx, |st| st.button_labels = !st.button_labels)))
+                    .child(label_preview(&p))
                     .child(section("Appearance"))
                     .child(row("Theme", "Built-in themes and valid files from your themes folder", theme_dd))
                     .child(row("Follow system appearance", "Switch between a light and a dark theme with the OS", sw("sw-os", s.follow_os, cx, |st| st.follow_os = !st.follow_os)))
@@ -2470,7 +2539,7 @@ impl gpui::Render for SettingsView {
                         .child(div().text_xs().font_family(self.fonts.mono.clone()).text_color(p.muted).child(themes_dir.display().to_string()))
                         .child(div().text_sm().text_color(p.muted).child("Ask your AI agent to make one. Open an agent in the themes folder (for example run `claude` there). The folder already contains an AGENTS.md that explains the theme format, the colour rules and how to validate a file. Then ask, for example:"))
                         .child(div().flex().items_center().gap_2().px_3().py_2().rounded_md().border_1().border_color(p.border).bg(p.surface).child(div().flex_1().min_w_0().text_sm().child(format!("\"{example}\"")))
-                            .child(icon_btn("copy-prompt", ic::CONTENT_COPY, "Copy this prompt", Btn::Ghost, &p).on_click(cx.listener(move |_, _, _, cx| { cx.write_to_clipboard(gpui::ClipboardItem::new_string(example.to_string())); }))))
+                            .child(lbtn("copy-prompt", ic::CONTENT_COPY, "Copy this prompt", "Copy", 1, Btn::Ghost, kit::Lv::full(), &p).on_click(cx.listener(move |_, _, _, cx| { cx.write_to_clipboard(gpui::ClipboardItem::new_string(example.to_string())); }))))
                         .child(div().text_xs().text_color(p.muted).child("New valid theme files appear in the dropdown the next time you open Settings.")))
                     .child(section("Fonts"))
                     .child(row("UI font", "Used for labels, comments and panels. Takes effect immediately", ui_font_dd))
@@ -2501,31 +2570,31 @@ impl gpui::Render for SettingsView {
                     .child(div().flex().flex_col().children(events)),
                 3 => div().flex().flex_col()
                     .child(section("Home"))
-                    .child(row("Start on", "Which list Home opens with. With no recent reviews yet it always opens on My reviews", seg_box(&p).child(seg_icon("ht-recent", ic::HISTORY, "Recent reviews", s.home_tab == HomeTab::Recent, &p).on_click(cx.listener(|this, _, _, cx| { this.settings.home_tab = HomeTab::Recent; this.changed(cx); })))
-                        .child(seg_icon("ht-mine", ic::FORUM, "My reviews", s.home_tab == HomeTab::Mine, &p).on_click(cx.listener(|this, _, _, cx| { this.settings.home_tab = HomeTab::Mine; this.changed(cx); }))).into_any_element()))
+                    .child(row("Start on", "Which list Home opens with. With no recent reviews yet it always opens on My reviews", seg_box(&p).child(lseg("ht-recent", ic::HISTORY, "Recent reviews", "Recent", 1, s.home_tab == HomeTab::Recent, kit::Lv::full(), &p).on_click(cx.listener(|this, _, _, cx| { this.settings.home_tab = HomeTab::Recent; this.changed(cx); })))
+                        .child(lseg("ht-mine", ic::FORUM, "My reviews", "Mine", 1, s.home_tab == HomeTab::Mine, kit::Lv::full(), &p).on_click(cx.listener(|this, _, _, cx| { this.settings.home_tab = HomeTab::Mine; this.changed(cx); }))).into_any_element()))
                     .child(section("Opening a review"))
-                    .child(row("First screen", "What a pull or merge request opens on. Switch any time with the tabs above the diff or the O key. Local branch reviews have no overview and open on the code", seg_box(&p).child(seg_icon("fv-ov", ic::DESCRIPTION, "Overview: description and conversation", s.first_view == FirstView::Overview, &p).on_click(cx.listener(|this, _, _, cx| { this.settings.first_view = FirstView::Overview; this.changed(cx); })))
-                        .child(seg_icon("fv-code", ic::DIFFERENCE, "Code: files and diff", s.first_view == FirstView::Code, &p).on_click(cx.listener(|this, _, _, cx| { this.settings.first_view = FirstView::Code; this.changed(cx); }))).into_any_element()))
+                    .child(row("First screen", "What a pull or merge request opens on. Switch any time with the tabs above the diff or the O key. Local branch reviews have no overview and open on the code", seg_box(&p).child(lseg("fv-ov", ic::DESCRIPTION, "Overview: description and conversation", "Overview", 1, s.first_view == FirstView::Overview, kit::Lv::full(), &p).on_click(cx.listener(|this, _, _, cx| { this.settings.first_view = FirstView::Overview; this.changed(cx); })))
+                        .child(lseg("fv-code", ic::DIFFERENCE, "Code: files and diff", "Code", 1, s.first_view == FirstView::Code, kit::Lv::full(), &p).on_click(cx.listener(|this, _, _, cx| { this.settings.first_view = FirstView::Code; this.changed(cx); }))).into_any_element()))
                     .child(section("Files"))
                     .child(row("Group related files", "Batch files that belong together using the rules below", sw("sw-grp", s.group_related, cx, |st| st.group_related = !st.group_related)))
                     .child(div().pt_2().child(rules_card))
-                    .child(row("Files panel", "Flat list or a collapsible directory tree", seg_box(&p).child(seg_icon("fp-list", ic::VIEW_LIST, "Flat list", !s.files_tree, &p).on_click(cx.listener(|this, _, _, cx| { this.settings.files_tree = false; this.changed(cx); })))
-                        .child(seg_icon("fp-tree", ic::ACCOUNT_TREE, "Directory tree", s.files_tree, &p).on_click(cx.listener(|this, _, _, cx| { this.settings.files_tree = true; this.changed(cx); }))).into_any_element()))
+                    .child(row("Files panel", "Flat list or a collapsible directory tree", seg_box(&p).child(lseg("fp-list", ic::VIEW_LIST, "Flat list", "List", 1, !s.files_tree, kit::Lv::full(), &p).on_click(cx.listener(|this, _, _, cx| { this.settings.files_tree = false; this.changed(cx); })))
+                        .child(lseg("fp-tree", ic::ACCOUNT_TREE, "Directory tree", "Tree", 1, s.files_tree, kit::Lv::full(), &p).on_click(cx.listener(|this, _, _, cx| { this.settings.files_tree = true; this.changed(cx); }))).into_any_element()))
                     .child(row("Hide whitespace-only changes", "Hide files, and lines inside files, where only whitespace changed. Also togglable in the review", sw("sw-ws", s.hide_whitespace, cx, |st| st.hide_whitespace = !st.hide_whitespace)))
                     .child(section("Comments"))
                     .child(row("Publish comments instantly", "On a remote review, every comment is posted to the host as soon as you add it and the Finish review button goes away (so approving is done from the host, or by turning this off). Drafts you already have keep a publish button. Off by default: comments stay local drafts until you finish the review", sw("sw-instant", s.publish_instantly, cx, |st| st.publish_instantly = !st.publish_instantly)))
                     .child(section("Diff"))
-                    .child(row("Default diff view", "How diffs open; switch per file with the floating bar", seg_box(&p).child(seg_icon("dm-uni", ic::VIEW_AGENDA, "Unified", s.diff_mode == DiffMode::Unified, &p).on_click(cx.listener(|this, _, _, cx| { this.settings.diff_mode = DiffMode::Unified; this.changed(cx); })))
-                        .child(seg_icon("dm-split", ic::VERTICAL_SPLIT, "Side by side", s.diff_mode == DiffMode::Split, &p).on_click(cx.listener(|this, _, _, cx| { this.settings.diff_mode = DiffMode::Split; this.changed(cx); }))).into_any_element()))
-                    .child(row("Batched files", "Files of a batch (grouped by rule or by hand) open in split panes, or one after the other in a single column. Override per batch with the floating bar", seg_box(&p).child(seg_icon("bv-panes", ic::VIEW_QUILT, "Split panes", s.batch_view == BatchView::Panes, &p).on_click(cx.listener(|this, _, _, cx| { this.settings.batch_view = BatchView::Panes; this.changed(cx); })))
-                        .child(seg_icon("bv-stack", ic::VIEW_STREAM, "One column", s.batch_view == BatchView::Stacked, &p).on_click(cx.listener(|this, _, _, cx| { this.settings.batch_view = BatchView::Stacked; this.changed(cx); }))).into_any_element()))
+                    .child(row("Default diff view", "How diffs open; switch per file with the floating bar", seg_box(&p).child(lseg("dm-uni", ic::VIEW_AGENDA, "Unified", "Unified", 1, s.diff_mode == DiffMode::Unified, kit::Lv::full(), &p).on_click(cx.listener(|this, _, _, cx| { this.settings.diff_mode = DiffMode::Unified; this.changed(cx); })))
+                        .child(lseg("dm-split", ic::VERTICAL_SPLIT, "Side by side", "Split", 1, s.diff_mode == DiffMode::Split, kit::Lv::full(), &p).on_click(cx.listener(|this, _, _, cx| { this.settings.diff_mode = DiffMode::Split; this.changed(cx); }))).into_any_element()))
+                    .child(row("Batched files", "Files of a batch (grouped by rule or by hand) open in split panes, or one after the other in a single column. Override per batch with the floating bar", seg_box(&p).child(lseg("bv-panes", ic::VIEW_QUILT, "Split panes", "Panes", 1, s.batch_view == BatchView::Panes, kit::Lv::full(), &p).on_click(cx.listener(|this, _, _, cx| { this.settings.batch_view = BatchView::Panes; this.changed(cx); })))
+                        .child(lseg("bv-stack", ic::VIEW_STREAM, "One column", "Column", 1, s.batch_view == BatchView::Stacked, kit::Lv::full(), &p).on_click(cx.listener(|this, _, _, cx| { this.settings.batch_view = BatchView::Stacked; this.changed(cx); }))).into_any_element()))
                     .child(row("Pane layout", "How split panes are arranged. Drag a divider or a corner to resize; they snap to halves, thirds and quarters", seg_box(&p)
-                        .child(seg_icon("pa-auto", ic::DASHBOARD, "Automatic: side by side for two files, a grid for more", s.pane_arrangement == Arrangement::Auto, &p).on_click(cx.listener(|this, _, _, cx| { this.settings.pane_arrangement = Arrangement::Auto; this.changed(cx); })))
-                        .child(seg_icon("pa-col", ic::VIEW_COLUMN, "Side by side", s.pane_arrangement == Arrangement::Columns, &p).on_click(cx.listener(|this, _, _, cx| { this.settings.pane_arrangement = Arrangement::Columns; this.changed(cx); })))
-                        .child(seg_icon("pa-row", ic::HORIZONTAL_SPLIT, "Stacked rows", s.pane_arrangement == Arrangement::Rows, &p).on_click(cx.listener(|this, _, _, cx| { this.settings.pane_arrangement = Arrangement::Rows; this.changed(cx); })))
-                        .child(seg_icon("pa-grid", ic::GRID_VIEW, "Grid", s.pane_arrangement == Arrangement::Grid, &p).on_click(cx.listener(|this, _, _, cx| { this.settings.pane_arrangement = Arrangement::Grid; this.changed(cx); }))).into_any_element()))
-                    .child(row("Markdown files", "Open .md files as a source diff or as rendered text", seg_box(&p).child(seg_icon("md-src", ic::CODE, "Source diff", s.markdown == MdMode::Source, &p).on_click(cx.listener(|this, _, _, cx| { this.settings.markdown = MdMode::Source; this.changed(cx); })))
-                        .child(seg_icon("md-rnd", ic::VISIBILITY, "Rendered", s.markdown == MdMode::Rendered, &p).on_click(cx.listener(|this, _, _, cx| { this.settings.markdown = MdMode::Rendered; this.changed(cx); }))).into_any_element())),
+                        .child(lseg("pa-auto", ic::DASHBOARD, "Automatic: side by side for two files, a grid for more", "Auto", 1, s.pane_arrangement == Arrangement::Auto, kit::Lv::full(), &p).on_click(cx.listener(|this, _, _, cx| { this.settings.pane_arrangement = Arrangement::Auto; this.changed(cx); })))
+                        .child(lseg("pa-col", ic::VIEW_COLUMN, "Side by side", "Columns", 1, s.pane_arrangement == Arrangement::Columns, kit::Lv::full(), &p).on_click(cx.listener(|this, _, _, cx| { this.settings.pane_arrangement = Arrangement::Columns; this.changed(cx); })))
+                        .child(lseg("pa-row", ic::HORIZONTAL_SPLIT, "Stacked rows", "Rows", 1, s.pane_arrangement == Arrangement::Rows, kit::Lv::full(), &p).on_click(cx.listener(|this, _, _, cx| { this.settings.pane_arrangement = Arrangement::Rows; this.changed(cx); })))
+                        .child(lseg("pa-grid", ic::GRID_VIEW, "Grid", "Grid", 1, s.pane_arrangement == Arrangement::Grid, kit::Lv::full(), &p).on_click(cx.listener(|this, _, _, cx| { this.settings.pane_arrangement = Arrangement::Grid; this.changed(cx); }))).into_any_element()))
+                    .child(row("Markdown files", "Open .md files as a source diff or as rendered text", seg_box(&p).child(lseg("md-src", ic::CODE, "Source diff", "Source", 1, s.markdown == MdMode::Source, kit::Lv::full(), &p).on_click(cx.listener(|this, _, _, cx| { this.settings.markdown = MdMode::Source; this.changed(cx); })))
+                        .child(lseg("md-rnd", ic::VISIBILITY, "Rendered", "Rendered", 1, s.markdown == MdMode::Rendered, kit::Lv::full(), &p).on_click(cx.listener(|this, _, _, cx| { this.settings.markdown = MdMode::Rendered; this.changed(cx); }))).into_any_element())),
                 4 => div().flex().flex_col().gap_3().child(section("Filter and sort presets"))
                     .child(div().text_xs().text_color(p.muted).child("Presets set a filter and a sort in one click. A project's default wins over the global default when a review opens. Save new ones from the bookmark button in a review, or add them here."))
                     .children(self.presets_error.clone().map(|e| div().flex().items_start().gap_1().text_sm().text_color(p.danger).child(div().flex_1().min_w_0().child(e.clone())).child(kit::copy_btn("preset-load-copy", e, &p))))
@@ -2543,7 +2612,7 @@ impl gpui::Render for SettingsView {
                             .on_click(cx.listener(move |this, _, _, cx| { this.rebind = Some(a); this.key_msg = None; cx.notify(); }));
                         div().flex().items_center().justify_between().gap_3().py(px(4.0)).child(div().flex_1().min_w_0().text_sm().child(label))
                             .child(div().flex().items_center().gap_1().child(btn)
-                                .child(if changed { icon_btn(("kbr", i), ic::UNDO, "Back to the default", Btn::Ghost, &p).on_click(cx.listener(move |this, _, _, cx| { this.reset_keys(Some(a), cx); })).into_any_element() } else { div().w(px(32.0)).into_any_element() }))
+                                .child(if changed { lbtn(("kbr", i), ic::UNDO, "Back to the default", "Reset", 1, Btn::Ghost, kit::Lv::full(), &p).on_click(cx.listener(move |this, _, _, cx| { this.reset_keys(Some(a), cx); })).into_any_element() } else { lbtn(("kbr-none", i), ic::UNDO, "", "Reset", 1, Btn::Ghost, kit::Lv::full(), &p).invisible().into_any_element() }))
                     }).collect();
                     div().flex().flex_col().child(section("Shortcuts"))
                         .child(div().pt_2().text_xs().text_color(p.muted).child("Click a shortcut, then press the new key (Esc cancels). Changes apply at once and are saved in keymap.toml."))

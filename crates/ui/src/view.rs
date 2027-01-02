@@ -5,8 +5,8 @@ pub fn show_key_name(k: &str) -> String {
 use crate::icons as ic;
 use crate::kit::{
     self, badge, ci_badge, diff_squares, field_key, icon, icon_btn, icon_text_btn, input_text, kbd,
-    loading_dots, markdown_view, new_bounds, seg_box, seg_icon, tip, wire_input, Btn, FieldBounds,
-    Fonts, Input, Pal,
+    lbtn, loading_dots, lseg, markdown_view, new_bounds, seg_box, tip, tip_up, wire_input, Btn,
+    FieldBounds, Fonts, Input, Pal,
 };
 use crate::model::{self, Model};
 use gpui::{
@@ -2912,11 +2912,14 @@ impl View {
                         .child(count),
                 )
                 .child(
-                    icon_btn(
+                    lbtn(
                         "find-prev",
                         ic::KEYBOARD_ARROW_UP,
                         "Previous match (Shift+Enter)",
+                        "Previous",
+                        1,
                         Btn::Ghost,
+                        kit::Lv::full(),
                         &p,
                     )
                     .on_click(cx.listener(|this, _, _, cx| {
@@ -2925,11 +2928,14 @@ impl View {
                     })),
                 )
                 .child(
-                    icon_btn(
+                    lbtn(
                         "find-next",
                         ic::KEYBOARD_ARROW_DOWN,
                         "Next match (Enter)",
+                        "Next",
+                        1,
                         Btn::Ghost,
+                        kit::Lv::full(),
                         &p,
                     )
                     .on_click(cx.listener(|this, _, _, cx| {
@@ -3861,63 +3867,61 @@ impl View {
         let p = self.pal;
         let reviewing = matches!(self.ai_job, Some(Job::Review));
         let renaming = self.focus == Some(Fid::Rename);
-        let title: AnyElement = if renaming {
-            self.winp(
-                Fid::Rename,
-                div()
-                    .id("rename-box")
-                    .flex()
-                    .items_center()
-                    .px_3()
-                    .py(px(4.0))
-                    .w(px(360.0))
-                    .rounded_md()
-                    .border_1()
-                    .border_color(p.accent)
-                    .bg(p.bg)
-                    .child(input_text(
-                        &self.rename,
-                        true,
-                        "Name this review",
-                        &p,
-                        false,
-                        1,
-                    )),
-                cx,
-            )
-            .into_any_element()
-        } else {
-            div()
-                .flex()
-                .items_center()
-                .gap_1()
-                .min_w_0()
-                .child(
+        // the title keeps this much before any label goes
+        let title_min = 260.0 * self.side_zoom();
+        kit::fit(|lv, probe| {
+            let title: AnyElement = if renaming {
+                let field = self.winp(
+                    Fid::Rename,
                     div()
-                        .id("title-text")
-                        .text_lg()
-                        .font_weight(FontWeight::SEMIBOLD)
-                        .truncate()
-                        .min_w_0()
-                        .px_2()
-                        .py(px(2.0))
+                        .id("rename-box")
+                        .flex()
+                        .items_center()
+                        .px_3()
+                        .py(px(4.0))
+                        .w(px(360.0))
                         .rounded_md()
                         .border_1()
-                        .border_color(gpui::transparent_black())
-                        .cursor_text()
-                        .hover(move |x| x.bg(p.hover).border_color(p.accent))
-                        .child(SharedString::from(self.m.title.clone()))
-                        .on_click(cx.listener(|this, _, _, cx| {
-                            let t = this.m.title.clone();
-                            this.rename.f.set(&t);
-                            this.focus = Some(Fid::Rename);
-                            cx.stop_propagation();
-                            cx.notify();
-                        })),
-                )
-                .when(!self.settings.hidden("rename"), |d| {
-                    d.child(
-                        icon_btn("rename", ic::EDIT, "Rename this review", Btn::Ghost, &p)
+                        .border_color(p.accent)
+                        .bg(p.bg)
+                        .child(input_text(
+                            &self.rename,
+                            true,
+                            "Name this review",
+                            &p,
+                            false,
+                            1,
+                        )),
+                    cx,
+                );
+                // measured narrow, but as tall as it is drawn
+                div()
+                    .flex()
+                    .when(probe, |d| d.flex_none().w(px(title_min)))
+                    .child(field)
+                    .into_any_element()
+            } else {
+                div()
+                    .flex()
+                    .items_center()
+                    .gap_1()
+                    .min_w_0()
+                    .child(
+                        div()
+                            .id("title-text")
+                            .when(probe, |d| d.max_w(px(title_min)))
+                            .text_lg()
+                            .font_weight(FontWeight::SEMIBOLD)
+                            .truncate()
+                            .min_w_0()
+                            .px_2()
+                            .py(px(2.0))
+                            .rounded_md()
+                            .border_1()
+                            .border_color(gpui::transparent_black())
+                            .cursor_text()
+                            .hover(move |x| x.bg(p.hover).border_color(p.accent))
+                            .child(SharedString::from(self.m.title.clone()))
                             .on_click(cx.listener(|this, _, _, cx| {
                                 let t = this.m.title.clone();
                                 this.rename.f.set(&t);
@@ -3926,190 +3930,236 @@ impl View {
                                 cx.notify();
                             })),
                     )
-                })
-                .into_any_element()
-        };
-        let ci = ci_badge(&self.ci, &p)
-            .filter(|_| !self.settings.hidden("ci"))
-            .map(|b| {
-                b.on_click(cx.listener(|this, _, _, _| {
-                    if let Some(u) = this.ci_url() {
-                        let _ = model::open_url(&u);
-                    }
-                }))
-            });
-        let local_mr = self.local_mr.clone().map(|u| {
-            icon_text_btn(
-                "open-mr",
-                ic::OPEN_IN_NEW,
-                "Open the PR",
-                Btn::Secondary,
-                &p,
-            )
-            .on_click(cx.listener(move |_, _, _, _| {
-                let _ = model::open_url(&u);
-            }))
-        });
-        div()
-            .relative()
-            .flex()
-            .items_center()
-            .gap_3()
-            .px_4()
-            .h(px(52.0))
-            .bg(p.surface)
-            .border_b_1()
-            .border_color(p.border)
-            .child(
-                icon_btn("home", ic::HOME, "Back to Home (Esc)", Btn::Ghost, &p)
-                    .on_click(cx.listener(|_, _, _, cx| cx.emit(ViewEvent::Home))),
-            )
-            .child(title)
-            .children(self.m.remote.clone().map(|u| {
-                let label = u.trim_start_matches("https://").to_string();
-                let hv = p.hover;
-                let t = tip(
-                    div()
-                        .id("mr-link")
-                        .flex()
-                        .items_center()
-                        .gap_1()
-                        .px_2()
-                        .py(px(1.0))
-                        .rounded_full()
-                        .text_xs()
-                        .border_1()
-                        .border_color(p.border)
-                        .text_color(p.accent)
-                        .cursor_pointer()
-                        .hover(move |x| x.bg(hv))
-                        .child(label)
-                        .child(icon(ic::OPEN_IN_NEW, 12.0, p.accent)),
-                    "Open on the host in your browser",
+                    .when(!self.settings.hidden("rename"), |d| {
+                        d.child(
+                            lbtn(
+                                "rename",
+                                ic::EDIT,
+                                "Rename this review",
+                                "Rename",
+                                3,
+                                Btn::Ghost,
+                                lv,
+                                &p,
+                            )
+                            .on_click(cx.listener(|this, _, _, cx| {
+                                let t = this.m.title.clone();
+                                this.rename.f.set(&t);
+                                this.focus = Some(Fid::Rename);
+                                cx.stop_propagation();
+                                cx.notify();
+                            })),
+                        )
+                    })
+                    .into_any_element()
+            };
+            let ci = ci_badge(&self.ci, &p)
+                .filter(|_| !self.settings.hidden("ci"))
+                .map(|b| {
+                    b.on_click(cx.listener(|this, _, _, _| {
+                        if let Some(u) = this.ci_url() {
+                            let _ = model::open_url(&u);
+                        }
+                    }))
+                });
+            let local_mr = self.local_mr.clone().map(|u| {
+                icon_text_btn(
+                    "open-mr",
+                    ic::OPEN_IN_NEW,
+                    "Open the PR",
+                    Btn::Secondary,
                     &p,
-                );
-                t.on_click(cx.listener(move |_, _, _, _| {
+                )
+                .on_click(cx.listener(move |_, _, _, _| {
                     let _ = model::open_url(&u);
                 }))
-            }))
-            .children(
-                Some(self.m.mr_state.clone())
-                    .filter(|s| !s.is_empty())
-                    .map(|s| {
-                        let (c, l) = match s.as_str() {
-                            "merged" => (p.ai, "Merged"),
-                            "closed" => (p.danger, "Closed"),
-                            _ => (p.success, "Open"),
-                        };
-                        badge(l, c, c.opacity(0.15))
-                    }),
-            )
-            .children(ci)
-            .children(local_mr)
-            .child(div().flex_1())
-            .when(ndrafts > 0, |d| {
-                d.child(badge(
-                    format!("{ndrafts} draft{}", if ndrafts == 1 { "" } else { "s" }),
-                    p.accent,
-                    p.accent.opacity(0.15),
-                ))
-            })
-            .when(!self.settings.hidden("refresh"), |d| {
-                d.child(if self.refreshing {
-                    tip(
+            });
+            div()
+                .relative()
+                .flex()
+                .items_center()
+                .gap_3()
+                .px_4()
+                .when(!probe, |d| d.w_full())
+                .h(px(52.0))
+                .bg(p.surface)
+                .border_b_1()
+                .border_color(p.border)
+                .child(
+                    lbtn(
+                        "home",
+                        ic::HOME,
+                        "Back to Home (Esc)",
+                        "Home",
+                        2,
+                        Btn::Ghost,
+                        lv,
+                        &p,
+                    )
+                    .on_click(cx.listener(|_, _, _, cx| cx.emit(ViewEvent::Home))),
+                )
+                .child(title)
+                .children(self.m.remote.clone().map(|u| {
+                    let label = u.trim_start_matches("https://").to_string();
+                    let hv = p.hover;
+                    let t = tip(
                         div()
-                            .id("refresh-mr")
-                            .size(px(30.0))
+                            .id("mr-link")
                             .flex()
                             .items_center()
-                            .justify_center()
-                            .flex_none()
-                            .rounded_md()
+                            .gap_1()
+                            .px_2()
+                            .py(px(1.0))
+                            .rounded_full()
+                            .text_xs()
                             .border_1()
-                            .border_color(p.accent)
-                            .bg(p.surface)
-                            .child(kit::spinner(&p, 18.0)),
-                        "Refreshing…",
+                            .border_color(p.border)
+                            .text_color(p.accent)
+                            .cursor_pointer()
+                            .hover(move |x| x.bg(hv))
+                            .child(label)
+                            .child(icon(ic::OPEN_IN_NEW, 12.0, p.accent)),
+                        "Open on the host in your browser",
                         &p,
-                    )
-                } else {
-                    icon_btn(
-                        "refresh-mr",
-                        ic::REFRESH,
-                        &perusal_app::keymap::hint(
-                            &self.keys,
-                            if self.m.mr.is_some() {
-                                "Refresh: fetch new commits, CI and comments"
-                            } else {
-                                "Refresh: re-read the branch"
-                            },
-                            "refresh",
-                        ),
-                        Btn::Secondary,
-                        &p,
-                    )
-                    .on_click(cx.listener(|this, _, _, cx| {
-                        this.refresh(cx);
+                    );
+                    t.on_click(cx.listener(move |_, _, _, _| {
+                        let _ = model::open_url(&u);
                     }))
+                }))
+                .children(
+                    Some(self.m.mr_state.clone())
+                        .filter(|s| !s.is_empty())
+                        .map(|s| {
+                            let (c, l) = match s.as_str() {
+                                "merged" => (p.ai, "Merged"),
+                                "closed" => (p.danger, "Closed"),
+                                _ => (p.success, "Open"),
+                            };
+                            badge(l, c, c.opacity(0.15))
+                        }),
+                )
+                .children(ci)
+                .children(local_mr)
+                .child(div().flex_1())
+                .when(ndrafts > 0, |d| {
+                    d.child(badge(
+                        format!("{ndrafts} draft{}", if ndrafts == 1 { "" } else { "s" }),
+                        p.accent,
+                        p.accent.opacity(0.15),
+                    ))
                 })
-            })
-            .children(self.refreshing.then(|| kit::indeterminate_bar(&p)))
-            .when(reviewing || !self.settings.hidden("ai_review"), |d| {
-                d.child(if reviewing {
-                    icon_text_btn("ai-review", ic::STOP, "Stop AI review", Btn::Secondary, &p)
+                .when(!self.settings.hidden("refresh"), |d| {
+                    d.child(if self.refreshing {
+                        tip(
+                            div()
+                                .id("refresh-mr")
+                                .h(px(30.0))
+                                .when(!lv.shows(2), |d| d.w(px(30.0)))
+                                .when(lv.shows(2), |d| d.px(px(7.0)).gap(px(5.0)))
+                                .flex()
+                                .items_center()
+                                .justify_center()
+                                .flex_none()
+                                .rounded_md()
+                                .border_1()
+                                .border_color(p.accent)
+                                .bg(p.surface)
+                                .child(kit::spinner(&p, 18.0))
+                                .when(lv.shows(2), |d| {
+                                    d.text_xs().font_weight(FontWeight::MEDIUM).child("Refresh")
+                                }),
+                            "Refreshing…",
+                            &p,
+                        )
+                    } else {
+                        lbtn(
+                            "refresh-mr",
+                            ic::REFRESH,
+                            &perusal_app::keymap::hint(
+                                &self.keys,
+                                if self.m.mr.is_some() {
+                                    "Refresh: fetch new commits, CI and comments"
+                                } else {
+                                    "Refresh: re-read the branch"
+                                },
+                                "refresh",
+                            ),
+                            "Refresh",
+                            2,
+                            Btn::Secondary,
+                            lv,
+                            &p,
+                        )
                         .on_click(cx.listener(|this, _, _, cx| {
-                            this.stop_ai();
-                            cx.notify();
+                            this.refresh(cx);
                         }))
-                        .into_any_element()
-                } else {
-                    icon_text_btn(
-                        "ai-review",
-                        ic::AUTO_AWESOME,
-                        "AI review",
-                        Btn::Secondary,
-                        &p,
-                    )
-                    .on_click(cx.listener(|this, _, _, cx| {
-                        this.tab = RightTab::Ai;
-                        this.right_open = true;
-                        this.start_ai(Job::Review, String::new(), cx);
-                        cx.notify();
-                    }))
-                    .into_any_element()
+                    })
                 })
-            })
-            .when(
-                self.m.mr.is_some() && !self.settings.hidden("request_review"),
-                |d| {
-                    d.child(
-                        icon_btn(
-                            "req-review",
-                            ic::PERSON_ADD,
-                            "Request a review from someone",
+                .children(self.refreshing.then(|| kit::indeterminate_bar(&p)))
+                .when(reviewing || !self.settings.hidden("ai_review"), |d| {
+                    d.child(if reviewing {
+                        icon_text_btn("ai-review", ic::STOP, "Stop AI review", Btn::Secondary, &p)
+                            .on_click(cx.listener(|this, _, _, cx| {
+                                this.stop_ai();
+                                cx.notify();
+                            }))
+                            .into_any_element()
+                    } else {
+                        icon_text_btn(
+                            "ai-review",
+                            ic::AUTO_AWESOME,
+                            "AI review",
                             Btn::Secondary,
                             &p,
                         )
                         .on_click(cx.listener(|this, _, _, cx| {
-                            this.rev_open = true;
-                            this.rev_in.f.clear();
-                            this.focus = Some(Fid::Reviewers);
-                            cx.stop_propagation();
+                            this.tab = RightTab::Ai;
+                            this.right_open = true;
+                            this.start_ai(Job::Review, String::new(), cx);
                             cx.notify();
-                        })),
-                    )
-                },
-            )
-            .child(
-                icon_btn(
-                    "settings",
-                    ic::SETTINGS,
-                    &perusal_app::keymap::hint(&self.keys, "Settings", "settings"),
-                    Btn::Secondary,
-                    &p,
+                        }))
+                        .into_any_element()
+                    })
+                })
+                .when(
+                    self.m.mr.is_some() && !self.settings.hidden("request_review"),
+                    |d| {
+                        d.child(
+                            lbtn(
+                                "req-review",
+                                ic::PERSON_ADD,
+                                "Request a review from someone",
+                                "Request",
+                                2,
+                                Btn::Secondary,
+                                lv,
+                                &p,
+                            )
+                            .on_click(cx.listener(|this, _, _, cx| {
+                                this.rev_open = true;
+                                this.rev_in.f.clear();
+                                this.focus = Some(Fid::Reviewers);
+                                cx.stop_propagation();
+                                cx.notify();
+                            })),
+                        )
+                    },
                 )
-                .on_click(cx.listener(|_, _, _, cx| cx.emit(ViewEvent::OpenSettings))),
-            )
+                .child(
+                    lbtn(
+                        "settings",
+                        ic::SETTINGS,
+                        &perusal_app::keymap::hint(&self.keys, "Settings", "settings"),
+                        "Settings",
+                        2,
+                        Btn::Secondary,
+                        lv,
+                        &p,
+                    )
+                    .on_click(cx.listener(|_, _, _, cx| cx.emit(ViewEvent::OpenSettings))),
+                )
+                .into_any_element()
+        })
     }
 
     fn filter_row(&mut self, cx: &mut Context<Self>) -> impl IntoElement {
@@ -4155,7 +4205,10 @@ impl View {
                     &p,
                 ))
                 .child(
-                    input_text(inp, focused, ph, &p, false, 1).font_family(this.fonts.mono.clone()),
+                    input_text(inp, focused, ph, &p, false, 1)
+                        // labelled buttons leave the box narrower: the placeholder must not run over them
+                        .overflow_hidden()
+                        .font_family(this.fonts.mono.clone()),
                 )
                 .when(!inp.f.is_empty(), |d| {
                     d.child(tip(
@@ -4180,84 +4233,12 @@ impl View {
                 });
             this.winp(id, el, cx)
         };
-        let fbox = mkbox(
-            self,
-            Fid::Filter,
-            ic::SEARCH,
-            "Filter: additions > 50 && !viewed  ·  ai, comments > 0, status == \"added\"",
-            on_filter,
-            "Filter files with an expression",
-            cx,
-        );
         let tiers = perusal_filter::parse_tiers(&self.m.vm.sort);
         let sort_label = if tiers.is_empty() {
             "Sort".to_string()
         } else {
             format!("Sort · {}", tiers.len())
         };
-        let sort_btn = icon_text_btn(
-            "sort-btn",
-            ic::SORT,
-            sort_label,
-            if self.sort_open || !tiers.is_empty() {
-                Btn::Secondary
-            } else {
-                Btn::Ghost
-            },
-            &p,
-        )
-        .on_click(cx.listener(|this, _, _, cx| {
-            this.sort_open = !this.sort_open;
-            this.presets_open = false;
-            this.gen_for = None;
-            this.sug.clear();
-            cx.stop_propagation();
-            cx.notify();
-        }));
-        let ws_on = self.m.vm.hide_whitespace;
-        let ws_btn = icon_btn(
-            "ws-btn",
-            ic::SPACE_BAR,
-            if ws_on {
-                "Whitespace-only changes are hidden. Click to show them."
-            } else {
-                "Hide whitespace-only changes"
-            },
-            if ws_on { Btn::Secondary } else { Btn::Ghost },
-            &p,
-        )
-        .on_click(cx.listener(|this, _, _, cx| {
-            this.m.vm.hide_whitespace = !this.m.vm.hide_whitespace;
-            let _ = this.m.vm.refresh();
-            this.shown = None;
-            this.reload();
-            cx.stop_propagation();
-            cx.notify();
-        }));
-        let ai_filter = icon_btn(
-            "gen-filter",
-            ic::AUTO_AWESOME,
-            "Generate a filter with AI",
-            if self.gen_for == Some(perusal_agents::GenKind::Filter) {
-                Btn::Secondary
-            } else {
-                Btn::Ghost
-            },
-            &p,
-        )
-        .on_click(cx.listener(|this, _, _, cx| {
-            this.gen_for = if this.gen_for == Some(perusal_agents::GenKind::Filter) {
-                None
-            } else {
-                Some(perusal_agents::GenKind::Filter)
-            };
-            this.sort_open = false;
-            this.presets_open = false;
-            this.gen_msg = None;
-            this.focus = Some(Fid::Gen);
-            cx.stop_propagation();
-            cx.notify();
-        }));
         let sort_pop = self.sort_open.then(|| {
             let n = tiers.len();
             let rows: Vec<_> = tiers
@@ -4266,100 +4247,126 @@ impl View {
                 .map(|(i, (e, desc))| {
                     let (t1, t2, t3, t4) =
                         (tiers.clone(), tiers.clone(), tiers.clone(), tiers.clone());
-                    div()
-                        .flex()
-                        .items_center()
-                        .gap_1()
-                        .px_3()
-                        .py(px(4.0))
-                        .child(
-                            div()
-                                .w(px(18.0))
-                                .text_xs()
-                                .text_color(p.muted)
-                                .child(format!("{}", i + 1)),
-                        )
-                        .child(
-                            div()
-                                .flex_1()
-                                .min_w_0()
-                                .truncate()
-                                .font_family(self.fonts.mono.clone())
-                                .text_sm()
-                                .child(e.clone()),
-                        )
-                        .child(
-                            icon_text_btn(
-                                ("t-dir", i),
-                                if *desc {
-                                    ic::ARROW_DOWNWARD
-                                } else {
-                                    ic::ARROW_UPWARD
-                                },
-                                if *desc { "Descending" } else { "Ascending" },
-                                Btn::Ghost,
-                                &p,
+                    kit::fit(|lv, probe| {
+                        div()
+                            .when(!probe, |d| d.w_full())
+                            .flex()
+                            .items_center()
+                            .gap_1()
+                            .px_3()
+                            .py(px(4.0))
+                            .child(
+                                div()
+                                    .w(px(18.0))
+                                    .text_xs()
+                                    .text_color(p.muted)
+                                    .child(format!("{}", i + 1)),
                             )
-                            .on_click(cx.listener(
-                                move |this, _, _, cx| {
-                                    let mut t = t1.clone();
-                                    t[i].1 = !t[i].1;
-                                    this.set_tiers(t);
-                                    cx.stop_propagation();
-                                    cx.notify();
-                                },
-                            )),
-                        )
-                        .child(
-                            icon_btn(
-                                ("t-up", i),
-                                ic::KEYBOARD_ARROW_UP,
-                                "Move up (higher priority)",
-                                Btn::Ghost,
-                                &p,
+                            .child(
+                                div()
+                                    .flex_1()
+                                    .min_w_0()
+                                    .truncate()
+                                    .when(probe, |d| d.flex_none().w(px(140.0)))
+                                    .font_family(self.fonts.mono.clone())
+                                    .text_sm()
+                                    .child(e.clone()),
                             )
-                            .on_click(cx.listener(
-                                move |this, _, _, cx| {
-                                    let mut t = t2.clone();
-                                    if i > 0 {
-                                        t.swap(i, i - 1);
+                            .child(
+                                icon_text_btn(
+                                    ("t-dir", i),
+                                    if *desc {
+                                        ic::ARROW_DOWNWARD
+                                    } else {
+                                        ic::ARROW_UPWARD
+                                    },
+                                    if *desc { "Descending" } else { "Ascending" },
+                                    Btn::Ghost,
+                                    &p,
+                                )
+                                .on_click({
+                                    let t1 = t1.clone();
+                                    cx.listener(move |this, _, _, cx| {
+                                        let mut t = t1.clone();
+                                        t[i].1 = !t[i].1;
                                         this.set_tiers(t);
-                                    }
-                                    cx.stop_propagation();
-                                    cx.notify();
-                                },
-                            )),
-                        )
-                        .child(
-                            icon_btn(
-                                ("t-dn", i),
-                                ic::KEYBOARD_ARROW_DOWN,
-                                "Move down",
-                                Btn::Ghost,
-                                &p,
+                                        cx.stop_propagation();
+                                        cx.notify();
+                                    })
+                                }),
                             )
-                            .on_click(cx.listener(
-                                move |this, _, _, cx| {
-                                    let mut t = t3.clone();
-                                    if i + 1 < t.len() {
-                                        t.swap(i, i + 1);
+                            .child(
+                                lbtn(
+                                    ("t-up", i),
+                                    ic::KEYBOARD_ARROW_UP,
+                                    "Move up (higher priority)",
+                                    "Up",
+                                    2,
+                                    Btn::Ghost,
+                                    lv,
+                                    &p,
+                                )
+                                .on_click({
+                                    let t2 = t2.clone();
+                                    cx.listener(move |this, _, _, cx| {
+                                        let mut t = t2.clone();
+                                        if i > 0 {
+                                            t.swap(i, i - 1);
+                                            this.set_tiers(t);
+                                        }
+                                        cx.stop_propagation();
+                                        cx.notify();
+                                    })
+                                }),
+                            )
+                            .child(
+                                lbtn(
+                                    ("t-dn", i),
+                                    ic::KEYBOARD_ARROW_DOWN,
+                                    "Move down",
+                                    "Down",
+                                    2,
+                                    Btn::Ghost,
+                                    lv,
+                                    &p,
+                                )
+                                .on_click({
+                                    let t3 = t3.clone();
+                                    cx.listener(move |this, _, _, cx| {
+                                        let mut t = t3.clone();
+                                        if i + 1 < t.len() {
+                                            t.swap(i, i + 1);
+                                            this.set_tiers(t);
+                                        }
+                                        cx.stop_propagation();
+                                        cx.notify();
+                                    })
+                                }),
+                            )
+                            .child(
+                                lbtn(
+                                    ("t-rm", i),
+                                    ic::DELETE,
+                                    "Remove this tier",
+                                    "Remove",
+                                    1,
+                                    Btn::Ghost,
+                                    lv,
+                                    &p,
+                                )
+                                .on_click({
+                                    let t4 = t4.clone();
+                                    cx.listener(move |this, _, _, cx| {
+                                        let mut t = t4.clone();
+                                        t.remove(i);
                                         this.set_tiers(t);
-                                    }
-                                    cx.stop_propagation();
-                                    cx.notify();
-                                },
-                            )),
-                        )
-                        .child(
-                            icon_btn(("t-rm", i), ic::DELETE, "Remove this tier", Btn::Ghost, &p)
-                                .on_click(cx.listener(move |this, _, _, cx| {
-                                    let mut t = t4.clone();
-                                    t.remove(i);
-                                    this.set_tiers(t);
-                                    cx.stop_propagation();
-                                    cx.notify();
-                                })),
-                        )
+                                        cx.stop_propagation();
+                                        cx.notify();
+                                    })
+                                }),
+                            )
+                            .into_any_element()
+                    })
                 })
                 .collect();
             let fields = [
@@ -4739,7 +4746,7 @@ impl View {
                                     )),
                             )
                             .child(
-                                icon_btn(
+                                lbtn(
                                     SharedString::from(format!("prd-{scope_label}-{n1}")),
                                     if is_def { ic::STAR } else { ic::STAR_BORDER },
                                     if is_def {
@@ -4747,7 +4754,10 @@ impl View {
                                     } else {
                                         "Make this the default"
                                     },
+                                    "Default",
+                                    1,
                                     Btn::Ghost,
+                                    kit::Lv::full(),
                                     &p,
                                 )
                                 .on_click(cx.listener(
@@ -4766,11 +4776,14 @@ impl View {
                                 )),
                             )
                             .child(
-                                icon_btn(
+                                lbtn(
                                     SharedString::from(format!("prx-{scope_label}-{n2}")),
                                     ic::DELETE,
                                     "Delete this preset",
+                                    "Delete",
+                                    1,
                                     Btn::Ghost,
+                                    kit::Lv::full(),
                                     &p,
                                 )
                                 .on_click(cx.listener(
@@ -4928,12 +4941,238 @@ impl View {
             .with_priority(15)
         });
         let err = self.error.clone();
+        let ws_on = self.m.vm.hide_whitespace;
+        let input_min = 260.0 * self.side_zoom();
+        let row = kit::fit(|lv, probe| {
+            // measured with the filter box at the narrowest it should get, but as tall as it is drawn
+            let field = mkbox(
+                self,
+                Fid::Filter,
+                ic::SEARCH,
+                "Filter: additions > 50 && !viewed  ·  ai, comments > 0, status == \"added\"",
+                on_filter,
+                "Filter files with an expression",
+                cx,
+            );
+            let fbox = div()
+                .flex()
+                .min_w_0()
+                .when(probe, |d| d.flex_none().w(px(input_min)))
+                .when(!probe, |d| d.flex_1())
+                .child(field);
+            let sort_btn = icon_text_btn(
+                "sort-btn",
+                ic::SORT,
+                sort_label.clone(),
+                if self.sort_open || !tiers.is_empty() {
+                    Btn::Secondary
+                } else {
+                    Btn::Ghost
+                },
+                &p,
+            )
+            .on_click(cx.listener(|this, _, _, cx| {
+                this.sort_open = !this.sort_open;
+                this.presets_open = false;
+                this.gen_for = None;
+                this.sug.clear();
+                cx.stop_propagation();
+                cx.notify();
+            }));
+            let ws_btn = lbtn(
+                "ws-btn",
+                ic::SPACE_BAR,
+                if ws_on {
+                    "Whitespace-only changes are hidden. Click to show them."
+                } else {
+                    "Hide whitespace-only changes"
+                },
+                "Whitespace",
+                3,
+                if ws_on { Btn::Secondary } else { Btn::Ghost },
+                lv,
+                &p,
+            )
+            .on_click(cx.listener(|this, _, _, cx| {
+                this.m.vm.hide_whitespace = !this.m.vm.hide_whitespace;
+                let _ = this.m.vm.refresh();
+                this.shown = None;
+                this.reload();
+                cx.stop_propagation();
+                cx.notify();
+            }));
+            let ai_filter = lbtn(
+                "gen-filter",
+                ic::AUTO_AWESOME,
+                "Generate a filter with AI",
+                "Generate",
+                2,
+                if self.gen_for == Some(perusal_agents::GenKind::Filter) {
+                    Btn::Secondary
+                } else {
+                    Btn::Ghost
+                },
+                lv,
+                &p,
+            )
+            .on_click(cx.listener(|this, _, _, cx| {
+                this.gen_for = if this.gen_for == Some(perusal_agents::GenKind::Filter) {
+                    None
+                } else {
+                    Some(perusal_agents::GenKind::Filter)
+                };
+                this.sort_open = false;
+                this.presets_open = false;
+                this.gen_msg = None;
+                this.focus = Some(Fid::Gen);
+                cx.stop_propagation();
+                cx.notify();
+            }));
+            let presets = lbtn(
+                "presets",
+                ic::BOOKMARK,
+                "Filter and sort presets",
+                "Presets",
+                3,
+                if self.presets_open {
+                    Btn::Secondary
+                } else {
+                    Btn::Ghost
+                },
+                lv,
+                &p,
+            )
+            .on_click(cx.listener(|this, _, _, cx| {
+                model::toggle_presets_menu(
+                    &this.m,
+                    &mut this.presets_open,
+                    &mut this.presets,
+                    &mut this.presets_error,
+                );
+                this.sug.clear();
+                cx.stop_propagation();
+                cx.notify();
+            }));
+            div()
+                .when(!probe, |d| d.w_full())
+                .flex()
+                .items_center()
+                .gap_2()
+                .child(fbox)
+                .when(!self.settings.hidden("gen_filter"), |d| d.child(ai_filter))
+                .when(!self.settings.hidden("whitespace"), |d| d.child(ws_btn))
+                .when(!self.settings.hidden("sort"), |d| d.child(sort_btn))
+                .when(!self.settings.hidden("presets"), |d| d.child(presets))
+                .into_any_element()
+        });
         div().flex().flex_col().w_full().px_4().py_2().bg(p.bg).border_b_1().border_color(p.border).gap_1()
-            .child(div().relative().w_full().flex().items_center().gap_2().child(fbox).when(!self.settings.hidden("gen_filter"), |d| d.child(ai_filter)).when(!self.settings.hidden("whitespace"), |d| d.child(ws_btn)).when(!self.settings.hidden("sort"), |d| d.child(sort_btn))
-                .when(!self.settings.hidden("presets"), |d| d.child(icon_btn("presets", ic::BOOKMARK, "Filter and sort presets", if self.presets_open { Btn::Secondary } else { Btn::Ghost }, &p).on_click(cx.listener(|this, _, _, cx| { model::toggle_presets_menu(&this.m, &mut this.presets_open, &mut this.presets, &mut this.presets_error); this.sug.clear(); cx.stop_propagation(); cx.notify(); }))))
+            .child(div().relative().w_full().flex().items_center().child(row)
                 .children(dropdown).children(presets_menu).children(sort_pop).children(filter_pop))
             .children((self.tree && !self.m.vm.sort.is_empty()).then(|| div().flex().items_center().gap_2().text_xs().text_color(p.warn).child(icon(ic::WARNING, 14.0, p.warn)).child("Sorting does not apply while files are shown as a directory tree. Switch to the flat list to use it.")))
             .children(err.map(|e| div().flex().items_center().gap_1().text_xs().text_color(p.danger).child(div().min_w_0().truncate().child(e.clone())).child(kit::copy_btn("filter-err-copy", e, &p))))
+    }
+
+    /// The folding and list / tree buttons of the Files panel, if any are shown.
+    fn files_buttons(
+        &self,
+        lv: kit::Lv,
+        tree_on: bool,
+        cx: &mut Context<Self>,
+    ) -> Option<gpui::Div> {
+        let p = self.pal;
+        let fold = tree_on && !self.settings.hidden("fold_all");
+        let view = !self.settings.hidden("files_view");
+        (fold || view).then(|| {
+            div()
+                .flex()
+                .items_center()
+                .gap_2()
+                .when(fold, |d| {
+                    d.child(
+                        lbtn(
+                            "exp-all",
+                            ic::UNFOLD_MORE,
+                            "Expand all folders",
+                            "Expand",
+                            1,
+                            Btn::Ghost,
+                            lv,
+                            &p,
+                        )
+                        .on_click(cx.listener(|this, _, _, cx| {
+                            this.collapsed.clear();
+                            cx.notify();
+                        })),
+                    )
+                    .child(
+                        lbtn(
+                            "col-all",
+                            ic::UNFOLD_LESS,
+                            "Collapse all folders",
+                            "Collapse",
+                            1,
+                            Btn::Ghost,
+                            lv,
+                            &p,
+                        )
+                        .on_click(cx.listener(|this, _, _, cx| {
+                            this.collapsed = tree::all_dirs(&this.m.vm.files, &this.m.vm.visible)
+                                .into_iter()
+                                .collect();
+                            cx.notify();
+                        })),
+                    )
+                })
+                .when(view, |d| {
+                    d.child(
+                        seg_box(&p)
+                            .child(
+                                lseg(
+                                    "seg-list",
+                                    ic::VIEW_LIST,
+                                    "Flat list",
+                                    "List",
+                                    2,
+                                    !tree_on,
+                                    lv,
+                                    &p,
+                                )
+                                .on_click(cx.listener(
+                                    |this, _, _, cx| {
+                                        if this.tree {
+                                            this.toggle_tree(cx);
+                                        }
+                                        cx.notify();
+                                    },
+                                )),
+                            )
+                            .child(
+                                lseg(
+                                    "seg-tree",
+                                    ic::ACCOUNT_TREE,
+                                    &perusal_app::keymap::hint(
+                                        &self.keys,
+                                        "Directory tree",
+                                        "toggle_tree",
+                                    ),
+                                    "Tree",
+                                    2,
+                                    tree_on,
+                                    lv,
+                                    &p,
+                                )
+                                .on_click(cx.listener(
+                                    |this, _, _, cx| {
+                                        if !this.tree {
+                                            this.toggle_tree(cx);
+                                        }
+                                        cx.notify();
+                                    },
+                                )),
+                            ),
+                    )
+                })
+        })
     }
 
     fn files_panel(&mut self, cx: &mut Context<Self>) -> impl IntoElement {
@@ -5185,14 +5424,16 @@ impl View {
         .min_h_0()
         .w_full();
         let tree_on = self.tree;
-        let header = div()
+        let labels_on = kit::Lv::full().shows(1);
+        let fold = tree_on && !self.settings.hidden("fold_all");
+        let second_row = labels_on && (fold || !self.settings.hidden("files_view"));
+        let title_row = div()
             .flex()
             .items_center()
             .gap_2()
             .px_3()
             .py_2()
-            .border_b_1()
-            .border_color(p.border)
+            .when(!second_row, |d| d.border_b_1().border_color(p.border))
             .bg(p.surface)
             .child(
                 div()
@@ -5202,69 +5443,11 @@ impl View {
             )
             .child(badge(format!("{n_files}"), p.muted, p.hover))
             .child(div().flex_1())
-            .when(tree_on && !self.settings.hidden("fold_all"), |d| {
-                d.child(
-                    icon_btn(
-                        "exp-all",
-                        ic::UNFOLD_MORE,
-                        "Expand all folders",
-                        Btn::Ghost,
-                        &p,
-                    )
-                    .on_click(cx.listener(|this, _, _, cx| {
-                        this.collapsed.clear();
-                        cx.notify();
-                    })),
-                )
-                .child(
-                    icon_btn(
-                        "col-all",
-                        ic::UNFOLD_LESS,
-                        "Collapse all folders",
-                        Btn::Ghost,
-                        &p,
-                    )
-                    .on_click(cx.listener(|this, _, _, cx| {
-                        this.collapsed = tree::all_dirs(&this.m.vm.files, &this.m.vm.visible)
-                            .into_iter()
-                            .collect();
-                        cx.notify();
-                    })),
-                )
-            })
-            .when(!self.settings.hidden("files_view"), |d| {
-                d.child(
-                    seg_box(&p)
-                        .child(
-                            seg_icon("seg-list", ic::VIEW_LIST, "Flat list", !tree_on, &p)
-                                .on_click(cx.listener(|this, _, _, cx| {
-                                    if this.tree {
-                                        this.toggle_tree(cx);
-                                    }
-                                    cx.notify();
-                                })),
-                        )
-                        .child(
-                            seg_icon(
-                                "seg-tree",
-                                ic::ACCOUNT_TREE,
-                                &perusal_app::keymap::hint(
-                                    &self.keys,
-                                    "Directory tree",
-                                    "toggle_tree",
-                                ),
-                                tree_on,
-                                &p,
-                            )
-                            .on_click(cx.listener(|this, _, _, cx| {
-                                if !this.tree {
-                                    this.toggle_tree(cx);
-                                }
-                                cx.notify();
-                            })),
-                        ),
-                )
-            })
+            .children(
+                (!labels_on)
+                    .then(|| self.files_buttons(kit::Lv::full(), tree_on, cx))
+                    .flatten(),
+            )
             .child(
                 icon_btn(
                     "close-l",
@@ -5280,6 +5463,27 @@ impl View {
                     cx.notify();
                 })),
             );
+        let buttons = second_row.then(|| {
+            kit::fit(|lv, probe| {
+                div()
+                    .when(!probe, |d| d.w_full())
+                    .flex()
+                    .items_center()
+                    .gap_2()
+                    .px_3()
+                    .pb_2()
+                    .children(self.files_buttons(lv, tree_on, cx))
+                    .into_any_element()
+            })
+        });
+        let header = div()
+            .flex()
+            .flex_col()
+            .when(second_row, |d| {
+                d.bg(p.surface).border_b_1().border_color(p.border)
+            })
+            .child(title_row)
+            .children(buttons);
         let n = self.multi.len();
         let bar = (n > 0).then(|| {
             div()
@@ -5358,7 +5562,7 @@ impl View {
                         if n_files == 1 { "" } else { "s" }
                     )))
                     .child(
-                        icon_btn(
+                        lbtn(
                             "scope-x",
                             ic::CLOSE,
                             &perusal_app::keymap::hint(
@@ -5366,7 +5570,10 @@ impl View {
                                 "Show all commits",
                                 "clear_scope",
                             ),
+                            "Clear",
+                            1,
                             Btn::Ghost,
+                            kit::Lv::full(),
                             &p,
                         )
                         .on_click(cx.listener(|this, _, _, cx| {
@@ -5506,59 +5713,61 @@ impl View {
                 )
                 .child(code(rl, if left { 0 } else { 1 }))
         };
-        let marks: Vec<AnyElement> = r
-            .marks
-            .iter()
-            .enumerate()
-            .map(|(i, m)| {
-                let k = m.key.clone();
-                let range = m.range;
-                let color = if m.draft {
-                    p.warn
-                } else if m.resolved {
-                    p.success
-                } else {
-                    p.accent
-                };
-                let el = div()
-                    .id(("mk", ix * 8 + i))
-                    .flex_none()
-                    .size(px(22.0))
-                    .flex()
-                    .items_center()
-                    .justify_center()
-                    .rounded_sm()
-                    .cursor_pointer()
-                    .bg(p.surface)
-                    .border_1()
-                    .border_color(color.opacity(0.6))
-                    .hover(move |x| x.bg(p.hover))
-                    .child(icon(ic::COMMENT, 15.0, color))
-                    .on_mouse_down(
-                        MouseButton::Left,
-                        cx.listener(|_, _, _, cx| cx.stop_propagation()),
-                    )
-                    .on_hover(cx.listener(move |this, h: &bool, _, cx| {
-                        if *h {
-                            this.hover_c = range.map(|(a, b)| (fi, a, b));
-                        } else if this
-                            .hover_c
-                            .map(|x| Some((x.1, x.2)) == range)
-                            .unwrap_or(false)
-                        {
+        // built on demand: a toolbar that measures itself needs one set per label level
+        let marks_for = |cx: &mut Context<Self>| -> Vec<AnyElement> {
+            r.marks
+                .iter()
+                .enumerate()
+                .map(|(i, m)| {
+                    let k = m.key.clone();
+                    let range = m.range;
+                    let color = if m.draft {
+                        p.warn
+                    } else if m.resolved {
+                        p.success
+                    } else {
+                        p.accent
+                    };
+                    let el = div()
+                        .id(("mk", ix * 8 + i))
+                        .flex_none()
+                        .size(px(22.0))
+                        .flex()
+                        .items_center()
+                        .justify_center()
+                        .rounded_sm()
+                        .cursor_pointer()
+                        .bg(p.surface)
+                        .border_1()
+                        .border_color(color.opacity(0.6))
+                        .hover(move |x| x.bg(p.hover))
+                        .child(icon(ic::COMMENT, 15.0, color))
+                        .on_mouse_down(
+                            MouseButton::Left,
+                            cx.listener(|_, _, _, cx| cx.stop_propagation()),
+                        )
+                        .on_hover(cx.listener(move |this, h: &bool, _, cx| {
+                            if *h {
+                                this.hover_c = range.map(|(a, b)| (fi, a, b));
+                            } else if this
+                                .hover_c
+                                .map(|x| Some((x.1, x.2)) == range)
+                                .unwrap_or(false)
+                            {
+                                this.hover_c = None;
+                            }
+                            cx.notify();
+                        }))
+                        .on_click(cx.listener(move |this, _, _, cx| {
                             this.hover_c = None;
-                        }
-                        cx.notify();
-                    }))
-                    .on_click(cx.listener(move |this, _, _, cx| {
-                        this.hover_c = None;
-                        this.toggle_comment(&k);
-                        cx.stop_propagation();
-                        cx.notify();
-                    }));
-                tip(el, "Show this comment", &p).into_any_element()
-            })
-            .collect();
+                            this.toggle_comment(&k);
+                            cx.stop_propagation();
+                            cx.notify();
+                        }));
+                    tip(el, "Show this comment", &p).into_any_element()
+                })
+                .collect()
+        };
         let inner = match &r.kind {
             RowKind::FileHeader => {
                 let paned = self.paned();
@@ -5573,69 +5782,90 @@ impl View {
                     .font_weight(FontWeight::SEMIBOLD)
                     .when(!paned, |d| d.cursor_pointer().hover(move |x| x.bg(p.hover)))
                     .when(paned && self.panes.len() > 1, |d| d.pl(px(36.0)))
-                    .when(!paned, |d| {
-                        d.child(icon(
-                            if closed {
-                                ic::CHEVRON_RIGHT
-                            } else {
-                                ic::EXPAND_MORE
-                            },
-                            17.0,
-                            p.muted,
-                        ))
-                    })
-                    .child(div().min_w_0().truncate().child(f.path.clone()))
-                    .when(!self.settings.hidden("file_comment"), |d| {
-                        d.child(
-                            icon_btn(
-                                ("file-comment", ix),
-                                ic::ADD_COMMENT,
-                                "Comment on this file",
-                                Btn::Ghost,
-                                &p,
-                            )
-                            .on_click(cx.listener(
-                                move |this, _, _, cx| {
-                                    this.open_file_composer(fi);
-                                    cx.stop_propagation();
-                                    cx.notify();
-                                },
-                            )),
-                        )
-                    })
-                    .child({
-                        let path = f.path.clone();
-                        icon_btn(
-                            ("copy-path", ix),
-                            ic::CONTENT_COPY,
-                            "Copy the file path",
-                            Btn::Ghost,
-                            &p,
-                        )
-                        .on_click(cx.listener(move |this, _, _, cx| {
-                            this.copy_path(&path, cx);
-                            cx.stop_propagation();
-                            cx.notify();
-                        }))
-                    })
-                    .child(div().flex_1())
-                    .children(marks)
-                    .child(
+                    .child(kit::fit(|lv, probe| {
+                        let path_label = f.path.clone();
                         div()
+                            .when(!probe, |d| d.w_full())
                             .flex()
+                            .items_center()
                             .gap_2()
-                            .text_xs()
+                            .when(!paned, |d| {
+                                d.child(icon(
+                                    if closed {
+                                        ic::CHEVRON_RIGHT
+                                    } else {
+                                        ic::EXPAND_MORE
+                                    },
+                                    17.0,
+                                    p.muted,
+                                ))
+                            })
                             .child(
                                 div()
-                                    .text_color(p.success)
-                                    .child(format!("+{}", f.additions)),
+                                    .when(!probe, |d| d.min_w_0().truncate())
+                                    .child(path_label),
                             )
+                            .when(!self.settings.hidden("file_comment"), |d| {
+                                d.child(
+                                    lbtn(
+                                        ("file-comment", ix),
+                                        ic::ADD_COMMENT,
+                                        "Comment on this file",
+                                        "Comment",
+                                        1,
+                                        Btn::Ghost,
+                                        lv,
+                                        &p,
+                                    )
+                                    .on_click(cx.listener(
+                                        move |this, _, _, cx| {
+                                            this.open_file_composer(fi);
+                                            cx.stop_propagation();
+                                            cx.notify();
+                                        },
+                                    )),
+                                )
+                            })
+                            .child({
+                                let path = f.path.clone();
+                                lbtn(
+                                    ("copy-path", ix),
+                                    ic::CONTENT_COPY,
+                                    "Copy the file path",
+                                    "Copy path",
+                                    2,
+                                    Btn::Ghost,
+                                    lv,
+                                    &p,
+                                )
+                                .on_click(cx.listener(
+                                    move |this, _, _, cx| {
+                                        this.copy_path(&path, cx);
+                                        cx.stop_propagation();
+                                        cx.notify();
+                                    },
+                                ))
+                            })
+                            .child(div().flex_1())
+                            .children(marks_for(cx))
                             .child(
                                 div()
-                                    .text_color(p.danger)
-                                    .child(format!("−{}", f.deletions)),
-                            ),
-                    )
+                                    .flex()
+                                    .gap_2()
+                                    .text_xs()
+                                    .child(
+                                        div()
+                                            .text_color(p.success)
+                                            .child(format!("+{}", f.additions)),
+                                    )
+                                    .child(
+                                        div()
+                                            .text_color(p.danger)
+                                            .child(format!("−{}", f.deletions)),
+                                    ),
+                            )
+                            .into_any_element()
+                    }))
                     .when(!paned, |d| {
                         d.on_click(cx.listener(move |this, _, _, cx| {
                             if !this.collapsed_files.remove(&fi) {
@@ -5890,7 +6120,7 @@ impl View {
                         .border_color(p.warn),
                 )
             })
-            .when(!marks.is_empty(), |d| {
+            .when(!r.marks.is_empty(), |d| {
                 d.relative().child(
                     div()
                         .absolute()
@@ -5898,7 +6128,7 @@ impl View {
                         .left(px(2.0))
                         .flex()
                         .gap(px(2.0))
-                        .children(marks),
+                        .children(marks_for(cx)),
                 )
             });
         inner
@@ -6013,8 +6243,9 @@ impl View {
                     .border_color(accent)
                     .bg(p.surface)
                     .overflow_hidden()
-                    .child(
+                    .child(kit::fit(|lv, probe| {
                         div()
+                            .when(!probe, |d| d.w_full())
                             .flex()
                             .items_center()
                             .gap_2()
@@ -6028,10 +6259,13 @@ impl View {
                                     .items_center()
                                     .gap_1()
                                     .cursor_pointer()
-                                    .on_click(cx.listener(move |this, _, _, cx| {
-                                        this.toggle_comment(&k1);
-                                        cx.notify();
-                                    }))
+                                    .on_click({
+                                        let k1 = k1.clone();
+                                        cx.listener(move |this, _, _, cx| {
+                                            this.toggle_comment(&k1);
+                                            cx.notify();
+                                        })
+                                    })
                                     .child(icon(
                                         if collapsed {
                                             ic::CHEVRON_RIGHT
@@ -6070,12 +6304,13 @@ impl View {
                                     .flex_1()
                                     .min_w_0()
                                     .truncate()
+                                    .when(probe, |d| d.w_0())
                                     .text_xs()
                                     .text_color(p.muted)
-                                    .when(collapsed, |d| d.child(first_line)),
+                                    .when(collapsed, |d| d.child(first_line.clone())),
                             )
                             .child(
-                                icon_btn(
+                                lbtn(
                                     SharedString::from(format!("raw-{}", c.key)),
                                     if raw { ic::PREVIEW } else { ic::CODE },
                                     if raw {
@@ -6083,28 +6318,35 @@ impl View {
                                     } else {
                                         "Show the raw Markdown"
                                     },
+                                    "Raw",
+                                    3,
                                     Btn::Ghost,
+                                    lv,
                                     &p,
                                 )
-                                .on_click(cx.listener(
-                                    move |this, _, _, cx| {
+                                .on_click({
+                                    let k2 = k2.clone();
+                                    cx.listener(move |this, _, _, cx| {
                                         if !this.raw_c.remove(&k2) {
                                             this.raw_c.insert(k2.clone());
                                         }
                                         this.rebuild_rows();
                                         cx.notify();
-                                    },
-                                )),
+                                    })
+                                }),
                             )
                             .children(host.clone().map(|h| {
-                                self.thread_buttons(&c.key, &h, c.resolved, mine, kind_of, cx)
+                                self.thread_buttons(&c.key, &h, c.resolved, mine, kind_of, lv, cx)
                             }))
                             .children(draft.map(|d| {
-                                icon_btn(
+                                lbtn(
                                     SharedString::from(format!("ed-{d}")),
                                     ic::EDIT,
                                     "Edit this comment",
+                                    "Edit",
+                                    2,
                                     Btn::Ghost,
+                                    lv,
                                     &p,
                                 )
                                 .on_click(cx.listener(
@@ -6116,11 +6358,14 @@ impl View {
                                 ))
                             }))
                             .children(draft.filter(|_| instant).map(|d| {
-                                icon_btn(
+                                lbtn(
                                     SharedString::from(format!("pub-{d}")),
                                     ic::SEND,
                                     "Publish this draft now",
+                                    "Publish",
+                                    2,
                                     Btn::Ghost,
+                                    lv,
                                     &p,
                                 )
                                 .on_click(cx.listener(
@@ -6132,11 +6377,14 @@ impl View {
                                 ))
                             }))
                             .children(draft.map(|d| {
-                                icon_btn(
+                                lbtn(
                                     SharedString::from(format!("rm-{d}")),
                                     ic::DELETE,
                                     "Delete this draft",
+                                    "Delete",
+                                    2,
                                     Btn::Ghost,
+                                    lv,
                                     &p,
                                 )
                                 .on_click(cx.listener(
@@ -6147,8 +6395,9 @@ impl View {
                                         cx.notify();
                                     },
                                 ))
-                            })),
-                    )
+                            }))
+                            .into_any_element()
+                    }))
                     .when(!collapsed, |d| {
                         d.child(
                             div()
@@ -6167,13 +6416,7 @@ impl View {
                                             let ids = host
                                                 .clone()
                                                 .map(|h| (h.id, h.comment_ids.get(i + 1).cloned()));
-                                            let btns = if own {
-                                                ids.map(|(tid, cid)| {
-                                                    self.reply_buttons(&c.key, i, tid, cid, t, cx)
-                                                })
-                                            } else {
-                                                None
-                                            };
+                                            let ids = ids.filter(|_| own);
                                             div()
                                                 .flex()
                                                 .flex_col()
@@ -6181,8 +6424,14 @@ impl View {
                                                 .pt_2()
                                                 .border_t_1()
                                                 .border_color(p.border)
-                                                .child(
+                                                .child(kit::fit(|lv, probe| {
+                                                    let btns = ids.clone().map(|(tid, cid)| {
+                                                        self.reply_buttons(
+                                                            &c.key, i, tid, cid, t, lv, cx,
+                                                        )
+                                                    });
                                                     div()
+                                                        .when(!probe, |d| d.w_full())
                                                         .flex()
                                                         .items_center()
                                                         .gap_2()
@@ -6194,8 +6443,9 @@ impl View {
                                                                 .flex_1()
                                                                 .child(a.clone()),
                                                         )
-                                                        .children(btns),
-                                                )
+                                                        .children(btns)
+                                                        .into_any_element()
+                                                }))
                                                 .child(body(t))
                                         })
                                         .collect::<Vec<_>>(),
@@ -6422,11 +6672,14 @@ impl View {
                         .opacity(a)
                         .child(format!("{}%", theme::zoom_percent(self.zoom)))
                         .child(
-                            icon_btn(
+                            lbtn(
                                 "zoom-reset",
                                 ic::REFRESH,
                                 "Reset zoom (Ctrl+0)",
+                                "Reset",
+                                3,
                                 Btn::Ghost,
+                                kit::Lv::full(),
                                 &p,
                             )
                             .on_click(cx.listener(|this, _, _, cx| {
@@ -6939,11 +7192,14 @@ impl View {
                         .flex()
                         .justify_end()
                         .child(
-                            icon_btn(
+                            lbtn(
                                 ("ovde", id as usize),
                                 ic::EDIT,
                                 "Edit this comment",
+                                "Edit",
+                                2,
                                 Btn::Ghost,
+                                kit::Lv::full(),
                                 &p,
                             )
                             .on_click(cx.listener(
@@ -6954,11 +7210,14 @@ impl View {
                             )),
                         )
                         .children(instant.then(|| {
-                            icon_btn(
+                            lbtn(
                                 ("ovdp", id as usize),
                                 ic::SEND,
                                 "Publish this draft now",
+                                "Publish",
+                                2,
                                 Btn::Ghost,
+                                kit::Lv::full(),
                                 &p,
                             )
                             .on_click(cx.listener(
@@ -6969,11 +7228,14 @@ impl View {
                             ))
                         }))
                         .child(
-                            icon_btn(
+                            lbtn(
                                 ("ovdd", id as usize),
                                 ic::DELETE,
                                 "Delete this draft",
+                                "Delete",
+                                2,
                                 Btn::Ghost,
+                                kit::Lv::full(),
                                 &p,
                             )
                             .on_click(cx.listener(
@@ -7156,71 +7418,80 @@ impl View {
                 "Open Changes (O) to review the files. Comments on specific lines are in the diff.",
             )))
             .into_any_element();
+        let overview_buttons = kit::fit(|lv, probe| {
+            let pill = div()
+                .flex()
+                .items_center()
+                .gap_2()
+                .px_3()
+                .py_2()
+                .rounded_lg()
+                .bg(p.surface)
+                .border_1()
+                .border_color(p.border)
+                .shadow_lg()
+                .child(
+                    icon_text_btn(
+                        "ov-code",
+                        ic::DIFFERENCE,
+                        "Review the changes",
+                        Btn::Secondary,
+                        &p,
+                    )
+                    .on_click(cx.listener(|this, _, _, cx| {
+                        this.page = Page::Code;
+                        cx.notify();
+                    })),
+                )
+                .child(
+                    lbtn(
+                        "ov-gcomment",
+                        ic::ADD_COMMENT,
+                        &perusal_app::keymap::hint(
+                            &self.keys,
+                            "Comment on the whole merge request",
+                            "comment",
+                        ),
+                        "Comment",
+                        2,
+                        Btn::Secondary,
+                        lv.upward(),
+                        &p,
+                    )
+                    .on_click(cx.listener(|this, _, _, cx| {
+                        this.open_composer(true, None);
+                        cx.notify();
+                    })),
+                )
+                .children((!self.instant()).then(|| {
+                    icon_text_btn(
+                        "ov-finish",
+                        ic::RATE_REVIEW,
+                        "Finish review",
+                        Btn::Primary,
+                        &p,
+                    )
+                    .on_click(cx.listener(|this, _, _, cx| {
+                        this.finish_open = true;
+                        this.focus = Some(Fid::Summary);
+                        this.submit_msg = None;
+                        cx.notify();
+                    }))
+                }));
+            // at least 12 px between the bar and the sides of the column
+            div()
+                .flex()
+                .when(!probe, |d| d.w_full().justify_center())
+                .when(probe, |d| d.px(px(12.0)))
+                .child(pill)
+                .into_any_element()
+        });
         let bar = div()
             .absolute()
             .bottom(px(16.0))
             .left_0()
             .right_0()
-            .flex()
-            .justify_center()
-            .child(
-                div()
-                    .flex()
-                    .items_center()
-                    .gap_2()
-                    .px_3()
-                    .py_2()
-                    .rounded_lg()
-                    .bg(p.surface)
-                    .border_1()
-                    .border_color(p.border)
-                    .shadow_lg()
-                    .child(
-                        icon_text_btn(
-                            "ov-code",
-                            ic::DIFFERENCE,
-                            "Review the changes",
-                            Btn::Secondary,
-                            &p,
-                        )
-                        .on_click(cx.listener(|this, _, _, cx| {
-                            this.page = Page::Code;
-                            cx.notify();
-                        })),
-                    )
-                    .child(
-                        icon_btn(
-                            "ov-gcomment",
-                            ic::ADD_COMMENT,
-                            &perusal_app::keymap::hint(
-                                &self.keys,
-                                "Comment on the whole merge request",
-                                "comment",
-                            ),
-                            Btn::Secondary,
-                            &p,
-                        )
-                        .on_click(cx.listener(|this, _, _, cx| {
-                            this.open_composer(true, None);
-                            cx.notify();
-                        })),
-                    )
-                    .children((!self.instant()).then(|| {
-                        icon_text_btn(
-                            "ov-finish",
-                            ic::RATE_REVIEW,
-                            "Finish review",
-                            Btn::Primary,
-                            &p,
-                        )
-                        .on_click(cx.listener(|this, _, _, cx| {
-                            this.finish_open = true;
-                            this.focus = Some(Fid::Summary);
-                            this.submit_msg = None;
-                            cx.notify();
-                        }))
-                    })),
-            );
+            .child(overview_buttons);
         let composer = self.composer.is_some().then(|| self.composer_panel(cx));
         div()
             .relative()
@@ -7284,179 +7555,199 @@ impl View {
             }
         };
 
-        let title = if batch.len() > 1 {
-            div()
-                .flex()
-                .items_center()
-                .gap_2()
-                .child(
-                    div()
-                        .font_weight(FontWeight::SEMIBOLD)
-                        .child(format!("Batch of {} files", batch.len())),
-                )
-                .child(div().text_xs().text_color(p.muted).child(if manual {
-                    "grouped by you"
-                } else {
-                    "related files"
-                }))
-        } else if let Some(f) = &first {
-            let (dir, name) = match f.path.rsplit_once('/') {
-                Some((d, n)) => (format!("{d}/"), n.to_string()),
-                None => (String::new(), f.path.clone()),
-            };
-            div()
-                .flex()
-                .items_center()
-                .gap_2()
-                .min_w_0()
-                .truncate()
-                .when(f.symlink, |d| d.child(icon(ic::LINK, 17.0, p.accent)))
-                .child(
-                    div()
-                        .flex()
-                        .font_family(mono.clone())
-                        .text_sm()
-                        .child(div().text_color(p.muted).child(dir))
-                        .child(div().font_weight(FontWeight::SEMIBOLD).child(name)),
-                )
-        } else {
-            div().child("No files match")
-        };
-        let sym = self
-            .sym_path
-            .clone()
-            .filter(|_| batch.len() == 1)
-            .map(|path| {
-                let known = self.sym_target.is_some();
-                icon_text_btn(
-                    "sym-go",
-                    ic::ARROW_FORWARD,
-                    "Go to the original",
-                    Btn::Secondary,
-                    &p,
-                )
-                .on_click(cx.listener(move |this, _, _, cx| {
-                    this.goto_symlink_target(cx);
-                    cx.notify();
-                }))
-                .tooltip_text(
-                    if known {
-                        format!("Open {path}")
-                    } else {
-                        format!("{path} is not changed in this merge request")
-                    },
-                    &p,
-                )
-            });
-        let copy = match (batch.len(), &first) {
-            (1, Some(f)) => {
-                let path = f.path.clone();
-                Some(
-                    icon_btn(
-                        "copy-path",
-                        ic::CONTENT_COPY,
-                        "Copy the file path",
-                        Btn::Ghost,
-                        &p,
-                    )
-                    .on_click(cx.listener(move |this, _, _, cx| {
-                        this.copy_path(&path, cx);
-                        cx.stop_propagation();
-                        cx.notify();
-                    })),
-                )
-            }
-            _ => None,
-        };
-        // a single file has no header row in the list, so its button is here
-        let file_comment = match batch[..] {
-            [fi] if !self.settings.hidden("file_comment") => Some(
-                icon_btn(
-                    "file-comment",
-                    ic::ADD_COMMENT,
-                    "Comment on this file",
-                    Btn::Ghost,
-                    &p,
-                )
-                .on_click(cx.listener(move |this, _, _, cx| {
-                    this.open_file_composer(fi);
-                    cx.stop_propagation();
-                    cx.notify();
-                })),
-            ),
-            _ => None,
-        };
         let header = (!batch.is_empty()).then(|| {
-            let mut h = div()
-                .flex()
-                .items_center()
-                .gap_3()
-                .px_4()
-                .py_2()
-                .border_b_1()
-                .border_color(p.border)
-                .bg(p.surface)
-                .child(
-                    div()
-                        .flex_1()
-                        .min_w_0()
-                        .flex()
-                        .items_center()
-                        .gap_1()
-                        .child(title)
-                        .children(file_comment)
-                        // last, next to nothing: the QA harness takes the path with the last button of this row
-                        .children(copy),
-                )
-                .child(
+            kit::fit(|lv, probe| {
+                let title = if batch.len() > 1 {
                     div()
                         .flex()
                         .items_center()
                         .gap_2()
-                        .text_xs()
-                        .font_family(mono.clone())
-                        .child(div().text_color(p.success).child(format!("+{adds}")))
-                        .child(div().text_color(p.danger).child(format!("−{dels}")))
-                        .child(diff_squares(adds, dels, &p, 10.0)),
-                );
-            if let Some(s) = sym {
-                h = h.child(s);
-            }
-            if ncomments > 0 {
-                h = h.child(
-                    icon_btn(
-                        "collapse-c",
-                        ic::UNFOLD_LESS,
-                        "Collapse or expand all comments in this file",
-                        Btn::Secondary,
-                        &p,
-                    )
-                    .on_click(cx.listener(|this, _, _, cx| {
-                        this.collapse_all_comments();
-                        cx.notify();
-                    })),
-                );
-            }
-            if manual {
-                h = h.child(
-                    icon_btn(
-                        "ungroup",
-                        ic::LINK_OFF,
-                        "Ungroup these files",
-                        Btn::Ghost,
-                        &p,
-                    )
-                    .on_click(cx.listener(|this, _, _, cx| {
-                        if let Some(fi) = this.current_file() {
-                            this.m.vm.ungroup(fi);
-                            this.save_groups();
-                            this.reload();
-                        }
-                        cx.notify();
-                    })),
-                );
-            }
-            h
+                        .child(
+                            div()
+                                .font_weight(FontWeight::SEMIBOLD)
+                                .child(format!("Batch of {} files", batch.len())),
+                        )
+                        .child(div().text_xs().text_color(p.muted).child(if manual {
+                            "grouped by you"
+                        } else {
+                            "related files"
+                        }))
+                } else if let Some(f) = &first {
+                    let (dir, name) = match f.path.rsplit_once('/') {
+                        Some((d, n)) => (format!("{d}/"), n.to_string()),
+                        None => (String::new(), f.path.clone()),
+                    };
+                    div()
+                        .flex()
+                        .items_center()
+                        .gap_2()
+                        .min_w_0()
+                        .truncate()
+                        .when(f.symlink, |d| d.child(icon(ic::LINK, 17.0, p.accent)))
+                        .child(
+                            div()
+                                .flex()
+                                .font_family(mono.clone())
+                                .text_sm()
+                                .child(div().text_color(p.muted).child(dir))
+                                .child(div().font_weight(FontWeight::SEMIBOLD).child(name)),
+                        )
+                } else {
+                    div().child("No files match")
+                };
+                let sym = self
+                    .sym_path
+                    .clone()
+                    .filter(|_| batch.len() == 1)
+                    .map(|path| {
+                        let known = self.sym_target.is_some();
+                        icon_text_btn(
+                            "sym-go",
+                            ic::ARROW_FORWARD,
+                            "Go to the original",
+                            Btn::Secondary,
+                            &p,
+                        )
+                        .on_click(cx.listener(move |this, _, _, cx| {
+                            this.goto_symlink_target(cx);
+                            cx.notify();
+                        }))
+                        .tooltip_text(
+                            if known {
+                                format!("Open {path}")
+                            } else {
+                                format!("{path} is not changed in this merge request")
+                            },
+                            &p,
+                        )
+                    });
+                let copy = match (batch.len(), &first) {
+                    (1, Some(f)) => {
+                        let path = f.path.clone();
+                        Some(
+                            lbtn(
+                                "copy-path",
+                                ic::CONTENT_COPY,
+                                "Copy the file path",
+                                "Copy path",
+                                2,
+                                Btn::Ghost,
+                                lv,
+                                &p,
+                            )
+                            .on_click(cx.listener(
+                                move |this, _, _, cx| {
+                                    this.copy_path(&path, cx);
+                                    cx.stop_propagation();
+                                    cx.notify();
+                                },
+                            )),
+                        )
+                    }
+                    _ => None,
+                };
+                // a single file has no header row in the list, so its button is here
+                let file_comment = match batch[..] {
+                    [fi] if !self.settings.hidden("file_comment") => Some(
+                        lbtn(
+                            "file-comment",
+                            ic::ADD_COMMENT,
+                            "Comment on this file",
+                            "Comment",
+                            1,
+                            Btn::Ghost,
+                            lv,
+                            &p,
+                        )
+                        .on_click(cx.listener(move |this, _, _, cx| {
+                            this.open_file_composer(fi);
+                            cx.stop_propagation();
+                            cx.notify();
+                        })),
+                    ),
+                    _ => None,
+                };
+                let row = {
+                    let mut h = div()
+                        .when(!probe, |d| d.w_full())
+                        .flex()
+                        .items_center()
+                        .gap_3()
+                        .px_4()
+                        .py_2()
+                        .border_b_1()
+                        .border_color(p.border)
+                        .bg(p.surface)
+                        .child(
+                            div()
+                                .flex_1()
+                                .when(!probe, |d| d.min_w_0())
+                                .flex()
+                                .items_center()
+                                .gap_1()
+                                .child(title)
+                                .children(file_comment)
+                                // last, next to nothing: the QA harness takes the path with the last button of this row
+                                .children(copy),
+                        )
+                        .child(
+                            div()
+                                .flex()
+                                .items_center()
+                                .gap_2()
+                                .text_xs()
+                                .font_family(mono.clone())
+                                .child(div().text_color(p.success).child(format!("+{adds}")))
+                                .child(div().text_color(p.danger).child(format!("−{dels}")))
+                                .child(diff_squares(adds, dels, &p, 10.0)),
+                        );
+                    if let Some(s) = sym {
+                        h = h.child(s);
+                    }
+                    if ncomments > 0 {
+                        h = h.child(
+                            lbtn(
+                                "collapse-c",
+                                ic::UNFOLD_LESS,
+                                "Collapse or expand all comments in this file",
+                                "Collapse",
+                                3,
+                                Btn::Secondary,
+                                lv,
+                                &p,
+                            )
+                            .on_click(cx.listener(|this, _, _, cx| {
+                                this.collapse_all_comments();
+                                cx.notify();
+                            })),
+                        );
+                    }
+                    if manual {
+                        h = h.child(
+                            lbtn(
+                                "ungroup",
+                                ic::LINK_OFF,
+                                "Ungroup these files",
+                                "Ungroup",
+                                2,
+                                Btn::Ghost,
+                                lv,
+                                &p,
+                            )
+                            .on_click(cx.listener(|this, _, _, cx| {
+                                if let Some(fi) = this.current_file() {
+                                    this.m.vm.ungroup(fi);
+                                    this.save_groups();
+                                    this.reload();
+                                }
+                                cx.notify();
+                            })),
+                        );
+                    }
+                    h.into_any_element()
+                };
+                row
+            })
         });
 
         let body: AnyElement = if self.rows.is_empty() {
@@ -7608,337 +7899,391 @@ impl View {
             || (is_md && !h("md_mode"))
             || (batch.len() > 1 && !h("batch_view"))
             || !h("fullscreen");
+        let floating = kit::fit(|lv, probe| {
+            let lv = lv.upward();
+            let pill = div()
+                .flex()
+                .items_center()
+                .gap_2()
+                .px_3()
+                .py_2()
+                .rounded_lg()
+                .bg(p.surface)
+                .border_1()
+                .border_color(p.border)
+                .shadow_lg()
+                .when(!self.settings.hidden("nav"), |d| {
+                    d.child(
+                        lbtn(
+                            "prev",
+                            ic::CHEVRON_LEFT,
+                            &perusal_app::keymap::hint(&self.keys, "Previous batch", "prev_batch"),
+                            "Previous",
+                            1,
+                            Btn::Secondary,
+                            lv,
+                            &p,
+                        )
+                        .on_click(cx.listener(|this, _, _, cx| {
+                            this.back();
+                            cx.notify();
+                        })),
+                    )
+                })
+                .when(!self.settings.hidden("nav"), |d| {
+                    d.child(
+                        lbtn(
+                            "next",
+                            ic::CHEVRON_RIGHT,
+                            &perusal_app::keymap::hint(&self.keys, "Next batch", "next_batch"),
+                            "Next",
+                            1,
+                            Btn::Primary,
+                            lv,
+                            &p,
+                        )
+                        .on_click(cx.listener(|this, _, _, cx| {
+                            this.next();
+                            cx.notify();
+                        })),
+                    )
+                })
+                .when(!self.settings.hidden("viewed"), |d| {
+                    d.child(tip_up(
+                        div()
+                            .id("viewed-box")
+                            .h(px(30.0))
+                            .when(!lv.shows(1), |d| d.w(px(30.0)))
+                            .when(lv.shows(1), |d| d.px(px(7.0)).gap(px(5.0)))
+                            .flex()
+                            .items_center()
+                            .justify_center()
+                            .flex_none()
+                            .rounded_md()
+                            .border_1()
+                            .border_color(if viewed_all { p.success } else { p.border })
+                            .bg(if viewed_all { p.success } else { p.surface })
+                            .cursor_pointer()
+                            .hover(move |s| s.bg(if viewed_all { p.success } else { p.hover }))
+                            .on_click(cx.listener(|this, _, _, cx| {
+                                this.toggle_viewed();
+                                cx.notify();
+                            }))
+                            .child(icon(
+                                if viewed_all {
+                                    ic::VISIBILITY
+                                } else {
+                                    ic::VISIBILITY_OFF
+                                },
+                                18.0,
+                                if viewed_all { gpui::white() } else { p.muted },
+                            ))
+                            .when(lv.shows(1), |d| {
+                                d.text_xs()
+                                    .font_weight(FontWeight::MEDIUM)
+                                    .text_color(if viewed_all { gpui::white() } else { p.muted })
+                                    .child("Viewed")
+                            }),
+                        perusal_app::keymap::hint(
+                            &self.keys,
+                            if viewed_all {
+                                "Viewed. Click to mark as not viewed"
+                            } else {
+                                "Mark this file as viewed"
+                            },
+                            "toggle_viewed",
+                        ),
+                        &p,
+                    ))
+                })
+                .when(!self.settings.hidden("global_comment"), |d| {
+                    d.child(
+                        lbtn(
+                            "gcomment",
+                            ic::ADD_COMMENT,
+                            "Comment on the whole merge request",
+                            "Comment",
+                            2,
+                            Btn::Secondary,
+                            lv,
+                            &p,
+                        )
+                        .on_click(cx.listener(|this, _, _, cx| {
+                            this.open_composer(true, None);
+                            cx.notify();
+                        })),
+                    )
+                })
+                .when(g1 && (g2 || show_finish), |d| d.child(sep()))
+                .when(
+                    !md_on && !one_sided && !self.settings.hidden("diff_mode"),
+                    |d| {
+                        d.child(
+                            seg_box(&p)
+                                .child(
+                                    lseg(
+                                        "df-uni",
+                                        ic::VIEW_AGENDA,
+                                        &perusal_app::keymap::hint(
+                                            &self.keys,
+                                            "Unified diff",
+                                            "toggle_split",
+                                        ),
+                                        "Unified",
+                                        3,
+                                        mode == DiffMode::Unified,
+                                        lv,
+                                        &p,
+                                    )
+                                    .on_click(cx.listener(
+                                        |this, _, _, cx| {
+                                            this.set_diff_mode(DiffMode::Unified);
+                                            cx.notify();
+                                        },
+                                    )),
+                                )
+                                .child(
+                                    lseg(
+                                        "df-split",
+                                        ic::VERTICAL_SPLIT,
+                                        &perusal_app::keymap::hint(
+                                            &self.keys,
+                                            "Side-by-side diff",
+                                            "toggle_split",
+                                        ),
+                                        "Split",
+                                        3,
+                                        mode == DiffMode::Split,
+                                        lv,
+                                        &p,
+                                    )
+                                    .on_click(cx.listener(
+                                        |this, _, _, cx| {
+                                            this.set_diff_mode(DiffMode::Split);
+                                            cx.notify();
+                                        },
+                                    )),
+                                ),
+                        )
+                    },
+                )
+                .when(is_md && !self.settings.hidden("md_mode"), |d| {
+                    d.child(
+                        seg_box(&p)
+                            .child(
+                                lseg(
+                                    "md-diff",
+                                    ic::CODE,
+                                    &perusal_app::keymap::hint(
+                                        &self.keys,
+                                        "Show the markdown source diff",
+                                        "toggle_markdown",
+                                    ),
+                                    "Source",
+                                    3,
+                                    !md_on,
+                                    lv,
+                                    &p,
+                                )
+                                .on_click(cx.listener(
+                                    |this, _, _, cx| {
+                                        if this.md_rendered {
+                                            this.md_rendered = false;
+                                            this.shown = None;
+                                            this.clear_selection();
+                                        }
+                                        cx.notify();
+                                    },
+                                )),
+                            )
+                            .child(
+                                lseg(
+                                    "md-prev",
+                                    ic::VISIBILITY,
+                                    &perusal_app::keymap::hint(
+                                        &self.keys,
+                                        "Show the rendered markdown",
+                                        "toggle_markdown",
+                                    ),
+                                    "Rendered",
+                                    3,
+                                    md_on,
+                                    lv,
+                                    &p,
+                                )
+                                .on_click(cx.listener(
+                                    |this, _, _, cx| {
+                                        if !this.md_rendered {
+                                            this.md_rendered = true;
+                                            this.shown = None;
+                                            this.clear_selection();
+                                        }
+                                        cx.notify();
+                                    },
+                                )),
+                            ),
+                    )
+                })
+                .when(
+                    batch.len() > 1 && !self.settings.hidden("batch_view"),
+                    |d| {
+                        d.child(
+                            seg_box(&p)
+                                .child(
+                                    lseg(
+                                        "bv-panes",
+                                        ic::VIEW_QUILT,
+                                        &perusal_app::keymap::hint(
+                                            &self.keys,
+                                            "Show the files of this batch in split panes",
+                                            "toggle_panes",
+                                        ),
+                                        "Panes",
+                                        3,
+                                        panes_on,
+                                        lv,
+                                        &p,
+                                    )
+                                    .on_click(cx.listener(
+                                        |this, _, _, cx| {
+                                            this.set_batch_panes(true);
+                                            cx.notify();
+                                        },
+                                    )),
+                                )
+                                .child(
+                                    lseg(
+                                        "bv-stack",
+                                        ic::VIEW_STREAM,
+                                        &perusal_app::keymap::hint(
+                                            &self.keys,
+                                            "Show the files of this batch one after the other",
+                                            "toggle_panes",
+                                        ),
+                                        "Column",
+                                        3,
+                                        !panes_on,
+                                        lv,
+                                        &p,
+                                    )
+                                    .on_click(cx.listener(
+                                        |this, _, _, cx| {
+                                            this.set_batch_panes(false);
+                                            cx.notify();
+                                        },
+                                    )),
+                                ),
+                        )
+                        .when(panes_on, |d| {
+                            d.child(
+                                lbtn(
+                                    "bv-arr",
+                                    arr_icon,
+                                    arr_tip,
+                                    "Layout",
+                                    3,
+                                    Btn::Secondary,
+                                    lv,
+                                    &p,
+                                )
+                                .on_click(cx.listener(
+                                    |this, _, _, cx| {
+                                        let all = Arrangement::ALL;
+                                        let i = all
+                                            .iter()
+                                            .position(|a| *a == this.arrangement)
+                                            .unwrap_or(0);
+                                        let next = if this.layout.custom {
+                                            this.arrangement
+                                        } else {
+                                            all[(i + 1) % all.len()]
+                                        };
+                                        this.set_arrangement(next);
+                                        cx.notify();
+                                    },
+                                )),
+                            )
+                            .child(
+                                lbtn(
+                                    "bv-reset",
+                                    ic::RESET_LAYOUT,
+                                    "Reset the pane sizes (or double-click a divider)",
+                                    "Reset",
+                                    3,
+                                    Btn::Ghost,
+                                    lv,
+                                    &p,
+                                )
+                                .on_click(cx.listener(
+                                    |this, _, _, cx| {
+                                        this.layout =
+                                            Layout::new(this.panes.len(), this.arrangement);
+                                        cx.notify();
+                                    },
+                                )),
+                            )
+                        })
+                    },
+                )
+                .when(!self.settings.hidden("fullscreen"), |d| {
+                    d.child(
+                        lbtn(
+                            "fullscreen",
+                            if fs {
+                                ic::FULLSCREEN_EXIT
+                            } else {
+                                ic::FULLSCREEN
+                            },
+                            &if fs {
+                                perusal_app::keymap::hint(
+                                    &self.keys,
+                                    "Leave full screen, also Esc",
+                                    "fullscreen",
+                                )
+                            } else {
+                                perusal_app::keymap::hint(
+                                    &self.keys,
+                                    "Diff viewer full screen",
+                                    "fullscreen",
+                                )
+                            },
+                            "Full screen",
+                            3,
+                            Btn::Secondary,
+                            lv,
+                            &p,
+                        )
+                        .on_click(cx.listener(|this, _, _, cx| {
+                            let on = !this.fullscreen;
+                            this.set_fullscreen(on, cx);
+                            cx.notify();
+                        })),
+                    )
+                })
+                .when(g2 && show_finish, |d| d.child(sep()))
+                .children(show_finish.then(|| {
+                    icon_text_btn("finish", ic::RATE_REVIEW, "Finish review", Btn::Primary, &p)
+                        .on_click(cx.listener(|this, _, _, cx| {
+                            this.finish_open = true;
+                            this.focus = Some(Fid::Summary);
+                            this.submit_msg = None;
+                            cx.notify();
+                        }))
+                }));
+            // at least 12 px between the bar and the sides of the diff column
+            div()
+                .flex()
+                .when(!probe, |d| d.w_full().justify_center())
+                .when(probe, |d| d.px(px(12.0)))
+                .child(pill)
+                .into_any_element()
+        });
         let bar = div()
             .absolute()
             .bottom(px(16.0))
             .left_0()
             .right_0()
-            .flex()
-            .justify_center()
-            .child(
-                div()
-                    .flex()
-                    .items_center()
-                    .gap_2()
-                    .px_3()
-                    .py_2()
-                    .rounded_lg()
-                    .bg(p.surface)
-                    .border_1()
-                    .border_color(p.border)
-                    .shadow_lg()
-                    .when(!self.settings.hidden("nav"), |d| {
-                        d.child(
-                            icon_btn(
-                                "prev",
-                                ic::CHEVRON_LEFT,
-                                &perusal_app::keymap::hint(
-                                    &self.keys,
-                                    "Previous batch",
-                                    "prev_batch",
-                                ),
-                                Btn::Secondary,
-                                &p,
-                            )
-                            .on_click(cx.listener(|this, _, _, cx| {
-                                this.back();
-                                cx.notify();
-                            })),
-                        )
-                    })
-                    .when(!self.settings.hidden("nav"), |d| {
-                        d.child(
-                            icon_btn(
-                                "next",
-                                ic::CHEVRON_RIGHT,
-                                &perusal_app::keymap::hint(&self.keys, "Next batch", "next_batch"),
-                                Btn::Primary,
-                                &p,
-                            )
-                            .on_click(cx.listener(|this, _, _, cx| {
-                                this.next();
-                                cx.notify();
-                            })),
-                        )
-                    })
-                    .when(!self.settings.hidden("viewed"), |d| {
-                        d.child(tip(
-                            div()
-                                .id("viewed-box")
-                                .size(px(30.0))
-                                .flex()
-                                .items_center()
-                                .justify_center()
-                                .flex_none()
-                                .rounded_md()
-                                .border_1()
-                                .border_color(if viewed_all { p.success } else { p.border })
-                                .bg(if viewed_all { p.success } else { p.surface })
-                                .cursor_pointer()
-                                .hover(move |s| s.bg(if viewed_all { p.success } else { p.hover }))
-                                .on_click(cx.listener(|this, _, _, cx| {
-                                    this.toggle_viewed();
-                                    cx.notify();
-                                }))
-                                .child(icon(
-                                    if viewed_all {
-                                        ic::VISIBILITY
-                                    } else {
-                                        ic::VISIBILITY_OFF
-                                    },
-                                    18.0,
-                                    if viewed_all { gpui::white() } else { p.muted },
-                                )),
-                            perusal_app::keymap::hint(
-                                &self.keys,
-                                if viewed_all {
-                                    "Viewed. Click to mark as not viewed"
-                                } else {
-                                    "Mark this file as viewed"
-                                },
-                                "toggle_viewed",
-                            ),
-                            &p,
-                        ))
-                    })
-                    .when(!self.settings.hidden("global_comment"), |d| {
-                        d.child(
-                            icon_btn(
-                                "gcomment",
-                                ic::ADD_COMMENT,
-                                "Comment on the whole merge request",
-                                Btn::Secondary,
-                                &p,
-                            )
-                            .on_click(cx.listener(|this, _, _, cx| {
-                                this.open_composer(true, None);
-                                cx.notify();
-                            })),
-                        )
-                    })
-                    .when(g1 && (g2 || show_finish), |d| d.child(sep()))
-                    .when(
-                        !md_on && !one_sided && !self.settings.hidden("diff_mode"),
-                        |d| {
-                            d.child(
-                                seg_box(&p)
-                                    .child(
-                                        seg_icon(
-                                            "df-uni",
-                                            ic::VIEW_AGENDA,
-                                            &perusal_app::keymap::hint(
-                                                &self.keys,
-                                                "Unified diff",
-                                                "toggle_split",
-                                            ),
-                                            mode == DiffMode::Unified,
-                                            &p,
-                                        )
-                                        .on_click(
-                                            cx.listener(|this, _, _, cx| {
-                                                this.set_diff_mode(DiffMode::Unified);
-                                                cx.notify();
-                                            }),
-                                        ),
-                                    )
-                                    .child(
-                                        seg_icon(
-                                            "df-split",
-                                            ic::VERTICAL_SPLIT,
-                                            &perusal_app::keymap::hint(
-                                                &self.keys,
-                                                "Side-by-side diff",
-                                                "toggle_split",
-                                            ),
-                                            mode == DiffMode::Split,
-                                            &p,
-                                        )
-                                        .on_click(
-                                            cx.listener(|this, _, _, cx| {
-                                                this.set_diff_mode(DiffMode::Split);
-                                                cx.notify();
-                                            }),
-                                        ),
-                                    ),
-                            )
-                        },
-                    )
-                    .when(is_md && !self.settings.hidden("md_mode"), |d| {
-                        d.child(
-                            seg_box(&p)
-                                .child(
-                                    seg_icon(
-                                        "md-diff",
-                                        ic::CODE,
-                                        &perusal_app::keymap::hint(
-                                            &self.keys,
-                                            "Show the markdown source diff",
-                                            "toggle_markdown",
-                                        ),
-                                        !md_on,
-                                        &p,
-                                    )
-                                    .on_click(cx.listener(
-                                        |this, _, _, cx| {
-                                            if this.md_rendered {
-                                                this.md_rendered = false;
-                                                this.shown = None;
-                                                this.clear_selection();
-                                            }
-                                            cx.notify();
-                                        },
-                                    )),
-                                )
-                                .child(
-                                    seg_icon(
-                                        "md-prev",
-                                        ic::VISIBILITY,
-                                        &perusal_app::keymap::hint(
-                                            &self.keys,
-                                            "Show the rendered markdown",
-                                            "toggle_markdown",
-                                        ),
-                                        md_on,
-                                        &p,
-                                    )
-                                    .on_click(cx.listener(
-                                        |this, _, _, cx| {
-                                            if !this.md_rendered {
-                                                this.md_rendered = true;
-                                                this.shown = None;
-                                                this.clear_selection();
-                                            }
-                                            cx.notify();
-                                        },
-                                    )),
-                                ),
-                        )
-                    })
-                    .when(
-                        batch.len() > 1 && !self.settings.hidden("batch_view"),
-                        |d| {
-                            d.child(
-                                seg_box(&p)
-                                    .child(
-                                        seg_icon(
-                                            "bv-panes",
-                                            ic::VIEW_QUILT,
-                                            &perusal_app::keymap::hint(
-                                                &self.keys,
-                                                "Show the files of this batch in split panes",
-                                                "toggle_panes",
-                                            ),
-                                            panes_on,
-                                            &p,
-                                        )
-                                        .on_click(
-                                            cx.listener(|this, _, _, cx| {
-                                                this.set_batch_panes(true);
-                                                cx.notify();
-                                            }),
-                                        ),
-                                    )
-                                    .child(
-                                        seg_icon(
-                                            "bv-stack",
-                                            ic::VIEW_STREAM,
-                                            &perusal_app::keymap::hint(
-                                                &self.keys,
-                                                "Show the files of this batch one after the other",
-                                                "toggle_panes",
-                                            ),
-                                            !panes_on,
-                                            &p,
-                                        )
-                                        .on_click(
-                                            cx.listener(|this, _, _, cx| {
-                                                this.set_batch_panes(false);
-                                                cx.notify();
-                                            }),
-                                        ),
-                                    ),
-                            )
-                            .when(panes_on, |d| {
-                                d.child(
-                                    icon_btn("bv-arr", arr_icon, arr_tip, Btn::Secondary, &p)
-                                        .on_click(cx.listener(|this, _, _, cx| {
-                                            let all = Arrangement::ALL;
-                                            let i = all
-                                                .iter()
-                                                .position(|a| *a == this.arrangement)
-                                                .unwrap_or(0);
-                                            let next = if this.layout.custom {
-                                                this.arrangement
-                                            } else {
-                                                all[(i + 1) % all.len()]
-                                            };
-                                            this.set_arrangement(next);
-                                            cx.notify();
-                                        })),
-                                )
-                                .child(
-                                    icon_btn(
-                                        "bv-reset",
-                                        ic::RESET_LAYOUT,
-                                        "Reset the pane sizes (or double-click a divider)",
-                                        Btn::Ghost,
-                                        &p,
-                                    )
-                                    .on_click(cx.listener(
-                                        |this, _, _, cx| {
-                                            this.layout =
-                                                Layout::new(this.panes.len(), this.arrangement);
-                                            cx.notify();
-                                        },
-                                    )),
-                                )
-                            })
-                        },
-                    )
-                    .when(!self.settings.hidden("fullscreen"), |d| {
-                        d.child(
-                            icon_btn(
-                                "fullscreen",
-                                if fs {
-                                    ic::FULLSCREEN_EXIT
-                                } else {
-                                    ic::FULLSCREEN
-                                },
-                                &if fs {
-                                    perusal_app::keymap::hint(
-                                        &self.keys,
-                                        "Leave full screen, also Esc",
-                                        "fullscreen",
-                                    )
-                                } else {
-                                    perusal_app::keymap::hint(
-                                        &self.keys,
-                                        "Diff viewer full screen",
-                                        "fullscreen",
-                                    )
-                                },
-                                Btn::Secondary,
-                                &p,
-                            )
-                            .on_click(cx.listener(|this, _, _, cx| {
-                                let on = !this.fullscreen;
-                                this.set_fullscreen(on, cx);
-                                cx.notify();
-                            })),
-                        )
-                    })
-                    .when(g2 && show_finish, |d| d.child(sep()))
-                    .children(show_finish.then(|| {
-                        icon_text_btn("finish", ic::RATE_REVIEW, "Finish review", Btn::Primary, &p)
-                            .on_click(cx.listener(|this, _, _, cx| {
-                                this.finish_open = true;
-                                this.focus = Some(Fid::Summary);
-                                this.submit_msg = None;
-                                cx.notify();
-                            }))
-                    })),
-            );
-
+            .child(floating);
         let composer = self.composer.is_some().then(|| self.composer_panel(cx));
         let wrap = div()
             .relative()
@@ -8367,11 +8712,13 @@ impl View {
                     .py_2()
                     .border_b_1()
                     .border_color(p.border)
-                    .child(
+                    .child(kit::fit(|lv, probe| {
                         div()
+                            .when(!probe, |d| d.w_full())
                             .flex()
                             .items_center()
                             .justify_between()
+                            .gap_2()
                             .child(
                                 div()
                                     .flex()
@@ -8382,7 +8729,7 @@ impl View {
                                             .text_xs()
                                             .font_family(mono.clone())
                                             .text_color(p.muted)
-                                            .child(loc),
+                                            .child(loc.clone()),
                                     )
                                     .when(d.ai, |x| x.child(badge("AI", p.ai, p.ai.opacity(0.15))))
                                     .when(d.stale, |x| {
@@ -8393,11 +8740,14 @@ impl View {
                                 div()
                                     .flex()
                                     .child(
-                                        icon_btn(
+                                        lbtn(
                                             ("de", i),
                                             ic::EDIT,
                                             "Edit this draft",
+                                            "Edit",
+                                            1,
                                             Btn::Ghost,
+                                            lv,
                                             &p,
                                         )
                                         .on_click(
@@ -8408,11 +8758,14 @@ impl View {
                                         ),
                                     )
                                     .child(
-                                        icon_btn(
+                                        lbtn(
                                             ("dd", i),
                                             ic::DELETE,
                                             "Remove this draft",
+                                            "Delete",
+                                            1,
                                             Btn::Ghost,
+                                            lv,
                                             &p,
                                         )
                                         .on_click(
@@ -8423,8 +8776,9 @@ impl View {
                                             }),
                                         ),
                                     ),
-                            ),
-                    )
+                            )
+                            .into_any_element()
+                    }))
                     .child(div().text_sm().child(d.body.clone()))
             })
             .collect();
@@ -8510,11 +8864,14 @@ impl View {
                                 )
                                 .child(
                                     div().flex().child(
-                                        icon_btn(
+                                        lbtn(
                                             ("todraft", i),
                                             ic::ADD_COMMENT,
                                             "Save this answer as an AI draft",
+                                            "Save draft",
+                                            1,
                                             Btn::Ghost,
+                                            kit::Lv::full(),
                                             &p,
                                         )
                                         .on_click(
@@ -8592,11 +8949,14 @@ impl View {
                                 .child(format!("{label}… {el}")),
                         )
                         .child(
-                            icon_btn(
+                            lbtn(
                                 "ai-stop",
                                 ic::STOP,
                                 "Stop the agent (Esc)",
+                                "Stop",
+                                1,
                                 Btn::Secondary,
+                                kit::Lv::full(),
                                 &p,
                             )
                             .on_click(cx.listener(|this, _, _, cx| {
@@ -8618,10 +8978,13 @@ impl View {
                 })
         });
         div().flex().flex_col().flex_1().min_h_0()
-            .child(div().flex().items_center().gap_1().px_3().py_2().border_b_1().border_color(p.border).bg(p.surface)
-                .child(div().flex().flex_col().flex_1().min_w_0().child(div().text_sm().font_weight(FontWeight::SEMIBOLD).child(format!("Ask {agent}"))).child(div().text_xs().text_color(p.muted).truncate().child(cfg.join(" · "))))
-                .child(icon_btn("new-chat", ic::ADD, "Start a new chat", Btn::Ghost, &p).on_click(cx.listener(|this, _, _, cx| { let _ = this.m.store.new_chat(this.m.vm.review); this.chat.clear(); this.ai_ctx = None; this.ai_notice = None; cx.notify(); })))
-                .child(icon_btn("ai-settings", ic::TUNE, "Agent, model and effort settings", Btn::Ghost, &p).on_click(cx.listener(|_, _, _, cx| cx.emit(ViewEvent::OpenSettings)))))
+            .child(kit::fit(|lv, probe| {
+                div().when(!probe, |d| d.w_full()).flex().items_center().gap_1().px_3().py_2().border_b_1().border_color(p.border).bg(p.surface)
+                    .child(div().flex().flex_col().flex_1().min_w_0().child(div().text_sm().font_weight(FontWeight::SEMIBOLD).child(format!("Ask {agent}"))).child(div().text_xs().text_color(p.muted).truncate().when(probe, |d| d.w_0()).child(cfg.join(" · "))))
+                    .child(lbtn("new-chat", ic::ADD, "Start a new chat", "New chat", 1, Btn::Ghost, lv, &p).on_click(cx.listener(|this, _, _, cx| { let _ = this.m.store.new_chat(this.m.vm.review); this.chat.clear(); this.ai_ctx = None; this.ai_notice = None; cx.notify(); })))
+                    .child(lbtn("ai-settings", ic::TUNE, "Agent, model and effort settings", "Settings", 2, Btn::Ghost, lv, &p).on_click(cx.listener(|_, _, _, cx| cx.emit(ViewEvent::OpenSettings))))
+                    .into_any_element()
+            }))
             .children(self.ai_notice.clone().map(|n| div().flex().items_start().gap_2().px_3().py_2().text_sm().text_color(p.danger).bg(p.danger.opacity(0.1)).border_b_1().border_color(p.danger).child(icon(ic::ERROR_OUTLINE, 17.0, p.danger)).child(div().flex_1().min_w_0().child(n.clone())).child(kit::copy_btn("ai-err-copy", n, &p))
                 .child(icon_btn("ai-notice-x", ic::CLOSE, "Dismiss", Btn::Ghost, &p).on_click(cx.listener(|this, _, _, cx| { this.ai_notice = None; cx.notify(); })))))
             .children(working)
@@ -8635,8 +8998,8 @@ impl View {
                     .child(icon_btn("ctx-x", ic::CLOSE, "Remove this context", Btn::Ghost, &p).on_click(cx.listener(|this, _, _, cx| { this.ai_ctx = None; cx.stop_propagation(); cx.notify(); })))))
                 .child(div().flex().items_center().gap_2()
                     .child(self.winp(Fid::Ask, div().id("ask-box").flex_1().min_w_0().flex().items_center().px_3().py(px(6.0)).rounded_md().border_1().border_color(if focused { p.accent } else { p.border }).bg(p.bg).min_h(px(32.0)).child(input_text(&self.ask, focused, if self.ai_ctx.is_some() { "Ask about the selection…" } else { "Ask about this merge request…" }, &p, false, 1)), cx))
-                    .child(if busy { icon_btn("ask-send", ic::STOP, "Stop the agent", Btn::Secondary, &p).on_click(cx.listener(|this, _, _, cx| { this.stop_ai(); cx.notify(); })) }
-                        else { icon_btn("ask-send", ic::SEND, "Send (Enter)", Btn::Primary, &p).on_click(cx.listener(|this, _, _, cx| { let q = this.ask.f.text.trim().to_string(); if !q.is_empty() { this.ask.f.clear(); this.start_ai(Job::Chat, q, cx); } cx.notify(); })) }))
+                    .child(if busy { lbtn("ask-send", ic::STOP, "Stop the agent", "Stop", 1, Btn::Secondary, kit::Lv::full(), &p).on_click(cx.listener(|this, _, _, cx| { this.stop_ai(); cx.notify(); })) }
+                        else { lbtn("ask-send", ic::SEND, "Send (Enter)", "Send", 1, Btn::Primary, kit::Lv::full(), &p).on_click(cx.listener(|this, _, _, cx| { let q = this.ask.f.text.trim().to_string(); if !q.is_empty() { this.ask.f.clear(); this.start_ai(Job::Chat, q, cx); } cx.notify(); })) }))
                 .child(div().id("ask-ctx").text_xs().text_color(p.accent).cursor_pointer().child("Use the current selection as context").on_click(cx.listener(|this, _, _, cx| { this.ai_ctx = this.selection(); cx.notify(); }))))
     }
 
