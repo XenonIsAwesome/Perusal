@@ -2612,7 +2612,7 @@ impl gpui::Render for SettingsView {
                             .on_click(cx.listener(move |this, _, _, cx| { this.rebind = Some(a); this.key_msg = None; cx.notify(); }));
                         div().flex().items_center().justify_between().gap_3().py(px(4.0)).child(div().flex_1().min_w_0().text_sm().child(label))
                             .child(div().flex().items_center().gap_1().child(btn)
-                                .child(if changed { lbtn(("kbr", i), ic::UNDO, "Back to the default", "Reset", 1, Btn::Ghost, kit::Lv::full(), &p).on_click(cx.listener(move |this, _, _, cx| { this.reset_keys(Some(a), cx); })).into_any_element() } else { lbtn(("kbr-none", i), ic::UNDO, "", "Reset", 1, Btn::Ghost, kit::Lv::full(), &p).invisible().into_any_element() }))
+                                .child(if changed { lbtn(("kbr", i), ic::UNDO, "Back to the default", "Reset", 1, Btn::Ghost, kit::Lv::full(), &p).on_click(cx.listener(move |this, _, _, cx| { this.reset_keys(Some(a), cx); })).into_any_element() } else if !s.button_labels { div().w(px(32.0)).into_any_element() } else { lbtn(("kbr-none", i), ic::UNDO, "", "Reset", 1, Btn::Ghost, kit::Lv::full(), &p).invisible().into_any_element() }))
                     }).collect();
                     div().flex().flex_col().child(section("Shortcuts"))
                         .child(div().pt_2().text_xs().text_color(p.muted).child("Click a shortcut, then press the new key (Esc cancels). Changes apply at once and are saved in keymap.toml."))

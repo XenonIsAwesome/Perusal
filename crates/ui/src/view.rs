@@ -2860,34 +2860,38 @@ impl View {
         } else {
             format!("{} of {n}", self.find_cur + 1)
         };
-        let input = self.winp(
-            Fid::Find,
-            div()
-                .id("find-box")
-                .flex()
-                .items_center()
-                .w(px(220.0))
-                .px_2()
-                .py(px(4.0))
-                .rounded_md()
-                .border_1()
-                .border_color(if focused { p.accent } else { p.border })
-                .bg(p.bg)
-                .child(input_text(
-                    &self.find_in,
-                    focused,
-                    "Find in page",
-                    &p,
-                    false,
-                    1,
-                )),
-            cx,
-        );
-        Some(
-            div()
-                .absolute()
-                .top(px(8.0))
-                .right(px(20.0))
+        // its names go when the diff column is too narrow for them
+        let bar = kit::fit(|lv, probe| {
+            let input = self.winp(
+                Fid::Find,
+                div()
+                    .id("find-box")
+                    .flex()
+                    .items_center()
+                    .w(px(220.0))
+                    .px_2()
+                    .py(px(4.0))
+                    .rounded_md()
+                    .border_1()
+                    .border_color(if focused { p.accent } else { p.border })
+                    .bg(p.bg)
+                    .child(input_text(
+                        &self.find_in,
+                        focused,
+                        "Find in page",
+                        &p,
+                        false,
+                        1,
+                    )),
+                cx,
+            );
+            let close = icon_btn("find-close", ic::CLOSE, "Close (Esc)", Btn::Ghost, &p).on_click(
+                cx.listener(|this, _, _, cx| {
+                    this.close_find();
+                    cx.notify();
+                }),
+            );
+            let panel = div()
                 .flex()
                 .items_center()
                 .gap_1()
@@ -2909,7 +2913,7 @@ impl View {
                         .px_1()
                         .text_xs()
                         .text_color(if has_q && n == 0 { p.danger } else { p.muted })
-                        .child(count),
+                        .child(count.clone()),
                 )
                 .child(
                     lbtn(
@@ -2919,7 +2923,7 @@ impl View {
                         "Previous",
                         1,
                         Btn::Ghost,
-                        kit::Lv::full(),
+                        lv,
                         &p,
                     )
                     .on_click(cx.listener(|this, _, _, cx| {
@@ -2935,7 +2939,7 @@ impl View {
                         "Next",
                         1,
                         Btn::Ghost,
-                        kit::Lv::full(),
+                        lv,
                         &p,
                     )
                     .on_click(cx.listener(|this, _, _, cx| {
@@ -2943,14 +2947,21 @@ impl View {
                         cx.notify();
                     })),
                 )
-                .child(
-                    icon_btn("find-close", ic::CLOSE, "Close (Esc)", Btn::Ghost, &p).on_click(
-                        cx.listener(|this, _, _, cx| {
-                            this.close_find();
-                            cx.notify();
-                        }),
-                    ),
-                )
+                .child(close);
+            div()
+                .flex()
+                .when(!probe, |d| d.w_full().justify_end())
+                .child(panel)
+                .into_any_element()
+        });
+        // the width of the diff column, so the bar can tell how much room it has
+        Some(
+            div()
+                .absolute()
+                .top(px(8.0))
+                .left(px(8.0))
+                .right(px(20.0))
+                .child(bar)
                 .into_any_element(),
         )
     }
