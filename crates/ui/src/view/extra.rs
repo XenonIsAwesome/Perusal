@@ -118,6 +118,7 @@ impl View {
         })
         .detach();
     }
+    #[allow(clippy::too_many_arguments)]
     pub(super) fn thread_buttons(
         &self,
         key: &str,
@@ -125,6 +126,7 @@ impl View {
         resolved: bool,
         mine: bool,
         kind: perusal_providers::Kind,
+        lv: kit::Lv,
         cx: &mut Context<Self>,
     ) -> gpui::Div {
         let p = self.pal;
@@ -134,11 +136,14 @@ impl View {
         {
             let tid = tid.clone();
             row = row.child(
-                icon_btn(
+                lbtn(
                     SharedString::from(format!("rp-{key}")),
                     ic::REPLY,
                     "Reply to this thread",
+                    "Reply",
+                    1,
                     Btn::Ghost,
+                    lv,
                     &p,
                 )
                 .on_click(cx.listener(move |this, _, _, cx| {
@@ -150,7 +155,7 @@ impl View {
         }
         if let Some(rid) = h.resolve_id.clone() {
             row = row.child(
-                icon_btn(
+                lbtn(
                     SharedString::from(format!("rs-{key}")),
                     if resolved { ic::UNDO } else { ic::CHECK_CIRCLE },
                     if resolved {
@@ -158,7 +163,10 @@ impl View {
                     } else {
                         "Resolve this thread"
                     },
+                    "Resolve",
+                    1,
                     Btn::Ghost,
+                    lv,
                     &p,
                 )
                 .on_click(cx.listener(move |this, _, _, cx| {
@@ -179,7 +187,7 @@ impl View {
             let liked = self.liked.contains(&cid);
             let emoji = model::thumbs_up(kind).to_string();
             row = row.child(
-                icon_btn(
+                lbtn(
                     SharedString::from(format!("re-{key}")),
                     ic::THUMB_UP,
                     if liked {
@@ -187,7 +195,10 @@ impl View {
                     } else {
                         "React with 👍"
                     },
+                    "Like",
+                    2,
                     if liked { Btn::Secondary } else { Btn::Ghost },
+                    lv,
                     &p,
                 )
                 .on_click(cx.listener(move |this, _, _, cx| {
@@ -215,11 +226,14 @@ impl View {
                 let k = key.to_string();
                 row = row
                     .child(
-                        icon_btn(
+                        lbtn(
                             SharedString::from(format!("he-{k}")),
                             ic::EDIT,
                             "Edit your comment on the host",
+                            "Edit",
+                            2,
                             Btn::Ghost,
+                            lv,
                             &p,
                         )
                         .on_click(cx.listener(move |this, _, _, cx| {
@@ -238,11 +252,14 @@ impl View {
                         })),
                     )
                     .child(
-                        icon_btn(
+                        lbtn(
                             SharedString::from(format!("hd-{k}")),
                             ic::DELETE,
                             "Delete your comment on the host",
+                            "Delete",
+                            2,
                             Btn::Ghost,
+                            lv,
                             &p,
                         )
                         .on_click(cx.listener(move |this, _, _, cx| {
@@ -260,6 +277,7 @@ impl View {
         }
         row
     }
+    #[allow(clippy::too_many_arguments)]
     pub(super) fn reply_buttons(
         &self,
         key: &str,
@@ -267,6 +285,7 @@ impl View {
         tid: String,
         cid: Option<String>,
         body: &str,
+        lv: kit::Lv,
         cx: &mut Context<Self>,
     ) -> gpui::Div {
         let p = self.pal;
@@ -278,11 +297,14 @@ impl View {
             .items_center()
             .gap_1()
             .child(
-                icon_btn(
+                lbtn(
                     SharedString::from(format!("hre-{key}-{i}")),
                     ic::EDIT,
                     "Edit your reply",
+                    "Edit",
+                    2,
                     Btn::Ghost,
+                    lv,
                     &p,
                 )
                 .on_click(cx.listener(move |this, _, _, cx| {
@@ -292,11 +314,14 @@ impl View {
                 })),
             )
             .child(
-                icon_btn(
+                lbtn(
                     SharedString::from(format!("hrd-{key}-{i}")),
                     ic::DELETE,
                     "Delete your reply",
+                    "Delete",
+                    2,
                     Btn::Ghost,
+                    lv,
                     &p,
                 )
                 .on_click(cx.listener(move |this, _, _, cx| {

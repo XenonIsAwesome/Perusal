@@ -68,7 +68,7 @@ Goal: review very large MRs fast (10k files / 500k lines usable in under 1 s, fi
 
 ## UI direction given during development
 
-- Look and feel: a modern toolset in the spirit of GitLab's and GitHub's review UIs (collapsible sections, inline threads, clean light/dark themes); icon-driven (Material Icons, icon-only buttons where the meaning is obvious, tooltips for the rest), not text-heavy.
+- Look and feel: a modern toolset in the spirit of GitLab's and GitHub's review UIs (collapsible sections, inline threads, clean light/dark themes); icon-driven (Material Icons, buttons carry a short name beside the icon unless the *Button labels* setting is off or the toolbar has no room, tooltips keep the shortcuts), not text-heavy. A new icon button uses `kit::lbtn`/`lseg` with a label and a tier, inside a `kit::fit` row.
 - Controls live where the hand is: a floating bar at the bottom of the diff (previous/next, viewed eye checkbox, global comment, unified/split, markdown source/rendered, Finish review); a toolbar floating above the selected lines (Comment, Ask AI); a floating Done in settings. Next never marks a file viewed by itself; the eye checkbox does.
 - Settings are the home for every default (diff mode, markdown mode, grouping, files tree/list, whitespace, notifications per event, agent/model/effort, hosts, presets, window title bar) and are split into tabs; anything the spec calls "configurable" gets a settings control.
 - The Files panel is a flat list or a collapsible directory tree; grouping by ctrl/shift-click is manual; sidebars are collapsible and resizable. Notifications are one in-app toast queue plus optional desktop notifications chosen per event.

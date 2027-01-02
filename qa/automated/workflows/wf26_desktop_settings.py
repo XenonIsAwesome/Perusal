@@ -9,7 +9,9 @@ from pixels import at, has, lacks
 
 # Settings, over a 1480x900 window.
 TABS = ("appearance", "accounts", "notifications", "review", "presets", "ai", "keyboard")
-THEME, THEME_FIRST, UI_FONT, FONT_FIRST = (998, 235), (920, 305), (998, 662), (920, 733)
+THEME, THEME_FIRST = (998, 393), (920, 463)  # under the Buttons section
+UI_FONT, FONT_FIRST = (998, 540), (920, 611)  # with Appearance scrolled by FONTS_SCROLL wheel steps
+FONTS_SCROLL = 4
 VIM, CUSTOMIZE, TITLE_BAR = (1071, 261), (1027, 426), (1071, 534)  # with Appearance scrolled to its end
 NEXT_KEY = (997, 262)
 HIDE_AI, HIDE_SORT, SHOW_ALL, CUSTOMIZE_DONE = (1087, 229), (1137, 294), (1067, 781), (1174, 781)
@@ -26,7 +28,7 @@ TEXT = "#e6edf3"
 FILTER_END = (900, 147, 250, 18)
 FILTER_START = (60, 147, 400, 18)
 DIVIDER, PANE_DIVIDER_LOW = "#262b33", (1295, 630, 30, 40)
-CODE_FONT = (998, 720)  # under the UI font, with the default fonts
+CODE_FONT = (998, 598)  # under the UI font, with the default fonts
 
 
 # The underline of each tab, and what a picture shows where.
@@ -81,6 +83,12 @@ def config(ctx, key):
     return ctx.cli("config", "get", key).strip()
 
 
+def to_fonts(app):
+    """Appearance scrolled so that the font rows and their dropdowns are in view."""
+    app.click(740, 600, button=4, repeat=40)
+    app.click(740, 600, button=5, repeat=FONTS_SCROLL)
+
+
 def to_end_of_tab(app):
     app.click(740, 600, button=5, repeat=40)  # the wheel
 
@@ -99,12 +107,13 @@ def appearance(ctx, url):
     app.click(*THEME_FIRST)
     ctx.screenshot(app, 1, "the light theme",
                    [at(443, 163, LIGHT["accent"], "the tab, in the light theme"),
-                    has((870, 345, 30, 26), "#ffffff", "a light dialog", least=400)])
+                    has((700, 283, 30, 26), "#ffffff", "a light preview box", least=400)])
+    to_fonts(app)
     app.click(*UI_FONT)
     app.type("Mono")
     app.click(*FONT_FIRST)
     ctx.screenshot(app, 1, "another font",
-                   [has((870, 345, 30, 26), "#f6f8fa", "the wider font has reflowed the dialog", least=400)])
+                   [has((700, 474, 30, 14), "#ffffff", "the wider font has made the themes box taller", least=300)])
     ctx.check("Mono" in config(ctx, "ui_font"), f"the font was not saved: {config(ctx, 'ui_font')!r}")
     app.key("Escape", "o")
     ctx.screenshot(app, 1, "the diff before zoom",
@@ -133,6 +142,7 @@ def appearance(ctx, url):
     app.click(*THEME)
     app.type("dark")
     app.click(*THEME_FIRST)
+    to_fonts(app)
     app.click(UI_FONT[0], UI_FONT[1] + 18)  # the wider font has pushed the row down
     app.type("Default")
     app.click(FONT_FIRST[0], FONT_FIRST[1] + 18)  # the later steps click where things are with the default font
@@ -145,6 +155,7 @@ def appearance(ctx, url):
                    [has(LINE_END, "#12261e", "the narrower font ends the line sooner", least=110 * 18), CODE_TAB])
     ctx.check("Serif" in config(ctx, "code_font"), f"the code font was not saved: {config(ctx, 'code_font')!r}")
     app.key("o", "s")
+    to_fonts(app)
     app.click(*CODE_FONT)
     app.type("Default")
     app.click(CODE_FONT[0] - 78, CODE_FONT[1] + 70)

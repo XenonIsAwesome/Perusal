@@ -2,7 +2,7 @@
 //! Hidden buttons are grayed out with a dashed border. The list of controls lives in `perusal_app::controls`.
 use super::SettingsView;
 use crate::icons::{self as ic, Icon};
-use crate::kit::{self, icon, icon_btn, icon_text_btn, tip, Btn};
+use crate::kit::{self, icon, icon_btn, icon_text_btn, tip, tip_up, Btn, Lv};
 use gpui::{
     deferred, div, prelude::*, px, relative, AnyElement, Context, FontWeight, MouseButton,
     SharedString,
@@ -77,7 +77,15 @@ impl SettingsView {
                 .rounded_full()
                 .bg(p.border)
         };
-        let ibtn = move |i: Icon, k: Btn| {
+        let text = move |l: &'static str| {
+            div()
+                .flex_none()
+                .whitespace_nowrap()
+                .text_xs()
+                .font_weight(FontWeight::MEDIUM)
+                .child(l)
+        };
+        let lbl = move |i: Icon, k: Btn, label: &'static str, tier: u8, lv: Lv| {
             let (fg, bg, bd) = match k {
                 Btn::Primary => (
                     gpui::white(),
@@ -97,8 +105,8 @@ impl SettingsView {
                     gpui::transparent_black(),
                 ),
             };
-            div()
-                .size(px(26.0))
+            let b = div()
+                .h(px(26.0))
                 .flex()
                 .items_center()
                 .justify_center()
@@ -107,8 +115,16 @@ impl SettingsView {
                 .border_1()
                 .border_color(bd)
                 .bg(bg)
-                .child(icon(i, 16.0, fg))
+                .text_color(fg)
+                .child(icon(i, 16.0, fg));
+            if !label.is_empty() && lv.shows(tier) {
+                b.px(px(6.0)).gap(px(5.0)).child(text(label))
+            } else {
+                b.w(px(26.0))
+            }
         };
+        // buttons that never carry a label (close, indicators)
+        let ibtn = move |i: Icon, k: Btn| lbl(i, k, "", 1, Lv::full());
         let tbtn = move |i: Icon, label: &'static str, k: Btn| {
             let (fg, bg, bd) = match k {
                 Btn::Primary => (
@@ -146,7 +162,7 @@ impl SettingsView {
                 .child(icon(i, 15.0, fg))
                 .child(label)
         };
-        let seg = move |icons: &[Icon]| {
+        let seg = move |cells: &[(Icon, &'static str, u8)], lv: Lv| {
             div()
                 .flex()
                 .flex_none()
@@ -155,11 +171,12 @@ impl SettingsView {
                 .border_color(p.border)
                 .overflow_hidden()
                 .children(
-                    icons
+                    cells
                         .iter()
                         .enumerate()
-                        .map(|(n, i)| {
-                            div()
+                        .map(|(n, &(i, label, tier))| {
+                            let ink = if n == 0 { p.fg } else { p.muted };
+                            let c = div()
                                 .px_2()
                                 .h(px(24.0))
                                 .flex()
@@ -169,14 +186,19 @@ impl SettingsView {
                                 } else {
                                     gpui::transparent_black()
                                 })
-                                .child(icon(*i, 15.0, if n == 0 { p.fg } else { p.muted }))
+                                .child(icon(i, 15.0, ink));
+                            if lv.shows(tier) {
+                                c.gap(px(5.0)).child(text(label).text_color(ink))
+                            } else {
+                                c
+                            }
                         })
                         .collect::<Vec<_>>(),
                 )
         };
         let locked = move |v: gpui::Div| v.opacity(0.9);
         // A clickable, hide/show-able control. Hidden: grayed out, dashed border.
-        let slot = |id: &'static str, visual: AnyElement, cx: &mut Context<Self>| {
+        let slot_at = |id: &'static str, visual: AnyElement, up: bool, cx: &mut Context<Self>| {
             // AI controls are forced hidden by the "Disable AI features" switch: shown as hidden and locked, clicks ignored.
             let ai_locked = !self.settings.ai_on() && perusal_app::controls::is_ai(id);
             let hidden = ai_locked || self.settings.hidden_controls.iter().any(|h| h == id);
@@ -222,7 +244,14 @@ impl SettingsView {
             } else {
                 "shown. Click to hide it"
             };
-            tip(el, format!("{label}: {note}"), &p)
+            if up && Lv::full().shows(1) {
+                tip_up(el, format!("{label}: {note}"), &p)
+            } else {
+                tip(el, format!("{label}: {note}"), &p)
+            }
+        };
+        let slot = |id: &'static str, visual: AnyElement, cx: &mut Context<Self>| {
+            slot_at(id, visual, false, cx)
         };
 
         // ---- tab strip
@@ -251,59 +280,63 @@ impl SettingsView {
             )
             .child(icon(ic::ADD, 14.0, p.muted));
         // ---- top bar
-        let top = div()
-            .flex()
-            .items_center()
-            .gap_2()
-            .px_3()
-            .h(px(42.0))
-            .bg(p.surface)
-            .border_b_1()
-            .border_color(p.border)
-            .child(locked(ibtn(ic::HOME, Btn::Ghost)))
-            .child(bone(150.0))
-            .child(slot(
-                "rename",
-                ibtn(ic::EDIT, Btn::Ghost).into_any_element(),
-                cx,
-            ))
-            .child(
-                div()
-                    .px_2()
-                    .h(px(18.0))
-                    .flex()
-                    .items_center()
-                    .rounded_full()
-                    .border_1()
-                    .border_color(p.border)
-                    .child(bone(60.0)),
-            )
-            .child(slot(
-                "ci",
-                icon(ic::CHECK_CIRCLE, 18.0, p.success).into_any_element(),
-                cx,
-            ))
-            .child(div().flex_1())
-            .child(slot(
-                "refresh",
-                ibtn(ic::REFRESH, Btn::Secondary).into_any_element(),
-                cx,
-            ))
-            .child(slot(
-                "ai_review",
-                tbtn(ic::AUTO_AWESOME, "AI review", Btn::Secondary).into_any_element(),
-                cx,
-            ))
-            .child(slot(
-                "request_review",
-                ibtn(ic::PERSON_ADD, Btn::Secondary).into_any_element(),
-                cx,
-            ))
-            .child(tip(
-                locked(ibtn(ic::SETTINGS, Btn::Secondary)).id("ctl-settings"),
-                "Settings can't be hidden",
-                &p,
-            ));
+        let top = kit::fit(|lv, probe| {
+            div()
+                .when(!probe, |d| d.w_full())
+                .flex()
+                .items_center()
+                .gap_2()
+                .px_3()
+                .h(px(42.0))
+                .bg(p.surface)
+                .border_b_1()
+                .border_color(p.border)
+                .child(locked(lbl(ic::HOME, Btn::Ghost, "Home", 2, lv)))
+                .child(bone(150.0))
+                .child(slot(
+                    "rename",
+                    lbl(ic::EDIT, Btn::Ghost, "Rename", 3, lv).into_any_element(),
+                    cx,
+                ))
+                .child(
+                    div()
+                        .px_2()
+                        .h(px(18.0))
+                        .flex()
+                        .items_center()
+                        .rounded_full()
+                        .border_1()
+                        .border_color(p.border)
+                        .child(bone(60.0)),
+                )
+                .child(slot(
+                    "ci",
+                    icon(ic::CHECK_CIRCLE, 18.0, p.success).into_any_element(),
+                    cx,
+                ))
+                .child(div().flex_1())
+                .child(slot(
+                    "refresh",
+                    lbl(ic::REFRESH, Btn::Secondary, "Refresh", 2, lv).into_any_element(),
+                    cx,
+                ))
+                .child(slot(
+                    "ai_review",
+                    tbtn(ic::AUTO_AWESOME, "AI review", Btn::Secondary).into_any_element(),
+                    cx,
+                ))
+                .child(slot(
+                    "request_review",
+                    lbl(ic::PERSON_ADD, Btn::Secondary, "Request", 2, lv).into_any_element(),
+                    cx,
+                ))
+                .child(tip(
+                    locked(lbl(ic::SETTINGS, Btn::Secondary, "Settings", 2, lv)).id("ctl-settings"),
+                    "Settings can't be hidden",
+                    &p,
+                ))
+                .into_any_element()
+        });
         // ---- progress and filter row
         let progress = div()
             .flex()
@@ -324,51 +357,55 @@ impl SettingsView {
                     .child(div().h_full().w(relative(0.4)).rounded_full().bg(p.success)),
             )
             .child(bone(40.0));
-        let filter = div()
-            .flex()
-            .items_center()
-            .gap_1()
-            .px_3()
-            .py(px(5.0))
-            .bg(p.bg)
-            .border_b_1()
-            .border_color(p.border)
-            .child(
-                div()
-                    .flex()
-                    .items_center()
-                    .gap_2()
-                    .px_2()
-                    .h(px(26.0))
-                    .flex_1()
-                    .min_w_0()
-                    .rounded_md()
-                    .border_1()
-                    .border_color(p.border)
-                    .bg(p.surface)
-                    .child(icon(ic::SEARCH, 15.0, p.muted))
-                    .child(bone(160.0)),
-            )
-            .child(slot(
-                "gen_filter",
-                ibtn(ic::AUTO_AWESOME, Btn::Ghost).into_any_element(),
-                cx,
-            ))
-            .child(slot(
-                "whitespace",
-                ibtn(ic::SPACE_BAR, Btn::Ghost).into_any_element(),
-                cx,
-            ))
-            .child(slot(
-                "sort",
-                tbtn(ic::SORT, "Sort", Btn::Ghost).into_any_element(),
-                cx,
-            ))
-            .child(slot(
-                "presets",
-                ibtn(ic::BOOKMARK, Btn::Ghost).into_any_element(),
-                cx,
-            ));
+        let filter = kit::fit(|lv, probe| {
+            div()
+                .when(!probe, |d| d.w_full())
+                .flex()
+                .items_center()
+                .gap_1()
+                .px_3()
+                .py(px(5.0))
+                .bg(p.bg)
+                .border_b_1()
+                .border_color(p.border)
+                .child(
+                    div()
+                        .flex()
+                        .items_center()
+                        .gap_2()
+                        .px_2()
+                        .h(px(26.0))
+                        .when(!probe, |d| d.flex_1().min_w_0())
+                        .when(probe, |d| d.flex_none().w(px(260.0)))
+                        .rounded_md()
+                        .border_1()
+                        .border_color(p.border)
+                        .bg(p.surface)
+                        .child(icon(ic::SEARCH, 15.0, p.muted))
+                        .child(bone(160.0)),
+                )
+                .child(slot(
+                    "gen_filter",
+                    lbl(ic::AUTO_AWESOME, Btn::Ghost, "Generate", 2, lv).into_any_element(),
+                    cx,
+                ))
+                .child(slot(
+                    "whitespace",
+                    lbl(ic::SPACE_BAR, Btn::Ghost, "Whitespace", 3, lv).into_any_element(),
+                    cx,
+                ))
+                .child(slot(
+                    "sort",
+                    tbtn(ic::SORT, "Sort", Btn::Ghost).into_any_element(),
+                    cx,
+                ))
+                .child(slot(
+                    "presets",
+                    lbl(ic::BOOKMARK, Btn::Ghost, "Presets", 3, lv).into_any_element(),
+                    cx,
+                ))
+                .into_any_element()
+        });
         // ---- left panel
         let file_row = move |w: f32, sel: bool| {
             div()
@@ -387,10 +424,33 @@ impl SettingsView {
                 .child(div().flex_1())
                 .child(bone(22.0))
         };
+        let labels_on = Lv::full().shows(1);
+        let files_buttons = |lv: Lv, cx: &mut Context<Self>| {
+            [
+                slot(
+                    "fold_all",
+                    div()
+                        .flex()
+                        .child(lbl(ic::UNFOLD_MORE, Btn::Ghost, "Expand", 1, lv))
+                        .child(lbl(ic::UNFOLD_LESS, Btn::Ghost, "Collapse", 1, lv))
+                        .into_any_element(),
+                    cx,
+                ),
+                slot(
+                    "files_view",
+                    seg(
+                        &[(ic::VIEW_LIST, "List", 2), (ic::ACCOUNT_TREE, "Tree", 2)],
+                        lv,
+                    )
+                    .into_any_element(),
+                    cx,
+                ),
+            ]
+        };
         let left = div()
             .flex()
             .flex_col()
-            .w(px(210.0))
+            .w(px(if labels_on { 350.0 } else { 210.0 }))
             .flex_none()
             .h_full()
             .bg(p.surface)
@@ -403,8 +463,7 @@ impl SettingsView {
                     .gap_1()
                     .px_2()
                     .h(px(34.0))
-                    .border_b_1()
-                    .border_color(p.border)
+                    .when(!labels_on, |d| d.border_b_1().border_color(p.border))
                     .child(
                         div()
                             .text_xs()
@@ -412,21 +471,23 @@ impl SettingsView {
                             .child("Files"),
                     )
                     .child(div().flex_1())
-                    .child(slot(
-                        "fold_all",
-                        div()
-                            .flex()
-                            .child(ibtn(ic::UNFOLD_MORE, Btn::Ghost))
-                            .child(ibtn(ic::UNFOLD_LESS, Btn::Ghost))
-                            .into_any_element(),
-                        cx,
-                    ))
-                    .child(slot(
-                        "files_view",
-                        seg(&[ic::VIEW_LIST, ic::ACCOUNT_TREE]).into_any_element(),
-                        cx,
-                    )),
+                    .when(!labels_on, |d| d.children(files_buttons(Lv::full(), cx))),
             )
+            .when(labels_on, |d| {
+                d.child(kit::fit(|lv, probe| {
+                    div()
+                        .when(!probe, |d| d.w_full())
+                        .flex()
+                        .items_center()
+                        .gap_1()
+                        .px_2()
+                        .pb_1()
+                        .border_b_1()
+                        .border_color(p.border)
+                        .children(files_buttons(lv, cx))
+                        .into_any_element()
+                }))
+            })
             .children(
                 [
                     (90.0, true),
@@ -485,73 +546,101 @@ impl SettingsView {
             ))
             .child(locked(ibtn(ic::CLOSE, Btn::Ghost)));
         let sep = move || div().w(px(1.0)).h(px(20.0)).bg(p.border).flex_none();
+        let floating = kit::fit(|lv, probe| {
+            let pill = div()
+                .flex()
+                .items_center()
+                .gap_1()
+                .px_2()
+                .py_1()
+                .rounded_lg()
+                .bg(p.surface)
+                .border_1()
+                .border_color(p.border)
+                .shadow_lg()
+                .child(slot_at(
+                    "nav",
+                    div()
+                        .flex()
+                        .gap_1()
+                        .child(lbl(ic::CHEVRON_LEFT, Btn::Secondary, "Previous", 1, lv))
+                        .child(lbl(ic::CHEVRON_RIGHT, Btn::Primary, "Next", 1, lv))
+                        .into_any_element(),
+                    true,
+                    cx,
+                ))
+                .child(slot_at(
+                    "viewed",
+                    lbl(ic::VISIBILITY_OFF, Btn::Secondary, "Viewed", 1, lv).into_any_element(),
+                    true,
+                    cx,
+                ))
+                .child(slot_at(
+                    "global_comment",
+                    lbl(ic::ADD_COMMENT, Btn::Secondary, "Comment", 2, lv).into_any_element(),
+                    true,
+                    cx,
+                ))
+                .child(sep())
+                .child(slot_at(
+                    "diff_mode",
+                    seg(
+                        &[
+                            (ic::VIEW_AGENDA, "Unified", 3),
+                            (ic::VERTICAL_SPLIT, "Split", 3),
+                        ],
+                        lv,
+                    )
+                    .into_any_element(),
+                    true,
+                    cx,
+                ))
+                .child(slot_at(
+                    "md_mode",
+                    seg(
+                        &[(ic::CODE, "Source", 3), (ic::VISIBILITY, "Rendered", 3)],
+                        lv,
+                    )
+                    .into_any_element(),
+                    true,
+                    cx,
+                ))
+                .child(slot_at(
+                    "batch_view",
+                    seg(
+                        &[(ic::VIEW_QUILT, "Panes", 3), (ic::VIEW_STREAM, "Column", 3)],
+                        lv,
+                    )
+                    .into_any_element(),
+                    true,
+                    cx,
+                ))
+                .child(slot_at(
+                    "fullscreen",
+                    lbl(ic::FULLSCREEN, Btn::Secondary, "Full screen", 3, lv).into_any_element(),
+                    true,
+                    cx,
+                ))
+                .child(sep())
+                .child(slot_at(
+                    "finish",
+                    tbtn(ic::RATE_REVIEW, "Finish", Btn::Primary).into_any_element(),
+                    true,
+                    cx,
+                ));
+            div()
+                .flex()
+                .when(!probe, |d| d.w_full().justify_center())
+                .when(probe, |d| d.px(px(12.0)))
+                .child(pill)
+                .into_any_element()
+        });
         let bar = div()
             .absolute()
             .bottom(px(10.0))
             .left_0()
             .right_0()
-            .flex()
-            .justify_center()
-            .child(
-                div()
-                    .flex()
-                    .items_center()
-                    .gap_1()
-                    .px_2()
-                    .py_1()
-                    .rounded_lg()
-                    .bg(p.surface)
-                    .border_1()
-                    .border_color(p.border)
-                    .shadow_lg()
-                    .child(slot(
-                        "nav",
-                        div()
-                            .flex()
-                            .gap_1()
-                            .child(ibtn(ic::CHEVRON_LEFT, Btn::Secondary))
-                            .child(ibtn(ic::CHEVRON_RIGHT, Btn::Primary))
-                            .into_any_element(),
-                        cx,
-                    ))
-                    .child(slot(
-                        "viewed",
-                        ibtn(ic::VISIBILITY_OFF, Btn::Secondary).into_any_element(),
-                        cx,
-                    ))
-                    .child(slot(
-                        "global_comment",
-                        ibtn(ic::ADD_COMMENT, Btn::Secondary).into_any_element(),
-                        cx,
-                    ))
-                    .child(sep())
-                    .child(slot(
-                        "diff_mode",
-                        seg(&[ic::VIEW_AGENDA, ic::VERTICAL_SPLIT]).into_any_element(),
-                        cx,
-                    ))
-                    .child(slot(
-                        "md_mode",
-                        seg(&[ic::CODE, ic::VISIBILITY]).into_any_element(),
-                        cx,
-                    ))
-                    .child(slot(
-                        "batch_view",
-                        seg(&[ic::VIEW_QUILT, ic::VIEW_STREAM]).into_any_element(),
-                        cx,
-                    ))
-                    .child(slot(
-                        "fullscreen",
-                        ibtn(ic::FULLSCREEN, Btn::Secondary).into_any_element(),
-                        cx,
-                    ))
-                    .child(sep())
-                    .child(slot(
-                        "finish",
-                        tbtn(ic::RATE_REVIEW, "Finish", Btn::Primary).into_any_element(),
-                        cx,
-                    )),
-            );
+            .child(floating);
         let center = div()
             .relative()
             .flex_1()
@@ -573,15 +662,15 @@ impl SettingsView {
                     .child(bone(130.0))
                     .child(slot(
                         "file_comment",
-                        ibtn(ic::ADD_COMMENT, Btn::Ghost).into_any_element(),
+                        lbl(ic::ADD_COMMENT, Btn::Ghost, "Comment", 1, Lv::full())
+                            .into_any_element(),
                         cx,
                     ))
                     .child(div().flex_1())
                     .child(bone(36.0)),
             )
             .children((0..14).map(diff_row))
-            .child(sel_bar)
-            .child(bar);
+            .child(sel_bar);
         // ---- right panel
         let card = move || {
             div()
@@ -662,12 +751,15 @@ impl SettingsView {
             .child(filter)
             .child(
                 div()
+                    .relative()
                     .flex()
                     .flex_1()
                     .min_h_0()
                     .child(left)
                     .child(center)
-                    .child(right),
+                    .child(right)
+                    // over the whole mock window: its column alone is too narrow for every label
+                    .child(bar),
             );
 
         // ---- the card around it
@@ -709,7 +801,8 @@ impl SettingsView {
             .text_size(px(13.0))
             .flex()
             .flex_col()
-            .w(px(1000.0))
+            // wider with labels, so that the whole bottom bar fits labelled
+            .w(px(if labels_on { 1500.0 } else { 1000.0 }))
             .max_w(relative(0.96))
             .max_h(relative(0.96))
             .rounded_lg()

@@ -5,6 +5,7 @@ use gpui::{
     Context, Div, FontWeight, Hsla, Keystroke, MouseButton, Pixels, Render, SharedString, Stateful,
     Window,
 };
+use perusal_app::labels;
 use perusal_app::markdown::Change;
 use perusal_app::textfield::{is_paste, TextField};
 use perusal_app::theme::Theme;
@@ -449,11 +450,14 @@ pub fn indeterminate_bar(p: &Pal) -> Div {
 
 /// Small copy button for error messages: puts the whole message on the clipboard.
 pub fn copy_btn(id: impl Into<gpui::ElementId>, text: String, p: &Pal) -> Stateful<Div> {
-    icon_btn(
+    lbtn(
         id,
         crate::icons::CONTENT_COPY,
         "Copy this message",
+        "Copy",
+        2,
         Btn::Ghost,
+        Lv::full(),
         p,
     )
     .on_click(move |_, _, cx| {
@@ -543,15 +547,9 @@ pub fn tip(el: Stateful<Div>, text: impl Into<SharedString>, p: &Pal) -> Statefu
     })
 }
 
-/// A compact icon-only button with a tooltip. Attach `.on_click(...)` to the result.
-pub fn icon_btn(
-    id: impl Into<gpui::ElementId>,
-    i: Icon,
-    tooltip: &str,
-    kind: Btn,
-    p: &Pal,
-) -> Stateful<Div> {
-    let (fg, bg, hv, border) = match kind {
+/// Text, background, hover and border colour of a button kind.
+fn btn_colors(kind: Btn, p: &Pal) -> (Hsla, Hsla, Hsla, Hsla) {
+    match kind {
         Btn::Primary => (
             gpui::white(),
             {
@@ -571,7 +569,18 @@ pub fn icon_btn(
             p.hover,
             gpui::transparent_black(),
         ),
-    };
+    }
+}
+
+/// A compact icon-only button with a tooltip. Attach `.on_click(...)` to the result.
+pub fn icon_btn(
+    id: impl Into<gpui::ElementId>,
+    i: Icon,
+    tooltip: &str,
+    kind: Btn,
+    p: &Pal,
+) -> Stateful<Div> {
+    let (fg, bg, hv, border) = btn_colors(kind, p);
     let b = div()
         .id(id)
         .size(px(30.0))
@@ -597,27 +606,7 @@ pub fn icon_text_btn(
     kind: Btn,
     p: &Pal,
 ) -> Stateful<Div> {
-    let (fg, bg, hv, border) = match kind {
-        Btn::Primary => (
-            gpui::white(),
-            {
-                let mut g = p.success;
-                if g.l > 0.4 {
-                    g.l *= 0.62;
-                }
-                g
-            },
-            p.success,
-            gpui::transparent_black(),
-        ),
-        Btn::Secondary => (p.fg, p.surface, p.hover, p.border),
-        Btn::Ghost => (
-            p.muted,
-            gpui::transparent_black(),
-            p.hover,
-            gpui::transparent_black(),
-        ),
-    };
+    let (fg, bg, hv, border) = btn_colors(kind, p);
     div()
         .id(id)
         .flex()
@@ -637,32 +626,6 @@ pub fn icon_text_btn(
         .hover(move |s| s.bg(hv))
         .child(icon(i, 17.0, fg))
         .child(label.into())
-}
-
-/// Segmented control cell showing only an icon.
-pub fn seg_icon(
-    id: impl Into<gpui::ElementId>,
-    i: Icon,
-    tooltip: &str,
-    on: bool,
-    p: &Pal,
-) -> Stateful<Div> {
-    let (fg, hv) = (p.fg, p.hover);
-    let c = div()
-        .id(id)
-        .px_2()
-        .h(px(28.0))
-        .flex()
-        .items_center()
-        .cursor_pointer()
-        .bg(if on {
-            p.hover
-        } else {
-            gpui::transparent_black()
-        })
-        .hover(move |s| s.bg(hv))
-        .child(icon(i, 17.0, if on { fg } else { p.muted }));
-    tip(c, tooltip.to_string(), p)
 }
 
 /// Three pulsing dots: an agent is working.
@@ -1711,4 +1674,270 @@ pub fn wire_input<T: 'static>(
             }
             cx.notify();
         }))
+}
+
+// ---- button labels
+
+/// Process-wide "Button labels" setting (set from settings, like [`REDUCED_MOTION`]).
+pub static BUTTON_LABELS: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(true);
+
+/// What one toolbar shows at one label level (`perusal_app::labels`).
+#[derive(Clone, Copy)]
+pub struct Lv {
+    level: usize,
+    /// Buttons of this toolbar open their tooltips upward (the bar at the bottom of the diff).
+    up: bool,
+}
+impl Lv {
+    /// Every label, or none when the setting is off.
+    pub fn full() -> Lv {
+        let on = BUTTON_LABELS.load(std::sync::atomic::Ordering::Relaxed);
+        Lv::at(if on { labels::ALL } else { labels::ICONS })
+    }
+    pub fn at(level: usize) -> Lv {
+        Lv { level, up: false }
+    }
+    pub fn upward(self) -> Lv {
+        Lv { up: true, ..self }
+    }
+    pub fn shows(self, tier: u8) -> bool {
+        labels::shows(self.level, tier)
+    }
+}
+
+/// The text of a button label (about 12 px medium; follows the UI font and zoom like other interface text).
+fn label_text(label: &str) -> Div {
+    div()
+        .flex_none()
+        .whitespace_nowrap()
+        .text_xs()
+        .font_weight(FontWeight::MEDIUM)
+        .child(label.to_string())
+}
+
+/// Attaches the tooltip of a button, unless it only repeats the label already on the button.
+fn button_tip(
+    el: Stateful<Div>,
+    tooltip: &str,
+    shown: Option<&str>,
+    lv: Lv,
+    p: &Pal,
+) -> Stateful<Div> {
+    if shown.is_some_and(|l| l.to_lowercase() == tooltip.to_lowercase()) {
+        return el;
+    }
+    // "upward" is part of the labelled look; with the setting off tooltips are where they always were
+    if lv.up && BUTTON_LABELS.load(std::sync::atomic::Ordering::Relaxed) {
+        tip_up(el, tooltip.to_string(), p)
+    } else {
+        tip(el, tooltip.to_string(), p)
+    }
+}
+
+/// [`icon_btn`] with a label beside the icon when `lv` shows `tier`.
+#[allow(clippy::too_many_arguments)]
+pub fn lbtn(
+    id: impl Into<gpui::ElementId>,
+    i: Icon,
+    tooltip: &str,
+    label: &str,
+    tier: u8,
+    kind: Btn,
+    lv: Lv,
+    p: &Pal,
+) -> Stateful<Div> {
+    let shown = lv.shows(tier).then_some(label);
+    let (fg, bg, hv, border) = btn_colors(kind, p);
+    let b = div()
+        .id(id)
+        .h(px(30.0))
+        .flex()
+        .items_center()
+        .justify_center()
+        .flex_none()
+        .rounded_md()
+        .border_1()
+        .border_color(border)
+        .bg(bg)
+        .text_color(fg)
+        .cursor_pointer()
+        .hover(move |s| s.bg(hv))
+        .child(icon(i, 18.0, fg));
+    let b = match shown {
+        Some(l) => b.px(px(7.0)).gap(px(5.0)).child(label_text(l)),
+        None => b.w(px(30.0)),
+    };
+    button_tip(b, tooltip, shown, lv, p)
+}
+
+/// A segmented control cell: an icon, plus a label beside it when `lv` shows `tier`.
+#[allow(clippy::too_many_arguments)]
+pub fn lseg(
+    id: impl Into<gpui::ElementId>,
+    i: Icon,
+    tooltip: &str,
+    label: &str,
+    tier: u8,
+    on: bool,
+    lv: Lv,
+    p: &Pal,
+) -> Stateful<Div> {
+    let shown = lv.shows(tier).then_some(label);
+    let (fg, hv) = (p.fg, p.hover);
+    let ink = if on { fg } else { p.muted };
+    let c = div()
+        .id(id)
+        .px_2()
+        .h(px(28.0))
+        .flex()
+        .items_center()
+        .flex_none()
+        .cursor_pointer()
+        .bg(if on {
+            p.hover
+        } else {
+            gpui::transparent_black()
+        })
+        .hover(move |s| s.bg(hv))
+        .child(icon(i, 17.0, ink));
+    let c = match shown {
+        Some(l) => c.gap(px(5.0)).child(label_text(l).text_color(ink)),
+        None => c,
+    };
+    button_tip(c, tooltip, shown, lv, p)
+}
+
+/// A tooltip drawn above the pointer instead of below it.
+struct TipUp {
+    text: SharedString,
+    p: Pal,
+}
+impl Render for TipUp {
+    fn render(&mut self, window: &mut Window, _cx: &mut Context<Self>) -> impl IntoElement {
+        let h = f32::from(window.rem_size()) * 1.2 + 8.0;
+        // GPUI places a tooltip under the pointer and flips it above when it would leave the window: only lift it when it does not.
+        let below = f32::from(window.mouse_position().y) + 1.0 + h
+            <= f32::from(window.viewport_size().height);
+        // (the inset goes on a child: it is ignored on the root of a tooltip)
+        div().child(
+            div()
+                .relative()
+                .when(below, |d| d.top(px(-(h + 16.0))))
+                .px_2()
+                .py(px(4.0))
+                .rounded_md()
+                .bg(self.p.fg)
+                .text_color(self.p.bg)
+                .text_xs()
+                .font_weight(FontWeight::MEDIUM)
+                .whitespace_nowrap()
+                .child(self.text.clone()),
+        )
+    }
+}
+pub fn tip_up(el: Stateful<Div>, text: impl Into<SharedString>, p: &Pal) -> Stateful<Div> {
+    let (text, p) = (text.into(), *p);
+    el.tooltip(move |_w, cx| -> AnyView {
+        cx.new(|_| TipUp {
+            text: text.clone(),
+            p,
+        })
+        .into()
+    })
+}
+
+/// A toolbar that shows as many labels as its width allows. `build(lv, probe)` makes the row at one level. With `probe` the row is
+/// only measured: it must be as wide as the toolbar needs (text that may shrink is held at the smallest width it should keep).
+/// The row that is drawn (`probe` false) must fill the width (`w_full`). With the setting off this is just the row, as before.
+pub fn fit(mut build: impl FnMut(Lv, bool) -> gpui::AnyElement) -> gpui::AnyElement {
+    if !BUTTON_LABELS.load(std::sync::atomic::Ordering::Relaxed) {
+        return build(Lv::at(labels::ICONS), false);
+    }
+    Fit {
+        // labels do not change a row's height, so the narrowest one gives the toolbar its height
+        ghost: build(Lv::at(labels::ICONS), true),
+        probes: std::array::from_fn(|l| build(Lv::at(l), true)),
+        rows: std::array::from_fn(|l| Some(build(Lv::at(l), false))),
+        chosen: None,
+    }
+    .into_any_element()
+}
+
+struct Fit {
+    ghost: gpui::AnyElement,
+    probes: [gpui::AnyElement; labels::LEVELS],
+    rows: [Option<gpui::AnyElement>; labels::LEVELS],
+    chosen: Option<gpui::AnyElement>,
+}
+impl IntoElement for Fit {
+    type Element = Self;
+    fn into_element(self) -> Self {
+        self
+    }
+}
+impl gpui::Element for Fit {
+    type RequestLayoutState = ();
+    type PrepaintState = ();
+    fn id(&self) -> Option<gpui::ElementId> {
+        None
+    }
+    fn source_location(&self) -> Option<&'static std::panic::Location<'static>> {
+        None
+    }
+    fn request_layout(
+        &mut self,
+        _: Option<&gpui::GlobalElementId>,
+        _: Option<&gpui::InspectorElementId>,
+        window: &mut Window,
+        cx: &mut App,
+    ) -> (gpui::LayoutId, ()) {
+        let mut style = gpui::Style::default();
+        style.size.width = gpui::relative(1.).into();
+        style.min_size.width = px(0.).into();
+        style.flex_direction = gpui::FlexDirection::Column;
+        style.display = gpui::Display::Flex;
+        // `ghost` is laid out for its height only and never drawn
+        let ghost = self.ghost.request_layout(window, cx);
+        (window.request_layout(style, [ghost], cx), ())
+    }
+    fn prepaint(
+        &mut self,
+        _: Option<&gpui::GlobalElementId>,
+        _: Option<&gpui::InspectorElementId>,
+        bounds: gpui::Bounds<Pixels>,
+        _: &mut (),
+        window: &mut Window,
+        cx: &mut App,
+    ) {
+        use gpui::AvailableSpace as A;
+        let mut widths = [0.0f32; labels::LEVELS];
+        for (l, probe) in self.probes.iter_mut().enumerate() {
+            let s = probe.layout_as_root(gpui::size(A::MaxContent, A::MinContent), window, cx);
+            widths[l] = s.width.into();
+        }
+        let level = labels::pick(bounds.size.width.into(), &widths);
+        if let Some(mut row) = self.rows[level].take() {
+            row.layout_as_root(
+                gpui::size(A::Definite(bounds.size.width), A::MinContent),
+                window,
+                cx,
+            );
+            row.prepaint_at(bounds.origin, window, cx);
+            self.chosen = Some(row);
+        }
+    }
+    fn paint(
+        &mut self,
+        _: Option<&gpui::GlobalElementId>,
+        _: Option<&gpui::InspectorElementId>,
+        _: gpui::Bounds<Pixels>,
+        _: &mut (),
+        _: &mut (),
+        window: &mut Window,
+        cx: &mut App,
+    ) {
+        if let Some(row) = &mut self.chosen {
+            row.paint(window, cx);
+        }
+    }
 }

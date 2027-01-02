@@ -145,6 +145,8 @@ pub struct Settings {
     pub reduced_motion: bool,
     /// Vim-style navigation preset (j/k for files) on top of keymap.toml.
     pub vim_keys: bool,
+    /// Show a name next to each icon button; toolbars that are too narrow drop some back to icons.
+    pub button_labels: bool,
     /// Review-screen buttons the user chose to hide (ids from `controls::CONTROLS`).
     pub hidden_controls: Vec<String>,
     /// Master switch for the AI features (AI review, Ask AI, generate with AI). Off hides every AI button and shortcut.
@@ -209,6 +211,7 @@ impl Default for Settings {
             ligatures: true,
             reduced_motion: false,
             vim_keys: false,
+            button_labels: true,
             hidden_controls: vec![],
             ai_enabled: true,
             ai_egg_seen: false,
@@ -678,6 +681,12 @@ fn merge_list(
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn button_labels_are_on_by_default_and_for_older_files() {
+        assert!(Settings::default().button_labels);
+        assert!(Settings::from_toml("theme = \"light\"\n").button_labels);
+        assert!(!Settings::from_toml("button_labels = false\n").button_labels);
+    }
     #[test]
     fn merged_applies_only_my_changes() {
         let base = Settings::default();

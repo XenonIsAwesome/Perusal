@@ -1,8 +1,8 @@
 //! Root: the tab strip (Home plus one tab per open review), the Home screen, shared Settings/setup, and notifications.
 use crate::icons as ic;
 use crate::kit::{
-    self, badge, icon, icon_btn, icon_text_btn, input_text, loading_dots, wire_input, Btn, Fonts,
-    Input, Pal,
+    self, badge, icon, icon_btn, icon_text_btn, input_text, lbtn, loading_dots, wire_input, Btn,
+    Fonts, Input, Pal,
 };
 use crate::model::{self, Model, OpenErr};
 use crate::settings_view::{SettingsEvent, SettingsView};
@@ -497,6 +497,7 @@ impl Root {
             sv.update(cx, |v, _| v.set_pal(Pal::new(&theme)));
         }
         kit::REDUCED_MOTION.store(s.motion_reduced(), std::sync::atomic::Ordering::Relaxed);
+        kit::BUTTON_LABELS.store(s.button_labels, std::sync::atomic::Ordering::Relaxed);
         self.fonts = kit::pick_fonts_for(cx, &s);
         let fonts = self.fonts.clone();
         for t in &self.tabs {
@@ -2299,7 +2300,8 @@ impl Root {
                 .child(this.chip_with("m-rev", Some(icon(if reviewer_on { ic::CHECK_BOX } else { ic::CHECK_BOX_OUTLINE_BLANK }, 16.0, if reviewer_on { p.accent } else { p.muted }).into_any_element()), "Assigned to me as reviewer".into(), reviewer_on)
                     .on_click(cx.listener(|t, _, _, cx| { t.mine_role = if t.mine_role == Role::ReviewRequested { Role::Reviewable } else { Role::ReviewRequested }; t.load_mine(cx); })))
                 .children(any_sel.then(|| this.chip("m-clear", "Clear filters".into(), false).on_click(cx.listener(|t, _, _, cx| { t.mine_sel = Sel::default(); cx.notify(); }))))
-                .child(div().flex_1()).child(icon_btn("mine-refresh", ic::REFRESH, "Refresh", Btn::Ghost, &p).on_click(cx.listener(|this, _, _, cx| { this.load_mine(cx); }))))
+                // takes what the filters leave of the line, so the name goes before the button wraps
+                .child(div().flex_1().min_w(px(30.0)).child(kit::fit(|lv, probe| div().flex().when(!probe, |d| d.w_full().justify_end()).child(lbtn("mine-refresh", ic::REFRESH, "Refresh", "Refresh", 2, Btn::Ghost, lv, &p).on_click(cx.listener(|this, _, _, cx| { this.load_mine(cx); }))).into_any_element()))))
             .child(div().flex().flex_wrap().items_center().gap_2()
                 .child(div().text_xs().text_color(p.muted).child("Remote"))
                 .children([(Remote::All, "All"), (Remote::GitHub, "GitHub"), (Remote::GitLab, "GitLab")].map(|(r, l)| this.chip(("mrr", r as usize), l.into(), this.mine_remote == r).on_click(cx.listener(move |t, _, _, cx| { t.mine_remote = r; cx.notify(); }))))
@@ -2627,11 +2629,14 @@ impl Root {
                             .child("Review pull requests and merge requests, one batch at a time"),
                     )
                     .child(
-                        icon_btn(
+                        lbtn(
                             "home-settings",
                             ic::SETTINGS,
                             "Settings (s)",
+                            "Settings",
+                            2,
                             Btn::Secondary,
+                            kit::Lv::full(),
                             &p,
                         )
                         .on_click(cx.listener(|this, _, _, cx| {
@@ -2970,6 +2975,7 @@ pub fn run(initial: Initial) {
         )]);
         let st0 = model::load_settings();
         kit::REDUCED_MOTION.store(st0.motion_reduced(), std::sync::atomic::Ordering::Relaxed);
+        kit::BUTTON_LABELS.store(st0.button_labels, std::sync::atomic::Ordering::Relaxed);
         let fonts = kit::pick_fonts_for(cx, &st0);
         let bounds = Bounds::centered(None, size(px(1480.0), px(900.0)), cx);
         let custom = model::load_settings().custom_titlebar;

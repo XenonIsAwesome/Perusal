@@ -169,6 +169,7 @@ def two_cases(ctx, url):
     for name in ("settings.toml", "keymap.toml", "ui_state.toml"):
         os.remove(config_file(ctx, name))
     ctx.record(5, "no first-run setup", "config", "set", "onboarded", "true")
+    ctx.cli("config", "set", "button_labels", "false")  # the settings went: the rows are where the icons leave them
     app = gui_open(ctx, 5, "open in the app", url)
     app.key("s", "7")
     app.click(*NEXT_KEY)
