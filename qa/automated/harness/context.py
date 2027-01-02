@@ -91,6 +91,7 @@ class Context:
         self._daemon = None
         self._attached = 0
         self._signed_in = False
+        self._labels_chosen = False
         self.notes = []
         self.spots = {}
         self.opened = os.path.join(sandbox, "opened.txt")  # what the app asked the browser to open
@@ -353,6 +354,11 @@ class Context:
         self.env.pop("PERUSAL_TOKEN", None)
         self._signed_in = True
 
+    def keep_button_labels(self):
+        """Leaves the app's button labels on, as a fresh install has them. Without this the harness turns them off before
+        the first start, so the other workflows' pixel positions are those of the icon-only buttons. Call it first."""
+        self._labels_chosen = True
+
     def gui_env(self, onboarded=True, window_manager=None):
         """The environment a `perusal-cli` command needs to start the app itself (`gui open` with no app running):
         the virtual desktop, the fakes, and `PERUSAL_GUI` set to a wrapper that writes down the app's pid."""
@@ -393,6 +399,9 @@ class Context:
             self.set_agent('echo "QA fake answer."\n')
         if onboarded:
             self.cli("config", "set", "onboarded", "true")
+        if not self._labels_chosen:
+            self.cli("config", "set", "button_labels", "false")
+            self._labels_chosen = True
         if self._desktop is None:
             self._desktop = gui.Desktop(window_manager=window_manager)
         os.makedirs(self.results, exist_ok=True)
