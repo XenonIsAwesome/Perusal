@@ -430,3 +430,15 @@
 
 - Release: a Mozilla approval timeout while signing the Firefox `.xpi` is a warning, not a failure; every other signing error still fails. Reason: approval can take longer than the wait and is not something the release can fix.
 - Automated QA is manual: adding the `run-qa` label to a pull request starts it. Reason: GitHub has no manual job for pull requests; `workflow_dispatch` is not tied to one, and environment approval needs repository settings.
+
+## Button labels
+
+- A toolbar picks its own level by measuring itself each frame (`kit::fit`: lay out the four label levels, take the first that fits, by `perusal_app::labels::pick`), not by window breakpoints. Reason: the spec asks for measured space, and choosing inside the frame cannot flicker or oscillate.
+- "Too narrow" for the review title and the filter box means under 260px: their rows are measured with that width.
+- Buttons outside the spec's table: Resolve 1, Publish 2, Collapse (file header) 3, Ungroup 2, Copy (error) 2, Previous/Next match 1, zoom Reset 3, sort tier Up/Down 2 and Remove 1, preset Default/Delete 1, preset and rule Edit 1, Duplicate 1, keymap Reset 1, the Settings segmented choices 1, the customizer's file header Comment 1. Reason: same logic as the table.
+- The comment editor's suggestion button counts as a text formatting button and stays an icon.
+- Tooltips move above the button only in the floating bar (and its preview) and only with labels on, so labels off looks as before.
+- The customizer's floating bar spans the whole mock window and its Files panel is 350 wide with labels on. Reason: the diff column of the mock is too narrow for every label at 1500.
+- At narrow widths where the floating bar's icons already overflow the diff column (labels off too), nothing was changed: a non-goal of the spec.
+- QA: the automated harness turns button labels off before the first start unless a workflow calls `keep_button_labels()`; WF-28 covers labels on. Reason: the other workflows' pixel positions stay those of the icon buttons, and labels off is the unchanged look.
+- QA: no perusal-corpus request or `FEATURES.md` row for button labels. Reason: the setting changes how any request is shown, so every existing request already exercises it (WF-28 uses #1).

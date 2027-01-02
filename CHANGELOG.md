@@ -3,6 +3,9 @@
 ## Unreleased (0.3.0)
 
 ### Added
+* **Button labels**: icon buttons show a short name beside the icon. On by default, also for existing installs; turn it
+  off in Settings > Appearance > Buttons or with `perusal-cli config set button_labels false`. A toolbar with too little
+  room drops names, least important first.
 * `perusal-cli` is a full command line for people and agents: reviews (local branches and GitHub/GitLab requests),
   files, batches, viewed marks, diff, search, draft comments, host threads, submit, CI and watch, AI, accounts,
   filters and presets, settings, desktop hand-off and maintenance. `--json`, exit codes, `commands --json`.
