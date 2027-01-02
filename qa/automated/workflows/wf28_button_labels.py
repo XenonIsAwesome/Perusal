@@ -64,7 +64,9 @@ def button_labels(ctx):
     app = started(ctx)
     ctx.screenshot(app, 3, "names again from the command line", named())
     width = app.geometry()[2]
-    app.drag_window((app.geometry()[2] - 2, 450), (1024 - width, 0))
+    for _ in range(3):  # the window manager can stop short of the pointer
+        if app.geometry()[2] > 1024:
+            app.drag_window((app.geometry()[2] - 2, 450), (1024 - app.geometry()[2], 0))
     ctx.check(app.geometry()[2] < 1060, f"the window did not narrow: {app.geometry()}")
     ctx.screenshot(app, 4, "icons where a narrow window has no room",
                    [lacks(GAP, EDGE, "the header went back to icons"),

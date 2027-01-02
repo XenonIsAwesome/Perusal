@@ -4278,7 +4278,7 @@ impl View {
                                     .flex_1()
                                     .min_w_0()
                                     .truncate()
-                                    .when(probe, |d| d.flex_none().w(px(140.0)))
+                                    .when(probe, |d| d.flex_none().max_w(px(140.0)))
                                     .font_family(self.fonts.mono.clone())
                                     .text_sm()
                                     .child(e.clone()),
@@ -9007,10 +9007,21 @@ impl View {
             .child(div().flex().flex_col().gap_2().p_3().border_t_1().border_color(p.border).bg(p.surface)
                 .children(ctx.map(|c| div().flex().items_center().gap_2().px_2().py(px(3.0)).rounded_md().bg(p.accent.opacity(0.1)).child(icon(ic::CODE, 15.0, p.accent)).child(div().flex_1().min_w_0().truncate().text_xs().font_family(self.fonts.mono.clone()).child(c))
                     .child(icon_btn("ctx-x", ic::CLOSE, "Remove this context", Btn::Ghost, &p).on_click(cx.listener(|this, _, _, cx| { this.ai_ctx = None; cx.stop_propagation(); cx.notify(); })))))
-                .child(div().flex().items_center().gap_2()
-                    .child(self.winp(Fid::Ask, div().id("ask-box").flex_1().min_w_0().flex().items_center().px_3().py(px(6.0)).rounded_md().border_1().border_color(if focused { p.accent } else { p.border }).bg(p.bg).min_h(px(32.0)).child(input_text(&self.ask, focused, if self.ai_ctx.is_some() { "Ask about the selection…" } else { "Ask about this merge request…" }, &p, false, 1)), cx))
-                    .child(if busy { lbtn("ask-send", ic::STOP, "Stop the agent", "Stop", 1, Btn::Secondary, kit::Lv::full(), &p).on_click(cx.listener(|this, _, _, cx| { this.stop_ai(); cx.notify(); })) }
-                        else { lbtn("ask-send", ic::SEND, "Send (Enter)", "Send", 1, Btn::Primary, kit::Lv::full(), &p).on_click(cx.listener(|this, _, _, cx| { let q = this.ask.f.text.trim().to_string(); if !q.is_empty() { this.ask.f.clear(); this.start_ai(Job::Chat, q, cx); } cx.notify(); })) }))
+                .child({
+                    // with names on, the box may get this narrow before Send loses its own
+                    let ask_min = 160.0 * self.side_zoom();
+                    let named = self.settings.button_labels;
+                    kit::fit(|lv, probe| {
+                        let hint = if self.ai_ctx.is_some() { "Ask about the selection…" } else { "Ask about this merge request…" };
+                        let field = self.winp(Fid::Ask, div().id("ask-box").flex_1().min_w_0().flex().items_center().px_3().py(px(6.0)).rounded_md().border_1().border_color(if focused { p.accent } else { p.border }).bg(p.bg).min_h(px(32.0)).when(named, |d| d.overflow_hidden()).child(input_text(&self.ask, focused, hint, &p, false, 1)), cx);
+                        let send = if busy { lbtn("ask-send", ic::STOP, "Stop the agent", "Stop", 1, Btn::Secondary, lv, &p).on_click(cx.listener(|this, _, _, cx| { this.stop_ai(); cx.notify(); })) }
+                            else { lbtn("ask-send", ic::SEND, "Send (Enter)", "Send", 1, Btn::Primary, lv, &p).on_click(cx.listener(|this, _, _, cx| { let q = this.ask.f.text.trim().to_string(); if !q.is_empty() { this.ask.f.clear(); this.start_ai(Job::Chat, q, cx); } cx.notify(); })) };
+                        div().when(!probe, |d| d.w_full()).flex().items_center().gap_2()
+                            .child(div().flex().min_w_0().when(probe, |d| d.flex_none().w(px(ask_min))).when(!probe, |d| d.flex_1()).child(field))
+                            .child(send)
+                            .into_any_element()
+                    })
+                })
                 .child(div().id("ask-ctx").text_xs().text_color(p.accent).cursor_pointer().child("Use the current selection as context").on_click(cx.listener(|this, _, _, cx| { this.ai_ctx = this.selection(); cx.notify(); }))))
     }
 
