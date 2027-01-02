@@ -900,7 +900,7 @@ PER-33, PER-40, PER-45, PER-46 and PER-73 are lint, format and test-code tickets
 
 ### Steps
 1. With a fresh config folder open $C/pull/1 in the desktop app and look at the Changes tab: header, filter row, Files panel, file header and floating bar.
-2. Open Settings, Appearance, and switch Button labels off. Close Settings, restart the app.
+2. Open Settings, Appearance, open Customize under Interface and close it, then switch Button labels off. Close Settings, restart the app.
 3. Turn it on again from the command line and start the app:
    ```sh
    perusal-cli config set button_labels true
@@ -910,6 +910,7 @@ PER-33, PER-40, PER-45, PER-46 and PER-73 are lint, format and test-code tickets
 ### Expected
 
 - Icon buttons have a name beside the icon from the start, and the preview under the switch shows Refresh, Viewed, Comment and Next with names.
+- The customizer shows the same names as the review, the whole floating bar included.
 - Switching off takes the names away at once, the app looks as it did before the setting existed, and this survives the restart.
 - The command line setting applies at the next start.
 - In the narrow window a toolbar that has no room goes back to icons, without wrapping or overlapping.

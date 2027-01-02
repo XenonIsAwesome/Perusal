@@ -6,6 +6,8 @@ from pixels import has, lacks
 
 EDGE = "#30363d"  # a button's border
 SWITCH = (1071, 234)  # Button labels, at the top of Appearance
+CUSTOMIZE, CUSTOMIZE_DONE = (1027, 426), (1400, 781)  # with Appearance scrolled to its end, then in the wide dialog
+CUSTOM_BAR = (300, 600, 1150, 160)
 # The top border where the header's Settings button is when it has its name; with icons this is a gap between two buttons.
 SETTINGS_NAME = (1423, 47, 8, 1)
 PREVIOUS_NAME = (465, 813, 50, 1)  # the top border of the floating bar's Previous button
@@ -43,6 +45,11 @@ def button_labels(ctx):
     ctx.screenshot(app, 1, "names from the start", [*named(), CODE_TAB, BAR_READY])
     app.key("s")
     ctx.screenshot(app, 1, "the preview has names", [has(PREVIEW_NEXT, BUTTON, "Next and its name", least=600)])
+    app.click(740, 600, button=5, repeat=40)  # the end of Appearance, where Interface is
+    app.click(*CUSTOMIZE)
+    ctx.screenshot(app, 1, "the customizer has the names", [has(CUSTOM_BAR, BUTTON, "its floating bar", least=500)])
+    app.click(*CUSTOMIZE_DONE)
+    app.click(740, 600, button=4, repeat=40)
     app.click(*SWITCH)
     ctx.screenshot(app, 2, "switched off in Settings",
                    [lacks(PREVIEW_NEXT, BUTTON, "the preview is icons only", most=0)])
