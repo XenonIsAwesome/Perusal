@@ -11,6 +11,7 @@ pub mod find;
 pub mod graph;
 pub mod hosts;
 pub mod keymap;
+pub mod labels;
 pub mod markdown;
 pub mod mine;
 pub mod movehead;

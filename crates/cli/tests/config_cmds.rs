@@ -386,3 +386,19 @@ fn keys_set_and_reset_keep_comments_in_keymap_toml() {
         "{text}"
     );
 }
+
+#[test]
+fn button_labels_can_be_listed_read_set_and_reset() {
+    let e = Env::new();
+    assert_eq!(e.data(&["config", "get", "button_labels"])["value"], true);
+    e.ok(&["config", "set", "button_labels", "false"]);
+    assert!(!e.app_settings().button_labels);
+    assert_eq!(e.data(&["config", "get", "button_labels"])["value"], false);
+    let (code, list, err) = e.run(&["config", "list"]);
+    assert!(code == 0 && list.contains("button_labels"), "{list}{err}");
+    e.ok(&["config", "unset", "button_labels"]);
+    assert!(e.app_settings().button_labels);
+    e.ok(&["config", "set", "button_labels", "false"]);
+    e.ok(&["config", "reset", "--yes"]);
+    assert!(e.app_settings().button_labels);
+}

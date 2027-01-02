@@ -371,6 +371,13 @@ pub const KEYS: &[Key] = &[
         "Vim-style keys preset on top of keymap.toml",
     ),
     k(
+        "button_labels",
+        "interface",
+        Kind::Bool,
+        true,
+        "Show a name next to each icon button",
+    ),
+    k(
         "hidden_controls",
         "interface",
         Kind::Controls,

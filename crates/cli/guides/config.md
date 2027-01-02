@@ -29,7 +29,8 @@ A settings file that does not load is never overwritten: every command that woul
 
 `config list` marks them `gui_only`. They can be read and set, but change nothing in a terminal: panel widths and open state,
 fonts, line height, ligatures, theme settings, title bar, diff layout, markdown mode, pane layout, hidden buttons, notifications,
-AI on/off and similar. The keys that do change what the CLI does are `group_related`, `group_rules`, `hide_whitespace`,
+AI on/off, button labels
+(`button_labels`, on by default) and similar. The keys that do change what the CLI does are `group_related`, `group_rules`, `hide_whitespace`,
 `files_tree`, `agent`, `agent_path`, `agent_command`, `model`, `effort`, `agent_timeout_mins`, `hosts` and `oauth_client_ids`.
 
 ## Keys
